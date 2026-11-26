@@ -1,5 +1,5 @@
 # Phase 13: Quote Inquiries - Context
-*Created: 2026-11-21T19:50:00-06:00 · Updated: 2026-11-26T17:10:00-06:00*
+*Created: 2026-11-21T19:50:00-06:00 · Updated: 2026-11-26T18:05:00-06:00*
 
 **Gathered:** 2026-11-21
 **Status:** Ready for planning
@@ -87,6 +87,7 @@ All rulings below: owner, 2026-11-21, in this discussion. Cite them as "13 D-xx"
 - **D-51:** **PR #29 Definition of Done is ticked with notes, as on PR #28 (D-139).** Three items carry a written note: no 320/768/1280 px screenshots (the UI review was code-only), the keyboard and screen-reader pass still on the owner manual-check list, and Lighthouse 0.92 to 0.94 accepted under D-46. PR #29 was then merged with `Merge-PullRequest.ps1 -KeepBranch` as 777a4283. (owner, 2026-11-26)
 - **D-52:** **The first public Gallery photo check (UAT 23) moves to the last phase, Phase 17 (Legacy Data Cutover).** Phase 13 is live (deploy 777a428), but the owner adds the first public Gallery photo and checks `/gallery` on a phone at the end of Phase 17 instead. The check is not marked passed. The Quote alerts test email (UAT 22) stays an after-deploy check now. Carried from Phase 11 D-133 and Phase 12 D-49. (owner, 2026-11-26)
 - **D-53:** **UAT test 11 (removed requests take their photos with them) is marked passed.** The first run found gap G-13-11; plan 13-27 fixed it and the re-test (UAT 99) removed 8 photos with no failing line. The empty request folders Cloudinary keeps are backlog item P13-BL-39. UAT is now 99 of 100 passed, with test 23 moved to Phase 17 (D-52). (owner, 2026-11-26)
+- **D-54:** **Phase 13 is closed after a fresh verifier run.** Its report had gone stale only because PR #30 bumped the setup-node pin in `maintenance.yml`. The owner chose to re-run the verifier rather than close by hand. The verifier passed 5 of 5, the TDD review passed 22 of 22 plans on the phase branch, and the regression evidence is the PR #30 full CI gate on the tree now on main. (owner, 2026-11-26)
 
 ### Claude's Discretion
 - Bot-guard details: the honeypot field, the minimum time to submit, and the rate-limit window and numbers (starting from D-26), all as settings with tests.
