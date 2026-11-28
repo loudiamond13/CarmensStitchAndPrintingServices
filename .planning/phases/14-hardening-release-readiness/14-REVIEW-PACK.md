@@ -2,12 +2,12 @@
 phase: 14-hardening-release-readiness
 plan: 14-10
 created: "2026-11-28T03:12:00-06:00"
-updated: "2026-11-28T07:30:00-06:00"
+updated: "2026-11-28T07:58:00-06:00"
 ---
 
 # Phase 14 review pack (14 D-26)
 
-*Created: 2026-11-28T03:12:00-06:00 · Updated: 2026-11-28T07:30:00-06:00*
+*Created: 2026-11-28T03:12:00-06:00 · Updated: 2026-11-28T07:58:00-06:00*
 
 Status: ruled on 2026-11-28. The owner answered "Approve all (Recommended)", so every item takes option A. See Rulings and Builds chosen at the end.
 
@@ -721,7 +721,7 @@ Each line: the R number, the files, the test that proves it, and which plan carr
 - R-34 (D-82): `web/src/modules/public/copy.ts` ("Previous image", "Next image") and `GalleryLightbox.test.tsx`; (2) and (3) are decided after the NVDA pass and planned only if the owner asks. Plan: gap
 - R-35 (D-83): a row for AR-09-01 to AR-09-05 in `docs/operations/security-review.md` (plan 14-25 copies the accepted risks into the checklist); test: the security review row test. Plan: gap
 - R-36 (D-84): `docs/operations/release-gates.md` (count step), `docs/operations/maintenance.md` (runbook row), `.planning/phases/13-quote-inquiries/13-CONTEXT.md` (D-45 done note); test: `OperationsRunbookTests`. Plan: gap
-- R-43 (D-91): `.github/workflows/zap.yml` (a `pull_request` trigger with a paths filter, still `contents: read`) and `ZapWorkflowTests` (triggers test updated); plan 14-12 has not run yet, so this can be folded into it. Plan: gap
+- R-43 (D-91): `.github/workflows/zap.yml` (a `pull_request` trigger with a paths filter, still `contents: read`) and `ZapWorkflowTests` (triggers test updated); plan 14-12 has not run yet, so this can be folded into it. Plan: 14-12
 - R-45 (D-93): `.github/workflows/deploy.yml` and `web/scripts/deploy.mjs` (the `offline` input) and `docs/operations/breach-response.md`; test: the workflow test and the `deploy.mjs` unit test. Plan: gap
 - R-46 (D-94): `docs/operations/lockout.md` (one sentence naming the one-off unlock as preferred); test: `OperationsRunbookTests`. Plan: gap
 - R-49 (D-97): `docs/operations/backup-restore.md` (real screen names, after the first live drill in plan 14-17); test: `OperationsRunbookTests`. Plan: gap
