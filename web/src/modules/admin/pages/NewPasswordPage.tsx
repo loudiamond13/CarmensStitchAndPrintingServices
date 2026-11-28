@@ -11,7 +11,7 @@
 //   - "Use a different account" drops what this tab holds for the pending sign-in and returns to S1.
 import clsx from 'clsx';
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { Button, hitAreaClasses, UiLink } from '@/components/actions';
 import { Icon } from '@/components/brand';
 import { loginBackClasses, loginCardClasses } from '@/components/layout/layout.recipe';
@@ -98,7 +98,9 @@ type Phase =
 
 export function NewPasswordRoute() {
   const copy = AUTH_COPY.newPassword;
-  const navigate = useTransitionNavigate();
+  // Plain useNavigate: the load-time redirect is not a move the person starts, so no fade (14 D-101), and the check effect
+  // must not re-run when the reduced-motion setting flips.
+  const navigate = useNavigate();
   const [phase, setPhase] = useState<Phase>({ kind: 'checking' });
   // Bumped by "Try Again" to run the check once more.
   const [attempt, setAttempt] = useState(0);

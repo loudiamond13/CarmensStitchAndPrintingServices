@@ -144,7 +144,7 @@ describe('S3 arrival', () => {
     expect(username).not.toBeVisible();
   });
 
-  it('asks for a page fade on the move back to sign-in when the browser can and motion is allowed', async () => {
+  it('moves to sign-in at once, with no page fade, when the load-time check says the sign-in is gone (14 D-101)', async () => {
     answerCheck(() => problemResponse(401, { title: 'Sign in again', status: 401, code: 'auth.ticket-expired' }));
     allowViewTransitions();
     onTestFinished(forgetViewTransitions);
@@ -153,8 +153,55 @@ describe('S3 arrival', () => {
     render(<RouterProvider router={router} />);
 
     await waitFor(() => {
-      expect(navigate).toHaveBeenCalledWith('/admin/login', expect.objectContaining({ viewTransition: true }));
+      expect(navigate).toHaveBeenCalledWith('/admin/login', expect.anything());
     });
+    expect(navigate).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ viewTransition: true }));
+  });
+
+  it('checks the sign-in once, even when the device reduced-motion setting changes while the check is running', async () => {
+    let reduce = false;
+    const listeners = new Set<() => void>();
+    const spy = vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          get matches() {
+            return reduce;
+          },
+          media: query,
+          addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+          removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+        }) as never,
+    );
+    onTestFinished(() => {
+      spy.mockRestore();
+    });
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const check = answerCheck(async () => {
+      await gate;
+      return HttpResponse.json(CONTEXT);
+    });
+    renderNewPassword();
+    await waitFor(() => {
+      expect(check.csrfHeaders).toHaveLength(1);
+    });
+
+    reduce = true;
+    await act(async () => {
+      for (const listener of listeners) {
+        listener();
+      }
+      await Promise.resolve();
+    });
+    await act(async () => {
+      release();
+      await gate;
+    });
+    await formReady();
+
+    expect(check.csrfHeaders).toHaveLength(1);
   });
 
   it('sends the person to sign-in with the timed-out notice when the check says the sign-in is gone', async () => {
