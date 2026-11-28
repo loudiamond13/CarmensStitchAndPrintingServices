@@ -1,15 +1,16 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse, type JsonBodyType } from 'msw';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import AuthLayout from '@/layouts/AuthLayout';
 import { NewPasswordRoute } from '@/modules/admin/pages/NewPasswordPage';
 import { clearSession, getSessionUser, takeSignedInToast, takeSignInNotice } from '@/modules/admin/services/session';
 import { expectNoAxeViolations } from '@/test/axe';
 import { server } from '@/test/msw';
 import { sessionResponse } from '@/test/sessionFixtures';
+import { allowViewTransitions, forgetViewTransitions } from '@/test/viewTransitionSpy';
 
 // S3 Set a new password, the must-change step, /admin/login/new-password (D-13, D-18, D-22, AUTH-09, A11Y-03; plan 04-31).
 
@@ -56,8 +57,8 @@ function problemResponse(status: number, body: JsonBodyType = { title: 'No', sta
   return HttpResponse.json(body, { status, headers: problem });
 }
 
-function renderNewPassword(entry = '/admin/login/new-password') {
-  const router = createMemoryRouter(
+function createRouter(entry = '/admin/login/new-password') {
+  return createMemoryRouter(
     [
       { Component: AuthLayout, children: [{ path: '/admin/login/new-password', Component: NewPasswordRoute }] },
       { path: '/admin/login', element: <p>The sign-in page</p> },
@@ -66,6 +67,10 @@ function renderNewPassword(entry = '/admin/login/new-password') {
     ],
     { initialEntries: [entry] },
   );
+}
+
+function renderNewPassword(entry = '/admin/login/new-password') {
+  const router = createRouter(entry);
   return Object.assign(router, { view: render(<RouterProvider router={router} />) });
 }
 
@@ -137,6 +142,19 @@ describe('S3 arrival', () => {
     const username = view.container.querySelector('input[autocomplete="username"]');
     expect(username).toHaveValue(EMAIL);
     expect(username).not.toBeVisible();
+  });
+
+  it('asks for a page fade on the move back to sign-in when the browser can and motion is allowed', async () => {
+    answerCheck(() => problemResponse(401, { title: 'Sign in again', status: 401, code: 'auth.ticket-expired' }));
+    allowViewTransitions();
+    onTestFinished(forgetViewTransitions);
+    const router = createRouter();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+    render(<RouterProvider router={router} />);
+
+    await waitFor(() => {
+      expect(navigate).toHaveBeenCalledWith('/admin/login', expect.objectContaining({ viewTransition: true }));
+    });
   });
 
   it('sends the person to sign-in with the timed-out notice when the check says the sign-in is gone', async () => {

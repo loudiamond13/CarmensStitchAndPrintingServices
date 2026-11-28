@@ -7,12 +7,12 @@
 //   - Saving signs nobody in (D-29): S1 shows the "password is set" notice and the person signs in with the emailed code.
 import clsx from 'clsx';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
 import { Button, hitAreaClasses, UiLink } from '@/components/actions';
 import { Icon } from '@/components/brand';
 import { loginBackClasses, loginCardClasses } from '@/components/layout/layout.recipe';
 import { ErrorState, LoadingRegion } from '@/components/states';
 import { isHttpError } from '@/core/api/errors';
+import { useTransitionNavigate } from '@/hooks/useTransitionNavigate';
 import { useSubmission } from '@/lib/forms/useSubmission';
 import { AUTH_COPY } from '@/modules/admin/authCopy';
 import type { NewPasswordValues } from '@/modules/admin/authSchemas';
@@ -38,7 +38,7 @@ interface InviteFormProps {
 
 /** The form state: the shared set-password form for this account, and the save. */
 function InviteForm({ token, invite, onInviteGone }: InviteFormProps) {
-  const navigate = useNavigate();
+  const navigate = useTransitionNavigate();
   const form = useSetPasswordForm(invite);
   const { submit, pending } = useSubmission<NewPasswordValues, undefined>(
     async (key, values) => {

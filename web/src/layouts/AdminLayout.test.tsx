@@ -14,7 +14,13 @@ import { discoverRoutes, lazyRoute, queryBranch, routes, type RouteModule } from
 import { AdminPreviewRoute } from '@/modules/admin/pages/AdminPreviewPage';
 import { devRoutes } from '@/modules/admin/devRoutes';
 import { ADMIN_COPY } from '@/modules/admin/copy';
-import { acceptSession, clearSession, getSessionUser, takeSignInNotice } from '@/modules/admin/services/session';
+import {
+  acceptSession,
+  clearSession,
+  getSessionUser,
+  setNavigator,
+  takeSignInNotice,
+} from '@/modules/admin/services/session';
 import { siteSettingsService } from '@/modules/admin/services/siteSettingsService';
 import AdminLayout, { AdminFrame } from '@/layouts/AdminLayout';
 import UrlStateLayout from '@/lib/url-state/UrlStateLayout';
@@ -23,6 +29,11 @@ import UrlStateLayout from '@/lib/url-state/UrlStateLayout';
 vi.mock('react-router', async (importOriginal) =>
   (await import('@/test/viewTransitionSpy')).withTransitionAttribute(await importOriginal()),
 );
+// Keeps the session's own setNavigator and records the function the layout registers, so a test can call it.
+vi.mock('@/modules/admin/services/session', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/modules/admin/services/session')>();
+  return { ...actual, setNavigator: vi.fn(actual.setNavigator) };
+});
 import { DEV_USER } from '@/modules/admin/sections';
 import { useAdminTheme } from '@/modules/admin/hooks/useAdminTheme';
 import { ProfileRoute } from '@/modules/admin/pages/ProfilePage';
@@ -1305,5 +1316,54 @@ describe('AdminLayout page fade (PERF-07, 14 D-33)', () => {
 
     expect(drawer).toHaveLength(sidebar.length);
     expect(new Set(drawer)).toEqual(new Set(['false']));
+  });
+
+  it('fades on Logout, leaving for /admin/login', async () => {
+    answerSignOut();
+    allowViewTransitions();
+    const { router } = await renderAt('/admin/orders');
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Logout' }));
+
+    await waitFor(() => {
+      expect(navigate).toHaveBeenCalledWith('/admin/login', expect.objectContaining({ viewTransition: true }));
+    });
+  });
+
+  it('fades when the session module sends the tab to sign in', async () => {
+    allowViewTransitions();
+    const { router } = await renderAt('/admin/orders');
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+
+    const registered = vi.mocked(setNavigator).mock.lastCall?.[0];
+    act(() => {
+      registered?.('/admin/login');
+    });
+
+    expect(navigate).toHaveBeenCalledWith('/admin/login', expect.objectContaining({ viewTransition: true }));
+  });
+
+  it('fades when a topbar search leaves for Orders from another page', async () => {
+    allowViewTransitions();
+    const { router } = await renderAt('/admin');
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), '0148{Enter}');
+
+    expect(navigate).toHaveBeenCalledWith('/admin/orders?q=0148', expect.objectContaining({ viewTransition: true }));
+  });
+
+  it('does not fade when a topbar search only changes the Orders URL state (14 D-33)', async () => {
+    allowViewTransitions();
+    const { router } = await renderAt('/admin/orders');
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), '0148{Enter}');
+
+    expect(navigate).toHaveBeenCalledWith(
+      '/admin/orders?q=0148',
+      expect.not.objectContaining({ viewTransition: true }),
+    );
   });
 });

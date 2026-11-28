@@ -3,12 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse, type JsonBodyType } from 'msw';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import AuthLayout from '@/layouts/AuthLayout';
 import { AcceptInviteRoute } from '@/modules/admin/pages/AcceptInvitePage';
 import { clearSession, takeSignInNotice } from '@/modules/admin/services/session';
 import { expectNoAxeViolations } from '@/test/axe';
 import { server } from '@/test/msw';
+import { allowViewTransitions, forgetViewTransitions } from '@/test/viewTransitionSpy';
 
 // S6 Set your password from an invite, /admin/accept-invite#token=... (AUTH-12, AUTH-11, A11Y-03, D-14, D-29; plan 04-31).
 
@@ -266,6 +267,22 @@ describe('S6 validation that mirrors the server (OR-3)', () => {
 });
 
 describe('S6 saving', () => {
+  it('asks for a page fade on the move to sign-in when the browser can and motion is allowed', async () => {
+    const user = userEvent.setup();
+    answer();
+    allowViewTransitions();
+    onTestFinished(forgetViewTransitions);
+    const router = renderInvite();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+    await formReady();
+
+    await fillAndSave(user);
+
+    await waitFor(() => {
+      expect(navigate).toHaveBeenCalledWith('/admin/login', expect.objectContaining({ viewTransition: true }));
+    });
+  });
+
   it('sends the token and password in the body with an Idempotency-Key and opens sign-in with the notice', async () => {
     const user = userEvent.setup();
     const probe = answer();

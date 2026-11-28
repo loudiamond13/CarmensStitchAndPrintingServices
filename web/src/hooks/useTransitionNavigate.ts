@@ -3,14 +3,14 @@
 // A history step such as navigate(-1) passes through unchanged, because Back and Forward never fade. URL-state changes on
 // the same page stay on plain useNavigate.
 import { useCallback } from 'react';
-import { type NavigateFunction, useNavigate } from 'react-router';
+import { type NavigateFunction, type NavigateOptions, type To, useNavigate } from 'react-router';
 import { canStartViewTransition, usePrefersReducedMotion } from './usePrefersReducedMotion';
 
 export function useTransitionNavigate(): NavigateFunction {
   const navigate = useNavigate();
   const reduce = usePrefersReducedMotion();
-  return useCallback<NavigateFunction>(
-    (to, options) => {
+  const fade = useCallback(
+    (to: To | number, options?: NavigateOptions): void | Promise<void> => {
       if (typeof to === 'number') {
         return navigate(to);
       }
@@ -21,4 +21,5 @@ export function useTransitionNavigate(): NavigateFunction {
     },
     [navigate, reduce],
   );
+  return fade;
 }

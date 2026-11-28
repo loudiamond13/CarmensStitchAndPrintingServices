@@ -27,6 +27,7 @@ import { SkipLink } from '@/components/entry';
 import { Skeleton, ToastProvider, useToast } from '@/components/feedback';
 import { pageRootClasses } from '@/components/layout/layout.recipe';
 import { MobileNavDrawer, Sidebar, Topbar, type AdminSection, type SidebarProps } from '@/components/navigation';
+import { useTransitionNavigate } from '@/hooks/useTransitionNavigate';
 import {
   adminBodyClasses,
   adminClasses,
@@ -186,8 +187,11 @@ function currentShellUser(loaderUser: unknown, sessionUser: SessionUser | null):
 
 /** The frame for the current path. Logout leaves for /admin/login once the server ended the session; if not, a toast says so. */
 function AdminShell({ themeContext }: { themeContext: AdminThemeContext }) {
-  const navigate = useNavigate();
+  const navigate = useTransitionNavigate();
+  // URL state only, no page fade (14 D-33).
+  const navigateInPlace = useNavigate();
   const { pathname } = useLocation();
+  const onOrders = pathname.replace(/\/+$/, '') === '/admin/orders';
   const loading = useNavigation().state === 'loading';
   const [signOutOthersOpen, setSignOutOthersOpen] = useState(false);
   const queryClient = useQueryClient();
@@ -243,7 +247,8 @@ function AdminShell({ themeContext }: { themeContext: AdminThemeContext }) {
           // D-53: Orders opens with only this search; an empty search stays where it is.
           const q = text.trim();
           if (q !== '') {
-            void navigate(`/admin/orders?q=${encodeURIComponent(q)}`);
+            // From another page this is a page change; on Orders only the search changes, so no fade (14 D-33).
+            void (onOrders ? navigateInPlace : navigate)(`/admin/orders?q=${encodeURIComponent(q)}`);
           }
         }}
         loading={loading}

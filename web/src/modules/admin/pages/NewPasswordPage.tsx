@@ -11,12 +11,13 @@
 //   - "Use a different account" drops what this tab holds for the pending sign-in and returns to S1.
 import clsx from 'clsx';
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { Button, hitAreaClasses, UiLink } from '@/components/actions';
 import { Icon } from '@/components/brand';
 import { loginBackClasses, loginCardClasses } from '@/components/layout/layout.recipe';
 import { ErrorState, LoadingRegion } from '@/components/states';
 import { isHttpError } from '@/core/api/errors';
+import { useTransitionNavigate } from '@/hooks/useTransitionNavigate';
 import { useSubmission } from '@/lib/forms/useSubmission';
 import { AUTH_COPY } from '@/modules/admin/authCopy';
 import type { NewPasswordValues } from '@/modules/admin/authSchemas';
@@ -41,7 +42,7 @@ interface NewPasswordFormStateProps {
 
 /** The form state: the shared set-password form for this account, and the save. */
 function NewPasswordFormState({ context }: NewPasswordFormStateProps) {
-  const navigate = useNavigate();
+  const navigate = useTransitionNavigate();
   const [params] = useSearchParams();
   const returnUrl = params.get('returnUrl');
   const form = useSetPasswordForm(context);
@@ -97,7 +98,7 @@ type Phase =
 
 export function NewPasswordRoute() {
   const copy = AUTH_COPY.newPassword;
-  const navigate = useNavigate();
+  const navigate = useTransitionNavigate();
   const [phase, setPhase] = useState<Phase>({ kind: 'checking' });
   // Bumped by "Try Again" to run the check once more.
   const [attempt, setAttempt] = useState(0);

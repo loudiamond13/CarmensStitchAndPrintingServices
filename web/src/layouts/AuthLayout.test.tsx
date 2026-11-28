@@ -2,9 +2,17 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations } from '@/test/axe';
+import { allowViewTransitions, forgetViewTransitions } from '@/test/viewTransitionSpy';
 import AuthLayout from '@/layouts/AuthLayout';
+import { setNavigator } from '@/modules/admin/services/session';
+
+// Keeps the session's own setNavigator and records the function the layout registers, so a test can call it.
+vi.mock('@/modules/admin/services/session', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/modules/admin/services/session')>();
+  return { ...actual, setNavigator: vi.fn(actual.setNavigator) };
+});
 
 // AuthLayout (App. E.5 frame, plan 04-26; UI-SPEC "AuthLayout"): Blush page root, skip link first, the brand panel with
 // no landmark, and one `main#main` around the outlet.
@@ -19,10 +27,23 @@ function renderLayout() {
     ],
     { initialEntries: ['/admin/login'] },
   );
-  return render(<RouterProvider router={router} />);
+  return Object.assign(render(<RouterProvider router={router} />), { router });
 }
 
+afterEach(forgetViewTransitions);
+
 describe('AuthLayout (App. E.5)', () => {
+  it('fades when the session module sends the tab to sign in', async () => {
+    allowViewTransitions();
+    const { router } = renderLayout();
+    await screen.findByText('Inside the card');
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+
+    vi.mocked(setNavigator).mock.lastCall?.[0]('/admin/login');
+
+    expect(navigate).toHaveBeenCalledWith('/admin/login', expect.objectContaining({ viewTransition: true }));
+  });
+
   it('is a Blush page root', async () => {
     const { container } = renderLayout();
     await screen.findByText('Inside the card');
