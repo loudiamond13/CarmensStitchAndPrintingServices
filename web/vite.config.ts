@@ -1,12 +1,15 @@
 // Source: CSPS-UI-SPEC.md App. D.7, plus the deltas below. Each delta is marked SPEC-DEVIATION (research Pattern 1).
+import { resolve } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import babel from '@rolldown/plugin-babel';
 import tailwindcss from '@tailwindcss/vite';
 import { PUBLIC_PRELOAD_ROUTE } from './scripts/budget.ts';
 import { budgetPlugin, type BudgetBuild } from './scripts/vite-budget-plugin.ts';
 import { brotliPlugin } from './scripts/vite-brotli-plugin.ts';
+import { PWA_MODES, pwaOptions } from './scripts/pwa-config.ts';
 import { barlowNoPesoPlugin, preloadFontPlugin, woff2OnlyPlugin } from './scripts/vite-preload-font-plugin.ts';
 import { routePreloadPlugin } from './scripts/vite-route-preload-plugin.ts';
 
@@ -57,6 +60,7 @@ export default defineConfig(({ mode }) => {
     );
   }
   const devRoutes = settings.devRoutes;
+  const buildOutDir = mode === 'production' ? '../src/Csps.Server/wwwroot' : `.${mode}-dist`;
 
   return {
     plugins: [
@@ -84,6 +88,10 @@ export default defineConfig(({ mode }) => {
       // D-28 Brotli twins (plan 11-36). The builds a host serves (production and e2e) get a quality-11 .br next to every
       // .js, .css and .svg over 1 KB; the budget and parity builds are only measured, so they skip the slow pass.
       ...(mode === 'production' || mode === 'e2e' ? [brotliPlugin()] : []),
+      // 14 D-11 to D-13, D-42 (plan 14-13): the staff-only service worker. Production, e2e and budget builds only (the
+      // budget build measures the admin code that registers it). It precaches static build files and the admin shell,
+      // never /api (scripts/pwa-config.ts). Registration is bundled admin code, so no public page gets worker code.
+      ...(PWA_MODES.includes(mode) ? [VitePWA(pwaOptions(mode, resolve(webRoot, buildOutDir)))] : []),
     ],
     resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
     // SPEC-DEVIATION: dev-only routes (showcase, admin preview) exist in development and in the e2e and budget
@@ -100,7 +108,7 @@ export default defineConfig(({ mode }) => {
     // SPEC-DEVIATION: the production build is the API's web root (git-ignored as a whole, research Pitfall 1); the
     // e2e and budget modes build to their own git-ignored .<mode>-dist folders, so builds never touch tracked files.
     build: {
-      outDir: mode === 'production' ? '../src/Csps.Server/wwwroot' : `.${mode}-dist`,
+      outDir: buildOutDir,
       emptyOutDir: true,
       // Fonts and images stay files, never data: URLs, because the CSP is font-src 'self' / img-src 'self'.
       assetsInlineLimit: 0,

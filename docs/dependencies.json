@@ -86,6 +86,11 @@
       "date": "2026-11-27",
       "by": "owner",
       "scope": "Phase 14 ZAP container (plan 14-01 Task 2, ruling 14 D-45): ghcr.io/zaproxy/zaproxy 2.17.0 pinned by digest sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af, Apache-2.0, run only on GitHub runners (CI scan and the owner-started live audit), never on this PC. Checked on 2026-11-27: 2.17.0 is the latest stable release (published 2025-12-15, past the 14-day cool-down), the digest matches the ghcr.io manifest, no published security advisories, no open regression since the release. Open bug #9506 (zip-slip in language-pack import) does not apply because scans never import a language pack. Any later ZAP version needs a new owner yes."
+    },
+    {
+      "date": "2026-11-27",
+      "by": "owner",
+      "scope": "Phase 14 package (plan 14-02 Task 3, ruling 14 D-46): npm vite-plugin-pwa 2.0.0 as an exact-pin dev dependency of web/ (MIT, published 2026-10-03, past the 14-day cool-down, not deprecated, no install scripts, no advisories). It builds the staff-only service worker (D-11 to D-13). It brings workbox-build 7.4.1 and workbox-window 7.4.1 (MIT) and the prerelease community fork @trickfilm400/rollup-plugin-off-main-thread 3.0.0-pre1 (Apache-2.0, build time only), also approved. Installed by plan 14-13 on 2026-11-28 with --ignore-scripts. Any other version needs a new owner yes."
     }
   ],
   "packages": [
@@ -1234,6 +1239,20 @@
       "published": "2026-10-06",
       "adopted": "2026-10-08",
       "coolDown": "accepted: security fix. 8.3.3 fixes GHSA-rq7h-c2jc-7f22, GHSA-vfpm-58rq-9qcg and GHSA-9jrq-w75r-8gcw in 8.3.0-8.3.2; owner-approved cool-down exception (D-25)."
+    },
+    {
+      "id": "vite-plugin-pwa",
+      "version": "2.0.0",
+      "kind": "npm",
+      "manifest": "web",
+      "scope": "build",
+      "purpose": "Builds the staff-only service worker (sw.js) with Workbox: it precaches static build files and the admin shell and never touches /api (PERF-06, 14 D-11 to D-13). Build time only; the register code ships in admin chunks, never in public pages.",
+      "license": "MIT",
+      "publisher": "vite-pwa organisation (npm owners antfu, danielroe, hannoeru, userquin)",
+      "legitimacy": "About 7.4M weekly downloads; source github.com/vite-pwa/vite-plugin-pwa; not deprecated; no install scripts; no advisory; checked again 2026-11-28 (MIT, 56 days old). Owner yes 14 D-46 (2026-11-27), including the prerelease transitive @trickfilm400/rollup-plugin-off-main-thread 3.0.0-pre1 (Apache-2.0, build time only). Its tree brings workbox-build 7.4.1 and workbox-window 7.4.1 (MIT) and glob 11.1.0 and minimatch 10 (BlueOak-1.0.0, allowed in the build scope by 14 D-34); glob 11.1.0 is marked deprecated on npm and carries the two moderate advisories already accepted in docs/audit-exceptions.json (renewal is plan 14-14). All 298 packages the install added or moved are at least 14 days old with no install scripts.",
+      "published": "2026-10-03",
+      "adopted": "2026-11-28",
+      "coolDown": "aged"
     },
     {
       "id": "vitest",
