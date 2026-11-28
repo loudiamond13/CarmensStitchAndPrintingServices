@@ -191,7 +191,8 @@ function AdminShell({ themeContext }: { themeContext: AdminThemeContext }) {
   // No page fade: URL state only (14 D-33) and a session that ended on its own (14 D-101).
   const navigateInPlace = useNavigate();
   const { pathname } = useLocation();
-  const onOrders = pathname.replace(/\/+$/, '') === '/admin/orders';
+  // The router matches paths without regard to case, so this does too.
+  const onOrders = pathname.replace(/\/+$/, '').toLowerCase() === '/admin/orders';
   const loading = useNavigation().state === 'loading';
   const [signOutOthersOpen, setSignOutOthersOpen] = useState(false);
   const queryClient = useQueryClient();

@@ -1366,4 +1366,20 @@ describe('AdminLayout page fade (PERF-07, 14 D-33)', () => {
       expect.not.objectContaining({ viewTransition: true }),
     );
   });
+
+  it.each(['/admin/Orders', '/admin/ORDERS/'])(
+    'does not fade a topbar search on %s, which the router also treats as Orders',
+    async (path) => {
+      allowViewTransitions();
+      const { router } = await renderAt(path);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+
+      await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), '0148{Enter}');
+
+      expect(navigate).toHaveBeenCalledWith(
+        '/admin/orders?q=0148',
+        expect.not.objectContaining({ viewTransition: true }),
+      );
+    },
+  );
 });
