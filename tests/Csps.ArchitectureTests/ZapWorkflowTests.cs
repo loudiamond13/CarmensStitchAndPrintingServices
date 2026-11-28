@@ -15,6 +15,7 @@ public sealed class ZapWorkflowTests
     private const string WeeklyPath = ".github/workflows/weekly.yml";
     private const string PlanFolder = ".github/zap";
     private const string PlanPath = ".github/zap/ci-plan.yaml";
+    private const string RulesPath = ".github/zap/rules.tsv";
     private const string HygienePath = ".github/workflows/hygiene.yml";
 
     // 14 D-06: the one scanner user agent; the bot filter (AnalyticsBots) knows its OWASP-ZAP token.
@@ -351,6 +352,70 @@ public sealed class ZapWorkflowTests
         script.ShouldContain("zap-host.pid", Case.Sensitive, "Only the process this job started is stopped.");
         script.ShouldNotContain("pkill");
         script.ShouldNotContain("killall");
+    }
+
+    [Fact]
+    public void WeeklyCallsTheScanWithReadOnlyRights()
+    {
+        var lines = WorkflowText.Lines(WeeklyPath);
+        var jobs = WorkflowText.Jobs(lines);
+        jobs.Select(job => job.Id).ToList().ShouldBe(["all-engines", "zap"], "14 D-02: the weekly run has the all-engine CI run and the ZAP scan.");
+
+        var job = jobs.Single(candidate => candidate.Id == "zap");
+        var text = job.Lines.Select(line => line.Trim()).ToList();
+        text.ShouldContain(line => line == "uses: ./.github/workflows/zap.yml" || line.StartsWith("uses: ./.github/workflows/zap.yml # zizmor: ignore[self-repository] ", StringComparison.Ordinal));
+        text.ShouldContain("name: weekly zap scan");
+        WorkflowText.Section(job.Lines, "permissions").Select(line => line.Trim()).ToList()
+            .ShouldBe(["contents: read"], "The caller grants what zap.yml's job asks for, and no more.");
+        text.ShouldNotContain(line => line.StartsWith("with:", StringComparison.Ordinal) || line.StartsWith("secrets:", StringComparison.Ordinal), "The scan takes no input and no secret.");
+
+        WorkflowText.Section(lines, "on").Select(line => line.Trim()).ToList()
+            .ShouldBe(["schedule:", "- cron: \"0 18 * * 0\"", "workflow_dispatch:"], "The weekly triggers stay as they were.");
+    }
+
+    [Fact]
+    public void TriageRunsAfterTheScanAndBeforeTheReportIsScannedAndUploaded()
+    {
+        var names = WorkflowText.StepNames(TheJob().Lines).ToList();
+        string[] order = ["zap scan", "triage", "report secret scan", "upload report", "stop host"];
+        var positions = order.Select(name => names.IndexOf(name)).ToList();
+        positions.ShouldAllBe(position => position >= 0, "A step of the report path is missing.");
+        positions.ShouldBe([.. positions.Order()], "14 D-03: scan, then triage, then the secret scan, then the upload.");
+
+        var triage = Step(WorkflowText.Steps(TheJob().Lines), "triage");
+        triage.ShouldContain("if: ${{ !cancelled() }}", "A failed scan still shows what the report holds.");
+        triage.ShouldContain("run: node web/scripts/zap-triage.mjs \"$RUNNER_TEMP/zap-wrk/zap-report.json\" .github/zap/rules.tsv https://localhost:7028 5 \"$RUNNER_TEMP/zap-wrk/zap.log\"");
+    }
+
+    [Fact]
+    public void TheRulesFileHasItsHeaderAndOnlyValidRows()
+    {
+        var code = CodeLines(RulesPath);
+        code.ShouldNotBeEmpty($"{RulesPath} must exist (14 D-03).");
+        code[0].ShouldBe("ruleId\toutcome\treason", "The first row is the header.");
+
+        var ids = new List<string>();
+        foreach (var row in code.Skip(1))
+        {
+            var columns = row.Split('\t');
+            columns.Length.ShouldBe(3, $"A rules row has three tab-separated columns: {row}");
+            columns[0].ShouldMatch("^[0-9]+$");
+            columns[1].ShouldBeOneOf("fixed", "accepted", "false-alarm");
+            columns[2].Trim().ShouldNotBeEmpty($"Every rule needs a reason (14 D-03): {columns[0]}");
+            ids.Add(columns[0]);
+        }
+
+        ids.Distinct().Count().ShouldBe(ids.Count, "A rule id appears once.");
+    }
+
+    [Fact]
+    public void TheCiGuideDescribesTheScan()
+    {
+        var guide = string.Join('\n', WorkflowText.Lines("docs/operations/ci.md"));
+        foreach (var phrase in new[] { "ZAP scan", "zap.yml", "rules.tsv", "Run workflow", "zap-ci-report", "14 D-" })
+        {
+            guide.ShouldContain(phrase, Case.Sensitive, $"docs/operations/ci.md must explain: {phrase}.");
+        }
     }
 
     private static int IndentOf(string line) => line.Length - line.TrimStart(' ').Length;

@@ -723,8 +723,9 @@ public sealed partial class CiWorkflowTests
         triggers.ShouldContain("workflow_dispatch:");
         triggers.ShouldNotContain(line => line.StartsWith("pull_request", StringComparison.Ordinal) || line.StartsWith("push", StringComparison.Ordinal));
 
+        // 14 D-02: the weekly run also calls the CI ZAP scan (ZapWorkflowTests pins that job).
         var jobs = WorkflowText.Jobs(lines);
-        jobs.Count.ShouldBe(1);
+        jobs.Select(candidate => candidate.Id).ToList().ShouldBe(["all-engines", "zap"]);
 
         var job = jobs[0].Lines.Select(line => line.Trim()).ToList();
         job.ShouldContain(line => line == "uses: ./.github/workflows/ci.yml" || line.StartsWith("uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository] ", StringComparison.Ordinal));
