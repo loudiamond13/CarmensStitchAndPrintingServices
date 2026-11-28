@@ -1,7 +1,7 @@
 ---
 phase: "14"
 created: "2026-11-28T03:01:45-06:00"
-updated: "2026-11-28T03:01:45-06:00"
+updated: "2026-11-28T10:57:21-06:00"
 ---
 
 # Phase 14: Wave gate results
@@ -23,8 +23,20 @@ The end-of-wave gate runs `dotnet test --solution Csps.slnx` (CSPS_TEST_SQL=loca
 - Web verify: exit 0. 459 test files, 12,262 tests passed. Budget, license gate (0 problems) and notices check passed.
 - Wave-post gates: schema drift none, codebase drift skipped (no structure doc), UI safety gate no block.
 
+## Wave 2 (plans 14-10, 14-12 to 14-16; 14-17 waits on the owner's backup)
+
+**First run (HEAD 6fbd6c6c):** .NET green (11,111 passed, 0 failed, 2 skipped). Web verify failed on 1 test: `ComponentShowcasePage.lazy.test.tsx` "does not load the Phase 13 demos with the page..." (lazy chunk not found in time under full-suite load). Second sighting (14-16 saw it first, 3 of 3 alone). Fixed as G-01 (wait up to 15 s, assertion unchanged, commit 2e892af9).
+
+**Code review:** `14-REVIEW.md` (wave 2), 0 critical, 2 warnings, 6 info. All 8 plus G-01 fixed (`14-REVIEW-FIX.md`, commits d18287ff to 2e892af9).
+
+**Second run after the fixes (HEAD 93086cf3):** green.
+
+- .NET: 11,114 total, 11,112 passed, 0 failed, 2 skipped. The wave 1 flake did not appear.
+- Web verify: exit 0. 464 test files, 12,401 tests passed. Budget ok (public JS Privacy 149.95 of 150.00 KB), license gate passed, notices up to date (33 packages).
+
 ## Flake log
 
 | Test | Seen | Alone | Outcome |
 |------|------|-------|---------|
-| `AuthorizationMatrixTests.ParallelCallersEachGetTheirOwnStatus` | wave 1 gate, full suite | 3 of 3 pass | Load flake, recorded; watch in later gates. If it repeats, give it to plan 14-18 or a gap plan |
+| `AuthorizationMatrixTests.ParallelCallersEachGetTheirOwnStatus` | wave 1 gate, full suite | 3 of 3 pass | Load flake, recorded; watch in later gates. If it repeats, give it to plan 14-18 or a gap plan (owner ruling 14 D-68, R-20). Not seen in the wave 2 gate |
+| `ComponentShowcasePage.lazy.test.tsx` Phase 13 demos case | 14-16 full unit run; wave 2 gate first run | 3 of 3 pass | Fixed as G-01 (longer wait for the lazy chunk, same assertion); passed in the wave 2 re-run |
