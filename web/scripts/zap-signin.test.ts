@@ -76,7 +76,11 @@ describe('signIn', () => {
     const { deps, calls } = fakeDeps();
     const token = await signIn({ origin: ORIGIN, email: EMAIL, password: PASSWORD, deps });
     expect(token).toBe(ACCESS_TOKEN);
-    expect(calls.map((call) => (call.kind === 'mailbox' ? `mailbox ${call.mailboxKind ?? ''}` : `post ${new URL(call.url ?? '').pathname}`))).toEqual([
+    expect(
+      calls.map((call) =>
+        call.kind === 'mailbox' ? `mailbox ${call.mailboxKind ?? ''}` : `post ${new URL(call.url ?? '').pathname}`,
+      ),
+    ).toEqual([
       'mailbox invite',
       'post /api/v1/auth/invite/accept',
       'post /api/v1/auth/sign-in',
@@ -121,23 +125,37 @@ describe('signIn', () => {
     ['accept the invite', '/api/v1/auth/invite/accept', 400],
     ['sign in', '/api/v1/auth/sign-in', 401],
     ['verify the code', '/api/v1/auth/two-factor/verify', 403],
-  ])('a non-2xx answer at "%s" fails with a plain message naming the step and no secret', async (step, path, status) => {
-    const { deps } = fakeDeps({ answers: { [path]: { status, json: { code: 'auth.sample-code', detail: `echo ${PASSWORD}` } } } });
-    const message = await failure(deps);
-    expect(message).toContain(step);
-    expect(message).toContain(String(status));
-    for (const secret of SECRETS) {
-      expect(message).not.toContain(secret);
-    }
-  });
+  ])(
+    'a non-2xx answer at "%s" fails with a plain message naming the step and no secret',
+    async (step, path, status) => {
+      const { deps } = fakeDeps({
+        answers: { [path]: { status, json: { code: 'auth.sample-code', detail: `echo ${PASSWORD}` } } },
+      });
+      const message = await failure(deps);
+      expect(message).toContain(step);
+      expect(message).toContain(String(status));
+      for (const secret of SECRETS) {
+        expect(message).not.toContain(secret);
+      }
+    },
+  );
 
   it('adds the problem code when it is a plain machine code, and never any other body text', async () => {
-    const { deps } = fakeDeps({ answers: { '/api/v1/auth/invite/accept': { status: 422, json: { code: 'auth.breach-check-unavailable', detail: PASSWORD } } } });
+    const { deps } = fakeDeps({
+      answers: {
+        '/api/v1/auth/invite/accept': {
+          status: 422,
+          json: { code: 'auth.breach-check-unavailable', detail: PASSWORD },
+        },
+      },
+    });
     const message = await failure(deps);
     expect(message).toContain('auth.breach-check-unavailable');
     expect(message).not.toContain(PASSWORD);
 
-    const odd = fakeDeps({ answers: { '/api/v1/auth/invite/accept': { status: 400, json: { code: `bad code ${PASSWORD}` } } } });
+    const odd = fakeDeps({
+      answers: { '/api/v1/auth/invite/accept': { status: 400, json: { code: `bad code ${PASSWORD}` } } },
+    });
     const oddMessage = await failure(odd.deps);
     expect(oddMessage).not.toContain(PASSWORD);
     expect(oddMessage).not.toContain('bad code');
@@ -157,7 +175,12 @@ describe('signIn', () => {
 
   it('fails when the code step asks for a new password instead of signing in', async () => {
     const { deps } = fakeDeps({
-      answers: { '/api/v1/auth/two-factor/verify': { status: 200, json: { next: 'set-new-password', reason: 'temporary', session: null } } },
+      answers: {
+        '/api/v1/auth/two-factor/verify': {
+          status: 200,
+          json: { next: 'set-new-password', reason: 'temporary', session: null },
+        },
+      },
     });
     const message = await failure(deps);
     expect(message).toContain('new password');
@@ -167,7 +190,9 @@ describe('signIn', () => {
   });
 
   it('fails when a signed-in answer holds no access token', async () => {
-    const { deps } = fakeDeps({ answers: { '/api/v1/auth/two-factor/verify': { status: 200, json: { next: 'signed-in', session: {} } } } });
+    const { deps } = fakeDeps({
+      answers: { '/api/v1/auth/two-factor/verify': { status: 200, json: { next: 'signed-in', session: {} } } },
+    });
     expect(await failure(deps)).toContain('access token');
   });
 
@@ -189,7 +214,9 @@ describe('signIn', () => {
 
   it('refuses any origin that is not https://localhost:<port>, before anything is sent', async () => {
     const { deps, calls } = fakeDeps();
-    await expect(signIn({ origin: 'https://example.test', email: EMAIL, password: PASSWORD, deps })).rejects.toThrow(/localhost/);
+    await expect(signIn({ origin: 'https://example.test', email: EMAIL, password: PASSWORD, deps })).rejects.toThrow(
+      /localhost/,
+    );
     expect(calls).toHaveLength(0);
   });
 });
@@ -199,7 +226,14 @@ describe('assertLocalOrigin', () => {
     expect(() => {
       assertLocalOrigin('https://localhost:7028');
     }).not.toThrow();
-    for (const origin of ['http://localhost:7028', 'https://localhost', 'https://example.test:7028', 'https://localhost:7028/x', 'https://127.0.0.1:7028', '']) {
+    for (const origin of [
+      'http://localhost:7028',
+      'https://localhost',
+      'https://example.test:7028',
+      'https://localhost:7028/x',
+      'https://127.0.0.1:7028',
+      '',
+    ]) {
       expect(() => {
         assertLocalOrigin(origin);
       }).toThrow(/localhost/);
@@ -229,7 +263,9 @@ describe('createMailbox', () => {
     expect(await mailbox('code')).toBe(CODE);
     expect(seen).toHaveLength(1);
     expect(seen[0]?.command).toBe('dotnet');
-    expect(seen[0]?.args).toEqual(expect.arrayContaining(['--project', 'tools/Csps.CiMailbox', '--no-build', '--to', EMAIL, '--kind', 'code']));
+    expect(seen[0]?.args).toEqual(
+      expect.arrayContaining(['--project', 'tools/Csps.CiMailbox', '--no-build', '--to', EMAIL, '--kind', 'code']),
+    );
   });
 
   it('tries again while the tool says there is nothing yet, then gives up with a plain message', async () => {
@@ -249,12 +285,24 @@ describe('createMailbox', () => {
     expect(runs).toBe(3);
     expect(sleeps).toEqual([7, 7]);
 
-    const never = createMailbox({ email: EMAIL, run: () => ({ status: 1, stdout: '' }), sleep, attempts: 2, delayMs: 1 });
+    const never = createMailbox({
+      email: EMAIL,
+      run: () => ({ status: 1, stdout: '' }),
+      sleep,
+      attempts: 2,
+      delayMs: 1,
+    });
     await expect(never('code')).rejects.toThrow(/mailbox/);
   });
 
   it('an error never repeats the tool output', async () => {
-    const mailbox = createMailbox({ email: EMAIL, run: () => ({ status: 2, stdout: `Refused ${CODE}` }), sleep, attempts: 1, delayMs: 1 });
+    const mailbox = createMailbox({
+      email: EMAIL,
+      run: () => ({ status: 2, stdout: `Refused ${CODE}` }),
+      sleep,
+      attempts: 1,
+      delayMs: 1,
+    });
     const message = await mailbox('code').then(
       () => '',
       (error: unknown) => (error instanceof Error ? error.message : String(error)),
@@ -295,7 +343,13 @@ describe('runCli', () => {
   });
 
   it('a bad or missing argument is a usage error that prints nothing on stdout', async () => {
-    for (const args of [[], ['--origin', ORIGIN], ['--email', EMAIL], ['--origin', ORIGIN, '--email', EMAIL, '--extra', 'x'], ['--origin', 'https://example.test', '--email', EMAIL]]) {
+    for (const args of [
+      [],
+      ['--origin', ORIGIN],
+      ['--email', EMAIL],
+      ['--origin', ORIGIN, '--email', EMAIL, '--extra', 'x'],
+      ['--origin', 'https://example.test', '--email', EMAIL],
+    ]) {
       const { status, out, err } = await cli(args, { ZAP_MANAGER_PASSWORD: PASSWORD });
       expect(status).toBe(1);
       expect(out).toEqual([]);
@@ -304,7 +358,9 @@ describe('runCli', () => {
   });
 
   it('a failed step exits 1 with the plain message on stderr and no secret anywhere', async () => {
-    const { status, out, err } = await cli(ARGS, { ZAP_MANAGER_PASSWORD: PASSWORD }, () => Promise.reject(new Error('The mailbox gave no invite.')));
+    const { status, out, err } = await cli(ARGS, { ZAP_MANAGER_PASSWORD: PASSWORD }, () =>
+      Promise.reject(new Error('The mailbox gave no invite.')),
+    );
     expect(status).toBe(1);
     expect(out).toEqual([]);
     expect(err.join('\n')).toContain('mailbox');

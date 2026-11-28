@@ -33,13 +33,18 @@ const SAMPLE = {
       delete: {},
     },
     '/api/v1/things/{count}': {
-      get: { parameters: [{ name: 'count', in: 'path', required: true, schema: { type: ['integer', 'string'], format: 'int32' } }] },
+      get: {
+        parameters: [
+          { name: 'count', in: 'path', required: true, schema: { type: ['integer', 'string'], format: 'int32' } },
+        ],
+      },
     },
     '/api/v1/names/{name}': {
       parameters: [{ name: 'name', in: 'path', required: true, schema: { type: 'string' } }],
       get: {},
     },
     '/api/v1/auth/sign-in': { post: {} },
+    '/api/v1/profile': { get: {} },
     '/api/v1/staff-money/{userId}/ledger': {
       get: { parameters: [{ name: 'userId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }] },
     },
@@ -61,6 +66,7 @@ describe('getOperations', () => {
       '/api/v1/names/{name}',
       '/api/v1/orders',
       '/api/v1/orders/{id}',
+      '/api/v1/profile',
       '/api/v1/staff-money/{userId}/ledger',
       '/api/v1/things/{count}',
     ]);
@@ -154,15 +160,27 @@ describe('toRequestorJob', () => {
   });
 
   it('refuses an origin that is not https://localhost:<port>', () => {
-    for (const origin of ['http://localhost:7028', 'https://example.test', 'https://localhost', 'https://localhost:7028/', 'https://127.0.0.1:7028']) {
+    for (const origin of [
+      'http://localhost:7028',
+      'https://example.test',
+      'https://localhost',
+      'https://localhost:7028/',
+      'https://127.0.0.1:7028',
+    ]) {
       expect(() => toRequestorJob(operations, origin)).toThrow(/localhost/);
     }
   });
 
   it('refuses an operation that is not a plain GET under /api/v1', () => {
-    expect(() => toRequestorJob([{ path: '/api/v1/x', requestPath: '/api/v1/x', method: 'POST' }] as never, ORIGIN)).toThrow(/GET/);
-    expect(() => toRequestorJob([{ path: '/api/testing/x', requestPath: '/api/testing/x', method: 'GET' }], ORIGIN)).toThrow(/api\/v1/);
-    expect(() => toRequestorJob([{ path: '/api/v1/x', requestPath: '/api/v1/x?a=1', method: 'GET' }], ORIGIN)).toThrow(/api\/v1/);
+    expect(() =>
+      toRequestorJob([{ path: '/api/v1/x', requestPath: '/api/v1/x', method: 'POST' }] as never, ORIGIN),
+    ).toThrow(/GET/);
+    expect(() =>
+      toRequestorJob([{ path: '/api/testing/x', requestPath: '/api/testing/x', method: 'GET' }], ORIGIN),
+    ).toThrow(/api\/v1/);
+    expect(() => toRequestorJob([{ path: '/api/v1/x', requestPath: '/api/v1/x?a=1', method: 'GET' }], ORIGIN)).toThrow(
+      /api\/v1/,
+    );
   });
 });
 
@@ -182,7 +200,7 @@ describe('renderPlan', () => {
     expect(plan).not.toContain('- type: spider');
     expect(plan).toContain('- type: passiveScan-config');
     expect(plan).toContain('- type: passiveScan-wait');
-    expect(plan).toContain(`${SCANNER_USER_AGENT}`);
+    expect(plan).toContain(SCANNER_USER_AGENT);
   });
 
   it('refuses a template with no marker, so a plan is never written without its list', () => {
@@ -216,7 +234,7 @@ describe('runCli', () => {
   it('--print-count prints only the number of GET operations and writes nothing', () => {
     const { status, printed, written } = run(['--print-count']);
     expect(status).toBe(0);
-    expect(printed).toEqual(['5']);
+    expect(printed).toEqual(['6']);
     expect(written.size).toBe(0);
   });
 
@@ -225,7 +243,7 @@ describe('runCli', () => {
     expect(status).toBe(0);
     expect([...written.keys()]).toEqual(['out/plan.yaml']);
     expect(written.get('out/plan.yaml')).toContain('- type: requestor');
-    expect(printed.join('\n')).toContain('5 GET requests');
+    expect(printed.join('\n')).toContain('6 GET requests');
   });
 
   it('an unknown argument is a usage error and writes nothing', () => {
@@ -251,5 +269,24 @@ describe('runCli', () => {
     );
     expect(status).toBe(1);
     expect(printed.join('\n')).toContain('no GET');
+  });
+
+  it('a list without the signed-in check path fails, so a scan that is not signed in is never counted as clean', () => {
+    const printed: string[] = [];
+    const without = { paths: { '/api/v1/orders': { get: {} } } };
+    const status = runCli(
+      [],
+      {
+        snapshotPath: 's',
+        templatePath: 't',
+        outputPath: 'o',
+        readText: (file) => (file === 's' ? JSON.stringify(without) : `jobs:\n${REQUESTOR_MARKER}\n`),
+        writeText: () => undefined,
+        print: (text) => printed.push(text),
+      },
+      ORIGIN,
+    );
+    expect(status).toBe(1);
+    expect(printed.join('\n')).toContain(AUTH_CHECK_PATH);
   });
 });
