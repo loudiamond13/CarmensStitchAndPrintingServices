@@ -1,224 +1,163 @@
 ---
 phase: 14-hardening-release-readiness
-created: 2026-11-28T01:23:54-06:00
-updated: 2026-11-28T01:23:54-06:00
-reviewed: 2026-11-28T07:30:00Z
+created: 2026-11-28T09:32:41-06:00
+updated: 2026-11-28T09:32:41-06:00
+reviewed: 2026-11-28T09:32:41-06:00
 depth: standard
-scope: wave 1 (plans 14-01 to 14-09 and 14-11), diff base fc1064c8
-files_reviewed: 62
+scope: wave 2 (plans 14-10, 14-12, 14-13, 14-14, 14-15, 14-16), diff base 965f9ec3
+files_reviewed: 48
 files_reviewed_list:
-  - Csps.slnx
+  - .github/workflows/weekly.yml
+  - .github/workflows/zap.yml
+  - .github/zap/ci-plan.yaml
+  - .github/zap/rules.tsv
+  - docs/audit-exceptions.json
   - docs/dependencies.json
-  - docs/operations/a11y-manual-passes.md
-  - docs/operations/backup-restore.md
-  - docs/operations/breach-response.md
-  - docs/operations/break-glass-mail.md
-  - docs/operations/data-requests.md
-  - docs/operations/install-staff-app.md
-  - docs/operations/lockout.md
-  - docs/operations/security-review.md
-  - src/Csps.Domain/Analytics/AnalyticsBots.cs
-  - src/Csps.Server/Endpoints/PublicHeadWriter.cs
-  - src/Csps.Server/Endpoints/ShellPage.cs
-  - src/Csps.Server/web.config
-  - tests/Csps.ArchitectureTests/A11yManualRecordTests.cs
-  - tests/Csps.ArchitectureTests/NoUnsafeCodeTests.cs
-  - tests/Csps.ArchitectureTests/OperationsRunbookTests.cs
-  - tests/Csps.ArchitectureTests/RestoreDrillScriptTests.cs
-  - tests/Csps.ArchitectureTests/SecurityReviewDocTests.cs
-  - tests/Csps.ArchitectureTests/SolutionLayoutTests.cs
-  - tests/Csps.CiMailbox.Tests/CiMailboxTargetGuardTests.cs
-  - tests/Csps.CiMailbox.Tests/Csps.CiMailbox.Tests.csproj
-  - tests/Csps.CiMailbox.Tests/OutboxReaderTests.cs
-  - tests/Csps.Domain.UnitTests/Analytics/AnalyticsBotsTests.cs
-  - tests/Csps.Server.IntegrationTests/Http/SecurityHeadersTests.cs
-  - tests/Csps.Server.IntegrationTests/Http/ShellPageTests.cs
+  - docs/development.md
+  - docs/license-exceptions.json
+  - docs/operations/ci.md
+  - docs/web/budgets.md
+  - tests/Csps.ArchitectureTests/CiWorkflowTests.cs
+  - tests/Csps.ArchitectureTests/ZapWorkflowTests.cs
   - tests/Csps.Server.IntegrationTests/Http/SpaHostTests.cs
-  - tests/Csps.Server.IntegrationTests/Http/WebConfigTests.cs
-  - tests/Csps.Server.IntegrationTests/Idempotency/IdempotencyProbeController.cs
-  - tests/Csps.Server.IntegrationTests/Idempotency/IdempotencyTests.cs
-  - tests/Csps.Testing/Fixtures/webroot/manifest.webmanifest
-  - tools/Csps.CiMailbox/CiMailboxTargetGuard.cs
-  - tools/Csps.CiMailbox/Csps.CiMailbox.csproj
-  - tools/Csps.CiMailbox/OutboxReader.cs
-  - tools/Csps.CiMailbox/Program.cs
-  - tools/scripts/Restore-BackupDrill.ps1
-  - web/e2e/deleteOrderDialog.ts
+  - tests/Csps.Testing/Fixtures/webroot/sw.js
+  - tests/Csps.Testing/Fixtures/webroot/workbox-fixture.js
   - web/e2e/motion.spec.ts
-  - web/public/manifest.webmanifest
-  - web/scripts/design-side-by-side.mjs
-  - web/scripts/design-side-by-side.test.ts
-  - web/scripts/pwa-icons.mjs
-  - web/scripts/pwa-icons.test.ts
-  - web/src/components/actions/UiLink.tsx
-  - web/src/components/actions/links.test.tsx
-  - web/src/components/navigation/Sidebar.test.tsx
-  - web/src/components/navigation/Sidebar.tsx
-  - web/src/components/navigation/SiteHeader.test.tsx
-  - web/src/components/navigation/SiteHeader.tsx
-  - web/src/core/routes/router.tsx
-  - web/src/core/routes/viewTransitionGuard.test.ts
-  - web/src/core/routes/viewTransitionGuard.ts
-  - web/src/hooks/usePrefersReducedMotion.test.ts
-  - web/src/hooks/usePrefersReducedMotion.ts
+  - web/e2e/reduced-motion.spec.ts
+  - web/package.json
+  - web/scripts/audit-policy.test.ts
+  - web/scripts/budget.test.ts
+  - web/scripts/budget.ts
+  - web/scripts/pwa-build.test.ts
+  - web/scripts/pwa-config.test.ts
+  - web/scripts/pwa-config.ts
+  - web/scripts/third-party-notices.mjs
+  - web/scripts/third-party-notices.test.ts
+  - web/scripts/zap-triage.mjs
+  - web/scripts/zap-triage.test.ts
+  - web/src/components/overlays/Modal.test.tsx
+  - web/src/components/overlays/overlays.recipe.ts
+  - web/src/hooks/useTransitionNavigate.test.ts
+  - web/src/hooks/useTransitionNavigate.ts
   - web/src/layouts/AdminLayout.test.tsx
   - web/src/layouts/AdminLayout.tsx
-  - web/src/modules/public/legalPrivacy.ts
-  - web/src/test/viewTransitionSpy.tsx
+  - web/src/layouts/AuthLayout.test.tsx
+  - web/src/layouts/AuthLayout.tsx
+  - web/src/modules/admin/pages/AcceptInvitePage.test.tsx
+  - web/src/modules/admin/pages/AcceptInvitePage.tsx
+  - web/src/modules/admin/pages/NewPasswordPage.test.tsx
+  - web/src/modules/admin/pages/NewPasswordPage.tsx
+  - web/src/modules/admin/pages/ResetPasswordPage.test.tsx
+  - web/src/modules/admin/pages/ResetPasswordPage.tsx
+  - web/src/modules/admin/pages/SignInPage.test.tsx
+  - web/src/modules/admin/pages/SignInPage.tsx
+  - web/src/modules/admin/pages/VerifyCodePage.test.tsx
+  - web/src/modules/admin/pages/VerifyCodePage.tsx
+  - web/src/test/motion-inventory.node.test.ts
+  - web/vite.config.ts
 findings:
   critical: 0
-  warning: 5
+  warning: 2
   info: 6
-  total: 11
+  total: 8
 status: issues_found
 ---
 
-# Phase 14: Code Review Report (wave 1)
+# Phase 14: Code Review Report (wave 2)
 
-*Created: 2026-11-28T01:23:54-06:00 · Updated: 2026-11-28T01:23:54-06:00*
+*Created: 2026-11-28T09:32:41-06:00 · Updated: 2026-11-28T09:32:41-06:00*
 
 **Reviewed:** 2026-11-28
 **Depth:** standard
-**Files reviewed:** 62 (the listed source files; lock files and PNGs skipped)
+**Files Reviewed:** 48
 **Status:** issues_found
 
 ## Summary
 
-I read every listed file and compared the diff with the owner rulings D-36, D-40 and D-48, and with the project rules.
+Wave 2 added the CI ZAP scan, the staff service worker build, the page-fade navigate hook and its use in the sign-in pages, the reduced-motion audit, and the audit exception renewal. The files were read in full and the diff since 965f9ec3 was traced against the rulings D-42, D-45, D-47, D-48, D-91, D-100 and D-101. Nothing was run (the orchestrator is running the suite).
 
-The two safety guards the brief named both hold up:
+The security-sensitive focus items hold up:
 
-- **CI mailbox tool (D-36).** `CiMailboxTargetGuard` allows exactly one target. It needs `GITHUB_ACTIONS` to equal `true`, a host of `127.0.0.1` or `localhost` with a numeric port, and the database `CSPS_Zap`. `AttachDBFilename` and `Failover Partner` are refused. It uses the same `SqlConnectionStringBuilder` parser as the real connection, so duplicate keys cannot hide a second database. The guard runs before any connection opens. The connection string comes only from the environment, and the in-memory configuration entry is added last, so an environment variable cannot override it. The refusal text never repeats the connection string. I found no bypass.
-- **Restore drill (D-40).** The server and database are fixed in the script, and the only `DROP DATABASE` names `[CSPS_RestoreDrill]`. The `.bak` must sit under `_local`, must end in `.bak`, and must not be a link. `RESTORE FILELISTONLY` and `RESTORE VERIFYONLY` run before any drop. The receipt reads catalog views plus the latest migration id only. All SQL values go in as parameters or are quoted with `N'..'`.
+- **zap.yml.** The workflow token is `permissions: {}` and the one job has `contents: read` only. No `secrets.` use anywhere, no `pull_request_target`, no `environment:`. Every `${{ }}` in a `run:` block is absent: expressions appear only in `env:`, `with:` and `if:`, and `job.status` reaches the script through an env var. The image is the D-45 digest, matching `docs/dependencies.json`. The plan has no active scan job, spider forms off, and only `https://localhost:7028` URLs. Every generated key and password is masked on the line after it is made and before it reaches `$GITHUB_ENV`. gitleaks 8.30.1 (hash checked before unpacking) scans the whole report folder, and the upload runs only when that step succeeded. The host is stopped by the PID this job wrote. A fork PR gets no secrets and a read-only token, and the cache scope is the PR's own.
+- **Service worker.** The generated worker has one route (NetworkOnly navigations under `/admin`, shell as network-error fallback), `navigateFallback: null`, scope `/admin`, no `/api` text, and `/admin/app-shell` is served by the existing shell fallback with a 200 and no auth. Registration code is not in any chunk yet (plan 14-22), so no public chunk carries worker code today.
+- **useTransitionNavigate.** Back/Forward (numeric delta), reduced motion and non-Chromium all pass through unchanged (D-48). The SiteHeader button is untouched (D-100). The AdminLayout session navigator and AuthLayout stay on plain `useNavigate` (D-101). `safeReturnUrl` is unchanged and still wraps every `returnUrl` use.
+- **audit-exceptions.json.** Dates and `reviewBy` are 30 days apart, the reasons name 14 D-47, and the second glob copy (workbox-build, glob 11.1.0) is stated.
 
-The page-fade guard (D-48) matches the ruling. Back and Forward and reduced motion run the update at once. The `subscribe` order puts the guard's listener ahead of the router provider's, so `action` is current when `startViewTransition` runs. The drawer links, the same-page links and the non-Chromium browsers get no fade.
-
-I found no secrets, real names, emails or `C:/Users/...` paths in the tracked files. There is no em or en dash in any changed file. No SQL trigger was added. The CSP is unchanged.
-
-There are no blockers. The warnings are one failure path in the drill script, three test or doc claims that are weaker than they say, and one shallow link check.
+Two warnings and six info items follow. No critical issues.
 
 ## Warnings
 
-### WR-01: Restore drill dies without a receipt when the backup has no migration history table
+### WR-01: NewPasswordRoute re-runs its ticket check when the reduced-motion setting changes, and its load-time redirect fades
 
-**File:** `tools/scripts/Restore-BackupDrill.ps1:335-342`
-**Issue:** The migration query reads `[CSPS_RestoreDrill].[dbo].[__EFMigrationsHistory]` with no error handling. `$ErrorActionPreference` is `Stop`.
+**File:** `web/src/modules/admin/pages/NewPasswordPage.tsx:101-132`
+**Issue:** `navigate` now comes from `useTransitionNavigate`, whose identity changes whenever `usePrefersReducedMotion()` flips (the hook's `useCallback` lists `reduce`). The check effect at line 110 lists `navigate` in its dependencies (line 132). So a change of the device or devtools reduced-motion setting while this page is open aborts the in-flight request and sends `checkSetNewPassword` again. Failure scenario: the person has typed a new password, the OS setting flips (or a media-query emulation toggles), the effect re-runs, the ticket check now returns 401 (it was used or expired meanwhile), and the page redirects to sign-in and drops what was typed. It also breaks the "one request per attempt" assumption of the "Try Again" counter.
 
-Failure scenario: the owner points the drill at a `.bak` of the old legacy database, or a hosting backup of an empty database. `RESTORE` and `CHECKDB` succeed, then `ExecuteScalar()` throws "Invalid object name". The script ends with a raw terminating error. No receipt is written, so the Match and Mismatch lines the runbook tells the owner to read do not exist. The restored copy stays on the instance, holding real data.
+Separately, the redirect at line 123 happens on page load with no action from the person (the pending sign-in is missing, "this page was opened directly"). D-101 says redirects that happen on their own change the page instantly, and fades are only for moves the person starts. This one fades in Chromium.
 
-The same shape applies to the catalog query: any exception between the restore and the receipt leaves a restored copy and no record.
+**Fix:** Use plain `useNavigate` for the load-time check effect only. That removes the media-query dependency from the effect and matches D-101:
 
-**Fix:** Catch the failure around the migration read and record it in the receipt.
-
-```powershell
-try {
-    $latest = $migration.ExecuteScalar()
-    if ($null -ne $latest -and -not ($latest -is [System.DBNull])) { $latestMigration = [string]$latest }
-}
-catch {
-    $latestMigration = $null   # the receipt already prints 'No migration found' and marks a given ExpectedMigration as Mismatch
-}
+```tsx
+import { useNavigate, useSearchParams } from 'react-router';
+// in NewPasswordRoute:
+const navigate = useNavigate(); // check-effect redirect: no fade (14 D-101)
 ```
 
-Wrap the rest of the post-restore block the same way, so the receipt and exit code 3 still happen.
+`NewPasswordFormState` keeps `useTransitionNavigate` (its navigations follow a submit the person made). Add a test that the check runs once when `matchMedia` fires a `change` event.
 
-### WR-02: The "no links" check looks only at the file and the `_local` folder, not folders between them
+### WR-02: the public-chunk ban on worker code has never been shown to fire against a real module id
 
-**File:** `tools/scripts/Restore-BackupDrill.ps1:120-134`
-**Issue:** The script says a link inside `_local` could point anywhere, so it refuses links. It checks the `.bak` file and `_local` itself. It does not check a subfolder in between.
+**File:** `web/scripts/budget.ts:204-212, 233`
+**Issue:** The rule matches ids that start with `/@vite-plugin-pwa/virtual:pwa-register` or `virtual:pwa-register`, and `node_modules/workbox-window/`. The plugin's resolve prefix is not guaranteed to be what Rolldown reports (many Rollup-family builds report virtual ids with a leading NUL character, which `startsWith` would miss). No source file imports the register module yet, so neither the unit tests (which feed hand-written ids) nor the build prove the rule works. A guard that cannot be shown to fail is a false assurance for D-12 ("no public chunk gets worker code"), and plan 14-22 is the first time a real id appears. The 14-13 summary records this as a follow-up for 14-22, but nothing enforces it.
 
-Failure scenario: `_local\old` is a junction to a folder outside the project. `_local\old\x.bak` passes the `StartsWith(_local\)` test and the reparse check on the file, because the file itself is not a link. The drill then reads a file from outside `_local`. The impact is small because the owner runs it by hand, but D-40 says "only `_local/` backups", and a test pins this claim.
+**Fix:** Make the match tolerant now and keep the follow-up:
 
-**Fix:** Walk every parent between `$full` and `$localRoot` and refuse if any has the `ReparsePoint` attribute.
-
-```powershell
-$dir = Split-Path -Parent $full
-while ($dir.Length -ge $localRoot.Length) {
-    if ((Get-Item -LiteralPath $dir -Force).Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
-        Stop-Script 'Refusing to run: no folder on the way to the .bak may be a link.'
-    }
-    $dir = Split-Path -Parent $dir
-}
+```ts
+const isWorkerPageModule = (id: string): boolean =>
+  WORKER_PAGE_MODULE_PREFIXES.some((prefix) => id.replace(/^\0/, '').startsWith(prefix));
 ```
 
-### WR-03: The AllowUnsafeBlocks scan misses the attribute form and a trailing-comment form
-
-**File:** `tests/Csps.ArchitectureTests/NoUnsafeCodeTests.cs:269`
-**Issue:** The regex needs the literal text `<AllowUnsafeBlocks>`. A project that writes `<AllowUnsafeBlocks Condition="'$(Configuration)' == 'Release'">true</AllowUnsafeBlocks>` is not matched. A line that starts with a comment close and then holds the setting, such as `<!-- note --> <AllowUnsafeBlocks>true</AllowUnsafeBlocks>`, is skipped by the `^(?!\s*<!--)` look-ahead. `security-review.md` cites this test as the proof for seven memory-safety rows, so a quiet miss weakens SEC-05. The sample tests only cover the plain form.
-
-**Fix:** Allow attributes, and strip XML comments before matching:
-
-```csharp
-[GeneratedRegex(@"<AllowUnsafeBlocks(\s[^>]*)?>\s*true\s*</AllowUnsafeBlocks>", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
-```
-
-```csharp
-var withoutComments = Regex.Replace(File.ReadAllText(file), @"<!--.*?-->", string.Empty, RegexOptions.Singleline);
-```
-
-Add an InlineData row for the conditional form.
-
-### WR-04: The outbound-call scan is narrower than the CWE-918 row that cites it
-
-**File:** `tests/Csps.ArchitectureTests/NoUnsafeCodeTests.cs:44-51` and `docs/operations/security-review.md:35`
-**Issue:** `OutboundTokens` lists `HttpClient`, `IHttpClientFactory`, `HttpRequestMessage`, `WebClient`, `WebRequest` and `TcpClient`. The review row says "a scan limits which files may make them" and "Outbound calls go only to fixed hosts (Cloudinary and the breached-password range lookup)".
-
-Two gaps:
-
-- **Missing types.** A new file using `SocketsHttpHandler`, `HttpMessageHandler`, `Socket`, `UdpClient`, `Dns.GetHostEntry` or `RestClient` passes the scan.
-- **Inaccurate row.** The app also connects out to the SMTP host, through MailKit. That is a fixed host from settings, but the row does not name it. The reader of the review is told the list is complete.
-
-**Fix:** Add `Socket`, `SocketsHttpHandler`, `HttpMessageHandler`, `UdpClient`, `Dns.` and `MailKit.Net` to the token list, and allow-list the SMTP sender file. Add "the mail host from settings" to the CWE-918 row.
-
-### WR-05: `a11y-manual-passes.md` warns about the wrong lock rule for wrong codes
-
-**File:** `docs/operations/a11y-manual-passes.md` (the line "Be careful with the sign-in code (flow 1). Too many wrong codes pause sign-in for 15 minutes. Use one wrong code, once.")
-**Issue:** `audit-log.md` and `security-review.md` (row T1621) say the account locks on the tenth wrong code in an hour. Each emailed code also has its own limit, and then the screen says "This code can't be used anymore". The record gives no number, and "pause for 15 minutes" does not match the tenth-code rule or the `auth.lockout` entry. `lockout.md` says the same 15 minutes for codes. If the 15-minute figure is only the password lockout, the owner may fear a lock that is not there. If the code lock is different, two runbooks are wrong.
-
-I checked `AuthSettings.CodeLifetime` (15 minutes) and `IdentityRegistration` (5 wrong passwords, 15 minutes). I did not find the code-lockout length in the code I read.
-
-**Fix:** Read the code-lockout setting in `AuthSettings`, then make `lockout.md`, `a11y-manual-passes.md` and `audit-log.md` all state the same count and length.
+Use it in both the forbidden-list check and the message choice. In plan 14-22, add a budget test that builds a public chunk graph from a real build output (or a fixture taken from one) with the register module imported, and confirm it fails.
 
 ## Info
 
-### IN-01: `measureRegion` and `settleRegion` repeat the same region lookup
+### IN-01: the fork pull request trigger runs PR-controlled code (including the ZAP plan) on a runner
 
-**File:** `web/e2e/deleteOrderDialog.ts:42-57` and `web/e2e/deleteOrderDialog.ts:59-75`
-**Issue:** Both functions hold the same eight-line search for the Overlay region. Each is serialised into the page on its own, so they cannot call a shared helper from the file scope. A later change to one will drift from the other. The move to `evaluate(fn, arg)` itself is right and removes the CodeQL `js/bad-code-sanitization` alert.
-**Fix:** Have one page function take a mode argument, or build the shared lookup as one `evaluate` that returns both the animations wait and the metrics.
+**File:** `.github/workflows/zap.yml:8-16`
+**Issue:** `pull_request` with a path filter is safe for secrets and writes (confirmed above). It still runs the PR's own `zap.yml` and `.github/zap/ci-plan.yaml`. A fork PR that edits the plan could aim the scanner (host network) at a third-party address from GitHub's runner. GitHub's default holds the first run of a first-time contributor for approval, but the repository setting is what protects this, and nothing in the repo records it.
+**Fix:** In `docs/operations/ci.md`, state that "Require approval for all outside collaborators" must stay on for fork PRs (and check it in the repository settings). No code change.
 
-### IN-02: Restore drill receipt row counts come from `sys.partitions`
+### IN-02: the concurrency group can silently drop a queued by-hand run
 
-**File:** `tools/scripts/Restore-BackupDrill.ps1:312`
-**Issue:** `sys.partitions.rows` is documented as an approximate count. On a fresh restore it is normally exact, but the drill turns it into a hard Match or Mismatch against the owner's counts.
-**Fix:** Keep it (it avoids reading user rows), and add one line to the runbook: a Mismatch of a few rows after a clean `CHECKDB` should be confirmed in the admin before it is treated as data loss. Or use `sys.dm_db_partition_stats.row_count`, which is exact.
+**File:** `.github/workflows/zap.yml:22-24`
+**Issue:** For runs that are not pull requests the group is `zap-<workflow>-<sha>` with `cancel-in-progress: false`. GitHub keeps only one pending run per group, so with one run active, a second queued run is cancelled when a third arrives. Scenario: the scheduled run is active, the owner starts one by hand, then starts another. The middle run disappears with no message, and the doc says by-hand runs are never cancelled (`docs/operations/ci.md` ZAP section).
+**Fix:** Use `${{ github.event.pull_request.number || github.run_id }}` for non-PR runs so they never share a group, or change the doc sentence to say a third queued run replaces the second.
 
-### IN-03: A `CHECKDB` error of any kind is recorded as "Failed"
+### IN-03: the Orders search check is case sensitive
 
-**File:** `tools/scripts/Restore-BackupDrill.ps1:287-294`
-**Issue:** The catch is empty of detail. A lost connection and real corruption look the same in the receipt, and the message is thrown away.
-**Fix:** Keep the exception text (it has no table data) in a variable and print it to the console, not to the receipt.
+**File:** `web/src/layouts/AdminLayout.tsx:194, 251`
+**Issue:** `onOrders` compares `pathname` to `/admin/orders` exactly, but React Router matches paths case-insensitively. On `/admin/Orders` the header search is a same-page URL change that gets `viewTransition: true`, which the comment says it must not. Low impact: it only needs a hand-typed URL.
+**Fix:** Compare `pathname.replace(/\/+$/, '').toLowerCase()`.
 
-### IN-04: The invite-token pattern can take trailing punctuation
+### IN-04: the motion audit has blind spots that its test names do not admit
 
-**File:** `tools/Csps.CiMailbox/OutboxReader.cs:69`
-**Issue:** `#token=(?<value>[^\s]+)` ends only at whitespace. If the renderer ever wraps the link as `(https://.../accept-invite#token=abc)` or ends a sentence with it, the printed token holds a `)` or `.`. The CI script would then post a bad token, and the ZAP sign-in step would fail with an unhelpful error. Today's text puts the link at the end of a line, so it works.
-**Fix:** Restrict the value to the token alphabet the app issues, for example `[A-Za-z0-9_%\-.~]+` minus a trailing `.`, and add a test for a wrapped link.
+**File:** `web/src/test/motion-inventory.node.test.ts:41, 56, 60-69`
+**Issue:** `animationTokens` needs `animate-` followed by `[\w-]+`, so an arbitrary value such as `animate-[spin_1s_linear_infinite]` is never reported. Class strings built from a template placeholder (`` `animate-${name}` ``) and animations written in plain CSS (`animation:` in a `.css` file) are not scanned either (only `app.css` keyframes exist today, and the base.css rule covers transitions only). The describe title says "every motion in web/src stops under reduced motion".
+**Fix:** Also match `animate-\[` tokens, add a case that fails on a `${` inside an `animate-` string, and add a `.css` scan that reports `animation:` outside a `motion-reduce` block. Or narrow the test title to what it checks.
 
-### IN-05: `GITHUB_ACTIONS` is a soft gate
+### IN-05: audit exception reasons use an unqualified "D-45" that collides with 14 D-45
 
-**File:** `tools/Csps.CiMailbox/CiMailboxTargetGuard.cs:31`
-**Issue:** Anyone can set `GITHUB_ACTIONS=true` on their own PC. The real protection is the loopback host plus the `CSPS_Zap` name, which the guard also enforces, so this is not a hole. The doc comment says the tool "runs only inside GitHub Actions", which a reader may trust too much. A port-forward to loopback on a developer PC would pass the guard if it forwarded to a database named `CSPS_Zap`.
-**Fix:** Say in the doc comment that the host and database checks are the real gate, and that `GITHUB_ACTIONS` is a guard against mistakes only.
+**File:** `docs/audit-exceptions.json:7, 15`
+**Issue:** The reasons say "Extended 30 days by owner ruling D-45 (2026-11-11)" (a Phase 11 ruling) and "Renewed by owner ruling 14 D-47". In Phase 14, `14 D-45` is the ZAP image approval. A reader (or the policy test, which only needs `\bD-\d+\b`) cannot tell which D-45 is meant. The 14 D-47 renewal text itself is accurate.
+**Fix:** Write "11 D-45" for the first extension.
 
-### IN-06: `guardViewTransitions` wraps `document.startViewTransition` again on every hot reload
+### IN-06: budget doc and ZAP rules file leave things the owner should know
 
-**File:** `web/src/core/routes/viewTransitionGuard.ts:13-31` and `web/src/core/routes/router.tsx:174`
-**Issue:** The call sits at module level. When Vite hot-reloads `router.tsx` in development, the module runs again and wraps the previous wrapper. Each old wrapper keeps its own `action` variable, subscribed to the old router. This can leave an old wrapper returning the instant fake after a Back, and the effect piles up through a long dev session. It does not touch production.
-**Fix:** Mark the wrapped function (for example a symbol property) and return early when it is already guarded, or call the guard from `main.tsx` once.
+**File:** `docs/web/budgets.md:251-276`, `.github/zap/rules.tsv:4`
+**Issue:** (a) Privacy has 0.04 KB of room left, down from 0.10 KB (149.90 KB in 14-13, 149.94 in D-100, 149.96 now) although the doc says no figure moved. Any later public change, even a few bytes, fails the budget build. (b) Commit 09c7f521 removed the "Cookie bar (removed in Phase 12.1)" section that `14-REVIEW-PACK.md` line 602 cites by name, so that pointer now leads nowhere. (c) `rules.tsv` has only the header row, and `zap-triage.mjs` fails any alert without a row. The pull request that adds `zap.yml` will therefore show a red ZAP check by design until plan 14-27 fills the file; the doc says so, but the owner should expect it.
+**Fix:** (a) Find where the extra 0.06 KB came from before the next public change, or plan the 0.3 KB room D-100 asks for. (b) Update the review-pack row to say the section was removed. (c) None needed; mention it in the PR description.
 
 ---
 
-_Reviewed: 2026-11-28_
+_Reviewed: 2026-11-28T09:32:41-06:00_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
