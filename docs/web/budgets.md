@@ -1,6 +1,6 @@
 # Bundle budgets: what the build measures and what to do when it fails
 
-*Created: 2026-10-09T03:15:00-05:00 · Updated: 2026-11-22T23:50:00-06:00*
+*Created: 2026-10-09T03:15:00-05:00 · Updated: 2026-11-28T08:57:00-06:00*
 
 Every `vite build` measures how much JavaScript and CSS a visitor's phone has to download before the first page appears, and the build **fails** when a number passes its limit (requirement PERF-01, plan 02-33). Nobody has to remember to check: `npm run build`, `npm run build:budget` and `npm run verify` all run the same check, and Phase 3 CI runs the same commands.
 
@@ -128,10 +128,6 @@ Every public row drops by 2.4 to 2.6 KB. Admin JS goes up by about 1.5 to 1.6 KB
 
 **Room left.** The tightest row is Contact: 147.48 KB in production and 147.51 KB in the budget build, so 2.52 and 2.49 KB under the 150 KB limit (1.52 and 1.49 KB under 149 KB). Plans 12-09 (the consent bar loader) and 12-13 (the footer legal row) add to the entry and must fit in that room, together, or load lazily. After plans 12-09 and 12-11 that room was gone, and plan 12-32 made new room: see "Entry chunk merge and headroom (Phase 12, plan 12-32, D-42)" below.
 
-## Cookie bar (removed in Phase 12.1)
-
-The cookie bar, its four lazy chunks (`ConsentBar`, `consentRules`, `consentSave`, `consentService`) and the consent store were deleted in Phase 12.1 (D-54, D-59, plans 12.1-05 and 12.1-06). The public first download no longer loads any consent code. Plan 12.1-06 measured the public rows before and after the deletion and found no change (0.01 to 0.02 KB of hash noise), because the consent chunks were already lazy.
-
 ## Entry chunk merge and headroom (Phase 12, plan 12-32, D-42)
 
 After wave 3 `npm run build:budget` failed again (Privacy 150.04 KB). Plan 12-09 (the consent store split into four small modules) added about 1.4 KB to every public route, and plan 12-11 (the Privacy Policy text) about 2 KB to `/privacy`. The owner ruled that the limit stays at 150 KB (D-42). Plan 12-32 made room in two honest ways, and changed no page content.
@@ -204,7 +200,7 @@ The tightest row is Privacy. Plans 12-13 (the Cookie Settings window and the foo
 
 ## Final figures after Phase 12.1 (2026-11-19)
 
-The speed reader is gone: the `web-vitals` package is uninstalled and its lazy chunk and the `useSpeedReport` hook were deleted (D-53, D-59, plan 12.1-01). No page speed is collected, so no budget row covers it. The Cookie Policy page is gone too (D-72), so there are three legal rows, and the `/cookies` row is no longer in the budget report.
+The Cookie Policy page is gone (D-72), so there are three legal rows, and the `/cookies` row is no longer in the budget report. No page speed is collected and no cookie code ships, so no budget row covers either.
 
 Figures from `npm run build:budget` (the build CI runs), gzip -9, 1 KB = 1000 B, limit 150.00 KB per public page. The public rows are from plan 12.1-13 (the last plan that changed them); Privacy, Admin JS and CSS are from the wave 7 gate, after plans 12.1-14 and 12.1-15. Every row is under its limit and no limit was changed.
 
@@ -252,9 +248,33 @@ Figures from `npm run build:budget` (gzip -9, 1 KB = 1000 B), at the end of plan
 
 Watch two rows. **Quote form has 1.11 KB left**, and the photo picker (plan 13-12) joins the form's piece, so it will need to save size somewhere (for example by loading the picker as its own lazy piece after the first photo is chosen) or the owner has to rule on the limit; no limit was raised here. **Privacy has 1.03 KB left**: the form's strings sit in `copy.ts`, which every public page loads, and added about 0.7 KB to each public row; the header's "Get a Quote" handler is a few bytes in the layout (`quoteFormEvent.ts`), and the scroll and focus code ships with the Contact page only (`quoteFormTarget.ts`).
 
+## The staff worker stays out of public pages (Phase 14, plan 14-13, D-12)
+
+The offline worker (`vite-plugin-pwa`) is for the staff portal only. Its page-side code, the virtual register module (`/@vite-plugin-pwa/virtual:pwa-register`, also written `virtual:pwa-register`) and the `workbox-window` package it imports, may not appear in any public page's initial JS. The build fails and names the page and the module if one does (`WORKER_PAGE_MODULE_PREFIXES` in `budget.ts`, tests in `budget.test.ts`). The worker file `sw.js` and its `workbox-*.js` file are build outputs, not chunks, so they are not counted in any row. The plugin is on in the production, e2e and budget builds and off in development, test and parity.
+
+## Current figures after the reduced-motion audit (Phase 14, plan 14-16)
+
+The motion audit changed one class string and added tests, so no figure moved: `npm --prefix web run build:budget` gave the same bytes before and after. Figures are gzip -9, 1 KB = 1000 B, from that build (2026-11-28).
+
+| Measure | Size | Limit | Room |
+|---|---|---|---|
+| Home | 147.41 KB | 150 KB | 2.59 KB |
+| Products | 144.31 KB | 150 KB | 5.69 KB |
+| Gallery | 145.46 KB | 150 KB | 4.54 KB |
+| Contact | 149.11 KB | 150 KB | 0.89 KB |
+| Privacy | 149.96 KB | 150 KB | 0.04 KB |
+| Terms | 148.09 KB | 150 KB | 1.91 KB |
+| Accessibility | 147.65 KB | 150 KB | 2.35 KB |
+| Not found | 140.17 KB | 150 KB | 9.83 KB |
+| Admin JS | 227.25 KB | 250 KB | 22.75 KB |
+| CSS | 20.55 KB | 35 KB | 14.45 KB |
+| Quote form | 44.47 KB | 45 KB | 0.53 KB |
+
+Privacy is the tightest row, with 0.04 KB left. Any change that touches the public entry chunk must run `npm --prefix web run build:budget` before and after, and the limit stays at 150 KB (D-42). CSS-only changes, such as a reduced-motion rule, do not touch the JS rows.
+
 ## Lighthouse first visit with the consent bar (Phase 12, plan 12-24)
 
-*Phase 12.1 note: the cookie bar was removed (D-54), so a first visit no longer shows a bar and the "Bar" columns below are a record only. The gate itself is unchanged.*
+*Phase 12.1 note: the consent bar was removed (D-54), so a first visit no longer shows a bar and the "Bar" columns below are a record only. The gate itself is unchanged.*
 
 Lighthouse starts every page with an empty browser, so it always scores the honest first visit: the consent bar is showing. The question was whether the bar costs score, and whether its text becomes the LCP element on a phone. It does neither in a way that matters: the bar text was never the LCP element, and the bar adds 0 to about 160 ms of simulated LCP, inside the 200 to 400 ms run-to-run noise on this machine.
 
