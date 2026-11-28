@@ -916,6 +916,34 @@ describe('evaluateBudgets: each public page is measured on its own (PUB-01, WEB-
     expect(evaluateWith(PAGE_MODULES.gallery, 'node_modules/nuqs/dist/index.js').errors).toEqual([]);
   });
 
+  // 14 D-12 (plan 14-13): the worker's page-side code belongs to the staff portal only. The plugin's virtual register module
+  // resolves to /@vite-plugin-pwa/virtual:pwa-register (its resolve prefix), and it imports workbox-window.
+  const WORKER_MODULES = [
+    'node_modules/workbox-window/build/workbox-window.prod.es5.mjs',
+    '/@vite-plugin-pwa/virtual:pwa-register',
+    '/@vite-plugin-pwa/virtual:pwa-register/react',
+    'virtual:pwa-register',
+  ];
+
+  it.each(WORKER_MODULES)('fails %s in any public page chunk (14 D-12)', (moduleId) => {
+    for (const name of PAGE_NAMES) {
+      const report = evaluateWith(PAGE_MODULES[name], moduleId);
+      expect(report.ok).toBe(false);
+      expect(report.errors).toEqual([expect.stringContaining(`of the ${name} page`)]);
+      expect(report.errors[0]).toContain(`contains ${moduleId}`);
+    }
+  });
+
+  it.each(WORKER_MODULES)('fails %s in the public layout chunk (14 D-12)', (moduleId) => {
+    expect(evaluateWith(PUBLIC_LAYOUT, moduleId).ok).toBe(false);
+  });
+
+  it('holds the worker page code in the forbidden list (14 D-12)', () => {
+    expect(PUBLIC_FORBIDDEN_MODULE_PREFIXES).toEqual(
+      expect.arrayContaining(['node_modules/workbox-window/', '/@vite-plugin-pwa/virtual:pwa-register']),
+    );
+  });
+
   it('holds nuqs and TanStack Query in the forbidden list (WEB-10, PERF-02)', () => {
     expect(PUBLIC_FORBIDDEN_MODULE_PREFIXES).toEqual(
       expect.arrayContaining(['node_modules/nuqs/', 'node_modules/@tanstack/', 'node_modules/zod/']),

@@ -8,7 +8,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { firstDifference, renderNotices } from './third-party-notices.mjs';
+import {
+  firstDifference,
+  renderNotices,
+  SHIPPED_DEV_PACKAGES,
+  withShippedDevPackages,
+} from './third-party-notices.mjs';
 
 const react = {
   name: 'react',
@@ -115,6 +120,64 @@ describe('firstDifference', () => {
   it('names the header when only the header differs, and a missing file', () => {
     expect(firstDifference(expected.replace('CSPS web app', 'web app'), expected)).toBe('the header');
     expect(firstDifference('', expected)).toBe('the whole file (it is missing or empty)');
+  });
+});
+
+// Pitfall 9 (plan 14-13): Workbox code ships in sw.js and the admin chunks although it comes from a dev dependency, so
+// the notices add those packages to the production tree.
+describe('withShippedDevPackages', () => {
+  const workbox = (name: string) => ({
+    name,
+    version: '7.4.1',
+    licenses: 'MIT',
+    repository: 'https://github.com/googlechrome/workbox',
+    licenseText: 'MIT License\n',
+  });
+  const everyShipped = SHIPPED_DEV_PACKAGES.map(workbox);
+
+  it('lists the Workbox packages whose code ships in the worker and the admin chunks', () => {
+    expect([...SHIPPED_DEV_PACKAGES]).toEqual([
+      'workbox-core',
+      'workbox-precaching',
+      'workbox-routing',
+      'workbox-strategies',
+      'workbox-window',
+    ]);
+  });
+
+  it('adds each shipped dev package from the full tree to the production packages, once', () => {
+    const merged = withShippedDevPackages([react], [react, clsx, ...everyShipped, workbox('workbox-build')]);
+
+    expect(merged.map((item) => item.name).sort()).toEqual(['react', ...SHIPPED_DEV_PACKAGES].sort());
+    expect(withShippedDevPackages([react, ...everyShipped], [react, ...everyShipped])).toHaveLength(
+      1 + SHIPPED_DEV_PACKAGES.length,
+    );
+  });
+
+  it('fails in plain words when a shipped package is not installed', () => {
+    expect(() => withShippedDevPackages([react], [react, workbox('workbox-core')])).toThrow(
+      /workbox-precaching.*not installed/,
+    );
+  });
+
+  it('renders every shipped Workbox package into the notices', () => {
+    const text = renderNotices(withShippedDevPackages([react], [react, ...everyShipped]));
+
+    for (const name of SHIPPED_DEV_PACKAGES) {
+      expect(text).toContain(`\n${name}@7.4.1\nLicense: MIT\n`);
+    }
+  });
+});
+
+describe('the committed notices file', () => {
+  const committed = readFileSync(fileURLToPath(new URL('../THIRD-PARTY-NOTICES.txt', import.meta.url)), 'utf8');
+
+  it.each([...SHIPPED_DEV_PACKAGES])('credits %s (MIT)', (name) => {
+    expect(committed).toMatch(new RegExp(`\\n${name}@\\d+\\.\\d+\\.\\d+\\nLicense: MIT\\n`));
+  });
+
+  it('does not credit the Workbox build tools, which do not ship', () => {
+    expect(committed).not.toContain('\nworkbox-build@');
   });
 });
 

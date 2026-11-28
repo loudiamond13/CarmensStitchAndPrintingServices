@@ -1,6 +1,7 @@
 // @ts-check
 // Repository third-party notices (D-35, D-10). Writes web/THIRD-PARTY-NOTICES.txt from the production npm tree of web/
-// (the packages that ship to the browser): name@version, license, repository and the full license text of each.
+// plus the Workbox packages that ship with the staff worker (Pitfall 9), that is the packages that ship to the browser:
+// name@version, license, repository and the full license text of each.
 //   node web/scripts/third-party-notices.mjs --write   (npm run notices: rewrite the file)
 //   node web/scripts/third-party-notices.mjs --check   (npm run notices:check: exit 1 when the file is out of date)
 // The file has no timestamp, so it changes only when the shipped packages change. It stays in the repository and is not
@@ -66,6 +67,43 @@ function entry(item) {
     DIVIDER,
     text,
   ].join('\n');
+}
+
+/**
+ * Pitfall 9 (plan 14-13): Workbox code ships to browsers although vite-plugin-pwa is a dev dependency. workbox-core,
+ * workbox-precaching, workbox-routing and workbox-strategies are bundled into the worker's workbox-*.js file, and
+ * workbox-window goes into the admin chunks. scripts/pwa-build.test.ts checks the list against the built worker.
+ */
+export const SHIPPED_DEV_PACKAGES = Object.freeze([
+  'workbox-core',
+  'workbox-precaching',
+  'workbox-routing',
+  'workbox-strategies',
+  'workbox-window',
+]);
+
+/**
+ * The production packages plus each shipped dev package taken from the full installed tree. A shipped package that is not
+ * installed fails, so the notices can never silently miss one.
+ * @template {NoticePackage} T
+ * @param {readonly T[]} production
+ * @param {readonly T[]} everything
+ * @returns {T[]}
+ */
+export function withShippedDevPackages(production, everything) {
+  const merged = [...production];
+  for (const name of SHIPPED_DEV_PACKAGES) {
+    const found = everything.filter((item) => item.name === name);
+    if (found.length === 0) {
+      throw new Error(`${name} ships to browsers with the staff worker but is not installed (14 D-11, Pitfall 9).`);
+    }
+    for (const item of found) {
+      if (!merged.some((existing) => existing.name === item.name && existing.version === item.version)) {
+        merged.push(item);
+      }
+    }
+  }
+  return merged;
 }
 
 /**
@@ -138,7 +176,12 @@ async function main() {
     return 1;
   }
   const { readLicenseText, readTree } = await import('./npm-tree.mjs');
-  const packages = (await readTree(webRoot, true)).map((item) => ({ ...item, licenseText: readLicenseText(item) }));
+  const withText = (/** @type {import('./npm-tree.mjs').InstalledPackage[]} */ items) =>
+    items.map((item) => ({ ...item, licenseText: readLicenseText(item) }));
+  const packages = withShippedDevPackages(
+    withText(await readTree(webRoot, true)),
+    withText(await readTree(webRoot, false)),
+  );
   const expected = renderNotices(packages);
   const count = dependenciesOnly(packages).length;
   if (values.write) {

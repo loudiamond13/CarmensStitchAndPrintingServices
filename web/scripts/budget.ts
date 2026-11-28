@@ -202,6 +202,16 @@ const isShowcaseOnly = (moduleId: string): boolean =>
 const isShowcaseHeld = (moduleId: string): boolean => isShowcaseOnly(moduleId) && !isDevOnly(moduleId);
 
 /**
+ * 14 D-12: the worker's page-side code is for the staff portal only. vite-plugin-pwa resolves its virtual register module
+ * under /@vite-plugin-pwa/, and that module imports workbox-window; neither may reach a public page.
+ */
+const WORKER_PAGE_MODULE_PREFIXES: readonly string[] = Object.freeze([
+  'node_modules/workbox-window/',
+  '/@vite-plugin-pwa/virtual:pwa-register',
+  'virtual:pwa-register',
+]);
+
+/**
  * Module ids the public initial JS must never contain (PERF-02): TanStack Query and the admin app load with the admin
  * chunks, so a public page ships only what it needs. No admin module is allowed, the route table included: the router
  * loads it lazily on the first navigation under /admin (D-42). The Gallery route alone may load nuqs and the
@@ -220,6 +230,7 @@ export const PUBLIC_FORBIDDEN_MODULE_PREFIXES: readonly string[] = Object.freeze
   'src/layouts/AdminLayout',
   'src/layouts/AuthLayout',
   'src/modules/admin/',
+  ...WORKER_PAGE_MODULE_PREFIXES,
 ]);
 
 /** Output folders of the parity reference (web/.reference-dist, web/visual/.reference-src); never inside a build (02-13). */
@@ -537,7 +548,9 @@ export function evaluateBudgets(graph: BudgetGraph, options: BudgetOptions): Bud
           m.route === 'gallery' && GALLERY_ONLY_MODULE_PREFIXES.some((prefix) => id.startsWith(prefix));
         if (!devOnly && !galleryOnly && PUBLIC_FORBIDDEN_MODULE_PREFIXES.some((prefix) => id.startsWith(prefix))) {
           publicProblems.add(
-            `The public initial JS (${c.fileName}) contains ${id}: TanStack Query and admin code must load with the admin chunks, and nuqs only with the Gallery route (PERF-02, WEB-10).`,
+            WORKER_PAGE_MODULE_PREFIXES.some((prefix) => id.startsWith(prefix))
+              ? `The public initial JS of the ${m.route ?? 'public'} page (${c.fileName}) contains ${id}: the service worker's page code loads with the admin chunks only (14 D-12).`
+              : `The public initial JS (${c.fileName}) contains ${id}: TanStack Query and admin code must load with the admin chunks, and nuqs only with the Gallery route (PERF-02, WEB-10).`,
           );
         }
       }

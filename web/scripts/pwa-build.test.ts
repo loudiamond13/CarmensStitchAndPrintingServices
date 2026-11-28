@@ -26,6 +26,26 @@ function precacheEntries(source: string): { url: string; revision: string | null
   }));
 }
 
+describe('the Workbox code that ships is credited (Pitfall 9)', () => {
+  it('has a THIRD-PARTY-NOTICES.txt entry for every workbox package the runtime file carries', () => {
+    const files = existsSync(buildDirectory)
+      ? readdirSync(buildDirectory).filter((name) => /^workbox-.*\.js$/.test(name))
+      : [];
+    expect(files, missing).toHaveLength(1);
+    const runtime = readFileSync(join(buildDirectory, files[0] ?? ''), 'utf8');
+    const shipped = [
+      ...new Set([...runtime.matchAll(/workbox:([a-z-]+):\d/g)].map((match) => `workbox-${match[1] ?? ''}`)),
+    ];
+    expect(shipped.length).toBeGreaterThan(0);
+    const notices = readFileSync(fileURLToPath(new URL('../THIRD-PARTY-NOTICES.txt', import.meta.url)), 'utf8');
+    for (const name of shipped) {
+      expect(notices, `${name} ships in the worker but is not in THIRD-PARTY-NOTICES.txt`).toMatch(
+        new RegExp(`\\n${name}@\\d`),
+      );
+    }
+  });
+});
+
 describe('the e2e build worker (sw.js)', () => {
   it('exists', () => {
     expect(existsSync(swPath), missing).toBe(true);
