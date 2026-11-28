@@ -292,9 +292,10 @@ public sealed class ZapWorkflowTests
         plan.ShouldContain("- type: passiveScan-wait");
         plan.ShouldContain("- type: report");
         plan.Where(line => line.StartsWith("- type:", StringComparison.Ordinal)).ToList()
-            .ShouldBe(["- type: spider", "- type: requestor", "- type: passiveScan-config", "- type: passiveScan-wait", "- type: report"], "The jobs run in this order and no other job exists.");
+            .ShouldBe(["- type: spider", "- type: requestor", "- type: passiveScan-config", "- type: passiveScan-wait", "- type: report", "- type: report"], "The jobs run in this order and no other job exists (one report job per template).");
         plan.ShouldContain($"- {Target}");
         plan.ShouldContain("template: traditional-json");
+        plan.ShouldContain("template: traditional-md");
         plan.ShouldContain("reportDir: /zap/wrk");
     }
 

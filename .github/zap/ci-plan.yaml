@@ -1,0 +1,129 @@
+# 14 D-01 and D-45: the passive ZAP plan for the CI scan (.github/workflows/zap.yml). It runs inside the approved image, signed out,
+# against the Production-mode build on https://localhost:7028 only. It has a spider with forms off, a GET list of the seed pages
+# and files, the passive scan and a JSON report. There is no active scan job: nothing here attacks or submits a form (14 D-01, D-04).
+# 14 D-06: every request names the scanner with the one user agent below, so Visitor Stats does not count it.
+env:
+  contexts:
+    - name: csps-ci
+      urls:
+        - https://localhost:7028
+      includePaths:
+        - https://localhost:7028.*
+  parameters:
+    failOnError: true
+    failOnWarning: false
+    progressToStdout: true
+
+jobs:
+  # Low thread count and a short run keep the host calm (Pitfall 11). Forms are neither filled in nor posted.
+  - type: spider
+    parameters:
+      context: csps-ci
+      url: https://localhost:7028
+      maxDuration: 2
+      maxDepth: 5
+      threadCount: 2
+      processForm: false
+      postForm: false
+      userAgent: "Mozilla/5.0 (compatible; OWASP-ZAP/2.17.0; CSPS security scan)"
+    tests:
+      # SEC-05: a spider that finds almost nothing is a failed scan, never a clean one. The sitemap alone lists the public pages.
+      - name: The spider found the seed pages
+        type: stats
+        statistic: automation.spider.urls.added
+        operator: ">="
+        value: 5
+        onFail: error
+
+  # The seed pages and files, asked for with GET only. Each must answer 200, so a broken page fails the scan.
+  - type: requestor
+    requests:
+      - url: https://localhost:7028/
+        name: home
+        method: GET
+        headers:
+          - "User-Agent: Mozilla/5.0 (compatible; OWASP-ZAP/2.17.0; CSPS security scan)"
+        responseCode: 200
+      - url: https://localhost:7028/products
+        name: products
+        method: GET
+        headers:
+          - "User-Agent: Mozilla/5.0 (compatible; OWASP-ZAP/2.17.0; CSPS security scan)"
+        responseCode: 200
+      - url: https://localhost:7028/gallery
+        name: gallery
+        method: GET
+        headers:
+          - "User-Agent: Mozilla/5.0 (compatible; OWASP-ZAP/2.17.0; CSPS security scan)"
+        responseCode: 200
+      - url: https://localhost:7028/contact
+        name: contact
+        method: GET
+        headers:
+          - "User-Agent: Mozilla/5.0 (compatible; OWASP-ZAP/2.17.0; CSPS security scan)"
+        responseCode: 200
+      - url: https://localhost:7028/privacy
+        name: privacy
+        method: GET
+        headers:
+          - "User-Agent: Mozilla/5.0 (compatible; OWASP-ZAP/2.17.0; CSPS security scan)"
+        responseCode: 200
+      - url: https://localhost:7028/terms
+        name: terms
+        method: GET
+        headers:
+          - "User-Agent: Mozilla/5.0 (compatible; OWASP-ZAP/2.17.0; CSPS security scan)"
+        responseCode: 200
+      - url: https://localhost:7028/accessibility
+        name: accessibility
+        method: GET
+        headers:
+          - "User-Agent: Mozilla/5.0 (compatible; OWASP-ZAP/2.17.0; CSPS security scan)"
+        responseCode: 200
+      - url: https://localhost:7028/admin/login
+        name: admin login page
+        method: GET
+        headers:
+          - "User-Agent: Mozilla/5.0 (compatible; OWASP-ZAP/2.17.0; CSPS security scan)"
+        responseCode: 200
+      - url: https://localhost:7028/robots.txt
+        name: robots
+        method: GET
+        headers:
+          - "User-Agent: Mozilla/5.0 (compatible; OWASP-ZAP/2.17.0; CSPS security scan)"
+        responseCode: 200
+      - url: https://localhost:7028/sitemap.xml
+        name: sitemap
+        method: GET
+        headers:
+          - "User-Agent: Mozilla/5.0 (compatible; OWASP-ZAP/2.17.0; CSPS security scan)"
+        responseCode: 200
+      - url: https://localhost:7028/health
+        name: health
+        method: GET
+        headers:
+          - "User-Agent: Mozilla/5.0 (compatible; OWASP-ZAP/2.17.0; CSPS security scan)"
+        responseCode: 200
+
+  # Only in-scope pages are scanned. Every alert goes to the report; web/scripts/zap-triage.mjs decides what is allowed (14 D-03).
+  - type: passiveScan-config
+    parameters:
+      scanOnlyInScope: true
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+
+  # Traditional JSON is what zap-triage reads; Markdown is for people reading the artifact.
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: /zap/wrk
+      reportFile: zap-report
+      reportTitle: CSPS CI passive scan
+  - type: report
+    parameters:
+      template: traditional-md
+      reportDir: /zap/wrk
+      reportFile: zap-report
+      reportTitle: CSPS CI passive scan
