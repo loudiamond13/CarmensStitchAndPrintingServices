@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 14
 current_phase_name: Hardening & Release Readiness
 status: executing
-stopped_at: Completed 14-13-PLAN.md
-last_updated: "2026-11-28T09:40:42.502Z"
+stopped_at: Completed 14-10-PLAN.md
+last_updated: "2026-11-28T13:30:26.614Z"
 last_activity: 2026-11-27
 last_activity_desc: Phase 14 execution started
-state_head: cceafe9e4d88cd832514c31267cffc166f1a78b6
+state_head: c696815d8e5eecc81572c884f20998ebbcb291bd
 progress:
   total_phases: 19
   completed_phases: 10
   total_plans: 447
-  completed_plans: 428
+  completed_plans: 429
   percent: 53
 created: "2026-10-07T00:08:54-05:00"
 updated: "2026-11-26T16:16:00-06:00"
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 ## Current Position
 
 Phase: 14 (Hardening & Release Readiness) — EXECUTING
-Plan: 13 of 30
+Plan: 14 of 30
 Status: Ready to execute
 Last activity: 2026-11-27 — Phase 14 execution started
 
@@ -332,6 +332,7 @@ Progress: [█████░░░░░] 53%
 | Phase 14 P09 | 17min | 2 tasks | 2 files |
 | Phase 14 P11 | 229 min | 3 tasks | 1 files |
 | Phase 14 P13 | 25min | 2 tasks | 16 files |
+| Phase 14 P10 | n/a | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -941,6 +942,8 @@ Decisions are logged in the PROJECT.md Key Decisions table. Recent decisions tha
 - [Phase 14]: 14-05: phase 07.1 SECURITY.md is linked in the security review next to phases 01 to 13 and 12.1 — 07.1 has its own SECURITY.md; the doc test requires each linked once
 - [Phase 14]: 14-05: added code scans (no process start, no run-time code, no unsafe deserializer, outbound HTTP allow list, no string eval in web code) so CWE-78, 94, 502, 918 and 77 each have a test — The plan forbids a mitigation without a test
 - [Phase 14]: 14 D-48: page fades never run for Back/Forward or under reduced motion (a guard at router creation), and run only in Chromium-engine browsers; Safari and iPhone get no fade (owner, 2026-11-27)
+- [Phase 14]: 14-10: owner approved every review pack recommendation (14 D-49 to D-98, 'Approve all (Recommended)', 2026-11-28); 27 builds listed in 14-REVIEW-PACK.md (4 for plan 14-18, 23 need gap plans before 14-26)
+- [Phase 14]: 14-10: 14 D-99 14-13 lock-file bump approved by owner ('Accept the bumps (Recommended)', 2026-11-28); next free ruling number is D-100, D-47 stays reserved for 14-14
 
 ### Pending Todos
 
@@ -1215,8 +1218,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T09:40:36.743Z
-Stopped at: Completed 14-13-PLAN.md
+Last session: 2026-11-28T13:30:20.814Z
+Stopped at: Completed 14-10-PLAN.md
 Resume file: None
 
 Handoff for the next `/gsd-execute-phase 9` run (2026-11-04):
