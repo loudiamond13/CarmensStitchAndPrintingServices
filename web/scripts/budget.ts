@@ -546,9 +546,11 @@ export function evaluateBudgets(graph: BudgetGraph, options: BudgetOptions): Bud
         const devOnly = options.build === 'production' && (isDevOnly(id) || isShowcaseOnly(id));
         const galleryOnly =
           m.route === 'gallery' && GALLERY_ONLY_MODULE_PREFIXES.some((prefix) => id.startsWith(prefix));
-        if (!devOnly && !galleryOnly && PUBLIC_FORBIDDEN_MODULE_PREFIXES.some((prefix) => id.startsWith(prefix))) {
+        // A virtual module id may carry a leading NUL character; match without it.
+        const bareId = id.replace(/^\0/, '');
+        if (!devOnly && !galleryOnly && PUBLIC_FORBIDDEN_MODULE_PREFIXES.some((prefix) => bareId.startsWith(prefix))) {
           publicProblems.add(
-            WORKER_PAGE_MODULE_PREFIXES.some((prefix) => id.startsWith(prefix))
+            WORKER_PAGE_MODULE_PREFIXES.some((prefix) => bareId.startsWith(prefix))
               ? `The public initial JS of the ${m.route ?? 'public'} page (${c.fileName}) contains ${id}: the service worker's page code loads with the admin chunks only (14 D-12).`
               : `The public initial JS (${c.fileName}) contains ${id}: TanStack Query and admin code must load with the admin chunks, and nuqs only with the Gallery route (PERF-02, WEB-10).`,
           );

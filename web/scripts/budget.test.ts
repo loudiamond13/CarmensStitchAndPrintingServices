@@ -923,6 +923,9 @@ describe('evaluateBudgets: each public page is measured on its own (PUB-01, WEB-
     '/@vite-plugin-pwa/virtual:pwa-register',
     '/@vite-plugin-pwa/virtual:pwa-register/react',
     'virtual:pwa-register',
+    // Rollup-family builds may report a virtual id with a leading NUL character.
+    '\0/@vite-plugin-pwa/virtual:pwa-register',
+    '\0virtual:pwa-register',
   ];
 
   it.each(WORKER_MODULES)('fails %s in any public page chunk (14 D-12)', (moduleId) => {
