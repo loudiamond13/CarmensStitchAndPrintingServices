@@ -5,7 +5,7 @@
 // or empty scan is never counted as clean. parseRules() rejects a duplicate rule id, an unknown outcome and an empty
 // reason. The output is sorted by risk (High first) then rule id, so the same alerts always print the same text.
 import { describe, expect, it } from 'vitest';
-import { parseRules, spiderUrlCount, triage } from './zap-triage.mjs';
+import { parseRules, runCli, spiderUrlCount, triage } from './zap-triage.mjs';
 
 const TARGET = 'https://localhost:7028';
 const HEADER = 'ruleId\toutcome\treason';
@@ -44,31 +44,57 @@ describe('triage: High and Medium alerts (14 D-03)', () => {
   });
 
   it('passes a High or Medium alert that is accepted with a named owner ruling', () => {
-    const rules = rulesOf('40012\taccepted\tOwner ruling 14 D-120: the shell page is public on purpose.', '10038\taccepted\t14 D-121 accepts it.');
-    const result = triage(reportOf([{ pluginid: '40012', riskcode: 3 }, { pluginid: '10038', riskcode: 2 }]), rules, OPTIONS);
+    const rules = rulesOf(
+      '40012\taccepted\tOwner ruling 14 D-120: the shell page is public on purpose.',
+      '10038\taccepted\t14 D-121 accepts it.',
+    );
+    const result = triage(
+      reportOf([
+        { pluginid: '40012', riskcode: 3 },
+        { pluginid: '10038', riskcode: 2 },
+      ]),
+      rules,
+      OPTIONS,
+    );
     expect(result.ok).toBe(true);
     expect(result.lines.join('\n')).not.toContain('FAIL');
   });
 
   it('fails an accepted High or Medium alert whose reason names no 14 D- ruling', () => {
-    const result = triage(reportOf([{ pluginid: '10038', riskcode: 2 }]), rulesOf('10038\taccepted\tLooks harmless to me.'), OPTIONS);
+    const result = triage(
+      reportOf([{ pluginid: '10038', riskcode: 2 }]),
+      rulesOf('10038\taccepted\tLooks harmless to me.'),
+      OPTIONS,
+    );
     expect(result.ok).toBe(false);
     expect(result.lines.join('\n')).toContain('14 D-');
   });
 
   it('fails a Medium alert whose row says fixed, because a fixed rule must not fire any more', () => {
-    const result = triage(reportOf([{ pluginid: '10038', riskcode: 2 }]), rulesOf('10038\tfixed\tHeader added in plan 14-03.'), OPTIONS);
+    const result = triage(
+      reportOf([{ pluginid: '10038', riskcode: 2 }]),
+      rulesOf('10038\tfixed\tHeader added in plan 14-03.'),
+      OPTIONS,
+    );
     expect(result.ok).toBe(false);
     expect(result.lines.join('\n')).toContain('still fires');
   });
 
   it('fails a High or Medium alert marked false-alarm, because only a fix or a named acceptance counts', () => {
-    const result = triage(reportOf([{ pluginid: '10038', riskcode: 2 }]), rulesOf('10038\tfalse-alarm\tThe scanner is wrong.'), OPTIONS);
+    const result = triage(
+      reportOf([{ pluginid: '10038', riskcode: 2 }]),
+      rulesOf('10038\tfalse-alarm\tThe scanner is wrong.'),
+      OPTIONS,
+    );
     expect(result.ok).toBe(false);
   });
 
   it('does not fail a fixed row whose alert is gone', () => {
-    const result = triage(reportOf([{ pluginid: '10020', riskcode: 1 }]), rulesOf('10038\tfixed\tHeader added.', '10020\taccepted\tNoted.'), OPTIONS);
+    const result = triage(
+      reportOf([{ pluginid: '10020', riskcode: 1 }]),
+      rulesOf('10038\tfixed\tHeader added.', '10020\taccepted\tNoted.'),
+      OPTIONS,
+    );
     expect(result.ok).toBe(true);
   });
 
@@ -88,7 +114,14 @@ describe('triage: High and Medium alerts (14 D-03)', () => {
 
 describe('triage: Low and Info alerts (14 D-03)', () => {
   it('fails a Low alert and an Info alert that have no rules row', () => {
-    const result = triage(reportOf([{ pluginid: '10037', riskcode: 1 }, { pluginid: '10109', riskcode: 0 }]), rulesOf(), OPTIONS);
+    const result = triage(
+      reportOf([
+        { pluginid: '10037', riskcode: 1 },
+        { pluginid: '10109', riskcode: 0 },
+      ]),
+      rulesOf(),
+      OPTIONS,
+    );
     expect(result.ok).toBe(false);
     const text = result.lines.join('\n');
     expect(text).toContain('FAIL Low 10037');
@@ -96,12 +129,20 @@ describe('triage: Low and Info alerts (14 D-03)', () => {
   });
 
   it.each(['fixed', 'accepted', 'false-alarm'])('passes a Low alert with the %s outcome', (outcome) => {
-    const result = triage(reportOf([{ pluginid: '10037', riskcode: 1 }]), rulesOf(`10037\t${outcome}\tThe reason.`), OPTIONS);
+    const result = triage(
+      reportOf([{ pluginid: '10037', riskcode: 1 }]),
+      rulesOf(`10037\t${outcome}\tThe reason.`),
+      OPTIONS,
+    );
     expect(result.ok).toBe(true);
   });
 
   it('passes an Info alert with any valid outcome', () => {
-    const result = triage(reportOf([{ pluginid: '10109', riskcode: 0 }]), rulesOf('10109\tfalse-alarm\tModern web app note.'), OPTIONS);
+    const result = triage(
+      reportOf([{ pluginid: '10109', riskcode: 0 }]),
+      rulesOf('10109\tfalse-alarm\tModern web app note.'),
+      OPTIONS,
+    );
     expect(result.ok).toBe(true);
   });
 });
@@ -114,7 +155,11 @@ describe('triage: a skipped or empty scan is never clean (SEC-05)', () => {
   });
 
   it('fails a report with no site entry for the target', () => {
-    const result = triage(reportOf([{ pluginid: '10020', riskcode: 1 }], 'https://example.invalid'), rulesOf('10020\taccepted\tNoted.'), OPTIONS);
+    const result = triage(
+      reportOf([{ pluginid: '10020', riskcode: 1 }], 'https://example.invalid'),
+      rulesOf('10020\taccepted\tNoted.'),
+      OPTIONS,
+    );
     expect(result.ok).toBe(false);
     expect(result.lines.join('\n')).toContain(TARGET);
   });
@@ -157,7 +202,9 @@ describe('triage: stable output', () => {
 
   it('lists alerts by risk (High first), then by rule id as a number', () => {
     const result = triage(reportOf(alerts), rulesOf(), OPTIONS);
-    const ids = result.lines.filter((line) => line.startsWith('FAIL')).map((line) => line.split(' ').slice(1, 3).join(' '));
+    const ids = result.lines
+      .filter((line) => line.startsWith('FAIL'))
+      .map((line) => line.split(' ').slice(1, 3).join(' '));
     expect(ids).toEqual(['High 40012', 'Medium 9', 'Medium 100', 'Low 10', 'Low 10037', 'Info 10109']);
   });
 
@@ -196,7 +243,9 @@ describe('parseRules', () => {
   });
 
   it('reads rows and ignores blank lines and # comment lines', () => {
-    const rules = parseRules(['# a note', HEADER, '', '10020\taccepted\t14 D-120 says so.', '10037\tfixed\tDone.'].join('\n'));
+    const rules = parseRules(
+      ['# a note', HEADER, '', '10020\taccepted\t14 D-120 says so.', '10037\tfixed\tDone.'].join('\n'),
+    );
     expect([...rules.keys()]).toEqual(['10020', '10037']);
     expect(rules.get('10020')).toEqual({ outcome: 'accepted', reason: '14 D-120 says so.' });
   });
@@ -238,5 +287,88 @@ describe('spiderUrlCount', () => {
   it('returns null when the log has no count, so the triage fails closed', () => {
     expect(spiderUrlCount('')).toBeNull();
     expect(spiderUrlCount('Job spider started\nJob spider finished')).toBeNull();
+  });
+});
+
+describe('runCli: node web/scripts/zap-triage.mjs <report.json> <rules.tsv> <target> <minUrls> <urlCount | zap.log>', () => {
+  const CLEAN = JSON.stringify(reportOf([{ pluginid: '10037', riskcode: 1 }]));
+  const RULES = `${HEADER}\n10037\taccepted\tNoted.\n`;
+
+  function run(
+    args: readonly string[],
+    files: Readonly<Record<string, string>>,
+  ): { readonly code: number; readonly output: string } {
+    const written: string[] = [];
+    const code = runCli(
+      args,
+      (file) => {
+        const text = files[file];
+        if (text === undefined) {
+          throw new Error('no such file');
+        }
+        return text;
+      },
+      (text) => written.push(text),
+    );
+    return { code, output: written.join('\n') };
+  }
+
+  it('exits 0 for a clean report with the URL count given as a number', () => {
+    const { code, output } = run(['report.json', 'rules.tsv', TARGET, '5', '12'], {
+      'report.json': CLEAN,
+      'rules.tsv': RULES,
+    });
+    expect(code).toBe(0);
+    expect(output).toContain('PASS Low 10037');
+  });
+
+  it('reads the URL count from the ZAP log when the last argument is a file', () => {
+    const files = { 'report.json': CLEAN, 'rules.tsv': RULES, 'zap.log': 'Job spider found 9 URLs\n' };
+    expect(run(['report.json', 'rules.tsv', TARGET, '5', 'zap.log'], files).code).toBe(0);
+    expect(run(['report.json', 'rules.tsv', TARGET, '10', 'zap.log'], files).code).toBe(1);
+  });
+
+  it('fails closed when the log cannot be read or has no count', () => {
+    expect(
+      run(['report.json', 'rules.tsv', TARGET, '5', 'missing.log'], { 'report.json': CLEAN, 'rules.tsv': RULES }).code,
+    ).toBe(1);
+    expect(
+      run(['report.json', 'rules.tsv', TARGET, '5', 'zap.log'], {
+        'report.json': CLEAN,
+        'rules.tsv': RULES,
+        'zap.log': 'nothing here',
+      }).code,
+    ).toBe(1);
+  });
+
+  it('exits 1 for a missing, unreadable or empty report', () => {
+    expect(run(['report.json', 'rules.tsv', TARGET, '5', '12'], { 'rules.tsv': RULES }).code).toBe(1);
+    expect(
+      run(['report.json', 'rules.tsv', TARGET, '5', '12'], { 'report.json': 'not json', 'rules.tsv': RULES }).code,
+    ).toBe(1);
+    expect(run(['report.json', 'rules.tsv', TARGET, '5', '12'], { 'report.json': '{}', 'rules.tsv': RULES }).code).toBe(
+      1,
+    );
+  });
+
+  it('exits 1 and says why when the rules file is missing or invalid', () => {
+    const missing = run(['report.json', 'rules.tsv', TARGET, '5', '12'], { 'report.json': CLEAN });
+    expect(missing.code).toBe(1);
+    expect(missing.output).toContain('rules file');
+    const invalid = run(['report.json', 'rules.tsv', TARGET, '5', '12'], {
+      'report.json': CLEAN,
+      'rules.tsv': `${HEADER}\n1\tbad\tx\n`,
+    });
+    expect(invalid.code).toBe(1);
+    expect(invalid.output).toContain('outcome');
+  });
+
+  it('exits 1 with the usage line for the wrong arguments', () => {
+    const { code, output } = run(['report.json'], {});
+    expect(code).toBe(1);
+    expect(output).toContain('Usage: node web/scripts/zap-triage.mjs');
+    expect(
+      run(['report.json', 'rules.tsv', TARGET, 'many', '12'], { 'report.json': CLEAN, 'rules.tsv': RULES }).code,
+    ).toBe(1);
   });
 });

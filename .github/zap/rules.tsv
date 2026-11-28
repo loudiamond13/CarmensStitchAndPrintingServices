@@ -1,0 +1,4 @@
+# 14 D-03: one row per ZAP rule id that is allowed to show up in the CI scan. web/scripts/zap-triage.mjs fails the job for any alert without a row.
+# outcome is fixed, accepted or false-alarm. A High or Medium alert passes only as accepted, and its reason must name the owner ruling (14 D-nn).
+# A Low or Info alert passes with any outcome and a reason. A rule id appears once. Plan 14-27 fills this file after the first real run.
+ruleId	outcome	reason

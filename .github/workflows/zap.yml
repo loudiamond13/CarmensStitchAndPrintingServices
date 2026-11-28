@@ -169,6 +169,13 @@ jobs:
           chmod 777 "$wrk"
           docker run --rm --network host -v "$GITHUB_WORKSPACE/.github/zap:/zap/plan:ro" -v "$wrk:/zap/wrk:rw" "$ZAP_IMAGE" /zap/zap.sh -cmd -autorun /zap/plan/ci-plan.yaml 2>&1 | tee "$wrk/zap.log"
 
+      # 14 D-03, SEC-05: the job is green only when every alert has an outcome in .github/zap/rules.tsv and no High or Medium
+      # alert is left without a fix or a named owner ruling. A missing report, an empty one or a spider that found too few
+      # of the seed URLs fails here too. It runs after a failed scan as well, so the log shows what the report holds.
+      - name: triage
+        if: ${{ !cancelled() }}
+        run: node web/scripts/zap-triage.mjs "$RUNNER_TEMP/zap-wrk/zap-report.json" .github/zap/rules.tsv https://localhost:7028 5 "$RUNNER_TEMP/zap-wrk/zap.log"
+
       # T-14-22: the same pinned gitleaks 8.30.1 tarball and SHA-256 as the Hygiene workflow, checked before use (CWE-494).
       # The report and the log are scanned before anything leaves the runner.
       - name: report secret scan

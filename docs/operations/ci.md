@@ -1,6 +1,6 @@
 # Guide: what CI runs, and when
 
-*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-11-22T23:55:00-06:00*
+*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-11-28T07:51:00-06:00*
 
 GitHub Actions checks every pull request and every push to `main`. One workflow, `.github/workflows/ci.yml`, holds the whole pipeline (OPS-02). A small second workflow, `.github/workflows/weekly.yml`, runs the same pipeline once a week with every browser engine (D-15). This page says which checks run in which situation, how to read a failed run, how many of the free minutes it should use, and what to do when the minutes run out. The last section, "Workflows at a glance", describes every workflow file and Dependabot one by one, including when each runs, what rights it has and what every job and step checks.
 
@@ -44,7 +44,7 @@ When a pull request is merged, the push to `main` is classified again. If that e
 
 ## Weekly run
 
-`weekly.yml` runs on Sundays at 18:00 UTC (Monday 02:00 in Manila) and can also be started by hand from the Actions tab. It calls `ci.yml` with `all-engines` turned on, so Playwright runs all seven projects: `chromium`, `firefox`, `webkit`, `pixel`, `iphone`, `chromium-classic-scrollbars` and `chromium-overlay-scrollbars`. GitHub starts scheduled runs only from the `main` branch, so the first weekly run happens after this pipeline is merged.
+`weekly.yml` runs on Sundays at 18:00 UTC (Monday 02:00 in Manila) and can also be started by hand from the Actions tab. It calls `ci.yml` with `all-engines` turned on, so Playwright runs all seven projects: `chromium`, `firefox`, `webkit`, `pixel`, `iphone`, `chromium-classic-scrollbars` and `chromium-overlay-scrollbars`. GitHub starts scheduled runs only from the `main` branch, so the first weekly run happens after this pipeline is merged. The same weekly run also starts the ZAP scan (`weekly zap scan`, see [ZAP scan](#zap-scan)).
 
 ## Security scans (public repository)
 
@@ -52,6 +52,29 @@ Two free GitHub checks run besides the gate (owner approval 2026-10-16, recorded
 
 - **CodeQL** (`codeql.yml`) scans the C# and the TypeScript on every pull request, every push to `main` and every Sunday at 19:23 UTC (Monday 03:23 in Manila). The C# side builds `Csps.slnx` with the pinned SDK. Alerts appear under the repository's Security tab, and a newer push to a pull request cancels its older scan.
 - **Dependency review** (the `dependency review` job in `hygiene.yml`) runs on pull requests only. It fails when a pull request adds or changes a package with a known security problem, or with a license outside the allow-list. A GitHub Action shows an unknown license, because GitHub cannot read it, and that does not fail the check.
+
+## ZAP scan
+
+`zap.yml` scans the whole app with OWASP ZAP before a release (SEC-05, 14 D-01 to D-03). It is a baseline scan: it reads pages and never attacks. It submits no form, it is not signed in, and it uses no real account or live data.
+
+What it does, in plain words:
+
+- It builds the app in Release mode and starts it with the Production settings, on this one step only, against its own empty database `CSPS_Zap` in the runner's SQL container. Every key and certificate it needs is made up in the run, hidden in the log and gone when the run ends.
+- It runs the one ZAP image the owner approved (14 D-45), by digest. It crawls the public pages, asks for the seed pages and files (`/`, `/products`, `/gallery`, `/contact`, `/privacy`, `/terms`, `/accessibility`, `/admin/login`, `/robots.txt`, `/sitemap.xml`, `/health`) and passes every answer through the passive checks. The plan is `.github/zap/ci-plan.yaml`. Every request names itself `OWASP-ZAP`, so Visitor Stats does not count it.
+- A step called `triage` compares the report with `.github/zap/rules.tsv` (14 D-03). It prints every alert, High first, with `PASS` or `FAIL`. The job is green only when every alert has a row, no High or Medium alert is left without a fix or a named owner ruling, and the crawl found enough pages. A missing or empty report fails the job, so a scan that did not run is never counted as clean.
+- It scans its own report for secrets, then keeps the report as the artifact `zap-ci-report` for 7 days.
+
+When it runs:
+
+- Every Sunday, as the `weekly zap scan` job of `weekly.yml`, and by hand: open the **Actions** tab, choose **ZAP**, press **Run workflow** and pick `main`. Run it once before each release too (14 D-02).
+- On a pull request that changes `zap.yml`, the files in `.github/zap/` or `web/scripts/zap-triage.mjs` (14 D-91). That way the first scan happens before the merge. GitHub shows a hand-started workflow only once it is on `main`, so this is the only way to try it earlier. Any other pull request does not start it, and it is not a required check.
+
+How to read a run:
+
+1. Open the run and the `triage` step. A line that starts with `FAIL` says what is missing. A `PASS` line shows the outcome and reason of its row.
+2. For the full report, download `zap-ci-report` from the run page. Open `zap-report.md` for reading or `zap-report.json` for the data. `zap.log` is ZAP's own log.
+
+A new alert needs a row in `.github/zap/rules.tsv`: the ZAP rule id, an outcome (`fixed`, `accepted` or `false-alarm`) and a reason. A High or Medium alert is fixed in the code, or accepted by the owner: the row says `accepted` and its reason names the ruling, for example `14 D-120`. A Low or Info alert needs any outcome with a reason. A rule id appears once. The first real run, and the outcome of every alert it finds, is plan 14-27.
 
 ## What the CI database is
 
@@ -125,7 +148,8 @@ A workflow is one file under `.github/workflows`. A job is one box on a run page
 | Workflow file | Name on the Actions tab | When it runs | Jobs (check names) | Required on `main` |
 |---|---|---|---|---|
 | `ci.yml` | CI | Pull requests to `main`, every push to `main`, the Run workflow button, and when `weekly.yml` calls it | `classify`, then `gate (fast)`, `gate (docs)`, `gate (full)` or `gate (package)` (which one depends on the mode, see [The pipeline, in order](#the-pipeline-in-order)), then `gate result` | `gate result` only |
-| `weekly.yml` | Weekly | Sundays 18:00 UTC, and the Run workflow button | `weekly all engines` | No |
+| `weekly.yml` | Weekly | Sundays 18:00 UTC, and the Run workflow button | `weekly all engines`, `weekly zap scan` | No |
+| `zap.yml` | ZAP | When `weekly.yml` calls it, the Run workflow button, and pull requests to `main` that change the ZAP files | `zap scan` | No |
 | `codeql.yml` | CodeQL | Pull requests to `main`, every push to `main`, Sundays 19:23 UTC | `analyze (csharp)`, `analyze (javascript-typescript)` | Both |
 | `hygiene.yml` | Hygiene | Pull requests to `main`, every push to `main` | `secret scan`, `commit messages`, `actionlint`, `zizmor`, `dependency review` | All five |
 | `deploy.yml` | Deploy | Only when the owner presses Run workflow on `main` | `deploy` | No |
@@ -140,7 +164,7 @@ Rules every workflow follows:
 - Every outside action is pinned to a full commit id, with its version in a comment.
 - Every job that runs steps has a time limit.
 - Event text (a pull request title, a commit id) reaches scripts only through environment variables, never pasted into a script.
-- There is no path filter, so a check always reports.
+- There is no path filter, so a check always reports. The one exception is the pull request trigger of `zap.yml` (14 D-91), which is not a required check.
 - Runners are `ubuntu-24.04`, except Deploy, which uses `windows-2025`.
 - Secrets appear only in `deploy.yml` and, as the one line `MAINTENANCE_KEY: ${{ secrets.MAINTENANCE_KEY }}`, in `maintenance.yml`. A secret anywhere else fails `CiWorkflowTests`.
 - No workflow merges anything. Merges go only through `tools/scripts/Merge-PullRequest.ps1`, on the owner's instruction ([How to merge](branch-rules.md#how-to-merge)).
@@ -221,13 +245,42 @@ Runs last, always. It passes only when the gate of a mode that may merge succeed
 ### Weekly (`weekly.yml`)
 
 - **Runs when:** Sundays at 18:00 UTC (Monday 02:00 in Manila), and when someone presses **Run workflow**. GitHub starts scheduled runs only from `main`.
-- **Permissions:** none at the top. The one job is allowed to read the repository, pull requests and checks, because the `classify` job of `ci.yml` needs exactly that.
-- **Concurrency and time limit:** none of its own. The job limits of `ci.yml` apply.
+- **Permissions:** none at the top. `weekly all engines` is allowed to read the repository, pull requests and checks, because the `classify` job of `ci.yml` needs exactly that. `weekly zap scan` may only read the repository.
+- **Concurrency and time limit:** none of its own. The job limits of `ci.yml` and `zap.yml` apply.
 - **Required on `main`:** no. A red weekly run blocks no pull request. It is a warning to fix on a normal branch.
 
 #### `weekly all engines`
 
 It runs the whole of `ci.yml` with `all-engines` switched on, so Playwright runs all seven projects (they are listed in [Weekly run](#weekly-run)). The jobs appear on the run page under this name. The classifier gives `full` mode for a scheduled or hand-started run, and no package is uploaded, because that needs a push. The job has no steps of its own.
+
+#### `weekly zap scan`
+
+It runs the whole of `zap.yml` (see [ZAP scan](#zap-scan)). It passes no input and no secret, and it has no steps of its own.
+
+### ZAP (`zap.yml`)
+
+- **Runs when:** `weekly.yml` calls it, someone presses **Run workflow**, or a pull request to `main` changes `zap.yml`, `.github/zap/**` or `web/scripts/zap-triage.mjs`. The why is in [ZAP scan](#zap-scan).
+- **Permissions:** none at the top. The one job may read the repository (`contents: read`) and nothing else, on a pull request too. It writes no issue and no comment.
+- **Concurrency:** a newer push to a pull request cancels its older scan. Weekly and hand-started runs are never cancelled.
+- **Runner and time limit:** `ubuntu-24.04`, 45 minutes.
+- **Required on `main`:** no.
+
+#### `zap scan`
+
+| Step | What it does and checks | If it fails |
+|---|---|---|
+| `checkout`, `setup dotnet`, `setup node` | Fetch the code, the pinned SDK and Node | A download problem can be re-run once |
+| `sql container` | Starts a throwaway SQL Server on `127.0.0.1` with a made-up, hidden password | Same as `5 sql container` in the gate |
+| `throwaway secrets` | Makes the signing key, the code key and two certificates (Data Protection and Kestrel), hides each value in the log before use | Read the log. No value is shown |
+| `web build` | `npm ci` without install scripts, then the production web build | Same fix as `1 npm ci` and `5 web build` in the gate |
+| `migrate database` | Creates `CSPS_Zap` with the reviewed migrations. Nothing migrates at app startup | A migration that cannot run on an empty database is a bug to fix |
+| `publish release` | `dotnet publish -c Release`, because a Debug build refuses to start in Production | Same fix as `2 build` in the gate |
+| `start host` | Starts the app with the Production settings on `https://localhost:7028` and waits for `/health` | The log prints the last lines of the app's own log. A missing or invalid setting is named there |
+| `zap scan` | Runs the approved ZAP image by digest with `.github/zap/ci-plan.yaml`, passive only | Read the ZAP log in the step. An exit code 1 or 2 means a plan error or warning, or a crawl that found too few pages |
+| `triage` | Checks every alert against `.github/zap/rules.tsv` (14 D-03) | Add a row, or fix the cause. See [ZAP scan](#zap-scan) |
+| `report secret scan` | The pinned gitleaks looks through the report folder | Do not upload. Remove the value from what the scan prints, then re-run |
+| `upload report` | Keeps the artifact `zap-ci-report` for 7 days, only when the secret scan passed | A GitHub outage. Re-run the job |
+| `stop host` | Stops the one app process this job started. Prints the app log tail when the job failed | None |
 
 ### CodeQL (`codeql.yml`)
 
