@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 14
 current_phase_name: Hardening & Release Readiness
 status: executing
-stopped_at: Completed 14-15-PLAN.md
-last_updated: "2026-11-28T14:48:40.978Z"
+stopped_at: Completed 14-16-PLAN.md
+last_updated: "2026-11-28T15:22:29.351Z"
 last_activity: 2026-11-27
 last_activity_desc: Phase 14 execution started
-state_head: b31eb3fd1ec6df5ae95f2a045128cf1677c54d91
+state_head: 09c7f5218ad46fb095fd9f4ec1981cdf7d5b31bc
 progress:
   total_phases: 19
   completed_phases: 10
   total_plans: 447
-  completed_plans: 432
+  completed_plans: 433
   percent: 53
 created: "2026-10-07T00:08:54-05:00"
 updated: "2026-11-26T16:16:00-06:00"
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 ## Current Position
 
 Phase: 14 (Hardening & Release Readiness) — EXECUTING
-Plan: 17 of 30
+Plan: 18 of 30
 Status: Ready to execute
 Last activity: 2026-11-27 — Phase 14 execution started
 
@@ -336,6 +336,7 @@ Progress: [█████░░░░░] 53%
 | Phase 14 P12 | 30min | 2 tasks | 11 files |
 | Phase 14 P14 | 30min | 3 tasks | 2 files |
 | Phase 14 P15 | 2 sessions | 2 tasks | 17 files |
+| Phase 14 P16 | 36min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -952,6 +953,7 @@ Decisions are logged in the PROJECT.md Key Decisions table. Recent decisions tha
 - [Phase 14]: 14 D-47: audit exceptions for GHSA-3g3m-2fjr-6pw4 (glob) and GHSA-g3hv-75wg-m249 (minimatch) renewed 30 days to 2026-12-28; Dependabot alert 6 dismissed as tolerable risk (owner, 2026-11-28)
 - [Phase 14]: 14 D-100: Get a Quote in the site header stays a plain navigate, no fade, because of the public JS budget; switch it once there is about 0.3 KB of room (owner, 2026-11-28)
 - [Phase 14]: 14 D-101: redirects when a session ends on its own change the page instantly, no fade; fades are only for moves the person starts (owner, 2026-11-28)
+- [Phase 14]: 14-16: each animate-* class string names its own motion-reduce partner (checked by web/src/test/motion-inventory.node.test.ts); the D-30 button spinner is the only exception
 
 ### Pending Todos
 
@@ -1226,8 +1228,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T14:48:35.095Z
-Stopped at: Completed 14-15-PLAN.md
+Last session: 2026-11-28T15:22:23.467Z
+Stopped at: Completed 14-16-PLAN.md
 Resume file: None
 
 Handoff for the next `/gsd-execute-phase 9` run (2026-11-04):
