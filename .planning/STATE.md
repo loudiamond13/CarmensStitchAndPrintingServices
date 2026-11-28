@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 14
 current_phase_name: Hardening & Release Readiness
 status: executing
-stopped_at: Completed 14-12-PLAN.md
-last_updated: "2026-11-28T14:02:07.242Z"
+stopped_at: Completed 14-14-PLAN.md
+last_updated: "2026-11-28T14:06:01.534Z"
 last_activity: 2026-11-27
 last_activity_desc: Phase 14 execution started
-state_head: 695eece6d1c5b45def658e79161954a8f64aad43
+state_head: 5753896cb89170355015b064b160dc603ca51913
 progress:
   total_phases: 19
   completed_phases: 10
   total_plans: 447
-  completed_plans: 430
+  completed_plans: 431
   percent: 53
 created: "2026-10-07T00:08:54-05:00"
 updated: "2026-11-26T16:16:00-06:00"
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 ## Current Position
 
 Phase: 14 (Hardening & Release Readiness) — EXECUTING
-Plan: 15 of 30
+Plan: 16 of 30
 Status: Ready to execute
 Last activity: 2026-11-27 — Phase 14 execution started
 
@@ -334,6 +334,7 @@ Progress: [█████░░░░░] 53%
 | Phase 14 P13 | 25min | 2 tasks | 16 files |
 | Phase 14 P10 | n/a | 3 tasks | 2 files |
 | Phase 14 P12 | 30min | 2 tasks | 11 files |
+| Phase 14 P14 | 30min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -947,6 +948,7 @@ Decisions are logged in the PROJECT.md Key Decisions table. Recent decisions tha
 - [Phase 14]: 14-10: 14 D-99 14-13 lock-file bump approved by owner ('Accept the bumps (Recommended)', 2026-11-28); next free ruling number is D-100, D-47 stays reserved for 14-14
 - [Phase 14]: 14-12: zap.yml also runs on a pull request that changes the ZAP files (D-91, R-43); the first real run is that PR run, no workflow was started here
 - [Phase 14]: 14-12: zap-triage reads the spider URL count from the ZAP log (Job spider found N URLs) and fails closed when it is missing
+- [Phase 14]: 14 D-47: audit exceptions for GHSA-3g3m-2fjr-6pw4 (glob) and GHSA-g3hv-75wg-m249 (minimatch) renewed 30 days to 2026-12-28; Dependabot alert 6 dismissed as tolerable risk (owner, 2026-11-28)
 
 ### Pending Todos
 
@@ -1221,8 +1223,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T14:02:01.476Z
-Stopped at: Completed 14-12-PLAN.md
+Last session: 2026-11-28T14:05:55.700Z
+Stopped at: Completed 14-14-PLAN.md
 Resume file: None
 
 Handoff for the next `/gsd-execute-phase 9` run (2026-11-04):
