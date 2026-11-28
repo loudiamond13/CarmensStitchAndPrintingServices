@@ -18,9 +18,10 @@ on:
 # The token starts with no rights; the one job reads the repository and nothing more, on a pull request too.
 permissions: {}
 
-# A newer push to a pull request cancels its older scan; scheduled and by-hand runs are never cancelled.
+# A newer push to a pull request cancels its older scan. Scheduled and by-hand runs are never cancelled, and each has its
+# own group (the run id), because GitHub keeps only one pending run per group and would drop a queued by-hand run.
 concurrency:
-  group: zap-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  group: zap-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

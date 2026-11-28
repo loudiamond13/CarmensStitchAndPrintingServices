@@ -98,6 +98,14 @@ public sealed class ZapWorkflowTests
     }
 
     [Fact]
+    public void OnlyAPullRequestSharesAConcurrencyGroup()
+    {
+        var concurrency = WorkflowText.Section(WorkflowText.Lines(ZapPath), "concurrency").Select(line => line.Trim()).ToList();
+        concurrency.ShouldContain("group: zap-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}", "A by-hand or weekly run has its own group, so GitHub never drops a queued run (a group holds one pending run).");
+        concurrency.ShouldContain("cancel-in-progress: ${{ github.event_name == 'pull_request' }}");
+    }
+
+    [Fact]
     public void OneJobOnAPinnedRunnerWithATimeoutAndNoEnvironment()
     {
         var lines = WorkflowText.Lines(ZapPath);

@@ -1,6 +1,6 @@
 # Guide: what CI runs, and when
 
-*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-11-28T07:51:00-06:00*
+*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-11-28T10:05:00-06:00*
 
 GitHub Actions checks every pull request and every push to `main`. One workflow, `.github/workflows/ci.yml`, holds the whole pipeline (OPS-02). A small second workflow, `.github/workflows/weekly.yml`, runs the same pipeline once a week with every browser engine (D-15). This page says which checks run in which situation, how to read a failed run, how many of the free minutes it should use, and what to do when the minutes run out. The last section, "Workflows at a glance", describes every workflow file and Dependabot one by one, including when each runs, what rights it has and what every job and step checks.
 
@@ -261,7 +261,7 @@ It runs the whole of `zap.yml` (see [ZAP scan](#zap-scan)). It passes no input a
 
 - **Runs when:** `weekly.yml` calls it, someone presses **Run workflow**, or a pull request to `main` changes `zap.yml`, `.github/zap/**` or `web/scripts/zap-triage.mjs`. The why is in [ZAP scan](#zap-scan).
 - **Permissions:** none at the top. The one job may read the repository (`contents: read`) and nothing else, on a pull request too. It writes no issue and no comment.
-- **Concurrency:** a newer push to a pull request cancels its older scan. Weekly and hand-started runs are never cancelled.
+- **Concurrency:** a newer push to a pull request cancels its older scan. Weekly and hand-started runs are never cancelled, and each has a group of its own (the run id), so GitHub never drops a queued run.
 - **Runner and time limit:** `ubuntu-24.04`, 45 minutes.
 - **Required on `main`:** no.
 
