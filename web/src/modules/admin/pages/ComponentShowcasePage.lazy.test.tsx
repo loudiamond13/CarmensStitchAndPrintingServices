@@ -5,6 +5,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/components';
 import { ComponentShowcaseRoute } from './ComponentShowcasePage';
 
+// A lazy chunk can take over the default 5 s wait when the whole suite runs at once, so each case waits up to 15 s for it, like the
+// other lazy-chunk tests (the test itself has 20 s). It still waits for the same element and checks the same counts.
+const LAZY_CHUNK = { timeout: 15_000 };
+
 // The Dashboard and staff money cases are a lazy chunk (wave 11 IN-01): the showcase heading must not wait for their module graph, so
 // that module is not even loaded until the cases are asked for. The mock's factory runs when the module is first imported.
 const loaded = vi.hoisted(() => ({ times: 0 }));
@@ -30,7 +34,7 @@ describe('ComponentShowcase: the Dashboard and staff money cases load only on re
 
     await user.click(screen.getByRole('button', { name: 'Show the Dashboard cases' }));
 
-    expect(await screen.findByTestId('phase10-demos')).toBeInTheDocument();
+    expect(await screen.findByTestId('phase10-demos', {}, LAZY_CHUNK)).toBeInTheDocument();
     expect(loaded.times).toBe(1);
   }, 20_000);
 });
@@ -59,7 +63,7 @@ describe('ComponentShowcase: the Site content and public website cases load only
 
     await user.click(screen.getByRole('button', { name: 'Show the Site content cases' }));
 
-    expect(await screen.findByTestId('phase11-demos')).toBeInTheDocument();
+    expect(await screen.findByTestId('phase11-demos', {}, LAZY_CHUNK)).toBeInTheDocument();
     expect(loaded11.times).toBe(1);
   }, 20_000);
 });
@@ -88,7 +92,7 @@ describe('ComponentShowcase: the Quote requests cases load only on request', () 
 
     await user.click(screen.getByRole('button', { name: 'Show the Quote requests cases' }));
 
-    expect(await screen.findByTestId('phase13-demos')).toBeInTheDocument();
+    expect(await screen.findByTestId('phase13-demos', {}, LAZY_CHUNK)).toBeInTheDocument();
     expect(loaded13.times).toBe(1);
   }, 20_000);
 });
