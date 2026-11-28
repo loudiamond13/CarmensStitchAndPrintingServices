@@ -4,7 +4,7 @@
     {
       "id": "GHSA-3g3m-2fjr-6pw4",
       "packages": ["glob"],
-      "reason": "Moderate. glob 13.0.6 is pulled in only by the lint and license tools (typescript-eslint, license-checker-rseidelsohn) and never ships to the browser. A second copy, glob 11.1.0, is also pulled in by workbox-build through vite-plugin-pwa (build only). The fix (glob 14.0.2+) is a major version. eslint 10.15.0 and typescript-eslint 8.73.0 now accept the fix, but license-checker-rseidelsohn, eslint-plugin-jsx-a11y-x and workbox-build do not yet. Published 2026-10-30. Extended 30 days by owner ruling D-45 (2026-11-11). Renewed by owner ruling 14 D-47 (2026-11-28); check again on 2026-12-28.",
+      "reason": "Moderate. glob 13.0.6 is pulled in only by the lint and license tools (typescript-eslint, license-checker-rseidelsohn) and never ships to the browser. A second copy, glob 11.1.0, is also pulled in by workbox-build through vite-plugin-pwa (build only). The fix (glob 14.0.2+) is a major version. eslint 10.15.0 and typescript-eslint 8.73.0 now accept the fix, but license-checker-rseidelsohn, eslint-plugin-jsx-a11y-x and workbox-build do not yet. Published 2026-10-30. Extended 30 days by owner ruling 11 D-45 (2026-11-11). Renewed by owner ruling 14 D-47 (2026-11-28); check again on 2026-12-28.",
       "approved": "2026-11-28",
       "approvedBy": "owner",
       "reviewBy": "2026-12-28"
@@ -12,7 +12,7 @@
     {
       "id": "GHSA-g3hv-75wg-m249",
       "packages": ["minimatch"],
-      "reason": "Moderate. minimatch 10.2.6 is pulled in only by the ESLint stack, the license tool and openapi-gen tooling and never ships to the browser. It is also pulled in by workbox-build through vite-plugin-pwa (build only). The fix (minimatch 11.0.1+) is a major version. eslint 10.15.0 and typescript-eslint 8.73.0 now accept the fix, but license-checker-rseidelsohn, eslint-plugin-jsx-a11y-x and workbox-build do not yet. Published 2026-10-30. Extended 30 days by owner ruling D-45 (2026-11-11). Renewed by owner ruling 14 D-47 (2026-11-28); check again on 2026-12-28.",
+      "reason": "Moderate. minimatch 10.2.6 is pulled in only by the ESLint stack, the license tool and openapi-gen tooling and never ships to the browser. It is also pulled in by workbox-build through vite-plugin-pwa (build only). The fix (minimatch 11.0.1+) is a major version. eslint 10.15.0 and typescript-eslint 8.73.0 now accept the fix, but license-checker-rseidelsohn, eslint-plugin-jsx-a11y-x and workbox-build do not yet. Published 2026-10-30. Extended 30 days by owner ruling 11 D-45 (2026-11-11). Renewed by owner ruling 14 D-47 (2026-11-28); check again on 2026-12-28.",
       "approved": "2026-11-28",
       "approvedBy": "owner",
       "reviewBy": "2026-12-28"

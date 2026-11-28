@@ -148,6 +148,12 @@ describe('the committed docs/audit-exceptions.json', () => {
       expect(entry.reason, entry.id).toMatch(/\bD-\d+\b/);
     }
   });
+
+  it('puts the phase before every ruling number, because D-numbers repeat across phases', () => {
+    for (const entry of list as { id: string; reason: string }[]) {
+      expect(entry.reason, entry.id).not.toMatch(/(?<![\d] )\bD-\d+\b/);
+    }
+  });
 });
 
 describe('audit-gate.mjs', () => {
