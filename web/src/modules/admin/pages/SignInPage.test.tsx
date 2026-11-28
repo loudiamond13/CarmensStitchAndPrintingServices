@@ -3,13 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hitAreaClasses } from '@/components/actions';
 import AuthLayout from '@/layouts/AuthLayout';
 import { SignInRoute } from '@/modules/admin/pages/SignInPage';
 import { clearSession, getPendingEmail, getResendAvailableAt, setSignInNotice } from '@/modules/admin/services/session';
 import { expectNoAxeViolations } from '@/test/axe';
 import { server } from '@/test/msw';
+import { allowViewTransitions, forgetViewTransitions } from '@/test/viewTransitionSpy';
 
 // S1 Sign in (App. E.5 with the owner's deviations, plan 04-26; AUTH-01, AUTH-05, D-03).
 
@@ -48,6 +49,11 @@ beforeEach(() => {
   clearSession();
 });
 
+afterEach(() => {
+  forgetViewTransitions();
+  vi.restoreAllMocks();
+});
+
 describe('S1 sign in tracer', () => {
   it('shows the App. E.5 screen with the unticked box and the forgot-password link', async () => {
     renderSignIn();
@@ -84,6 +90,25 @@ describe('S1 sign in tracer', () => {
     expect(router.state.location.pathname).toBe('/admin/login/verify');
     expect(router.state.location.search).toBe('?returnUrl=%2Fadmin%2Forders');
     expect(getPendingEmail()).toBe('paolo.garcia@gmail.com');
+  });
+
+  it('asks for a page fade on the move to the code step when the browser can and motion is allowed', async () => {
+    const user = userEvent.setup();
+    answerSignIn();
+    allowViewTransitions();
+    const router = renderSignIn('/admin/login?returnUrl=%2Fadmin%2Forders');
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+
+    await user.type(await screen.findByLabelText('Email'), 'paolo.garcia@gmail.com');
+    await user.type(screen.getByLabelText('Password'), 'tahi2026');
+    await user.click(screen.getByRole('button', { name: 'Sign In' }));
+
+    await waitFor(() => {
+      expect(navigate).toHaveBeenCalledWith(
+        '/admin/login/verify?returnUrl=%2Fadmin%2Forders',
+        expect.objectContaining({ viewTransition: true }),
+      );
+    });
   });
 
   it('keeps the wait for the next code in memory for the code step', async () => {

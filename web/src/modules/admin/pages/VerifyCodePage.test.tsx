@@ -18,6 +18,7 @@ import {
 import { expectNoAxeViolations } from '@/test/axe';
 import { server } from '@/test/msw';
 import { sessionResponse } from '@/test/sessionFixtures';
+import { allowViewTransitions, forgetViewTransitions } from '@/test/viewTransitionSpy';
 
 // S2 Check your email, /admin/login/verify (D-01, AUTH-02, A11Y-03; plan 04-27).
 
@@ -69,6 +70,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  forgetViewTransitions();
+  vi.restoreAllMocks();
 });
 
 describe('S2 code step tracer', () => {
@@ -124,6 +127,22 @@ describe('S2 code step tracer', () => {
     expect(router.state.location.pathname).toBe('/admin');
     expect(getSessionUser()?.name).toBe('Carmen Reyes');
     expect(getPendingEmail()).toBeNull();
+  });
+
+  it('asks for a page fade on the move into the app when the browser can and motion is allowed', async () => {
+    const user = userEvent.setup();
+    answerVerify();
+    allowViewTransitions();
+    const router = renderVerify('/admin/login/verify?returnUrl=%2Fadmin%2Forders');
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+
+    await user.click(await screen.findByLabelText('Digit 1 of 6'));
+    await user.keyboard('048213');
+    await user.click(screen.getByRole('button', { name: 'Verify Code' }));
+
+    await waitFor(() => {
+      expect(navigate).toHaveBeenCalledWith('/admin/orders', expect.objectContaining({ viewTransition: true }));
+    });
   });
 
   it('goes to the validated return path after a signed-in answer', async () => {

@@ -12,8 +12,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useRef, useState } from 'react';
 import { useForm, type FieldErrors } from 'react-hook-form';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { isHttpError } from '@/core/api/errors';
+import { useTransitionNavigate } from '@/hooks/useTransitionNavigate';
 import { useSubmission, type FieldErrors as ServerFieldErrors } from '@/lib/forms/useSubmission';
 import { AUTH_COPY } from '@/modules/admin/authCopy';
 import { signInSchema, type SignInValues } from '@/modules/admin/authSchemas';
@@ -52,7 +53,7 @@ function serverMessages(errors: ServerFieldErrors): Partial<Record<FieldName, st
 }
 
 export function SignInRoute() {
-  const navigate = useNavigate();
+  const navigate = useTransitionNavigate();
   const [params] = useSearchParams();
   const returnUrl = params.get('returnUrl');
   const formRef = useRef<HTMLFormElement>(null);

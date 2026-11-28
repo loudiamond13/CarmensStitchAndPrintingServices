@@ -12,9 +12,9 @@
 // The first sample is taken inside one page task, 40 ms after the click, because a Playwright round trip alone can take
 // longer than the 150 ms exit animation. Page scripts are strings: the e2e TypeScript program has no DOM types.
 import type { APIRequestContext, Page } from '@playwright/test';
-import { dashboardHeading, signInAs, signInFreshStaff } from './auth.ts';
+import { codeFromEmail, dashboardHeading, signInAs, signInFreshStaff, typeCode } from './auth.ts';
 import { expect, test, type Guard } from './fixtures.ts';
-import { createStaff } from './testing-api.ts';
+import { createStaff, latestEmail } from './testing-api.ts';
 
 const DIALOGS = [
   { trigger: 'Open Add Payment', name: 'Add Payment', exit: 'csp-rise-out' },
@@ -589,6 +589,41 @@ test('@view-transitions ordering: a second link click while the first page chang
   await expect(page.locator('h1')).toBeVisible();
   await expect(page.locator('h1')).toContainText(/build your kit/i);
 });
+
+// Sign-in steps are page changes started in code (useTransitionNavigate): one fade per step in Chromium, none under reduced motion.
+for (const reduce of [false, true]) {
+  test(`@view-transitions sign-in: each step change starts one transition in Chromium, none elsewhere (${reduce ? 'reduced motion' : 'motion allowed'})`, async ({
+    page,
+    request,
+    guard,
+    browserName,
+  }) => {
+    test.setTimeout(Math.max(test.info().timeout, 90_000));
+    const perStep = reduce || browserName !== 'chromium' ? 0 : 1;
+    guard.expectStatus('/api/v1/auth/refresh', 401);
+    const staff = await createStaff(request, 'Manager');
+    await page.addInitScript(COUNT_VIEW_TRANSITIONS);
+    await page.emulateMedia({ reducedMotion: reduce ? 'reduce' : 'no-preference' });
+    await page.goto('/admin/login');
+    if (perStep === 1) {
+      await requireViewTransitions(page);
+    }
+    await resetViewTransitionCount(page);
+
+    await page.getByLabel('Email').fill(staff.email);
+    await page.getByLabel('Password', { exact: true }).fill(staff.password);
+    await page.getByRole('button', { name: 'Sign In' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
+    expect(await viewTransitionCount(page)).toBe(perStep);
+
+    const mail = await latestEmail(request, staff.email, { subject: 'is your CSPS sign-in code' });
+    await typeCode(page, codeFromEmail(mail));
+    await page.getByRole('button', { name: 'Verify Code' }).click();
+    await expect(page).toHaveURL(/\/admin$/);
+    await expect(page.getByRole('searchbox', { name: 'Search', exact: true })).toBeVisible();
+    expect(await viewTransitionCount(page)).toBe(perStep * 2);
+  });
+}
 
 // ── D-39: the Signed-in devices dialogs ──
 
