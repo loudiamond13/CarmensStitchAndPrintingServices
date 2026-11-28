@@ -48,9 +48,9 @@ export function scanSource(path: string, text: string): string[] {
   const code = withoutComments(text);
   const findings: string[] = [];
   const reduceNames = new Set(
-    [...code.matchAll(/const (\w+)\s*=\s*window\.matchMedia\(\s*'\(prefers-reduced-motion: reduce\)'\s*\)\.matches/g)].map(
-      (match) => match[1],
-    ),
+    [
+      ...code.matchAll(/const (\w+)\s*=\s*window\.matchMedia\(\s*'\(prefers-reduced-motion: reduce\)'\s*\)\.matches/g),
+    ].map((match) => match[1]),
   );
 
   for (const match of code.matchAll(STRING_LITERAL)) {
@@ -71,7 +71,7 @@ export function scanSource(path: string, text: string): string[] {
       findings.push(`${at} sets smooth scrolling in a class string`);
     }
     for (const token of classes.split(/\s+/)) {
-      if (/(^|:|\])transition(-|$)/.test(token) || /\[transition:/.test(token)) {
+      if (/(^|:|\])transition(-|$)/.test(token) || token.includes('[transition:')) {
         if (PSEUDO_VARIANT.test(token) && !token.startsWith('motion-reduce:')) {
           findings.push(`${at} ${token} is a transition on a pseudo-element, which the base.css rule does not reach`);
         }
@@ -83,7 +83,9 @@ export function scanSource(path: string, text: string): string[] {
     const around = code.slice(Math.max(0, match.index - 60), match.index + match[0].length);
     const ternary = /behavior:\s*(\w+)\s*\?\s*'(?:auto|instant)'\s*:\s*['"`]smooth['"`]$/.exec(around);
     if (ternary === null || !reduceNames.has(ternary[1])) {
-      findings.push(`${path}:${String(lineOf(code, match.index))} smooth scroll is not switched off under reduced motion`);
+      findings.push(
+        `${path}:${String(lineOf(code, match.index))} smooth scroll is not switched off under reduced motion`,
+      );
     }
   }
   return findings;
@@ -91,7 +93,9 @@ export function scanSource(path: string, text: string): string[] {
 
 /** True when the stylesheet stops every transition under reduced motion with an important rule on `*`. */
 export function stopsTransitions(css: string): boolean {
-  return /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*\*\s*\{[^}]*transition-duration:\s*0s\s*!important/.test(css);
+  return /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*\*\s*\{[^}]*transition-duration:\s*0s\s*!important/.test(
+    css,
+  );
 }
 
 const filesUnder = (dir: string): string[] =>
@@ -112,13 +116,17 @@ describe('the scanner has teeth', () => {
   });
 
   it('accepts an animation with its partner, also in a multi-line template and with a variant', () => {
-    const text = 'const x = `\n  animate-csp-fade data-[state=closed]:animate-csp-fade-out\n  motion-reduce:animate-none motion-reduce:data-[state=closed]:animate-none\n`;';
+    const text =
+      'const x = `\n  animate-csp-fade data-[state=closed]:animate-csp-fade-out\n  motion-reduce:animate-none motion-reduce:data-[state=closed]:animate-none\n`;';
     expect(scanSource('a.ts', text)).toEqual([]);
   });
 
   it('reports a variant animation whose partner covers only the plain one', () => {
     expect(
-      scanSource('a.ts', "const x = 'animate-csp-fade data-[state=closed]:animate-csp-fade-out motion-reduce:animate-none';"),
+      scanSource(
+        'a.ts',
+        "const x = 'animate-csp-fade data-[state=closed]:animate-csp-fade-out motion-reduce:animate-none';",
+      ),
     ).toEqual(['a.ts:1 data-[state=closed]:animate-csp-fade-out has no motion-reduce partner']);
   });
 
@@ -148,13 +156,17 @@ describe('the scanner has teeth', () => {
   });
 
   it('ignores motion named in comments', () => {
-    expect(scanSource('a.ts', "// 'animate-csp-fade' and 'smooth'\n/** behavior: 'smooth' */\nconst y = 1;")).toEqual([]);
+    expect(scanSource('a.ts', "// 'animate-csp-fade' and 'smooth'\n/** behavior: 'smooth' */\nconst y = 1;")).toEqual(
+      [],
+    );
   });
 
   it('reads the base.css rule only when it stops every transition', () => {
-    expect(stopsTransitions('@media (prefers-reduced-motion: reduce) {\n  * {\n    transition-duration: 0s !important;\n  }\n}')).toBe(
-      true,
-    );
+    expect(
+      stopsTransitions(
+        '@media (prefers-reduced-motion: reduce) {\n  * {\n    transition-duration: 0s !important;\n  }\n}',
+      ),
+    ).toBe(true);
     expect(stopsTransitions('@media (prefers-reduced-motion: reduce) { * { transition-duration: 0s; } }')).toBe(false);
     expect(stopsTransitions('* { transition-duration: 0s !important; }')).toBe(false);
   });

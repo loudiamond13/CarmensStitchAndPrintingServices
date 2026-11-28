@@ -25,7 +25,7 @@ import {
 // look is proven by the parity suite (`--grep @overlays`); these tests pin the markup, the semantics and the scenarios.
 
 function tokens(classes: string): string[] {
-  return classes.split(/\s+/).filter(Boolean).sort();
+  return [...new Set(classes.split(/\s+/).filter(Boolean))].sort();
 }
 
 function classTokens(element: Element | null | undefined): string[] {
