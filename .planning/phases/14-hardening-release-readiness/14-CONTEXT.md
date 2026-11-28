@@ -1,5 +1,5 @@
 # Phase 14: Hardening & Release Readiness - Context
-*Created: 2026-11-26T13:45:00-06:00 · Updated: 2026-11-28T08:06:00-06:00*
+*Created: 2026-11-26T13:45:00-06:00 · Updated: 2026-11-28T08:50:00-06:00*
 
 **Gathered:** 2026-11-26
 **Status:** Ready for planning
@@ -243,9 +243,11 @@ The D-26 review pack rulings (plan 14-10). The owner answered the whole pack on 
 - **D-98 (R-50):** keep (g) and (j); do (i) and (k) in plan 14-28; skip step 2.9 on live unless asked. (owner, 2026-11-28)
 - **D-99 (14-13 lock-file bump approval):** the 14 dev and build only packages that installing vite-plugin-pwa 2.0.0 moved to newer patch versions within range are accepted (Babel 7.29.13 and 7.29.14 parts, @types/estree 1.0.10, baseline-browser-mapping 2.11.37, browserslist 4.29.5, caniuse-lite 1.0.30001826, electron-to-chromium 1.5.485, node-releases 2.0.64, update-browserslist-db 1.3.4; full list in `14-13-SUMMARY.md`). Owner answer: "Accept the bumps (Recommended)". (owner, 2026-11-28)
 - **D-47 (14-14 audit exceptions):** audit exceptions for GHSA-3g3m-2fjr-6pw4 (glob) and GHSA-g3hv-75wg-m249 (minimatch) renewed 30 days to 2026-12-28; Dependabot alert 6 dismissed as tolerable risk. Owner answers: "Renew 30 days (Recommended)" and "Dismiss after renewal (Recommended)". (owner, 2026-11-28)
+- **D-100 (14-15 header button):** "Get a Quote" in the site header stays a plain navigate, no fade, because of the public JS budget (the Privacy row was 149.94 of 150 KB, and switching it gave 150.25 KB). Switch it in a later plan once there is about 0.3 KB of room. Owner answer: "Leave it plain (Recommended)". (owner, 2026-11-28)
+- **D-101 (14-15 session redirects):** redirects when a session ends on its own (the AdminLayout and AuthLayout session navigators) change the page instantly, no fade. Fades are only for moves the person starts (UI-SPEC W4). Owner answer: "Instant, no fade (Recommended)". (owner, 2026-11-28)
 
 ### Reserved ruling numbers (planning, 2026-11-27)
-- These numbers are taken. **D-45** is the ZAP image ruling (plan 14-01), **D-46** the vite-plugin-pwa ruling (plan 14-02), **D-47** the audit exceptions ruling (plan 14-14, owner 2026-11-28, used and written above), **D-48** the page-fade guard ruling (plan 14-06, owner 2026-11-27, during execution), **D-49 to D-98** the D-26 review pack rulings in R order (plan 14-10, written above) and **D-99** the 14-13 lock-file bump approval (plan 14-10, written above). Each is first written in its plan's SUMMARY, and plan 14-26 copies D-45 to D-48 into the section above. Any later ruling (for example plan 14-29's named acceptances) takes the next number after D-99, which is **D-100**. Never reuse these numbers.
+- These numbers are taken. **D-45** is the ZAP image ruling (plan 14-01), **D-46** the vite-plugin-pwa ruling (plan 14-02), **D-47** the audit exceptions ruling (plan 14-14, owner 2026-11-28, used and written above), **D-48** the page-fade guard ruling (plan 14-06, owner 2026-11-27, during execution), **D-49 to D-98** the D-26 review pack rulings in R order (plan 14-10, written above) and **D-99** the 14-13 lock-file bump approval (plan 14-10, written above). Each is first written in its plan's SUMMARY, and plan 14-26 copies D-45 to D-48 into the section above. **D-100** (the header "Get a Quote" stays plain) and **D-101** (session-ended redirects are instant) came from plan 14-15 (owner, 2026-11-28, written above). Any later ruling (for example plan 14-29's named acceptances) takes the next number after D-101, which is **D-102**. Never reuse these numbers.
 
 ### Claude's Discretion
 - The installed app's name and short name, its icons (from `web/public/mark.svg`) and its theme colour. Final look goes through `/gsd-ui-phase 14`.

@@ -188,7 +188,7 @@ function currentShellUser(loaderUser: unknown, sessionUser: SessionUser | null):
 /** The frame for the current path. Logout leaves for /admin/login once the server ended the session; if not, a toast says so. */
 function AdminShell({ themeContext }: { themeContext: AdminThemeContext }) {
   const navigate = useTransitionNavigate();
-  // URL state only, no page fade (14 D-33).
+  // No page fade: URL state only (14 D-33) and a session that ended on its own (14 D-101).
   const navigateInPlace = useNavigate();
   const { pathname } = useLocation();
   const onOrders = pathname.replace(/\/+$/, '') === '/admin/orders';
@@ -207,9 +207,9 @@ function AdminShell({ themeContext }: { themeContext: AdminThemeContext }) {
   // The session module navigates (a session that ended in this or another tab) without importing the router.
   useEffect(() => {
     setNavigator((to) => {
-      void navigate(to);
+      void navigateInPlace(to);
     });
-  }, [navigate]);
+  }, [navigateInPlace]);
   if (!isShellUser(user)) {
     throw new Error('The admin layout route has no signed-in user.');
   }

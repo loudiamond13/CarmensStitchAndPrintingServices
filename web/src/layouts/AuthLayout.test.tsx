@@ -33,7 +33,7 @@ function renderLayout() {
 afterEach(forgetViewTransitions);
 
 describe('AuthLayout (App. E.5)', () => {
-  it('fades when the session module sends the tab to sign in', async () => {
+  it('changes the page instantly when the session module sends the tab to sign in (14 D-101)', async () => {
     allowViewTransitions();
     const { router } = renderLayout();
     await screen.findByText('Inside the card');
@@ -41,7 +41,7 @@ describe('AuthLayout (App. E.5)', () => {
 
     vi.mocked(setNavigator).mock.lastCall?.[0]('/admin/login');
 
-    expect(navigate).toHaveBeenCalledWith('/admin/login', expect.objectContaining({ viewTransition: true }));
+    expect(navigate).toHaveBeenCalledWith('/admin/login', expect.not.objectContaining({ viewTransition: true }));
   });
 
   it('is a Blush page root', async () => {

@@ -6,16 +6,16 @@
 // session navigator (a session that ends in another tab can send this tab to sign in) so the public entry never
 // imports the session module.
 import { useEffect } from 'react';
-import { Outlet } from 'react-router';
+import { Outlet, useNavigate } from 'react-router';
 import { SkipLink } from '@/components/entry';
 import { ToastProvider } from '@/components/feedback';
 import { authPageRootClasses } from '@/components/layout/layout.recipe';
-import { useTransitionNavigate } from '@/hooks/useTransitionNavigate';
 import { AuthFrame } from '@/modules/admin/components/AuthFrame';
 import { setNavigator } from '@/modules/admin/services/session';
 
 export default function AuthLayout() {
-  const navigate = useTransitionNavigate();
+  // A session that ended on its own changes the page instantly, no fade (14 D-101).
+  const navigate = useNavigate();
   useEffect(() => {
     setNavigator((to) => {
       void navigate(to);

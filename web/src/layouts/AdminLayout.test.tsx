@@ -1331,7 +1331,7 @@ describe('AdminLayout page fade (PERF-07, 14 D-33)', () => {
     });
   });
 
-  it('fades when the session module sends the tab to sign in', async () => {
+  it('changes the page instantly when the session module sends the tab to sign in (14 D-101)', async () => {
     allowViewTransitions();
     const { router } = await renderAt('/admin/orders');
     const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
@@ -1341,7 +1341,7 @@ describe('AdminLayout page fade (PERF-07, 14 D-33)', () => {
       registered?.('/admin/login');
     });
 
-    expect(navigate).toHaveBeenCalledWith('/admin/login', expect.objectContaining({ viewTransition: true }));
+    expect(navigate).toHaveBeenCalledWith('/admin/login', expect.not.objectContaining({ viewTransition: true }));
   });
 
   it('fades when a topbar search leaves for Orders from another page', async () => {
