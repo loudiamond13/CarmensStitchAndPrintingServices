@@ -1,7 +1,9 @@
 // @vitest-environment node
 // Reduced-motion source audit (PERF-07, UI-SPEC W4, 14 D-30). Walks web/src and checks every motion in the code:
-//   - each animate-* class string holds a motion-reduce partner for each animation it starts (animate-none);
-//     the only exception is the button's pending spinner, which keeps its slow turn (D-30);
+//   - each animate-* class string holds a motion-reduce partner for each animation it starts (animate-none), whether it
+//     is a named one, an arbitrary value, an arbitrary property or a template placeholder; the only exception is the
+//     button's pending spinner, which keeps its slow turn (D-30);
+//   - no plain CSS `animation:` declaration in a stylesheet runs outside a no-preference block (unless it sets none);
 //   - each smooth scroll is a ternary that picks auto or instant when the device asks for reduced motion;
 //   - each transition is stopped by the base.css rule, so none sits on a pseudo-element, which that rule cannot reach.
 // The scanner is a function, so the first cases plant bad samples and prove it reports them.
@@ -32,13 +34,20 @@ function lineOf(text: string, index: number): number {
   return text.slice(0, index).split('\n').length;
 }
 
-/** The animation utilities in a class string: each token that starts an animation, with its variant prefix. */
+/**
+ * The animation utilities in a class string: each token that starts an animation, with its variant prefix. A token is a
+ * named animation (`animate-csp-fade`), an arbitrary value (`animate-[spin_1s_linear_infinite]`), a template placeholder
+ * (`animate-${name}`) or an arbitrary property (`[animation:spin_1s]`).
+ */
 function animationTokens(classes: string): { token: string; prefix: string }[] {
   return classes
     .split(/\s+/)
     .filter((token) => !token.startsWith('motion-reduce:'))
     .flatMap((token) => {
-      const match = /^(.*?)animate-(?!none$)[\w-]+$/.exec(token);
+      const match =
+        /^(.*?)(?:animate-(?!none$)(?:[\w-]+|\[[^\]\s]+\]|\$\{[^}\s]*\}[\w-]*)|\[animation(?:-name)?:(?!none\]$)[^\]\s]+\])$/.exec(
+          token,
+        );
       return match === null ? [] : [{ token, prefix: match[1] ?? '' }];
     });
 }
@@ -91,6 +100,39 @@ export function scanSource(path: string, text: string): string[] {
   return findings;
 }
 
+/**
+ * Every plain CSS animation in one stylesheet that can run under reduced motion, as `path:line reason`. An animation is
+ * safe inside a `prefers-reduced-motion: no-preference` block, or when it sets `none`. Custom properties such as
+ * `--animate-x` are theme tokens, not animations, so they are not read.
+ */
+export function scanCss(path: string, text: string): string[] {
+  const code = text.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replaceAll(/[^\n]/g, ' '));
+  const findings: string[] = [];
+  const blocks: boolean[] = [];
+  let boundary = 0;
+  for (const match of code.matchAll(/[{};]|(?<![\w-])animation(?:-name)?\s*:\s*[^;}]*/g)) {
+    const [token] = match;
+    if (token === '{') {
+      const prelude = code.slice(boundary, match.index);
+      blocks.push(/@media[^;{}]*prefers-reduced-motion:\s*no-preference\s*\)\s*$/.test(prelude));
+      boundary = match.index + 1;
+    } else if (token === '}') {
+      blocks.pop();
+      boundary = match.index + 1;
+    } else if (token === ';') {
+      boundary = match.index + 1;
+    } else {
+      const value = token.slice(token.indexOf(':') + 1).trim();
+      if (value !== 'none' && !blocks.includes(true)) {
+        findings.push(
+          `${path}:${String(lineOf(code, match.index))} ${token.trim()} runs when the device asks for less motion`,
+        );
+      }
+    }
+  }
+  return findings;
+}
+
 /** True when the stylesheet stops every transition under reduced motion with an important rule on `*`. */
 export function stopsTransitions(css: string): boolean {
   return /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*\*\s*\{[^}]*transition-duration:\s*0s\s*!important/.test(
@@ -107,6 +149,8 @@ const filesUnder = (dir: string): string[] =>
 const sourceFiles = filesUnder(srcDir).filter(
   (path) => /\.tsx?$/.test(path) && !/\.test\.tsx?$/.test(path) && !path.endsWith('.d.ts') && path !== GENERATED,
 );
+
+const styleFiles = filesUnder(srcDir).filter((path) => path.endsWith('.css'));
 
 describe('the scanner has teeth', () => {
   it('reports an animation class with no motion-reduce partner', () => {
@@ -155,10 +199,58 @@ describe('the scanner has teeth', () => {
     expect(scanSource('a.ts', "const x = 'transition-transform motion-reduce:transition-none';")).toEqual([]);
   });
 
+  it('reports an animation written as an arbitrary value, and accepts it with its partner', () => {
+    expect(scanSource('a.ts', "const x = 'animate-[spin_1s_linear_infinite]';")).toEqual([
+      'a.ts:1 animate-[spin_1s_linear_infinite] has no motion-reduce partner',
+    ]);
+    expect(scanSource('a.ts', "const x = 'hover:animate-[wiggle_1s_ease]';")).toEqual([
+      'a.ts:1 hover:animate-[wiggle_1s_ease] has no motion-reduce partner',
+    ]);
+    expect(scanSource('a.ts', "const x = 'animate-[spin_1s_linear_infinite] motion-reduce:animate-none';")).toEqual([]);
+  });
+
+  it('reports an animation set through an arbitrary property', () => {
+    expect(scanSource('a.ts', "const x = '[animation:spin_1s_linear_infinite]';")).toEqual([
+      'a.ts:1 [animation:spin_1s_linear_infinite] has no motion-reduce partner',
+    ]);
+    expect(scanSource('a.ts', "const x = '[animation:none]';")).toEqual([]);
+  });
+
+  it('reports an animation class built from a template placeholder', () => {
+    expect(scanSource('a.ts', 'const x = `animate-${name} rounded`;')).toEqual([
+      'a.ts:1 animate-${name} has no motion-reduce partner',
+    ]);
+    expect(scanSource('a.ts', 'const x = `animate-${name} motion-reduce:animate-none`;')).toEqual([]);
+  });
+
   it('ignores motion named in comments', () => {
     expect(scanSource('a.ts', "// 'animate-csp-fade' and 'smooth'\n/** behavior: 'smooth' */\nconst y = 1;")).toEqual(
       [],
     );
+  });
+
+  it('reports a plain CSS animation that runs when the device asks for less motion', () => {
+    expect(scanCss('a.css', '.x {\n  animation: spin 1s linear infinite;\n}')).toEqual([
+      'a.css:2 animation: spin 1s linear infinite runs when the device asks for less motion',
+    ]);
+    expect(scanCss('a.css', '.x { animation-name: spin; }')).toHaveLength(1);
+    expect(scanCss('a.css', '@media (prefers-reduced-motion: reduce) {\n  .x { animation: spin 1s; }\n}')).toHaveLength(
+      1,
+    );
+  });
+
+  it('accepts a CSS animation only inside a no-preference block, or one that sets none, and ignores comments', () => {
+    expect(
+      scanCss('a.css', '@media (prefers-reduced-motion: no-preference) {\n  .x { animation: spin 1s; }\n}'),
+    ).toEqual([]);
+    expect(scanCss('a.css', '@media (prefers-reduced-motion: reduce) {\n  .x { animation: none; }\n}')).toEqual([]);
+    expect(scanCss('a.css', '/* animation: spin 1s; */\n@theme { --animate-x: spin 1s; }')).toEqual([]);
+    expect(
+      scanCss(
+        'a.css',
+        '@media (prefers-reduced-motion: no-preference) {\n  .a { color: red; }\n}\n.x { animation: spin 1s; }',
+      ),
+    ).toHaveLength(1);
   });
 
   it('reads the base.css rule only when it stops every transition', () => {
@@ -180,6 +272,14 @@ describe('every motion in web/src stops under reduced motion (PERF-07)', () => {
   it('leaves no animation, smooth scroll or pseudo-element transition running under reduced motion', () => {
     const findings = sourceFiles.flatMap((path) =>
       scanSource(relative(srcDir, path).replaceAll('\\', '/'), readFileSync(path, 'utf8')),
+    );
+    expect(findings).toEqual([]);
+  });
+
+  it('leaves no plain CSS animation running under reduced motion', () => {
+    expect(styleFiles.length).toBeGreaterThan(0);
+    const findings = styleFiles.flatMap((path) =>
+      scanCss(relative(srcDir, path).replaceAll('\\', '/'), readFileSync(path, 'utf8')),
     );
     expect(findings).toEqual([]);
   });
