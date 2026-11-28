@@ -2,12 +2,14 @@
 phase: 14-hardening-release-readiness
 plan: 14-10
 created: "2026-11-28T03:12:00-06:00"
-updated: "2026-11-28T03:12:00-06:00"
+updated: "2026-11-28T07:30:00-06:00"
 ---
 
 # Phase 14 review pack (14 D-26)
 
-*Created: 2026-11-28T03:12:00-06:00 · Updated: 2026-11-28T03:12:00-06:00*
+*Created: 2026-11-28T03:12:00-06:00 · Updated: 2026-11-28T07:30:00-06:00*
+
+Status: ruled on 2026-11-28. The owner answered "Approve all (Recommended)", so every item takes option A. See Rulings and Builds chosen at the end.
 
 Items: 50. Closed already: 23 (21 STATE lines and 2 parked entries). Excluded: 9 (8 STATE lines and 1 parked entry).
 STATE had 101 open `- [ ]` lines; every one is named below.
@@ -631,9 +633,98 @@ Each line below was open in STATE and is done by later work. Evidence is quoted.
 
 ## Rulings
 
-Filled in after you rule (task 3 of plan 14-10). Numbered from 14 D-49, in R order, one line per item.
+The owner's answer, word for word (2026-11-28): "Approve all (Recommended)". Every item R-01 to R-50 takes option A, Claude's recommendation. All builds are planned in Phase 14 before release.
+
+Each line ends with its state. Closed: kept as built, nothing to do. Carried: an existing plan or gate owns the check. Build: listed under Builds chosen.
+
+- 14 D-49 (R-01): keep points 1 to 4 of the order photo list as built; point 6 is re-run alone inside the full e2e (R-21, R-22). You look at the list at 390, 820 and 1440 px on your dev site. (owner, 2026-11-28) Closed.
+- 14 D-50 (R-02): add an "inserted element" exception kind to the look-equality test, so the real footer stays under test. (owner, 2026-11-28) Build.
+- 14 D-51 (R-03): measure the Staff Login link at 390 px in a real browser; if its hit area is under 44 px, give it the existing `hitAreaClasses` with no change to its look. (owner, 2026-11-28) Build.
+- 14 D-52 (R-04): mark CB1 as no longer needed and fix the Visitor Stats hint wording in the Phase 12 UI spec only. (owner, 2026-11-28) Build.
+- 14 D-53 (R-05): leave the map status line focus ring as built; close the "Always show maps?" point as gone. (owner, 2026-11-28) Closed.
+- 14 D-54 (R-06): run the Lighthouse gate host on seeded `CSPS_E2E`; the live D-05 audit (plans 14-20 and 14-27) checks the real photos. (owner, 2026-11-28) Build.
+- 14 D-55 (R-07): keep the day labels and the keyboard start as built; build the scale top so the middle line is a whole count under 10. (owner, 2026-11-28) Build.
+- 14 D-56 (R-08): keep the showcase as built; retire any consent demo left only for the removed cookie bar, if one is found. (owner, 2026-11-28) Build, only if a leftover is found.
+- 14 D-57 (R-09): keep points (a), (c), (d), (e) and (f) as built; for (b) check that an error shows when the business-day call fails, and build it only if it does not. (owner, 2026-11-28) Build, only if the error is missing.
+- 14 D-58 (R-10): leave the unused `analytics-retention` cursor row; removing it is a data change. (owner, 2026-11-28) Closed.
+- 14 D-59 (R-11): approve the Phase 9 executor wording as built. (owner, 2026-11-28) Closed.
+- 14 D-60 (R-12): change the draft photo line to "Photo removed. N photos left." (owner, 2026-11-28) Build.
+- 14 D-61 (R-13): keep the Phase 9 behavior choices as built. (owner, 2026-11-28) Closed.
+- 14 D-62 (R-14): confirm the two Phase 7 logic changes as built. (owner, 2026-11-28) Closed.
+- 14 D-63 (R-15): keep the order audit lines as built (no total, no current person). (owner, 2026-11-28) Closed.
+- 14 D-64 (R-16): keep the 2 minute wait in the duplicate-request guard. (owner, 2026-11-28) Closed.
+- 14 D-65 (R-17): log a cancelled request as Information with status 499, not as a 500 Error. (owner, 2026-11-28) Build.
+- 14 D-66 (R-18): plan a short debug task: log the exception in the test host, then map the same-email create race to the email field error. (owner, 2026-11-28) Build.
+- 14 D-67 (R-19): keep the 300 ms speed limits; run them alone first, as the runbook says (matches D-76). (owner, 2026-11-28) Closed.
+- 14 D-68 (R-20): watch the load flakes in later gates; if `ParallelCallersEachGetTheirOwnStatus` repeats, fix the test-only seeder race; every other flake is re-run alone and recorded, never loosened. (owner, 2026-11-28) Carried by the later wave gates.
+- 14 D-69 (R-21): the Firefox console guard ignores exactly the aborted font download line, for Firefox only, with the same limits as the WebKit rule D-111. (owner, 2026-11-28) Build.
+- 14 D-70 (R-22): give the showcase waits the same 30 seconds as `openDeleteOrder`; plan 14-18 speeds up or splits the slow D-05 case; nothing is skipped or loosened. (owner, 2026-11-28) Build.
+- 14 D-71 (R-23): plan 14-18 finds the cause of the Contact page tabbing failure first; any page change comes with before and after pictures for you. (owner, 2026-11-28) Build.
+- 14 D-72 (R-24): after re-checking that it still fails, exclude the Testing-image tests from Release builds in a small follow-up. (owner, 2026-11-28) Build.
+- 14 D-73 (R-25): clear the Vitest cache at the start of `verify`. (owner, 2026-11-28) Build.
+- 14 D-74 (R-26): keep the public JavaScript limit and the rule that a plan needing room stops and asks you (D-42). (owner, 2026-11-28) Closed.
+- 14 D-75 (R-27): pin Newtonsoft.Json 13.0.4 centrally. The exact version check is still shown to you before anything is installed. (owner, 2026-11-28) Build.
+- 14 D-76 (R-28): add the live setup and device checks as numbered steps to the release checklist and the device pass in plan 14-28. (owner, 2026-11-28) Build.
+- 14 D-77 (R-29): accept the information-only lines; history is not rewritten. (owner, 2026-11-28) Closed.
+- 14 D-78 (R-30): you look at the screens on your dev site; retire the stale Phase 2 section of the screenshot tool. (owner, 2026-11-28) Build.
+- 14 D-79 (R-31): create the `maintenance` GitHub environment limited to `main`, move `MAINTENANCE_KEY` into it and add `environment: maintenance` to the job. You do the GitHub setting. (owner, 2026-11-28) Build.
+- 14 D-80 (R-32): approve every remaining parked backlog entry as built. (owner, 2026-11-28) Closed.
+- 14 D-81 (R-33): run the font follow-up and a small task to find and stop the layout shift, before the D-05 live audit. The font tool still gets its package check and your yes before it is used. (owner, 2026-11-28) Build.
+- 14 D-82 (R-34): rename the gallery viewer tap zones to "Previous image" and "Next image" now; decide Show password and the code screen focus at steps 1.5 and 1.9 of the NVDA pass. (owner, 2026-11-28) Build.
+- 14 D-83 (R-35): read and sign AR-09-01 to AR-09-05 at the security checklist signing (plan 14-29); the checklist gets a row for each. (owner, 2026-11-28) Build.
+- 14 D-84 (R-36): add a deploy checklist step to count the `outside-folder` queue rows before the first run; fix the runbook row; leave empty folders; add the D-45 done note; fold the small follow-ups into the Phase 13 review fix. (owner, 2026-11-28) Build.
+- 14 D-85 (R-37): check the CodeQL alerts on the pull request run; a web.config alert that stays open comes to you and is not dismissed; alert 3 may be dismissed as test-only code with a written reason and your yes. (owner, 2026-11-28) Carried by the pull request run and plan 14-25.
+- 14 D-86 (R-38): you read the security review document once at the checklist signing (plan 14-29) and name any sentence that reads wrong. (owner, 2026-11-28) Carried by plan 14-29.
+- 14 D-87 (R-39): keep page fades Chromium-engine only, as ruled in D-48. (owner, 2026-11-28) Closed.
+- 14 D-88 (R-40): keep the two media spinners fully still under reduced motion. (owner, 2026-11-28) Closed.
+- 14 D-89 (R-41): accept that the deploy stops if the host's certificate is not trusted by Node; validation is never turned off. (owner, 2026-11-28) Carried by plan 14-21 (`docs/operations/deploy.md`).
+- 14 D-90 (R-42): keep the rule; redeploying an older release needs a `zap.yml` run on its tag first. (owner, 2026-11-28) Carried by plan 14-21 (`docs/operations/deploy.md`).
+- 14 D-91 (R-43): also run `zap.yml` on a pull request that changes the ZAP files, so the first scan happens before the merge. (owner, 2026-11-28) Build.
+- 14 D-92 (R-44): leave quote request contact details and message uncorrectable; the runbook workaround stays. (owner, 2026-11-28) Closed.
+- 14 D-93 (R-45): add a small `offline` action to the Deploy workflow. (owner, 2026-11-28) Build.
+- 14 D-94 (R-46): the reviewed one-off Manager unlock (D-20) is preferred; `bootstrap-manager` is the last resort. (owner, 2026-11-28) Build.
+- 14 D-95 (R-47): keep the "confirm with the NPC or an adviser" marks until you or an adviser confirms them. (owner, 2026-11-28) Closed.
+- 14 D-96 (R-48): in plan 14-17 run the restore drill once on a small backup and read the receipt before trusting it. (owner, 2026-11-28) Carried by plan 14-17.
+- 14 D-97 (R-49): confirm the drill's counting rule on the first run, then tighten `backup-restore.md` with the real screen names. (owner, 2026-11-28) Build, after plan 14-17.
+- 14 D-98 (R-50): keep (g) and (j) as written; do (i) and (k) inside plan 14-28; skip step 2.9 on live unless you say you want to change your password then. (owner, 2026-11-28) Carried by plan 14-28.
+
+A second owner answer, word for word (2026-11-28), about plan 14-13 and not an R item: "Accept the bumps (Recommended)".
+
+- 14 D-99 (14-13 lock-file bump approval): installing the approved vite-plugin-pwa 2.0.0 (D-46) moved 14 existing dev and build only packages to newer patch versions within their ranges: @babel/generator, helper-compilation-targets, helper-module-transforms, helper-string-parser, parser, traverse and types (7.29.13 or 7.29.14), @types/estree 1.0.10, baseline-browser-mapping 2.11.37, browserslist 4.29.5, caniuse-lite 1.0.30001826, electron-to-chromium 1.5.485, node-releases 2.0.64 and update-browserslist-db 1.3.4 (full list in `14-13-SUMMARY.md`). All were checked at least 14 days old with no install script. The owner accepts them. (owner, 2026-11-28)
+
+Counts: 50 rulings, one per item. Closed 16 (R-01, R-05, R-10, R-11, R-13, R-14, R-15, R-16, R-19, R-26, R-29, R-32, R-39, R-40, R-44, R-47). Carried 7 (R-20, R-37, R-38, R-41, R-42, R-48, R-50). Build 27 (listed next).
 
 ## Builds chosen
 
-Filled in after you rule (task 3 of plan 14-10). One line per ruling that needs work, starting with the R number, the files, the test that proves it, and which plan carries it.
+Each line: the R number, the files, the test that proves it, and which plan carries it. Lines marked "only if" are conditional builds, planned so the check is done and the build happens only when the check finds the problem.
+
+- R-02 (D-50): `web/visual/intentional-differences.ts` (new "inserted element" kind) and the parity runner that reads it; test: the six `@layouts-public` footer rows pass and an unlisted extra element still fails. Plan: gap
+- R-03 (D-51): `web/src/modules/public/components/SiteFooter.tsx` (Staff Login link), only if the measured hit area at 390 px is under 44 px; test: a Playwright target-size check at 390 px. Plan: 14-18
+- R-04 (D-52): `.planning/phases/12-consent-analytics-legal/12-UI-SPEC.md` (CB1 marked moot, hint wording "about 13 months", timestamps updated); test: a grep in the review. Plan: gap
+- R-06 (D-54): `web/scripts/lighthouse.mjs` (host database setting: seeded `CSPS_E2E`) and its test. Plan: gap
+- R-07 (D-55): the scale function behind `web/src/modules/admin/components/VisitorTrendCard.tsx`; test: a unit test with counts 1 to 9. Plan: gap
+- R-08 (D-56): remove leftover consent demos from the component showcase, only if any are found; test: the showcase test updated. Plan: gap
+- R-09 (D-57): `web/src/modules/admin/pages/VisitorStatsPage.tsx` error state for a failed business-day call, only if the check finds none; test: a failed business-day call shows an error. Plan: gap
+- R-12 (D-60): `web/src/modules/admin/orderPhotosCopy.ts` ("Photo removed. N photos left.") and its tests (search for "Photo deleted"). Plan: gap
+- R-17 (D-65): the request logging or exception handling in `src/Csps.Server` where `OperationCanceledException` is caught, so a cancelled request logs as Information with status 499; test: a cancelled call writes no Error. Plan: gap
+- R-18 (D-66): `src/Csps.Infrastructure/Identity/UserAccounts.cs` and the endpoint test (log the exception in the test host, map the race to the email field error); test: the existing same-email race test run 100 rounds with zero 500s. Plan: gap
+- R-21 (D-69): the console guard fixture in `web/e2e` (Firefox only, aborted status, same-origin `/assets/*.woff2`); test: fixture self-test that the line passes and other Firefox console errors still fail. Plan: 14-18
+- R-22 (D-70): the 30 second waits in `web/e2e/expenses-sweep.spec.ts`, the shell sweep and the showcase helper, and the slow D-05 iPhone case; test: the same cases pass in a full WebKit and iPhone run. Plan: 14-18
+- R-23 (D-71): the cause of the `public-sweep` Contact failure at 390 and 1440 px, then a Contact page spacing or scroll padding change only if the cause is there, with before and after pictures for the owner first; test: the `public-sweep` Contact cases on WebKit and iPhone. Plan: 14-18
+- R-24 (D-72): the two test project files (Release exclusion for the Testing-image tests); test: a Release build of `Csps.slnx` with zero errors. Plan: gap
+- R-25 (D-73): `web/package.json` (the `verify` script) or a `web/scripts` helper; test: add a scenario file and see it run on the first `verify`. Plan: gap
+- R-27 (D-75): `Directory.Packages.props`, `docs/dependencies.json` and the restored lock files (Newtonsoft.Json 13.0.4, exact version check shown to the owner before install); test: `DependencyRegistryTests`. Plan: gap
+- R-28 (D-76): `docs/operations/release-gates.md` and `docs/operations/a11y-manual-passes.md` (new numbered steps: maintenance key, Cloudinary setup, real phone photo checks, Phase 13 live checks); test: `OperationsRunbookTests` or `A11yManualRecordTests` updated. Plan: gap
+- R-30 (D-78): `web/scripts/owner-review.mjs` (the Phase 2 "wording changes" section removed) and its unit test. Plan: gap
+- R-31 (D-79): `.github/workflows/maintenance.yml` (`environment: maintenance`) and `docs/operations/maintenance.md`; test: the workflow-structure test for `maintenance.yml`; the owner does the GitHub setting. Plan: gap
+- R-33 (D-81): the font files and the build step (after the package check and the owner's yes on the tool) and the `/products` and `/contact` layouts; test: Lighthouse on seeded `CSPS_E2E` with LCP under 2.0 s and CLS under 0.05. Plan: gap
+- R-34 (D-82): `web/src/modules/public/copy.ts` ("Previous image", "Next image") and `GalleryLightbox.test.tsx`; (2) and (3) are decided after the NVDA pass and planned only if the owner asks. Plan: gap
+- R-35 (D-83): a row for AR-09-01 to AR-09-05 in `docs/operations/security-review.md` (plan 14-25 copies the accepted risks into the checklist); test: the security review row test. Plan: gap
+- R-36 (D-84): `docs/operations/release-gates.md` (count step), `docs/operations/maintenance.md` (runbook row), `.planning/phases/13-quote-inquiries/13-CONTEXT.md` (D-45 done note); test: `OperationsRunbookTests`. Plan: gap
+- R-43 (D-91): `.github/workflows/zap.yml` (a `pull_request` trigger with a paths filter, still `contents: read`) and `ZapWorkflowTests` (triggers test updated); plan 14-12 has not run yet, so this can be folded into it. Plan: gap
+- R-45 (D-93): `.github/workflows/deploy.yml` and `web/scripts/deploy.mjs` (the `offline` input) and `docs/operations/breach-response.md`; test: the workflow test and the `deploy.mjs` unit test. Plan: gap
+- R-46 (D-94): `docs/operations/lockout.md` (one sentence naming the one-off unlock as preferred); test: `OperationsRunbookTests`. Plan: gap
+- R-49 (D-97): `docs/operations/backup-restore.md` (real screen names, after the first live drill in plan 14-17); test: `OperationsRunbookTests`. Plan: gap
+
+Next step before plan 14-26: plan every build marked gap with `/gsd-plan-phase 14 --gaps`, write its new plan id in place of gap on its line, add that id to the depends_on of plan 14-26 (and move plans 14-26 to 14-29 to later waves if a gap plan lands in wave 7 or later), then run those plans before 14-26. Plan 14-26 checks this first and stops if a build is missing.
 

@@ -1,5 +1,5 @@
 # Phase 14: Hardening & Release Readiness - Context
-*Created: 2026-11-26T13:45:00-06:00 · Updated: 2026-11-27T20:29:00-06:00*
+*Created: 2026-11-26T13:45:00-06:00 · Updated: 2026-11-28T07:35:00-06:00*
 
 **Gathered:** 2026-11-26
 **Status:** Ready for planning
@@ -189,8 +189,62 @@ These answer the open questions in `14-RESEARCH.md` § Open Questions (numbers i
 - **Review-pack item (Q12):** the spinners in `media.recipe.ts` and `orderPhotos.recipe.ts` stop fully under reduced motion, while D-30 keeps the button spinner's slow turn. Kept as built; listed in the D-26 review pack.
 - **Doc fixes, no ruling (Q13):** D-05's "D-27 review pack" means the D-26 pack; the `legalPrivacy.ts` header comment that calls the policy a draft is corrected.
 
+### Execution rulings (Phase 14)
+The D-26 review pack rulings (plan 14-10). The owner answered the whole pack on 2026-11-28 with "Approve all (Recommended)", so every item R-01 to R-50 takes option A. Full wording, states and the build list are in `14-REVIEW-PACK.md` (Rulings, Builds chosen). All builds are planned in Phase 14 before release. D-45 to D-48 are first written in their plan SUMMARYs and are added here by plan 14-26.
+- **D-49 (R-01):** keep the order photo list points 1 to 4 as built; the owner looks at 390, 820 and 1440 px on the dev site. (owner, 2026-11-28)
+- **D-50 (R-02):** add an "inserted element" exception kind to the look-equality test. (owner, 2026-11-28)
+- **D-51 (R-03):** measure the Staff Login link at 390 px; give it `hitAreaClasses` only if under 44 px. (owner, 2026-11-28)
+- **D-52 (R-04):** fix the two slips in the Phase 12 UI spec document only. (owner, 2026-11-28)
+- **D-53 (R-05):** leave the map status line focus ring as built. (owner, 2026-11-28)
+- **D-54 (R-06):** run the Lighthouse gate host on seeded `CSPS_E2E`; the live D-05 audit checks the real photos. (owner, 2026-11-28)
+- **D-55 (R-07):** build the trend chart scale top so the middle line is a whole count under 10; keep the rest as built. (owner, 2026-11-28)
+- **D-56 (R-08):** keep the showcase as built; retire a consent demo only if a leftover is found. (owner, 2026-11-28)
+- **D-57 (R-09):** keep the Visitor Stats choices as built; build an error state for a failed business-day call only if it is missing. (owner, 2026-11-28)
+- **D-58 (R-10):** leave the unused `analytics-retention` cursor row. (owner, 2026-11-28)
+- **D-59 (R-11):** approve the Phase 9 executor wording as built. (owner, 2026-11-28)
+- **D-60 (R-12):** the draft photo line reads "Photo removed. N photos left." (owner, 2026-11-28)
+- **D-61 (R-13):** keep the Phase 9 behavior choices as built. (owner, 2026-11-28)
+- **D-62 (R-14):** confirm the two Phase 7 logic changes as built. (owner, 2026-11-28)
+- **D-63 (R-15):** keep the order audit lines as built. (owner, 2026-11-28)
+- **D-64 (R-16):** keep the 2 minute duplicate-request wait. (owner, 2026-11-28)
+- **D-65 (R-17):** log a cancelled request as Information with status 499. (owner, 2026-11-28)
+- **D-66 (R-18):** debug the same-email create race and map it to the email field error. (owner, 2026-11-28)
+- **D-67 (R-19):** keep the 300 ms speed limits; run them alone first. (owner, 2026-11-28)
+- **D-68 (R-20):** watch the load flakes; fix the test-only seeder race only if it repeats; never loosen. (owner, 2026-11-28)
+- **D-69 (R-21):** the Firefox console guard ignores exactly the aborted font download line, Firefox only. (owner, 2026-11-28)
+- **D-70 (R-22):** 30 second showcase waits; speed up or split the slow D-05 case; nothing skipped. (owner, 2026-11-28)
+- **D-71 (R-23):** find the Contact page tabbing cause first; the owner sees before and after pictures of any page change. (owner, 2026-11-28)
+- **D-72 (R-24):** exclude the Testing-image tests from Release builds. (owner, 2026-11-28)
+- **D-73 (R-25):** clear the Vitest cache at the start of `verify`. (owner, 2026-11-28)
+- **D-74 (R-26):** keep the public JavaScript limit and the stop-and-ask rule. (owner, 2026-11-28)
+- **D-75 (R-27):** pin Newtonsoft.Json 13.0.4 centrally, with the exact version check shown before install. (owner, 2026-11-28)
+- **D-76 (R-28):** add the live setup and device checks to the release checklist and the plan 14-28 pass. (owner, 2026-11-28)
+- **D-77 (R-29):** accept the information-only lines. (owner, 2026-11-28)
+- **D-78 (R-30):** the owner checks screens on the dev site; retire the stale Phase 2 section of the screenshot tool. (owner, 2026-11-28)
+- **D-79 (R-31):** a `maintenance` GitHub environment limited to `main` holds the key; the owner does the GitHub setting. (owner, 2026-11-28)
+- **D-80 (R-32):** approve every remaining parked backlog entry as built. (owner, 2026-11-28)
+- **D-81 (R-33):** run the font follow-up (package check and the owner's yes first) and a layout shift task before the D-05 live audit. (owner, 2026-11-28)
+- **D-82 (R-34):** rename the gallery viewer tap zones to "Previous image" and "Next image"; decide the other two at the NVDA pass. (owner, 2026-11-28)
+- **D-83 (R-35):** sign AR-09-01 to AR-09-05 at the security checklist signing (plan 14-29). (owner, 2026-11-28)
+- **D-84 (R-36):** add the `outside-folder` count step, fix the runbook row and the D-45 done note, leave empty folders. (owner, 2026-11-28)
+- **D-85 (R-37):** check the CodeQL alerts on the pull request run; no dismissal without the owner's yes. (owner, 2026-11-28)
+- **D-86 (R-38):** the owner reads the security review sentences at the plan 14-29 signing. (owner, 2026-11-28)
+- **D-87 (R-39):** keep page fades Chromium-engine only (D-48). (owner, 2026-11-28)
+- **D-88 (R-40):** keep the two media spinners still under reduced motion. (owner, 2026-11-28)
+- **D-89 (R-41):** accept that a deploy stops if Node does not trust the host certificate. (owner, 2026-11-28)
+- **D-90 (R-42):** redeploying an older release needs a `zap.yml` run on its tag first. (owner, 2026-11-28)
+- **D-91 (R-43):** also run `zap.yml` on a pull request that changes the ZAP files. (owner, 2026-11-28)
+- **D-92 (R-44):** leave quote request contact details and message uncorrectable. (owner, 2026-11-28)
+- **D-93 (R-45):** add an `offline` action to the Deploy workflow. (owner, 2026-11-28)
+- **D-94 (R-46):** the one-off Manager unlock (D-20) is preferred over `bootstrap-manager`. (owner, 2026-11-28)
+- **D-95 (R-47):** keep the "confirm with the NPC or an adviser" marks. (owner, 2026-11-28)
+- **D-96 (R-48):** run the restore drill once on a small backup in plan 14-17 and read the receipt. (owner, 2026-11-28)
+- **D-97 (R-49):** confirm the drill counting rule on the first run, then tighten `backup-restore.md`. (owner, 2026-11-28)
+- **D-98 (R-50):** keep (g) and (j); do (i) and (k) in plan 14-28; skip step 2.9 on live unless asked. (owner, 2026-11-28)
+- **D-99 (14-13 lock-file bump approval):** the 14 dev and build only packages that installing vite-plugin-pwa 2.0.0 moved to newer patch versions within range are accepted (Babel 7.29.13 and 7.29.14 parts, @types/estree 1.0.10, baseline-browser-mapping 2.11.37, browserslist 4.29.5, caniuse-lite 1.0.30001826, electron-to-chromium 1.5.485, node-releases 2.0.64, update-browserslist-db 1.3.4; full list in `14-13-SUMMARY.md`). Owner answer: "Accept the bumps (Recommended)". (owner, 2026-11-28)
+
 ### Reserved ruling numbers (planning, 2026-11-27)
-- These numbers are taken. **D-45** is the ZAP image ruling (plan 14-01), **D-46** the vite-plugin-pwa ruling (plan 14-02), **D-47** the audit exceptions ruling (plan 14-14), **D-48** the page-fade guard ruling (plan 14-06, owner 2026-11-27, during execution), and **D-49 onward** the D-26 review pack rulings in R order (plan 14-10). Each is first written in its plan's SUMMARY, and plan 14-26 copies them into this file. Any later ruling (for example plan 14-29's named acceptances) takes the next number after the pack's last one. Never reuse these numbers.
+- These numbers are taken. **D-45** is the ZAP image ruling (plan 14-01), **D-46** the vite-plugin-pwa ruling (plan 14-02), **D-47** the audit exceptions ruling (plan 14-14, still reserved, not yet written), **D-48** the page-fade guard ruling (plan 14-06, owner 2026-11-27, during execution), **D-49 to D-98** the D-26 review pack rulings in R order (plan 14-10, written above) and **D-99** the 14-13 lock-file bump approval (plan 14-10, written above). Each is first written in its plan's SUMMARY, and plan 14-26 copies D-45 to D-48 into the section above. Any later ruling (for example plan 14-29's named acceptances) takes the next number after D-99, which is **D-100**. Never reuse these numbers.
 
 ### Claude's Discretion
 - The installed app's name and short name, its icons (from `web/public/mark.svg`) and its theme colour. Final look goes through `/gsd-ui-phase 14`.
