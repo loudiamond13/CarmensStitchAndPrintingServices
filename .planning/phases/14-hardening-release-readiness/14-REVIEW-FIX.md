@@ -1,127 +1,119 @@
 ---
 phase: 14-hardening-release-readiness
-created: 2026-11-28T02:25:27-06:00
-updated: 2026-11-28T02:25:27-06:00
-fixed_at: 2026-11-28T02:25:27-06:00
+created: 2026-11-28T10:18:30-06:00
+updated: 2026-11-28T10:18:30-06:00
+fixed_at: 2026-11-28T10:18:30-06:00
 review_path: .planning/phases/14-hardening-release-readiness/14-REVIEW.md
 iteration: 1
-findings_in_scope: 11
-fixed: 11
+findings_in_scope: 9
+fixed: 9
 skipped: 0
 status: all_fixed
 ---
 
-# Phase 14: Code Review Fix Report (wave 1)
+# Phase 14: Code Review Fix Report (wave 2)
 
-*Created: 2026-11-28T02:25:27-06:00 · Updated: 2026-11-28T02:25:27-06:00*
+*Created: 2026-11-28T10:18:30-06:00 · Updated: 2026-11-28T10:18:30-06:00*
 
 **Fixed at:** 2026-11-28
 **Source review:** `.planning/phases/14-hardening-release-readiness/14-REVIEW.md`
-**Iteration:** 1
+**Iteration:** 1 (wave 2; this file replaces the wave 1 report, which is in git history)
 
 **Summary:**
-- Findings in scope: 11 (WR-01 to WR-05, IN-01 to IN-06)
-- Fixed: 11
+- Findings in scope: 9 (WR-01, WR-02, IN-01 to IN-06, and G-01 from the wave 2 gate)
+- Fixed: 9
 - Skipped: 0
 
-Work ran in the p14 phase worktree on `gsd/phase-14-hardening-release-readiness`, with no extra worktree, so the main checkout was never touched. Each fix has a test that failed first (a doc or script text test, a unit test, or the existing e2e spec for a refactor), except where noted. Only the focused test commands were run, never the full suite. All tests ran in the p14 worktree, after the shared-machine preflight (ports free).
+Work ran inside the phase worktree on `gsd/phase-14-hardening-release-readiness`, with no extra worktree. Tests ran in the same tree. Each fix is one commit, with gitleaks run on the staged change first (no leaks). No GitHub setting, package or limit was changed.
 
 ## Fixed Issues
 
-### WR-01: Restore drill dies without a receipt when the backup has no migration history table
+### WR-01: NewPasswordRoute re-ran its ticket check when the reduced-motion setting changed, and its load-time redirect faded
 
-**Status:** fixed: requires human verification (the script's restore path has never run live; 14-17 is the first live run)
-**Files modified:** `tools/scripts/Restore-BackupDrill.ps1`, `tests/Csps.ArchitectureTests/RestoreDrillScriptTests.cs`
-**Commit:** 39ab60e4
-**Applied fix:** The three reads after DBCC CHECKDB (server version, table row counts, latest migration id) each sit in their own try and catch. A failure is noted in a list, printed to the console, and the script carries on to the receipt. The receipt has a new "Reads after the restore" row ("All read" or "Failed: ..."), and a failed read sets the "Needs attention" result and exit code 3. Three tests (one per read) failed first. The script parses cleanly in PowerShell; the live restore path was not run.
+**Files modified:** `web/src/modules/admin/pages/NewPasswordPage.tsx`, `web/src/modules/admin/pages/NewPasswordPage.test.tsx`
+**Commit:** d18287ff
+**Applied fix:** The check effect in `NewPasswordRoute` now uses plain `useNavigate`, so a change of the reduced-motion setting cannot re-run it, and the load-time 401 redirect changes the page at once (14 D-101). `NewPasswordFormState` keeps `useTransitionNavigate`, because its moves follow a submit the person made.
+**Tests (written first, both red):** (1) the old "asks for a page fade on the move back to sign-in" case was turned into "moves to sign-in at once, with no page fade" (red: the call carried `viewTransition: true`). (2) New case "checks the sign-in once, even when the device reduced-motion setting changes while the check is running" (red: two requests, `['1','1']`). After the fix, 17 of 17 pass in the file. ESLint, Prettier and `tsc -p tsconfig.app.json` are clean.
+**Status:** fixed: requires human verification (it is a behaviour and logic fix; the tests cover it, a look at the sign-in flow in a browser would confirm it).
 
-### WR-02: The "no links" check looks only at the file and the `_local` folder, not folders between them
+### WR-02: the public-chunk ban on worker code was never shown to fire against a real module id
 
-**Status:** fixed (the refusal path was run for real)
-**Files modified:** `tools/scripts/Restore-BackupDrill.ps1`, `tests/Csps.ArchitectureTests/RestoreDrillScriptTests.cs`
-**Commit:** 39ab60e4 (same commit as WR-01)
-**Applied fix:** After the file check, a loop walks every folder from the `.bak` up to `_local` and refuses if any has the link attribute. I proved it with a throwaway copy of the script in the scratchpad: a `.bak` under a junction folder inside `_local` was refused with the new message (exit 1, before any connection), and a plain subfolder got past the link check. The scratch folders and the junction were removed (the junction first, so nothing outside was touched).
+**Files modified:** `web/scripts/budget.ts`, `web/scripts/budget.test.ts`
+**Commit:** c78184fc
+**Applied fix:** The forbidden-prefix check and the worker-message choice now strip one leading NUL character from the module id before matching. The reported text still shows the id as the build gave it. Two NUL-prefixed ids were added to the worker cases (red: 4 failures, green: 126 of 126 pass).
+**Not done here, by design:** the real-build proof (a budget test built from a real build output with the register module imported, shown to fail) is plan 14-22's job. It is the first plan that imports the register module. This fix makes the match tolerant now; it does not prove the real id. Keep that follow-up open.
 
-### WR-03: The AllowUnsafeBlocks scan misses the attribute form and a trailing-comment form
+### IN-01: the fork pull request trigger runs PR-controlled code on a runner
 
-**Status:** fixed
-**Files modified:** `tests/Csps.ArchitectureTests/NoUnsafeCodeTests.cs`
-**Commit:** 5c9c5310 (same commit as WR-04)
-**Applied fix:** XML comments (also across lines) are removed first, then the element is matched with or without attributes such as `Condition`. New sample rows cover the conditional form, a comment followed by the setting on one line, a multi-line comment, and a commented-out setting that must stay ignored.
+**Files modified:** `docs/operations/ci.md`
+**Commit:** 640890c2
+**Applied fix:** The ZAP section now says a fork pull request runs the fork's own `zap.yml` and plan, gets no secrets and a read-only token, and that the repository setting "Require approval for all outside collaborators" must stay on and be checked after any settings change. No GitHub setting was touched. The Zap, Maintenance and CI doc tests pass.
 
-### WR-04: The outbound-call scan is narrower than the CWE-918 row that cites it
+### IN-02: the concurrency group could silently drop a queued by-hand run
 
-**Status:** fixed
-**Files modified:** `tests/Csps.ArchitectureTests/NoUnsafeCodeTests.cs`, `tests/Csps.ArchitectureTests/SecurityReviewDocTests.cs`, `docs/operations/security-review.md`
-**Commit:** 5c9c5310
-**Applied fix:** The outbound token list gains `UdpClient`, `new Socket(`, `SocketsHttpHandler`, `DelegatingHandler`, `Dns.`, `SmtpClient`, `ImapClient`, `Pop3Client` and `RestClient`. I did not add the bare word `Socket` or `MailKit.Net`, because those match harmless lines (`using System.Net.Sockets;`, `SecureSocketOptions`, the mail error mapper); the tests pin that those lines stay clean. `MailKitTransport.cs` (the only file that creates the SMTP client) is allow-listed. The CWE-918 row now says "the mail host from settings", and a new doc test requires all three targets in that row. The real scan found no other offender. The app's outbound calls are unchanged.
+**Files modified:** `.github/workflows/zap.yml`, `docs/operations/ci.md`, `tests/Csps.ArchitectureTests/ZapWorkflowTests.cs`
+**Commit:** b4d0c155
+**Applied fix:** The group is now `zap-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}`, so a by-hand or weekly run never shares a group. The `ci.md` concurrency sentence now says each such run has its own group (the run id), so it stays true. `ZapWorkflowTests` did not pin the group, so a new test `OnlyAPullRequestSharesAConcurrencyGroup` does (red first, then green). `ZapWorkflowTests` and `CiWorkflowTests` pass.
 
-### WR-05: `a11y-manual-passes.md` warns about the wrong lock rule for wrong codes
+### IN-03: the Orders search check was case sensitive
 
-**Status:** fixed (docs only, the code is unchanged)
-**Files modified:** `docs/operations/lockout.md`, `docs/operations/a11y-manual-passes.md`, `docs/operations/audit-log.md`, `docs/operations/security-review.md`, `tests/Csps.ArchitectureTests/OperationsRunbookTests.cs`
-**Commit:** 24df057b
-**Applied fix:** What the code does (read from `AuthSettings`, `TwoFactorSettings` and `VerifyCodeHandler`):
-- Ten wrong codes inside one hour (`AccountFailureCap` 10, `AccountFailureWindow` 1 hour), counted across every sign-in try, pause the account for 15 minutes (`CodeLockoutDuration`). Passwords: five in a row, 15 minutes (`IdentityRegistration`, `PasswordLockoutDuration`).
-- One emailed code allows five wrong tries (`CodeAttempts`), then says "This code can't be used anymore" with no pause.
+**Files modified:** `web/src/layouts/AdminLayout.tsx`, `web/src/layouts/AdminLayout.test.tsx`
+**Commit:** ef03cf5a
+**Applied fix:** `onOrders` compares the path, with trailing slashes removed, in lower case. Two cases (`/admin/Orders`, `/admin/ORDERS/`) were added (red first, both failed; the whole file then passes, 77 of 77).
 
-So the 15-minute figure was right, but the count was missing, and the two limits were blurred. The four docs now say "ten wrong codes in an hour ... 15 minutes" in the same words; `lockout.md` has a new row for the used-up code. A new theory test requires that phrase in all four docs. The code and docs/api/auth.md already agreed with each other, so there is no code bug and nothing needs the owner.
+### IN-04: the motion audit had blind spots
 
-### IN-01: `measureRegion` and `settleRegion` repeat the same region lookup
+**Files modified:** `web/src/test/motion-inventory.node.test.ts`
+**Commit:** f81bdb95
+**Applied fix:** The class scan now reports `animate-[...]` arbitrary values, `[animation:...]` arbitrary properties and `animate-${...}` template placeholders that lack a `motion-reduce:` partner. A new `scanCss` reads every `.css` file in `web/src` and reports an `animation:` or `animation-name:` declaration that is neither `none` nor inside a `prefers-reduced-motion: no-preference` block (comments and `--animate-*` theme tokens are ignored). Five new cases were red first; all 21 now pass.
+**Real gaps found:** none. The run over the real source is clean, so no `motion-reduce:` partner had to be added. Only `animate-csp-*` theme tokens exist in `app.css`, and `base.css` has transitions only.
 
-**Status:** fixed
-**Files modified:** `web/e2e/deleteOrderDialog.ts`
-**Commit:** 4efe0206
-**Applied fix:** One page function, `readOverlayRegion`, takes `{ name, settle }`. With `settle` it waits for the region's animations before measuring. Both callers use it, and the name still reaches the page as an `evaluate` argument (the CodeQL fix is kept). No new unit test: this is a behavior-neutral refactor, so the existing `dialog-fit.spec.ts` is the test. It passes on Chromium (11 passed, 3 phone-only cases skipped). Typecheck, ESLint and Prettier are clean. `dialog-scrollbars.spec.ts` is not in the Chromium project, so it was not run; it uses the same helper.
+### IN-05: audit exception reasons used an unqualified "D-45"
 
-### IN-02: Restore drill receipt row counts come from `sys.partitions`
+**Files modified:** `docs/audit-exceptions.json`, `web/scripts/audit-policy.test.ts`
+**Commit:** c70de6be
+**Applied fix:** Both reasons now say "owner ruling 11 D-45". A new policy test requires a phase number before every ruling number in a reason (red first). The existing "names a ruling" test stays green (17 of 17). `npm --prefix web run audit:check` passes: the two advisories are accepted, "no unaccepted advisories".
 
-**Status:** fixed (runbook option)
-**Files modified:** `docs/operations/backup-restore.md`, `tests/Csps.ArchitectureTests/RestoreDrillScriptTests.cs`
-**Commit:** aa6cd4da
-**Applied fix:** I kept `sys.partitions` (the script's test pins it, and it avoids reading user rows) and took the review's runbook option: the "Check it" section now says the counts are catalog counts, exact on a fresh restore but documented as approximate, and that a small Mismatch after a clean CHECKDB is confirmed in the admin first. It also lists the new "Reads after the restore" row. A new runbook test pins both.
+### IN-06: budget doc and ZAP rules file
 
-### IN-03: A `CHECKDB` error of any kind is recorded as "Failed"
+**Files modified:** `docs/web/budgets.md`, `.planning/phases/14-hardening-release-readiness/14-REVIEW-PACK.md`
+**Commit:** 9a8c126a
+**Applied fix:**
+- (a) The budget limit is unchanged. The section "Current figures after the reduced-motion audit" is now "Current figures after the wave 2 review fixes" and states the measured numbers. `npm --prefix web run build:budget` was run twice with identical results. **Privacy row: 149.95 KB of 150 KB, 0.05 KB left** (the old doc said 149.96 and "no figure moved"). It also explains that the Privacy row moved by hundredths during the wave (149.90 in 14-13, 149.93 to 149.96 in 14-15 and 14-16) and that an admin-only edit can nudge it by 0.01 KB, because the public entry holds the lazy chunk file names. The other rows were refreshed too (Home 147.40, Contact 149.10, Admin JS 227.21, Quote form 44.46, CSS 20.55).
+- (b) The review pack row for STATE L1051 now points at commit `09c7f521` and git history instead of the deleted "Cookie bar" section. Only that row and the file's `updated` value changed.
+- (c) `rules.tsv` stays header-only until plan 14-27: recorded, no change.
 
-**Status:** fixed
-**Files modified:** `tools/scripts/Restore-BackupDrill.ps1`, `tests/Csps.ArchitectureTests/RestoreDrillScriptTests.cs`
-**Commit:** 39ab60e4 (same commit as WR-01)
-**Applied fix:** The catch around CHECKDB still records "Failed", and now also prints the error text to the console only. It never goes into the receipt. A test pins that.
+### G-01: showcase lazy-chunk test fails under full-suite load
 
-### IN-04: The invite-token pattern can take trailing punctuation
-
-**Status:** fixed
-**Files modified:** `tools/Csps.CiMailbox/OutboxReader.cs`, `tests/Csps.CiMailbox.Tests/OutboxReaderTests.cs`
-**Commit:** c0202e64
-**Applied fix:** The token now takes only letters, digits and `- . _ ~ %` (what `Uri.EscapeDataString` writes in `AppLinksOptions`), and a final full stop is dropped. Six new rows (brackets, angle brackets, quotes, a sentence end, a comma, a dot inside the token) failed first and pass now; the whole CiMailbox test project passes (56 tests). Note: gitleaks flagged my first version of the test data (a literal link with `token=` and a fake value on one line, rule generic-api-key). I did not bypass it. The test now builds the link from a variable, so no such line exists, and the scan is clean.
-
-### IN-05: `GITHUB_ACTIONS` is a soft gate
-
-**Status:** fixed (comment only)
-**Files modified:** `tools/Csps.CiMailbox/CiMailboxTargetGuard.cs`
-**Commit:** e325d6bb
-**Applied fix:** The doc comment now says the loopback host and the `CSPS_Zap` name are the real gate, and `GITHUB_ACTIONS` only guards against a mistake. The refusal text and the guard's behavior are unchanged. No test (comment only); the CiMailbox tests pass.
-
-### IN-06: `guardViewTransitions` wraps `document.startViewTransition` again on every hot reload
-
-**Status:** fixed
-**Files modified:** `web/src/core/routes/viewTransitionGuard.ts`, `web/src/core/routes/viewTransitionGuard.test.ts`
-**Commit:** 5fafe4ec
-**Applied fix:** In development only (behind `import.meta.env.DEV`), the wrapper keeps the browser's own call as `original`, and a second guard call starts from that instead of from the old wrapper, so wrappers do not stack and the new router decides. A new test (a second guard call with a new router) failed first. Because the code is development-only, the production bundle is unchanged. `npm --prefix web run build:budget` before and after: every row identical, public JS (privacy) 149.90 KB of 150.00 KB. The four `core/routes` test files pass (41 tests). Typecheck, ESLint and Prettier are clean.
+**Files modified:** `web/src/modules/admin/pages/ComponentShowcasePage.lazy.test.tsx`
+**Commit:** 2e892af9
+**Applied fix:** The three lazy-chunk cases (Phase 10, 11, 13) now wait up to 15 seconds (`{ timeout: 15_000 }`) for their demo element, as other lazy-chunk tests in the repo do (the test itself has 20 s). The assertions are the same: the same test ids and the same load counts. Nothing is skipped or loosened.
+**Honest note on RED:** a load flake cannot be shown red on demand. I tried: the whole `src/modules/admin/pages` folder (30 files, 1304 tests) passed before the change, and the flake did not show. It only appeared in the full-suite runs, twice (14-16 and the wave 2 gate). The evidence after the fix is the file alone (3 of 3 pass) and the whole folder (30 files, 1304 of 1304 pass). The proof that the flake is gone needs the next full-suite run at the gate; if it shows again, the cause is something other than the wait, and it needs a look.
+**Status:** fixed: requires human verification (load-dependent, see above).
 
 ## Skipped Issues
 
-None. No finding needed the owner. Nothing here changes UI copy, schema or security posture.
+None.
 
-## Notes for the orchestrator and the review pack
+## Checks and where they ran
 
-- WR-01 and WR-02 change the drill script's logic. The refusal path was run for real in a scratch copy, but the restore, CHECKDB, receipt and `-Drop` paths still have not run. Plan 14-17's first live run, on a small backup, is still the real test.
-- Commit grouping: WR-01, WR-02 and IN-03 share one commit (same function and test file), as do WR-03 and WR-04.
-- A pre-commit gitleaks run caught a fake-token test line once (IN-04). It was fixed in the test, not bypassed.
-- Verification ran in the p14 worktree (not the main checkout). The worktree is clean apart from this report.
+All checks ran in the phase worktree (`C:/Work/CarmensStitchAndPrintingServices/.claude/worktrees/p14`), not the main checkout, after the preflight showed the ports free and no other project busy.
+
+- Vitest, focused files only: `NewPasswordPage.test.tsx` (17), `budget.test.ts` (126), `AdminLayout.test.tsx` (77), `motion-inventory.node.test.ts` (21), `audit-policy.test.ts` (17), the `src/modules/admin/pages` folder (30 files, 1304).
+- .NET: `ZapWorkflowTests`, `CiWorkflowTests` and `MaintenanceWorkflowTests` pass. The full architecture suite was not run.
+- `tsc -p tsconfig.app.json` and `tsc -p tsconfig.node.json` clean after all fixes. ESLint and Prettier clean on every web file touched. `docs/web/budgets.md` fails `prettier --check` on its own, which is outside the web format gate (`prettier --check .` runs inside `web`) and was not changed by this pass.
+- The full suite was not run, as instructed.
+
+## For the owner
+
+- **IN-01:** the repository setting "Require approval for all outside collaborators" (Settings, Actions, General, Fork pull request workflows) must stay on. I changed no GitHub setting. Please check it is on.
+- **Public JS budget:** Privacy has 0.05 KB left (149.95 of 150). Plan the 0.3 KB room D-100 asks for before any later public change.
+- **WR-02:** the real-build proof is still open for plan 14-22.
+- **IN-06 (c):** `.github/zap/rules.tsv` has only its header, so the first ZAP check on the pull request shows red by design until plan 14-27. Worth a line in the PR description.
+- **Related stale pointer, not changed:** row STATE L1074 of the review pack (line 603) still cites `budgets.md` "The speed reader is gone", which commit `09c7f521` also removed. I changed only the row I was asked to; the same fix (point at the commit) would apply.
 
 ---
 
-_Fixed: 2026-11-28_
+_Fixed: 2026-11-28T10:18:30-06:00_
 _Fixer: Claude (gsd-code-fixer)_
 _Iteration: 1_

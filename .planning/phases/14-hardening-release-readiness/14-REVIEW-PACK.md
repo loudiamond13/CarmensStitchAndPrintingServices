@@ -2,12 +2,12 @@
 phase: 14-hardening-release-readiness
 plan: 14-10
 created: "2026-11-28T03:12:00-06:00"
-updated: "2026-11-28T10:12:30-06:00"
+updated: "2026-11-28T10:18:55-06:00"
 ---
 
 # Phase 14 review pack (14 D-26)
 
-*Created: 2026-11-28T03:12:00-06:00 · Updated: 2026-11-28T07:58:00-06:00*
+*Created: 2026-11-28T03:12:00-06:00 · Updated: 2026-11-28T10:18:55-06:00*
 
 Status: ruled on 2026-11-28. The owner answered "Approve all (Recommended)", so every item takes option A. See Rulings and Builds chosen at the end.
 
@@ -600,7 +600,7 @@ Each line below was open in STATE and is done by later work. Evidence is quoted.
 | STATE L1020 | 09-16 do not ship between 09-16 and 09-23 | Plan 09-23 wired the saved photo controls (`09-23-SUMMARY.md`); Phase 9 shipped as PR #23, commit `a7c40cf2`. |
 | STATE L1050 | 12-04 "today" preset | The page offers five ranges only (`visitorStatsCopy.ts` `ranges`), no "today". |
 | STATE L1051 | 12-31 and 12-09 clock slack on the consent cookie | The consent bar and cookie were deleted in Phase 12.1 (D-54, D-59). The budgets.md section about the bar was removed later, in commit `09c7f521`; see git history for it. |
-| STATE L1074 | 12-16 CLS on iPhone | The speed reader was deleted in 12.1 (`budgets.md`: "The speed reader is gone", D-53, D-59, plan 12.1-01). |
+| STATE L1074 | 12-16 CLS on iPhone | The speed reader was deleted in 12.1 (D-53, D-59, plan 12.1-01). The budgets.md line that said so was removed later, in commit `09c7f521`; see git history for it. |
 | STATE L1075 | 12-17 narrow-screen Clear dialog | The Clear button was removed in 12.1 (plan 12.1-05). |
 | STATE L1080 | 12-21 "today" range | Same as L1050: no "today" range on the page. |
 | STATE L1081 | 12-21 daily bars count visits | The page counts page views (`visitorStatsCopy.ts`: "Page views over time"); the Visits cards were removed in 12.1-08 and 12.1-14. |
