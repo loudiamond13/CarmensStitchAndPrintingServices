@@ -50,9 +50,21 @@ jobs:
       - name: npm ci
         run: npm ci --prefix web --ignore-scripts
 
+      # 14 D-05: the same pinned Playwright Chromium the CI Lighthouse gate uses, so the score does not move with the runner's Chrome.
+      - name: playwright chromium
+        run: node web/node_modules/@playwright/test/cli.js install --with-deps chromium
+
       # 14 D-23: three GET requests. The script prints fixed sentences, never the address, and exits 1 on any failed check.
       - name: live checks
         run: node web/scripts/live-checks.mjs --origin "$SITE_ORIGIN"
+
+      # 14 D-05, D-44: Lighthouse mobile on the seven public pages with the CI limits (every category 0.95 or more, LCP report
+      # only). No host is started: the site is already live. The script finds the browser above and sets its path on its own
+      # child only. A page under 0.95 here is re-run on the owner's PC before it counts as a real miss (14 D-44). It runs after
+      # a failed check too, so one run shows every result.
+      - name: lighthouse
+        if: ${{ !cancelled() }}
+        run: node web/scripts/lighthouse-live.mjs --origin "$SITE_ORIGIN"
 
       # 14 D-01 (2), D-04, D-45: the approved image, signed out, passive. The plan folder is read only and the work folder is
       # writable by the container's own user (Pitfall 11). The address reaches the plan through the container's environment.
@@ -80,8 +92,18 @@ jobs:
         if: ${{ !cancelled() }}
         run: node web/scripts/zap-triage.mjs "$RUNNER_TEMP/zap-wrk/live/zap-report.json" .github/zap/rules.tsv "$SITE_ORIGIN" 5 "$RUNNER_TEMP/zap-wrk/zap.log"
 
+      # The Lighthouse reports join the ZAP report folder, so one secret scan and one upload cover both.
+      - name: collect reports
+        if: ${{ !cancelled() }}
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/zap-wrk/lighthouse"
+          if [ -d artifacts/lighthouse-live ]; then
+            cp -R artifacts/lighthouse-live/. "$RUNNER_TEMP/zap-wrk/lighthouse/"
+          fi
+
       # T-14-38: the same pinned gitleaks 8.30.1 tarball and SHA-256 as the Hygiene workflow, checked before use (CWE-494).
-      # The report and the log are scanned before anything leaves the runner.
+      # The ZAP report, its log and the Lighthouse reports are scanned before anything leaves the runner.
       - name: report secret scan
         id: leaks
         if: ${{ !cancelled() }}

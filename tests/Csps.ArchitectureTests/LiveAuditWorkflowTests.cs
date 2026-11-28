@@ -114,9 +114,12 @@ public sealed class LiveAuditWorkflowTests
             "checkout",
             "setup node",
             "npm ci",
+            "playwright chromium",
             "live checks",
+            "lighthouse",
             "zap scan",
             "triage",
+            "collect reports",
             "report secret scan",
             "upload report",
         ];
@@ -138,10 +141,28 @@ public sealed class LiveAuditWorkflowTests
         checks.ShouldContain("run: node web/scripts/live-checks.mjs --origin \"$SITE_ORIGIN\"");
 
         // One failed audit never hides the others: every later step still runs, and the job still fails.
-        foreach (var name in new[] { "zap scan", "triage", "report secret scan" })
+        foreach (var name in new[] { "lighthouse", "zap scan", "triage", "collect reports", "report secret scan" })
         {
             Step(WorkflowText.Steps(TheJob().Lines), name).ShouldContain("if: ${{ !cancelled() }}", $"{name} runs after an earlier failure too, so the owner gets every result in one run.");
         }
+    }
+
+    [Fact]
+    public void LighthouseScoresTheSevenPagesOfTheVariableOriginOnTheApprovedBrowser()
+    {
+        var steps = WorkflowText.Steps(TheJob().Lines);
+
+        var browser = Step(steps, "playwright chromium");
+        browser.ShouldContain("run: node web/node_modules/@playwright/test/cli.js install --with-deps chromium", "The same pinned Playwright Chromium the CI Lighthouse gate uses, so the score does not move with the runner's own Chrome.");
+
+        var lighthouse = Step(steps, "lighthouse");
+        lighthouse.ShouldContain("run: node web/scripts/lighthouse-live.mjs --origin \"$SITE_ORIGIN\"");
+        lighthouse.ShouldNotContain(line => line.Contains("lighthouse.mjs", StringComparison.Ordinal) && !line.Contains("lighthouse-live.mjs", StringComparison.Ordinal), "The CI Lighthouse run starts a local host; the live audit starts none.");
+        lighthouse.ShouldNotContain(line => line.StartsWith("env:", StringComparison.Ordinal), "The browser path is found by the script, on its own child only.");
+
+        var collect = string.Join('\n', Step(steps, "collect reports"));
+        collect.ShouldContain("artifacts/lighthouse-live", Case.Sensitive, "The Lighthouse reports join the ZAP report, so one secret scan and one upload cover both.");
+        collect.ShouldContain("$RUNNER_TEMP/zap-wrk/lighthouse", Case.Sensitive);
     }
 
     [Fact]
@@ -277,11 +298,8 @@ public sealed class LiveAuditWorkflowTests
     public void TheLighthouseScriptStartsNoHostAndWritesNoHostName()
     {
         var code = ScriptCode(LighthouseLivePath);
-        if (code.Count == 0)
-        {
-            return;
-        }
-
+        code.ShouldNotBeEmpty($"{LighthouseLivePath} must exist (14 D-05).");
+        code.ShouldContain(line => line.Contains("'/accessibility'", StringComparison.Ordinal), "The seven public pages include the accessibility page.");
         code.ShouldNotContain(line => AnyUrl.IsMatch(line), "No literal address in the script: the origin comes from the argument.");
         code.ShouldNotContain(line => line.Contains("startHost", StringComparison.Ordinal) || line.Contains("dotnet", StringComparison.Ordinal) || line.Contains("vite", StringComparison.Ordinal), "The live run starts no host and builds nothing.");
         code.ShouldNotContain(line => Regex.IsMatch(line, @"\b(POST|PUT|PATCH|DELETE)\b"));

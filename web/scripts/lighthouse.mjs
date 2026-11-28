@@ -86,6 +86,28 @@ const HEALTH_POLL_MS = 1000;
  */
 
 /**
+ * The Lighthouse command line for one page: the mobile profile, JSON output, headless Chrome. Shared by this run and the
+ * live audit (scripts/lighthouse-live.mjs), so both score a page the same way.
+ * @param {string} url the page address.
+ * @param {string} reportPath where the JSON report is written.
+ * @param {{ ignoreCertificateErrors: boolean, noSandbox: boolean }} flags
+ * @returns {string[]}
+ */
+export function lighthouseArgs(url, reportPath, { ignoreCertificateErrors, noSandbox }) {
+  return [
+    'node_modules/lighthouse/cli/index.js',
+    url,
+    '--output=json',
+    `--output-path=${reportPath}`,
+    '--quiet',
+    // Lighthouse never sends crash reports anywhere (T-02-75).
+    '--no-enable-error-reporting',
+    '--form-factor=mobile',
+    `--chrome-flags=--headless=new${ignoreCertificateErrors ? ' --ignore-certificate-errors' : ''}${noSandbox ? ' --no-sandbox' : ''}`,
+  ];
+}
+
+/**
  * The run as data, so the order and the exact commands are unit-tested without starting anything.
  * @param {{ portBusy: boolean, chromePath?: string, noSandbox?: boolean }} options
  * @returns {readonly Step[]}
@@ -121,18 +143,8 @@ export function planSteps({ portBusy, chromePath, noSandbox = false }) {
       name: 'lighthouse',
       page,
       command: process.execPath,
-      args: [
-        'node_modules/lighthouse/cli/index.js',
-        `${ORIGIN}${page}`,
-        '--output=json',
-        `--output-path=${reportPathFor(page)}`,
-        '--quiet',
-        // Lighthouse never sends crash reports anywhere (T-02-75).
-        '--no-enable-error-reporting',
-        '--form-factor=mobile',
-        // The host uses the ASP.NET Core development certificate.
-        `--chrome-flags=--headless=new --ignore-certificate-errors${noSandbox ? ' --no-sandbox' : ''}`,
-      ],
+      // The local host uses the ASP.NET Core development certificate, so the certificate check is off.
+      args: lighthouseArgs(`${ORIGIN}${page}`, reportPathFor(page), { ignoreCertificateErrors: true, noSandbox }),
       cwd: WEB_DIRECTORY,
       env: chromePath === undefined ? {} : { CHROME_PATH: chromePath },
     });
@@ -422,33 +434,89 @@ function readSavedReport(file) {
 }
 
 /**
+ * @typedef {{ spawn(command: string, args: readonly string[], options: { cwd: string, env: NodeJS.ProcessEnv, stdio: 'inherit' }): { status: number | null }, readSaved(file: string): unknown, prepare(file: string): void, write(text: string): void }} ProcessIo
+ */
+
+/** @type {ProcessIo} */
+const processIo = {
+  spawn: (command, args, options) => spawnSync(command, [...args], options),
+  readSaved: readSavedReport,
+  prepare: (file) => {
+    // A report left by an earlier run must never be read as this run's result.
+    mkdirSync(path.dirname(file), { recursive: true });
+    rmSync(file, { force: true });
+  },
+  write: (text) => {
+    process.stdout.write(text);
+  },
+};
+
+/**
+ * Runs one Lighthouse command and returns its exit status, counting a failing exit with a finished report as a pass (see
+ * lighthouseExitStatus).
+ * @param {{ command: string, args: readonly string[], cwd: string, env?: Readonly<Record<string, string>> }} step
+ * @param {string} reportPath where the command writes its report.
+ * @param {string} label the page, for the printed note.
+ * @param {ProcessIo} io
+ * @returns {number}
+ */
+function runLighthouseProcess(step, reportPath, label, io) {
+  io.prepare(reportPath);
+  const result = io.spawn(step.command, step.args, {
+    cwd: step.cwd,
+    env: { ...process.env, ...step.env },
+    stdio: 'inherit',
+  });
+  const status = result.status ?? 1;
+  if (status === 0) {
+    return 0;
+  }
+  const effective = lighthouseExitStatus(status, io.readSaved(reportPath));
+  if (effective === 0) {
+    io.write(
+      `lighthouse ${label}: exit ${String(status)} after the report was saved (Chrome's temp folder could not be deleted); the saved report is used.\n`,
+    );
+  }
+  return effective;
+}
+
+/**
+ * Runs Lighthouse on one page of any address and writes its JSON report. It starts no host, so it can score a site that is
+ * already running. The certificate check stays on: the live site has a real certificate.
+ * @param {string} url the page address.
+ * @param {string} reportPath where the JSON report is written.
+ * @param {{ chromePath?: string, noSandbox?: boolean, io?: ProcessIo }} [options]
+ * @returns {number} 0 when the report was written, otherwise the failing exit status.
+ */
+export function runLighthousePage(url, reportPath, options = {}) {
+  const { chromePath, noSandbox = false, io = processIo } = options;
+  return runLighthouseProcess(
+    {
+      command: process.execPath,
+      args: lighthouseArgs(url, reportPath, { ignoreCertificateErrors: false, noSandbox }),
+      cwd: WEB_DIRECTORY,
+      env: chromePath === undefined ? {} : { CHROME_PATH: chromePath },
+    },
+    reportPath,
+    new URL(url).pathname,
+    io,
+  );
+}
+
+/**
  * @param {RunStep} step
  * @returns {number}
  */
 function runStep(step) {
   if (step.name === 'lighthouse') {
-    // A report left by an earlier run must never be read as this run's result.
-    const report = reportPathFor(step.page ?? '/');
-    mkdirSync(path.dirname(report), { recursive: true });
-    rmSync(report, { force: true });
+    return runLighthouseProcess(step, reportPathFor(step.page ?? '/'), step.page ?? '/', processIo);
   }
   const result = spawnSync(step.command, [...step.args], {
     cwd: step.cwd,
     env: { ...process.env, ...step.env },
     stdio: 'inherit',
   });
-  const status = result.status ?? 1;
-  if (step.name !== 'lighthouse' || status === 0) {
-    return status;
-  }
-  const file = reportPathFor(step.page ?? '/');
-  const effective = lighthouseExitStatus(status, readSavedReport(file));
-  if (effective === 0) {
-    process.stdout.write(
-      `lighthouse ${step.page ?? '/'}: exit ${String(status)} after the report was saved (Chrome's temp folder could not be deleted); the saved report is used.\n`,
-    );
-  }
-  return effective;
+  return result.status ?? 1;
 }
 
 /**
@@ -485,7 +553,7 @@ export async function portIsBusy() {
 }
 
 /** @returns {Promise<string | undefined>} the pinned Playwright Chromium, when it is installed. */
-async function playwrightChromium() {
+export async function playwrightChromium() {
   try {
     const { chromium } = await import('@playwright/test');
     const executable = chromium.executablePath();
