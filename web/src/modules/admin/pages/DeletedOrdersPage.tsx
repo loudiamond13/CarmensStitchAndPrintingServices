@@ -11,7 +11,6 @@
 //     the same way.
 import clsx from 'clsx';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
 import { hitAreaClasses, UiLink } from '@/components/actions';
 import { Icon } from '@/components/brand';
 import { useToast } from '@/components/feedback';
@@ -35,6 +34,7 @@ import { Money } from '@/components/money';
 import { ErrorState } from '@/components/states';
 import { Badge, StatusBadge, isOrderStatus } from '@/components/status';
 import { isHttpError } from '@/core/api/errors';
+import { useTransitionNavigate } from '@/hooks/useTransitionNavigate';
 import { usePagedList } from '@/lib/url-state/usePagedList';
 import { PurgeOrderDialog } from '@/modules/admin/components/PurgeOrderDialog';
 import { ExpenseActorCell } from '@/modules/admin/components/ExpenseActorCell';
@@ -167,7 +167,7 @@ function columnsFor(wiring: RowWiring): readonly ResponsiveTableColumn<DeletedOr
 
 export default function DeletedOrdersPage() {
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const navigate = useNavigate();
+  const navigate = useTransitionNavigate();
   const toast = useToast();
   const refreshAll = useRefreshOrders();
   const rowFocus = useRowFocus();

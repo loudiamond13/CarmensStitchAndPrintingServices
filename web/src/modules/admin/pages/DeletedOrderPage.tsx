@@ -12,7 +12,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useEffect, useRef, useState, type Ref } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { Button, ButtonLink, hitAreaClasses, UiLink } from '@/components/actions';
 import { Icon } from '@/components/brand';
 import { getTabPanelProps, Tabs, type TabItem } from '@/components/choice';
@@ -29,6 +29,7 @@ import { OrderTotals } from '@/components/money';
 import { ErrorState, LoadingRegion, SkeletonCard, SkeletonText, STATES_COPY } from '@/components/states';
 import { StatusBadge } from '@/components/status';
 import { isHttpError } from '@/core/api/errors';
+import { useTransitionNavigate } from '@/hooks/useTransitionNavigate';
 import { DueFlag } from '@/modules/admin/components/DueFlag';
 import { OrderBalanceStrip } from '@/modules/admin/components/OrderBalanceStrip';
 import { OrderCustomerCard } from '@/modules/admin/components/OrderCustomerCard';
@@ -259,7 +260,7 @@ function DeletedOrderBody({ deleted, restoring, onRestore, onPurge, purgeRef }: 
 
 export default function DeletedOrderPage() {
   const { id = '' } = useParams();
-  const navigate = useNavigate();
+  const navigate = useTransitionNavigate();
   const toast = useToast();
   const queryClient = useQueryClient();
   const refreshAll = useRefreshOrders();

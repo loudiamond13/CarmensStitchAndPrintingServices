@@ -7,7 +7,7 @@
 import clsx from 'clsx';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type MouseEvent } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router';
+import { useLocation, useParams } from 'react-router';
 import { Button, ButtonLink, hitAreaClasses, UiLink } from '@/components/actions';
 import { Icon } from '@/components/brand';
 import { Skeleton, useToast } from '@/components/feedback';
@@ -21,6 +21,7 @@ import {
 import { ConfirmDialog } from '@/components/overlays';
 import { ConflictBanner, ErrorState, LoadingRegion, SkeletonText, STATES_COPY } from '@/components/states';
 import { isHttpError } from '@/core/api/errors';
+import { useTransitionNavigate } from '@/hooks/useTransitionNavigate';
 import {
   orderBackRowClasses,
   orderCardBodyClasses,
@@ -70,7 +71,7 @@ function plainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
 
 function BackLink() {
   const location = useLocation();
-  const navigate = useNavigate();
+  const navigate = useTransitionNavigate();
   const back = quoteBackTarget(location.state);
   return (
     <div className={orderBackRowClasses}>
@@ -80,6 +81,7 @@ function BackLink() {
         onClick={(event) => {
           if (back.historyBack && plainClick(event)) {
             event.preventDefault();
+            // History Back: the hook passes the number through, so it never fades (14 D-33).
             void navigate(-1);
           }
         }}
@@ -119,7 +121,7 @@ function DeleteRequest({ request, onConflict }: DeleteRequestProps) {
   const conflictAfterClose = useRef(false);
   const deleted = useRef(false);
   const location = useLocation();
-  const navigate = useNavigate();
+  const navigate = useTransitionNavigate();
   const queryClient = useQueryClient();
   const toast = useToast();
   const locked = request.status === 'converted';

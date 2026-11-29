@@ -12,7 +12,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import clsx from 'clsx';
 import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { Controller, FormProvider, useForm, useWatch, type Control, type Path } from 'react-hook-form';
-import { useNavigate, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { ButtonLink, hitAreaClasses, UiLink } from '@/components/actions';
 import { Icon, type IconName } from '@/components/brand';
 import { RecordMeta } from '@/components/data';
@@ -31,6 +31,7 @@ import { ConfirmDialog } from '@/components/overlays';
 import { ConflictBanner, ErrorState, LoadingRegion, Note, SkeletonText } from '@/components/states';
 import { Badge } from '@/components/status';
 import { isHttpError } from '@/core/api/errors';
+import { useTransitionNavigate } from '@/hooks/useTransitionNavigate';
 import { focusFirstInvalid } from '@/lib/forms/focusFirstInvalid';
 import { guidParser } from '@/lib/url-state/parsers';
 import { expensesFullRowClasses, expensesTitleRowClasses } from '@/modules/admin/components/expenses.recipe';
@@ -181,7 +182,7 @@ interface ProductLineFormProps {
 
 function ProductLineForm({ line, reload }: ProductLineFormProps) {
   const toast = useToast();
-  const navigate = useNavigate();
+  const navigate = useTransitionNavigate();
   const formRef = useRef<HTMLFormElement>(null);
   // The line as last saved: the title and the Hidden badge follow it, and a save sends its version.
   const [saved, setSaved] = useState(line);

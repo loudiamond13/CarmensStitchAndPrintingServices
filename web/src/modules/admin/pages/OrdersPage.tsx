@@ -8,7 +8,7 @@
 // business today (D-59) before the list is asked for. The View switch (ORD-10, plan 08-11) shows the same rows as cards or as
 // a table; the view is never sent to the API.
 import { useEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { useLocation } from 'react-router';
 import { Button, ButtonLink } from '@/components/actions';
 import { OrderCard, type OrderCardCover, type OrderCardOrder } from '@/components/data';
 import { EmptyState } from '@/components/feedback';
@@ -21,6 +21,7 @@ import {
 } from '@/components/layout/layout.recipe';
 import { FilterChip, LISTS_COPY, Pagination, ResultBar } from '@/components/lists';
 import { ErrorState, LoadingRegion, SkeletonCard, SkeletonText, useDelayedFlag } from '@/components/states';
+import { useTransitionNavigate } from '@/hooks/useTransitionNavigate';
 import { useSettledListParams } from '@/lib/query/useSettledListParams';
 import { usePagedList } from '@/lib/url-state/usePagedList';
 import { DueFlag } from '@/modules/admin/components/DueFlag';
@@ -91,7 +92,7 @@ function toCardCover(entry: OrderListEntry): OrderCardCover | undefined {
 }
 
 export default function OrdersPage() {
-  const navigate = useNavigate();
+  const navigate = useTransitionNavigate();
   const location = useLocation();
   const { user: me } = useSession();
   const isManager = me?.role === 'manager';

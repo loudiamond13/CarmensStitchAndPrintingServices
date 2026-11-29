@@ -10,7 +10,7 @@ import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-quer
 import clsx from 'clsx';
 import { useEffect, useId, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { Controller, useForm, useWatch, type FieldPath } from 'react-hook-form';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useLocation, useParams, useSearchParams } from 'react-router';
 import { Button, ButtonLink, UiLink, hitAreaClasses } from '@/components/actions';
 import { Icon } from '@/components/brand';
 import { Select } from '@/components/forms';
@@ -27,6 +27,7 @@ import { ConfirmDialog } from '@/components/overlays';
 import { ConflictBanner, ErrorState, LoadingRegion, Note, SkeletonCard, SkeletonText } from '@/components/states';
 import { bannerStartClasses, bannerTextClasses } from '@/components/states/states.recipe';
 import { isHttpError } from '@/core/api/errors';
+import { useTransitionNavigate } from '@/hooks/useTransitionNavigate';
 import { describeHttpError } from '@/utils/describeHttpError';
 import { focusFirstInvalid } from '@/lib/forms/focusFirstInvalid';
 import { mayHaveSaved } from '@/lib/forms/mayHaveSaved';
@@ -224,7 +225,7 @@ interface CreateSubmission {
 function CreateOrderForm({ today, prefill, requestMissing = false, converted = null }: CreateOrderFormProps) {
   const formId = useId();
   const formRef = useRef<HTMLFormElement>(null);
-  const navigate = useNavigate();
+  const navigate = useTransitionNavigate();
   const location = useLocation();
   const toast = useToast();
   const applyOrder = useApplyOrder();
@@ -600,7 +601,7 @@ interface EditOrderFormProps {
 function EditOrderForm({ initial }: EditOrderFormProps) {
   const formId = useId();
   const formRef = useRef<HTMLFormElement>(null);
-  const navigate = useNavigate();
+  const navigate = useTransitionNavigate();
   const toast = useToast();
   const applyOrder = useApplyOrder();
   const refetchOrder = useRefetchOrder();

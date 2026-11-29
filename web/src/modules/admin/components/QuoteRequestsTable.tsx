@@ -2,12 +2,13 @@
 // Pieces, Photos and Status; cards below 768px with the name as the card title. The whole row is not a link: the name link
 // is the one way in. Every value is React text (T-13-43).
 import type { ReactNode } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { useLocation } from 'react-router';
 import { UiLink } from '@/components/actions';
 import { Icon } from '@/components/brand';
 import { srOnlyClasses } from '@/components/layout/layout.recipe';
 import { ResponsiveTable, type ResponsiveTableColumn } from '@/components/lists';
 import { Badge } from '@/components/status';
+import { useTransitionNavigate } from '@/hooks/useTransitionNavigate';
 import { QUOTE_REQUESTS_COPY } from '@/modules/admin/quoteRequestsCopy';
 import { isQuoteStatus, QUOTE_STATUS_TONE, quoteStatusLabel } from '@/modules/admin/quoteStatus';
 import type { QuoteRequestListItem } from '@/modules/admin/services/quoteRequestsService';
@@ -56,7 +57,7 @@ function receivedCell(item: QuoteRequestListItem): ReactNode {
 
 function NameCell({ item }: { item: QuoteRequestListItem }) {
   const location = useLocation();
-  const navigate = useNavigate();
+  const navigate = useTransitionNavigate();
   const to = `/admin/quote-requests/${encodeURIComponent(item.id)}`;
   return (
     <div className={quoteWhoClasses}>
