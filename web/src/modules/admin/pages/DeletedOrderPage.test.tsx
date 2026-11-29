@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { delay } from 'msw';
 import { NuqsTestingAdapter, type OnUrlUpdateFunction } from 'nuqs/adapters/testing';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/components/feedback';
 import { createQueryClient } from '@/lib/query/queryClient';
 import { orderSearchParams, URL_STATE_DEFAULTS } from '@/lib/url-state/defaultOptions';
@@ -21,6 +21,7 @@ import {
 import { expectNoAxeViolations } from '@/test/axe';
 import { buildOrderDetail, creditOrder, order0148, orderImage, orderRefund } from '@/test/orderFixtures';
 import { sessionResponse } from '@/test/sessionFixtures';
+import { allowViewTransitions, forgetViewTransitions } from '@/test/viewTransitionSpy';
 import { inStrictMode } from '@/test/strictMode';
 
 // X2 Deleted order, /admin/orders/deleted/:id (ORD-06, ORD-07, D-24, D-57; plan 08-23): the order page with every write removed, a
@@ -35,6 +36,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  forgetViewTransitions();
   queryClient.clear();
   clearSession();
 });
@@ -502,5 +504,49 @@ describe('under StrictMode', () => {
       await loaded();
       expect(await screen.findByRole('table', { name: 'Order items' })).toBeVisible();
     });
+  });
+});
+
+// PERF-07, UI-SPEC W4: Restore and a permanent delete each leave for another page, so each asks for the fade.
+describe('page fades (PERF-07, 14 D-33)', () => {
+  const faded = expect.objectContaining({ viewTransition: true }) as unknown;
+
+  it('fades to the live order after Restore Order', async () => {
+    backend();
+    allowViewTransitions();
+    const user = userEvent.setup();
+    const { router } = renderPage();
+    await loaded();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+
+    await user.click(screen.getByRole('button', { name: 'Restore Order' }));
+
+    await waitFor(() => {
+      expect(navigate).toHaveBeenCalled();
+    });
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(`/admin/orders/${order0148.id}`, faded);
+  });
+
+  it('fades to the deleted list after Delete Order Permanently', async () => {
+    backend();
+    allowViewTransitions();
+    const user = userEvent.setup();
+    const { router } = renderPage();
+    await loaded();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+
+    await user.click(screen.getByRole('button', { name: 'Delete Order Permanently' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete ORD-2026-0148 permanently?' });
+    const confirm = within(dialog).getByRole('button', { name: 'Delete Order Permanently' });
+    await user.type(within(dialog).getByRole('textbox'), 'ORD-2026-0148');
+    await waitFor(() => {
+      expect(confirm).toBeEnabled();
+    });
+    await user.click(confirm);
+
+    await waitFor(() => {
+      expect(navigate).toHaveBeenCalled();
+    });
+    expect(navigate).toHaveBeenCalledExactlyOnceWith('/admin/orders/deleted', faded);
   });
 });

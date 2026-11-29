@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { createMemoryRouter, type InitialEntry } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/components/feedback';
 import { createQueryClient } from '@/lib/query/queryClient';
 import QuoteRequestPage from '@/modules/admin/pages/QuoteRequestPage';
@@ -21,6 +21,7 @@ import {
   quoteRequestPhoto,
 } from '@/test/quoteRequestFixtures';
 import { sessionResponse } from '@/test/sessionFixtures';
+import { allowViewTransitions, forgetViewTransitions } from '@/test/viewTransitionSpy';
 
 // R2 Quote request, /admin/quote-requests/:id (INQ-05, D-13, D-15, D-36; plan 13-19).
 
@@ -33,6 +34,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  forgetViewTransitions();
   queryClient.clear();
   clearSession();
 });
@@ -1057,5 +1059,43 @@ describe('Delete Request (D-16, UI-SPEC R2 actions and Destructive actions)', ()
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(deletes).toHaveLength(0);
     await expectNoAxeViolations(container);
+  });
+});
+
+// PERF-07, UI-SPEC W4: leaving after Delete is a page change and fades; the back link's history step never fades (14 D-33).
+describe('page fades (PERF-07, 14 D-33)', () => {
+  it('goes back one history step with no fade, even when the browser could fade', async () => {
+    quoteRequestBackend(quoteRequestDetail(ID));
+    allowViewTransitions();
+    const inbox = '/admin/quote-requests?status=spam&q=juan';
+    const { router } = renderPage([inbox, { pathname: PATH, state: { from: inbox } }]);
+    const user = userEvent.setup();
+    const back = await screen.findByRole('link', { name: 'Quote Requests' });
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+
+    await user.click(back);
+
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(-1);
+  });
+
+  it('fades to the inbox after Delete Request, keeping replace and the focus state', async () => {
+    deleteBackend();
+    quoteRequestBackend(quoteRequestDetail(ID, { status: 'contacted' }));
+    allowViewTransitions();
+    const { router } = renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Delete Request' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete this quote request?' });
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Delete Request' }));
+
+    await waitFor(() => {
+      expect(navigate).toHaveBeenCalled();
+    });
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(
+      '/admin/quote-requests',
+      expect.objectContaining({ replace: true, state: { focusHeading: true }, viewTransition: true }),
+    );
   });
 });

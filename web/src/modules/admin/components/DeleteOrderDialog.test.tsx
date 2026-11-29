@@ -2,7 +2,7 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, HttpResponse } from 'msw';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/components/feedback';
 import { createQueryClient } from '@/lib/query/queryClient';
@@ -19,6 +19,7 @@ import {
   type OrderDetailFixture,
 } from '@/test/orderFixtures';
 import { sessionResponse } from '@/test/sessionFixtures';
+import { allowViewTransitions, forgetViewTransitions } from '@/test/viewTransitionSpy';
 
 // The soft delete of an order from its page (ORD-06, D-21, D-22, D-51; plan 08-22): the confirm names the child counts in words,
 // the DELETE sends no key and no version, and a finished delete goes back to the list the person came from.
@@ -35,6 +36,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  forgetViewTransitions();
   queryClient.clear();
   clearSession();
 });
@@ -278,5 +280,43 @@ describe('confirming the delete (D-22, D-51)', () => {
     await waitFor(() => {
       expect(screen.getByTestId('where')).toHaveTextContent('/admin/orders?view=table');
     });
+  });
+});
+
+// PERF-07, UI-SPEC W4: a finished delete leaves for the list, a page change that asks for the fade, and closes the dialog.
+describe('page fades (PERF-07, 14 D-33)', () => {
+  it('fades to the list the person came from after the delete, and closes the dialog', async () => {
+    const user = userEvent.setup();
+    useOrderHandlers();
+    allowViewTransitions();
+    const onClose = vi.fn();
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/admin/orders/:id',
+          element: <DeleteOrderDialog order={order0148} open onClose={onClose} />,
+        },
+      ],
+      { initialEntries: [{ pathname: `/admin/orders/${order0148.id}`, state: { from: '/admin/orders?view=table' } }] },
+    );
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <RouterProvider router={router} />
+        </ToastProvider>
+      </QueryClientProvider>,
+    );
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+
+    await screen.findByRole('dialog', { name: TITLE });
+    await user.click(confirmButton());
+
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalled();
+    });
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(
+      '/admin/orders?view=table',
+      expect.objectContaining({ viewTransition: true }),
+    );
   });
 });

@@ -38,6 +38,7 @@ import { server } from '@/test/msw';
 import { quoteRequestDetail, quoteRequestId } from '@/test/quoteRequestFixtures';
 import type { components } from '@/types/api.generated';
 import { sessionResponse } from '@/test/sessionFixtures';
+import { allowViewTransitions, forgetViewTransitions } from '@/test/viewTransitionSpy';
 import { prepareImage, type PrepareResult } from '@/utils/images';
 
 vi.mock('@/utils/images', async (importOriginal) => ({
@@ -62,6 +63,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  forgetViewTransitions();
   photoUploadQueue.clear(created.id);
   queryClient.clear();
   clearSession();
@@ -2109,5 +2111,64 @@ describe('Turn into Order: a race or a missing request (D-23, UI-SPEC R3)', () =
     await screen.findByText('The order page');
     expect(backend.writes[1]?.body).toEqual(PREFILLED_BODY);
     expect(backend.writes[1]?.key).not.toBe(backend.writes[0]?.key);
+  });
+});
+
+// PERF-07, UI-SPEC W4: a page change after Save or on Cancel asks for the fade when the browser can and motion is allowed.
+describe('page fades (PERF-07, 14 D-33)', () => {
+  const faded = expect.objectContaining({ viewTransition: true }) as unknown;
+
+  it('fades to the new order after Save Order', async () => {
+    useOrderHandlers({ detail: created });
+    allowViewTransitions();
+    const { user, router } = await openForm();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+    await fillValidOrder(user);
+
+    await user.click(screen.getByRole('button', { name: 'Save Order' }));
+
+    await waitFor(() => {
+      expect(navigate).toHaveBeenCalled();
+    });
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(`/admin/orders/${created.id}`, faded);
+  });
+
+  it('fades back to the list on Cancel', async () => {
+    useOrderHandlers();
+    allowViewTransitions();
+    const { user, router } = await openForm();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(navigate).toHaveBeenCalledExactlyOnceWith('/admin/orders', faded);
+  });
+
+  it('fades to the order after Save Changes on the edit form', async () => {
+    useOrderHandlers();
+    allowViewTransitions();
+    const { user, router } = await openEdit();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+    const contact = screen.getByLabelText(/^Contact number/);
+    await user.clear(contact);
+    await user.type(contact, '0917 999 8888');
+
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    await waitFor(() => {
+      expect(navigate).toHaveBeenCalled();
+    });
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(`/admin/orders/${order0148.id}`, faded);
+  });
+
+  it('fades back to the order on Cancel of the edit form', async () => {
+    useOrderHandlers();
+    allowViewTransitions();
+    const { user, router } = await openEdit();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(`/admin/orders/${order0148.id}`, faded);
   });
 });

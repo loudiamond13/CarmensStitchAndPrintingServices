@@ -14,6 +14,7 @@ import { expectNoAxeViolations } from '@/test/axe';
 import { server } from '@/test/msw';
 import { IMAGE_RULES } from '@/test/orderFixtures';
 import { sessionResponse } from '@/test/sessionFixtures';
+import { allowViewTransitions, forgetViewTransitions } from '@/test/viewTransitionSpy';
 import {
   demoLineDetail,
   demoLines,
@@ -54,6 +55,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  forgetViewTransitions();
   queryClient.clear();
   clearSession();
   vi.mocked(invalidatePublicContent).mockClear();
@@ -699,5 +701,40 @@ describe('accessibility (S4)', () => {
     const unknown = renderPage('/admin/site-content/products/8c1f4a20-0000-4000-8000-0000000000ff');
     await screen.findByText("This product line wasn't found.");
     await expectNoAxeViolations(unknown.container);
+  });
+});
+
+// PERF-07, UI-SPEC W4: Save on a new line and Cancel leave for another page, so each asks for the fade.
+describe('page fades (PERF-07, 14 D-33)', () => {
+  it("fades to the new line's editor after Save, still replacing the address", async () => {
+    productLinesBackend();
+    allowViewTransitions();
+    const { user, router } = await openNewLine();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+    await fillNewLine(user);
+
+    await user.click(screen.getByRole('button', { name: 'Save Product Line' }));
+
+    await waitFor(() => {
+      expect(navigate).toHaveBeenCalled();
+    });
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(/^\/admin\/site-content\/products\/[0-9a-f-]{36}$/),
+      expect.objectContaining({ replace: true, viewTransition: true }),
+    );
+  });
+
+  it('fades to the Products tab on Cancel', async () => {
+    productLinesBackend();
+    allowViewTransitions();
+    const { user, router } = await openLine(LINE_IDS.polo);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(
+      '/admin/site-content?tab=products',
+      expect.objectContaining({ viewTransition: true }),
+    );
   });
 });
