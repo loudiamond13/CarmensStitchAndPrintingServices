@@ -1,12 +1,17 @@
 // The staff worker in a real browser (PERF-06; 14 D-12, D-13, D-33, D-41, plan 14-22), Chromium only. The worker is
 // registered by the admin layouts and nothing else: it controls /admin and the pages under it, keeps no /api answer and
-// no signed-in page on the device, and a public page neither registers it nor keeps the staff app's head tags. The other
-// specs may run with the worker blocked (see playwright.config.ts); this one always lets it run.
+// no signed-in page on the device, and a public page neither registers it nor keeps the staff app's head tags. A new
+// version shows the update banner, and Reload reloads only the tab where it was pressed (plan 14-23). The other specs
+// may run with the worker blocked (see playwright.config.ts); this one always lets it run.
 import { randomUUID } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { signInFreshStaff } from './auth.ts';
-import { expect, test } from './fixtures.ts';
-import { manilaDate } from './helpers.ts';
+import { createPhotoHostLock } from './photo-host-lock.ts';
+import { expect, expectNoAxeViolations, test } from './fixtures.ts';
+import { manilaDate, NO_SIDEWAYS_SCROLL } from './helpers.ts';
 import { BASKETBALL_JERSEY_ID, createOrder } from './testing-api.ts';
 
 test.use({ serviceWorkers: 'allow' });
@@ -192,6 +197,175 @@ test('@pwa the staff app head tags follow the person into the portal and back to
   await expect(page.locator(APPLE_ICON)).toHaveCount(0);
   await expect(page.locator('meta[name="theme-color"]')).toHaveCount(0);
   await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveCount(0);
+});
+
+// The W2 update banner (14 D-14, D-27; plan 14-23). Playwright cannot route the browser's own fetch of the worker script
+// (neither context.route nor a browser-level CDP Fetch sees it), so a new version is made on disk: the host serves the
+// e2e build's sw.js with no-cache, and one comment line added to it is a changed worker the browser installs and leaves
+// waiting. Every other spec blocks the worker, and each update test runs whole under a lock across workers (copies of
+// these tests may run side by side), so no update test sees another's change. The built file is put back at the end.
+
+const BANNER = { name: 'A new version is available.' } as const;
+const WORKER_FILE = fileURLToPath(new URL('../.e2e-dist/sw.js', import.meta.url));
+const NEW_VERSION_LINE = /\n\/\/ e2e new version [\da-f-]+\n/g;
+
+const workerScriptLock = createPhotoHostLock({
+  directory: path.join(fileURLToPath(new URL('..', import.meta.url)), '.locks', 'worker-script.lock'),
+  pollMs: 250,
+  waitLimitMs: 3 * 60 * 1000,
+  staleAfterMs: 2 * 60 * 1000,
+  heartbeatMs: 30 * 1000,
+  name: 'worker script',
+});
+
+/**
+ * Runs a whole update test under the lock, from its first page load, so the worker it installs is the built one. The test
+ * calls `serveNewVersion` when the host should start serving the built worker with one extra comment line. The built file
+ * is put back at the end.
+ */
+async function withWorkerScript(work: (serveNewVersion: () => void) => Promise<void>): Promise<void> {
+  // Up to 3 minutes for the lock, on top of the sign-in and the test itself.
+  test.setTimeout(Math.max(test.info().timeout, 300_000));
+  await workerScriptLock.withLock(async () => {
+    // Strips a line an interrupted run may have left, so the file is the built one.
+    const built = readFileSync(WORKER_FILE, 'utf8').replace(NEW_VERSION_LINE, '');
+    writeFileSync(WORKER_FILE, built);
+    try {
+      await work(() => {
+        writeFileSync(WORKER_FILE, `${built}\n// e2e new version ${randomUUID()}\n`);
+      });
+    } finally {
+      writeFileSync(WORKER_FILE, built);
+    }
+  });
+}
+
+/** Asks the browser to look for a new worker now, as the hourly check would. */
+async function checkForUpdate(page: Page): Promise<void> {
+  await page.evaluate(`navigator.serviceWorker.getRegistration().then((registration) => registration.update())`);
+}
+
+/** Whether the page's registration has a worker waiting. */
+async function hasWaitingWorker(page: Page): Promise<boolean> {
+  return await page.evaluate(
+    `navigator.serviceWorker.getRegistration().then((registration) => registration.waiting !== null)`,
+  );
+}
+
+/** Marks the page, so a reload is seen: the mark is gone after one. */
+async function markPage(page: Page): Promise<void> {
+  await page.evaluate(`window.cspsSameDocument = true`);
+}
+
+async function stillMarked(page: Page): Promise<boolean> {
+  return await page.evaluate(`window.cspsSameDocument === true`);
+}
+
+test('@pwa a new version shows the banner, and Reload brings it to the tab', async ({ page, request, guard }) => {
+  await withWorkerScript(async (serveNewVersion) => {
+    await signInFreshStaff(page, request, guard);
+    await activeScope(page);
+    await page.goto('/admin/orders');
+    await expect(page.getByRole('navigation', { name: 'Admin' })).toBeVisible();
+    const banner = page.getByRole('region', BANNER);
+    await expect(banner).toHaveCount(0);
+    expect(await page.locator('[data-ui="update-banner"]').boundingBox()).toMatchObject({ height: 0 });
+
+    serveNewVersion();
+    await checkForUpdate(page);
+
+    await expect(banner).toBeVisible({ timeout: 30_000 });
+    await expect(banner.getByText('Save your work first, then reload.')).toBeVisible();
+    expect(await hasWaitingWorker(page)).toBe(true);
+    // The banner never takes focus.
+    expect(await page.evaluate(`document.activeElement === document.body`)).toBe(true);
+
+    await markPage(page);
+    await banner.getByRole('button', { name: 'Reload' }).click();
+
+    await expect.poll(() => stillMarked(page).catch(() => true), { timeout: 30_000 }).toBe(false);
+    await expect(page.getByRole('navigation', { name: 'Admin' })).toBeVisible();
+    await expect(banner).toHaveCount(0);
+    expect(await hasWaitingWorker(page)).toBe(false);
+    expect(await controller(page)).not.toBeNull();
+  });
+});
+
+test('@pwa with two tabs open, Reload in one reloads only that tab, and the second tab keeps its banner and its typing', async ({
+  page,
+  context,
+  request,
+  guard,
+}) => {
+  await withWorkerScript(async (serveNewVersion) => {
+    await signInFreshStaff(page, request, guard);
+    await activeScope(page);
+    await page.goto('/admin/orders/new');
+    const tabB = await context.newPage();
+    await tabB.goto('/admin/orders/new');
+    await expect(page.getByLabel(/^Customer name/)).toBeVisible();
+    await expect(tabB.getByLabel(/^Customer name/)).toBeVisible();
+    await tabB.getByLabel(/^Customer name/).fill('E2E Tab B Customer');
+
+    serveNewVersion();
+    await checkForUpdate(page);
+    await expect(page.getByRole('region', BANNER)).toBeVisible({ timeout: 30_000 });
+    await expect(tabB.getByRole('region', BANNER)).toBeVisible({ timeout: 30_000 });
+
+    await markPage(page);
+    await markPage(tabB);
+    await page.getByRole('region', BANNER).getByRole('button', { name: 'Reload' }).click();
+
+    // Tab A reloads on the new version.
+    await expect.poll(() => stillMarked(page).catch(() => true), { timeout: 30_000 }).toBe(false);
+    await expect(page.getByLabel(/^Customer name/)).toBeVisible();
+    await expect(page.getByRole('region', BANNER)).toHaveCount(0);
+
+    // Tab B was not reloaded: the banner and the typed name are still there.
+    expect(await stillMarked(tabB)).toBe(true);
+    await expect(tabB.getByRole('region', BANNER)).toBeVisible();
+    await expect(tabB.getByLabel(/^Customer name/)).toHaveValue('E2E Tab B Customer');
+    expect(await hasWaitingWorker(tabB)).toBe(false);
+
+    // Nothing waits any more, so Reload in tab B just reloads tab B.
+    await tabB.getByRole('region', BANNER).getByRole('button', { name: 'Reload' }).click();
+    await expect.poll(() => stillMarked(tabB).catch(() => true), { timeout: 30_000 }).toBe(false);
+    await expect(tabB.getByLabel(/^Customer name/)).toBeVisible();
+    await expect(tabB.getByRole('region', BANNER)).toHaveCount(0);
+  });
+});
+
+test('@pwa the banner at 320 px keeps Reload beside the text, scrolls nothing sideways and has no axe finding', async ({
+  page,
+  request,
+  guard,
+}) => {
+  const banner = page.getByRole('region', BANNER);
+  await withWorkerScript(async (serveNewVersion) => {
+    await signInFreshStaff(page, request, guard);
+    await activeScope(page);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto('/admin/orders');
+    serveNewVersion();
+    await checkForUpdate(page);
+    await expect(banner).toBeVisible({ timeout: 30_000 });
+  });
+
+  expect(await page.evaluate(NO_SIDEWAYS_SCROLL)).toBe(true);
+  const box = await banner.boundingBox();
+  const button = await banner.getByRole('button', { name: 'Reload' }).boundingBox();
+  const message = await banner.getByText(BANNER.name).boundingBox();
+  expect(box).not.toBeNull();
+  expect(button).not.toBeNull();
+  expect(message).not.toBeNull();
+  if (box !== null && button !== null && message !== null) {
+    expect(button.x + button.width).toBeLessThanOrEqual(box.x + box.width);
+    // Reload sits beside the text, not under it.
+    expect(message.x + message.width).toBeLessThanOrEqual(button.x);
+    expect(button.y).toBeLessThan(box.y + box.height / 2);
+    expect(button.height).toBeGreaterThanOrEqual(44);
+  }
+  await expectNoAxeViolations(page);
 });
 
 /** The four staff app tags, each exactly once (`1`) or all gone (`0`). */
