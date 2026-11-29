@@ -37,7 +37,9 @@ export interface Measure {
 const BARS = `const bars = () => {
   const main = document.querySelector('main#main');
   const shown = (element) => element !== null && element !== undefined && element.getClientRects().length > 0;
-  const before = main === null ? null : main.previousElementSibling;
+  // The update banner's live region (plan 14-23) sits between the top bar and main, so it is stepped over.
+  let before = main === null ? null : main.previousElementSibling;
+  while (before !== null && before.getAttribute('data-ui') === 'update-banner') before = before.previousElementSibling;
   const adminTop = before !== null && before.parentElement !== null && before.parentElement.getAttribute('data-ui') === 's-admin-main' ? before : null;
   const header = document.querySelector('header');
   const top = adminTop !== null ? adminTop : (shown(header) ? header : null);
