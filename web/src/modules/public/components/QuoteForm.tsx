@@ -432,6 +432,10 @@ export function QuoteForm({ service = quoteService }: QuoteFormProps = {}) {
               value={field.value}
               onChange={field.onChange}
               onBlur={field.onBlur}
+              // Browsers scroll only the first line of a focused text box into view; show the whole box clear of the bars (14 D-110).
+              onFocus={(event) => {
+                event.currentTarget.scrollIntoView({ block: 'nearest' });
+              }}
               error={fieldState.error?.message ?? ''}
               placeholder={COPY.message.placeholder}
               readOnly={pending}
