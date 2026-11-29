@@ -606,3 +606,60 @@ describe('D-36 Tailwind class rules against the CSPS theme', () => {
     ).toEqual([]);
   });
 });
+
+describe('PERF-07: a page change started in code goes through useTransitionNavigate', () => {
+  const navigateMessage =
+    'Use useTransitionNavigate from @/hooks/useTransitionNavigate (PERF-07); URL-state-only files are listed in this rule.';
+  const navigateImport = "import { useNavigate } from 'react-router';\nexport const useGo = () => useNavigate();\n";
+  const allowed = [
+    'src/hooks/useTransitionNavigate.ts',
+    'src/modules/public/hooks/useLightboxHistory.ts',
+    'src/layouts/AdminLayout.tsx',
+    'src/layouts/AuthLayout.tsx',
+    'src/modules/admin/pages/NewPasswordPage.tsx',
+    'src/components/navigation/SiteHeader.tsx',
+    'src/modules/admin/hooks/useUnsavedChangesGuard.test.tsx',
+  ];
+
+  it.each([
+    ['src/modules/admin/pages/NewThingPage.tsx'],
+    ['src/modules/admin/components/x.tsx'],
+    ['src/modules/public/pages/x.tsx'],
+    ['src/components/x.ts'],
+    ['src/modules/admin/pages/OrdersPage.tsx'],
+    ['src/modules/admin/pages/OrdersPage.test.tsx'],
+  ])('importing useNavigate from react-router in %s is exactly one error', (file) => {
+    expect(lint(navigateImport, file)).toEqual([restrictedName('useNavigate', 'react-router', navigateMessage)]);
+  });
+
+  it('importing it next to other react-router names is still one error', () => {
+    const code = "import { useLocation, useNavigate } from 'react-router';\nexport { useLocation, useNavigate };\n";
+    expect(lint(code, 'src/modules/admin/pages/NewThingPage.tsx')).toEqual([
+      restrictedName('useNavigate', 'react-router', navigateMessage),
+    ]);
+  });
+
+  it('a namespace import of react-router is an error too, so the ban cannot be stepped around', () => {
+    const code = "import * as router from 'react-router';\nexport const go = router.useNavigate;\n";
+    expect(lint(code, 'src/modules/admin/pages/NewThingPage.tsx').map(([ruleId]) => ruleId)).toEqual([
+      'no-restricted-imports',
+    ]);
+  });
+
+  it('other react-router imports stay clean', () => {
+    const code =
+      "import { Link, useLocation, useParams } from 'react-router';\nexport { Link, useLocation, useParams };\n";
+    expect(lint(code, 'src/modules/admin/pages/NewThingPage.tsx')).toEqual([]);
+  });
+
+  it.each(allowed.map((file) => [file]))('%s may import useNavigate (listed with its reason)', (file) => {
+    expect(lint(navigateImport, file)).toEqual([]);
+  });
+
+  it.each(allowed.map((file) => [file]))('%s keeps every other import ban', (file) => {
+    expect(lint(httpImport, file)).toEqual([restrictedPattern('@/core/api/http/httpClient', transportOnly)]);
+    expect(lint("import axios from 'axios';\nexport default axios;\n", file)).toEqual([
+      restrictedPath('axios', 'Forbidden (PRD Prime Directive 8). Use a module service.'),
+    ]);
+  });
+});
