@@ -1,7 +1,7 @@
 ---
 phase: 14-hardening-release-readiness
 created: 2026-11-29T09:18:52-06:00
-updated: 2026-11-29T09:18:52-06:00
+updated: 2026-11-29T09:22:00-06:00
 fixed_at: 2026-11-29T09:18:52-06:00
 review_path: .planning/phases/14-hardening-release-readiness/14-REVIEW.md
 iteration: 1
@@ -143,7 +143,7 @@ Work ran inside the phase worktree on `gsd/phase-14-hardening-release-readiness`
 
 ## Deferred
 
-- **IN-06 side point (retry sooner after a failed offline check):** this would change 14 D-33 (one check an hour), so it needs an owner ruling. Recommendation: keep as built. The next free ruling number is D-109.
+- **IN-06 side point (retry sooner after a failed offline check):** accepted by owner, 14 D-109 (2026-11-29): keep once an hour; D-33 is unchanged and no code change was made.
 
 ## Public JS budget (`npm --prefix web run build:budget`)
 
