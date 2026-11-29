@@ -34,7 +34,7 @@ import { fileURLToPath } from 'node:url';
  * @typedef {{ exitCode: number, results: { name: string, ok: boolean }[], messages: string[], releaseTag?: string }} DeployResult
  * @typedef {{ spawn: Spawn, sleep: (ms: number) => Promise<void>, now: () => Date, log: (text: string) => void,
  *   exists: (file: string) => boolean, mkdir: (dir: string) => void, appendFile: (file: string, text: string) => void,
- *   connectTls: (host: string, port: number) => Promise<string>, readFile: (file: string) => string,
+ *   connectTls: (host: string, port: number, expected: string) => Promise<string>, readFile: (file: string) => string,
  *   writeFile: (file: string, text: string) => void }} MainDeps
  */
 
@@ -340,7 +340,7 @@ function normalizeFingerprint(value) {
 /**
  * True when the server's leaf certificate SHA-256 equals the expected fingerprint (T-03-26). With nothing expected it is
  * false without connecting, so -allowUntrusted is never used.
- * @param {{ host: string, expected: string | undefined, connect: (host: string, port: number) => Promise<string> }} options
+ * @param {{ host: string, expected: string | undefined, connect: (host: string, port: number, expected: string) => Promise<string> }} options
  * @returns {Promise<boolean>}
  */
 export async function certificatePinOk({ host, expected, connect }) {
@@ -348,30 +348,104 @@ export async function certificatePinOk({ host, expected, connect }) {
   if (wanted === '') {
     return false;
   }
-  return normalizeFingerprint(await connect(host, WEB_DEPLOY_PORT)) === wanted;
+  return normalizeFingerprint(await connect(host, WEB_DEPLOY_PORT, wanted)) === wanted;
 }
 
 /**
- * Reads the SHA-256 fingerprint of the server's leaf certificate without trusting it; only the pin decides.
+ * The tls.connect options of the pin check (14 D-39, CWE-295). Certificate validation stays on: the chain must be trusted
+ * and the host name must match, and only then is the SHA-256 pin compared. A pin never replaces normal validation.
+ * @param {string} host
+ * @param {string | undefined} expected the pinned SHA-256 fingerprint, in any colon and case form
+ * @returns {{ host: string, servername: string, rejectUnauthorized: true, timeout: number,
+ *   checkServerIdentity: (hostname: string, cert: tls.PeerCertificate) => Error | undefined }}
+ */
+export function pinnedTlsOptions(host, expected) {
+  const wanted = normalizeFingerprint(expected);
+  return {
+    host,
+    servername: net.isIP(host) === 0 ? host : '',
+    rejectUnauthorized: true,
+    timeout: 15_000,
+    checkServerIdentity: (hostname, cert) => {
+      const identity = tls.checkServerIdentity(hostname, cert);
+      if (identity !== undefined) {
+        return identity;
+      }
+      if (wanted === '' || normalizeFingerprint(cert.fingerprint256) !== wanted) {
+        return Object.assign(new Error('The certificate fingerprint does not match the pin.'), {
+          code: PIN_MISMATCH,
+        });
+      }
+      return undefined;
+    },
+  };
+}
+
+/**
+ * Connects with normal validation and the pin (see pinnedTlsOptions) and returns the leaf fingerprint after the handshake.
+ * A certificate that is untrusted, expired, for another host or not the pinned one ends the connection with an error.
  * @param {string} host
  * @param {number} port
+ * @param {string | undefined} expected
+ * @param {typeof tls.connect} [connect] injected in tests
  * @returns {Promise<string>}
  */
-function connectTls(host, port) {
+export function connectTls(host, port, expected, connect = tls.connect) {
   return new Promise((resolve, reject) => {
-    const socket = tls.connect(
-      { host, port, servername: net.isIP(host) === 0 ? host : '', rejectUnauthorized: false, timeout: 15_000 },
-      () => {
-        const fingerprint = socket.getPeerCertificate().fingerprint256;
-        socket.end();
-        resolve(fingerprint);
-      },
-    );
+    const socket = connect({ ...pinnedTlsOptions(host, expected), port }, () => {
+      const fingerprint = socket.getPeerCertificate().fingerprint256;
+      socket.end();
+      resolve(fingerprint);
+    });
     socket.once('timeout', () => {
       socket.destroy();
       reject(new Error('timed out'));
     });
     socket.once('error', reject);
+  });
+}
+
+/** Set on the error of checkServerIdentity when the certificate is valid but is not the pinned one. */
+const PIN_MISMATCH = 'CSPS_PIN_MISMATCH';
+/** The OpenSSL and Node error codes that mean "this certificate cannot be trusted for this host". */
+const UNTRUSTED_CODES = new Set([
+  'CERT_CHAIN_TOO_LONG',
+  'CERT_HAS_EXPIRED',
+  'CERT_NOT_YET_VALID',
+  'CERT_REVOKED',
+  'CERT_UNTRUSTED',
+  'DEPTH_ZERO_SELF_SIGNED_CERT',
+  'ERR_TLS_CERT_ALTNAME_INVALID',
+  'HOSTNAME_MISMATCH',
+  'SELF_SIGNED_CERT_IN_CHAIN',
+  'UNABLE_TO_GET_ISSUER_CERT',
+  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+]);
+
+/**
+ * The plain refusal for a failed pin-check connection (14 D-39, D-89). Nothing was deployed in any of these cases.
+ * @param {string} host
+ * @param {unknown} error
+ * @returns {Error}
+ */
+function certificateFailure(host, error) {
+  const code = error instanceof Error ? /** @type {{ code?: unknown }} */ (error).code : undefined;
+  const reason = error instanceof Error ? error.message : String(error);
+  if (code === PIN_MISMATCH) {
+    return new Error(
+      `The server certificate of ${host} does not match WEBDEPLOY_CERT_SHA256. Nothing was deployed. If the host renewed its certificate, update the secret.`,
+      { cause: error },
+    );
+  }
+  if (typeof code === 'string' && UNTRUSTED_CODES.has(code)) {
+    return new Error(
+      `The certificate of ${host} on port ${String(WEB_DEPLOY_PORT)} is not trusted (${reason}). With WEBDEPLOY_CERT_SHA256 set it must also pass normal checks. Nothing was deployed.`,
+      { cause: error },
+    );
+  }
+  return new Error(`Could not read the certificate of ${host} on port ${String(WEB_DEPLOY_PORT)}: ${reason}`, {
+    cause: error,
   });
 }
 
@@ -481,6 +555,38 @@ export function findPackage(sha, deps) {
     return Promise.reject(new Error(`No CI-passed build or deploy release exists for ${sha.slice(0, 7)}.`));
   }
   return Promise.resolve({ source: 'release', packageDir: downloadRelease(deps, release.tagName, dir) });
+}
+
+/**
+ * 14 D-38 (SEC-05): a commit goes live only with a successful ZAP scan of that exact commit. No branch filter, because a
+ * redeploy of an older release is scanned on its release tag (D-90). Same lookup as findPackage, and a plain refusal.
+ * @param {string} sha
+ * @param {{ run: Spawn }} deps
+ * @returns {Promise<{ databaseId: number }>}
+ */
+export function findZapRun(sha, { run }) {
+  if (!SHA_PATTERN.test(sha)) {
+    return Promise.reject(new Error(SHA_MESSAGE));
+  }
+  const sha7 = sha.slice(0, 7);
+  const listed = run(
+    'gh',
+    ['run', 'list', '--workflow', 'zap.yml', '--commit', sha, '--status', 'success', '--json', 'databaseId,headSha'],
+    {},
+  );
+  if (listed.status !== 0) {
+    return Promise.reject(new Error(`gh could not list the ZAP runs for ${sha7}. Nothing was deployed.`));
+  }
+  const runs = /** @type {{ databaseId: number, headSha: string }[]} */ (parseJson(listed.stdout));
+  const scan = runs.find((candidate) => candidate.headSha === sha);
+  if (scan === undefined) {
+    return Promise.reject(
+      new Error(
+        `No successful ZAP scan (zap.yml) for ${sha7}. On GitHub, open Actions, ZAP, Run workflow on main for this commit, wait for it to pass, then deploy again. Nothing was deployed.`,
+      ),
+    );
+  }
+  return Promise.resolve({ databaseId: scan.databaseId });
 }
 
 /**
@@ -809,6 +915,11 @@ async function run(env, deps, argv, log) {
     return 0;
   }
 
+  // 14 D-38: refused before the host is touched, in a dry run too. The online and hostprobe actions deploy no commit.
+  if (action === 'deploy') {
+    await findZapRun(sha, { run: deps.spawn });
+  }
+
   if (!deps.exists(MSDEPLOY_PATH)) {
     throw new Error(
       `msdeploy.exe was not found at ${MSDEPLOY_PATH}. The windows-2025 image should include Web Deploy.`,
@@ -820,11 +931,7 @@ async function run(env, deps, argv, log) {
     try {
       allowUntrusted = await certificatePinOk({ host: connection.server, expected: pin, connect: deps.connectTls });
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      throw new Error(
-        `Could not read the certificate of ${connection.server} on port ${String(WEB_DEPLOY_PORT)}: ${reason}`,
-        { cause: error },
-      );
+      throw certificateFailure(connection.server, error);
     }
     if (!allowUntrusted) {
       throw new Error(

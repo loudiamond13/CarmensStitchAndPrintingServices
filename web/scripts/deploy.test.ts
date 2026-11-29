@@ -2,6 +2,7 @@
 // Pins the Web Deploy orchestrator (OPS-04, D-11, D-12, D-13). Every case drives deploy.mjs through a fake spawn, a fake
 // clock and a fake filesystem, so no msdeploy, gh or tar process starts and nothing reaches a host. The password and
 // the probe key must never appear in any logged line, even when a fake tool echoes them (T-03-25, T-03-30).
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -9,8 +10,10 @@ import {
   APP_OFFLINE_PATH,
   buildDestination,
   certificatePinOk,
+  connectTls,
   executeDeploy,
   findPackage,
+  findZapRun,
   injectProbeWebConfig,
   main,
   MSDEPLOY_PATH,
@@ -18,6 +21,7 @@ import {
   offlineArgs,
   onlineArgs,
   planDeploy,
+  pinnedTlsOptions,
   planRollback,
   redact,
   releaseTag,
@@ -37,6 +41,9 @@ const PACKAGE_DIR = '/work/csps-deploy/package/site';
 const LAST_GOOD_DIR = '/work/csps-deploy/last-good/site';
 const LAST_GOOD = { tag: 'deploy-20261019010101-aaaaaaa', packageDir: LAST_GOOD_DIR };
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+
+/** What gh prints for a successful ZAP run of SHA, unless a test says otherwise. */
+const ZAP_RUN_LIST = JSON.stringify([{ databaseId: 7, headSha: SHA }]);
 
 const CONFIG = {
   connection: CONNECTION,
@@ -79,7 +86,7 @@ function label(call: Call): string {
     return text.includes('-c') ? 'zip' : 'unzip';
   }
   if (call.command === 'gh') {
-    return `gh ${call.args.slice(0, 2).join(' ')}`;
+    return call.args.includes('zap.yml') ? 'gh run list zap' : `gh ${call.args.slice(0, 2).join(' ')}`;
   }
   return call.command;
 }
@@ -147,7 +154,7 @@ function fakeWorld(
         const statuses = script[name] ?? [];
         return {
           status: statuses[index] ?? statuses[statuses.length - 1] ?? 0,
-          stdout: stdout[name] ?? '',
+          stdout: stdout[name] ?? (name === 'gh run list zap' ? ZAP_RUN_LIST : ''),
           stderr: '',
         };
       },
@@ -450,6 +457,118 @@ describe('certificatePinOk', () => {
   });
 });
 
+describe('pinnedTlsOptions (14 D-39, CWE-295)', () => {
+  const HOST = 'deploy.example.test';
+  const certificate = (overrides: Record<string, unknown> = {}) =>
+    ({ subjectaltname: `DNS:${HOST}`, subject: { CN: HOST }, fingerprint256: 'AA:BB:CC', ...overrides }) as never;
+
+  it('keeps certificate validation on and checks the identity itself', () => {
+    const options = pinnedTlsOptions(HOST, 'aa:bb:cc');
+
+    expect(options.rejectUnauthorized).toBe(true);
+    expect(typeof options.checkServerIdentity).toBe('function');
+    expect(options.servername).toBe(HOST);
+    expect(options.host).toBe(HOST);
+  });
+
+  it('sends no server name for an address', () => {
+    expect(pinnedTlsOptions('192.0.2.10', 'aa:bb:cc').servername).toBe('');
+  });
+
+  it.each(['aa:bb:cc', 'AABBCC', 'AA:BB:CC', ' aa bb cc '])(
+    'accepts a matching host name with the pin written as %j',
+    (pin) => {
+      expect(pinnedTlsOptions(HOST, pin).checkServerIdentity(HOST, certificate())).toBeUndefined();
+    },
+  );
+
+  it('fails a matching host name whose fingerprint differs', () => {
+    const failure = pinnedTlsOptions(HOST, 'aa:bb:cc').checkServerIdentity(
+      HOST,
+      certificate({ fingerprint256: 'DD:EE:FF' }),
+    );
+
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error & { code?: string }).code).toBe('CSPS_PIN_MISMATCH');
+  });
+
+  it('fails a host-name mismatch even when the fingerprint matches, with the standard error', () => {
+    const failure = pinnedTlsOptions(HOST, 'aa:bb:cc').checkServerIdentity(
+      HOST,
+      certificate({ subjectaltname: 'DNS:other.example.test', subject: { CN: 'other.example.test' } }),
+    );
+
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error & { code?: string }).code).toBe('ERR_TLS_CERT_ALTNAME_INVALID');
+  });
+
+  it('never matches an empty pin, even a certificate with no fingerprint', () => {
+    const failure = pinnedTlsOptions(HOST, '  ').checkServerIdentity(HOST, certificate({ fingerprint256: undefined }));
+
+    expect(failure).toBeInstanceOf(Error);
+  });
+});
+
+describe('deploy.mjs never turns certificate validation off (14 D-39 prohibition)', () => {
+  const source = readFileSync(path.join(repoRoot, 'web', 'scripts', 'deploy.mjs'), 'utf8');
+
+  it('has no rejectUnauthorized set to false and no NODE_TLS_REJECT_UNAUTHORIZED', () => {
+    expect(source).not.toMatch(/rejectUnauthorized\s*:\s*(false|0|!1)/);
+    expect(source).not.toMatch(/rejectUnauthorized\s*=\s*(false|0)/);
+    expect(source).not.toContain('NODE_TLS_REJECT_UNAUTHORIZED');
+  });
+
+  it('keeps the custom identity check that compares the pin', () => {
+    expect(source).toContain('checkServerIdentity');
+  });
+});
+
+describe('connectTls (14 D-39)', () => {
+  it('connects with the validated options and resolves the leaf fingerprint after the handshake', async () => {
+    const seen: Record<string, unknown>[] = [];
+    const fake = (options: Record<string, unknown>, onSecure: () => void) => {
+      seen.push(options);
+      const socket = {
+        getPeerCertificate: () => ({ fingerprint256: 'AA:BB' }),
+        end: () => undefined,
+        destroy: () => undefined,
+        once: () => socket,
+      };
+      queueMicrotask(onSecure);
+      return socket;
+    };
+
+    await expect(connectTls('deploy.example.test', 8172, 'aa:bb', fake as never)).resolves.toBe('AA:BB');
+    expect(seen[0]?.rejectUnauthorized).toBe(true);
+    expect(typeof seen[0]?.checkServerIdentity).toBe('function');
+    expect(seen[0]?.port).toBe(8172);
+  });
+
+  it('rejects with the connection error when the handshake fails', async () => {
+    const failure = Object.assign(new Error('self-signed certificate'), { code: 'DEPTH_ZERO_SELF_SIGNED_CERT' });
+    const fake = () => {
+      const handlers = new Map<string, (value: unknown) => void>();
+      const socket = {
+        getPeerCertificate: () => ({}),
+        end: () => undefined,
+        destroy: () => undefined,
+        once: (name: string, handler: (value: unknown) => void) => {
+          handlers.set(name, handler);
+          if (name === 'error') {
+            queueMicrotask(() => {
+              handler(failure);
+            });
+          }
+          return socket;
+        },
+      };
+      return socket;
+    };
+
+    await expect(connectTls('deploy.example.test', 8172, 'aa:bb', fake as never)).rejects.toBe(failure);
+  });
+});
+
 describe('findPackage', () => {
   function ghWorld(runs: unknown, releases: unknown, script: Readonly<Record<string, readonly number[]>> = {}) {
     return fakeWorld(script, {
@@ -538,6 +657,67 @@ describe('findPackage', () => {
       expect(world.calls).toEqual([]);
     },
   );
+});
+
+describe('findZapRun (14 D-38)', () => {
+  const zapWorld = (runs: unknown, script: Readonly<Record<string, readonly number[]>> = {}) =>
+    fakeWorld(script, { 'gh run list zap': JSON.stringify(runs) });
+  const zapRun = (headSha = SHA) => ({ databaseId: 7, headSha });
+
+  it('resolves when a successful ZAP run exists for exactly that commit', async () => {
+    const world = zapWorld([zapRun()]);
+
+    await expect(findZapRun(SHA, { run: world.deps.spawn })).resolves.toEqual({ databaseId: 7 });
+  });
+
+  it('asks for successful zap.yml runs of that commit on any branch or tag, and nothing else', async () => {
+    const world = zapWorld([zapRun()]);
+
+    await findZapRun(SHA, { run: world.deps.spawn });
+
+    expect(world.calls).toHaveLength(1);
+    expect(world.calls[0]?.command).toBe('gh');
+    expect(world.calls[0]?.args).toEqual([
+      'run',
+      'list',
+      '--workflow',
+      'zap.yml',
+      '--commit',
+      SHA,
+      '--status',
+      'success',
+      '--json',
+      'databaseId,headSha',
+    ]);
+  });
+
+  it.each([[[]], [[{ databaseId: 7, headSha: 'f'.repeat(40) }]]])(
+    'refuses, in plain words, when no run is for that commit (%j)',
+    async (runs) => {
+      const world = zapWorld(runs);
+
+      await expect(findZapRun(SHA, { run: world.deps.spawn })).rejects.toThrow(
+        `No successful ZAP scan (zap.yml) for ${SHA7}. On GitHub, open Actions, ZAP, Run workflow on main for this commit, wait for it to pass, then deploy again. Nothing was deployed.`,
+      );
+    },
+  );
+
+  it('refuses, in plain words, when gh cannot list the runs', async () => {
+    const world = zapWorld([zapRun()], { 'gh run list zap': [1] });
+
+    await expect(findZapRun(SHA, { run: world.deps.spawn })).rejects.toThrow(
+      `gh could not list the ZAP runs for ${SHA7}. Nothing was deployed.`,
+    );
+  });
+
+  it('refuses a malformed sha before any gh call', async () => {
+    const world = zapWorld([zapRun()]);
+
+    await expect(findZapRun('abc', { run: world.deps.spawn })).rejects.toThrow(
+      'The commit sha must be 40 lowercase hex characters.',
+    );
+    expect(world.calls).toEqual([]);
+  });
 });
 
 describe('executeDeploy happy path', () => {
@@ -663,6 +843,59 @@ describe('main', () => {
     expect(world.logged.join('\n')).toContain(
       `msdeploy.exe was not found at ${MSDEPLOY_PATH}. The windows-2025 image should include Web Deploy.`,
     );
+    expect(world.labels()).toEqual(['gh run list zap']);
+  });
+
+  it('refuses a commit with no passing ZAP scan before the package lookup or any msdeploy step (14 D-38)', async () => {
+    const world = fakeWorld({}, { ...gh, 'gh run list zap': '[]' });
+
+    const code = await main(ENV, world.deps, []);
+
+    expect(code).toBe(1);
+    expect(world.labels()).toEqual(['gh run list zap']);
+    expect(world.logged.join('\n')).toContain(`No successful ZAP scan (zap.yml) for ${SHA7}.`);
+    expect(world.logged.join('\n')).toContain('Nothing was deployed.');
+    expect(world.calls.some((call) => call.command === MSDEPLOY_PATH)).toBe(false);
+  });
+
+  it('refuses a dry run the same way, so the owner learns it before the real run', async () => {
+    const world = fakeWorld(
+      {},
+      { ...gh, 'gh run list zap': JSON.stringify([{ databaseId: 7, headSha: 'f'.repeat(40) }]) },
+    );
+
+    const code = await main({ ...ENV, INPUT_DRY_RUN: 'true' }, world.deps, []);
+
+    expect(code).toBe(1);
+    expect(world.labels()).toEqual(['gh run list zap']);
+    expect(world.logged.join('\n')).toContain('No successful ZAP scan (zap.yml)');
+  });
+
+  it('asks about ZAP before the certificate pin, so a refused commit never reaches the host', async () => {
+    let connected = false;
+    const world = fakeWorld({}, { ...gh, 'gh run list zap': '[]' });
+
+    const code = await main(
+      { ...ENV, WEBDEPLOY_CERT_SHA256: 'aa:bb' },
+      {
+        ...world.deps,
+        connectTls: () => {
+          connected = true;
+          return Promise.resolve('AA:BB');
+        },
+      },
+      [],
+    );
+
+    expect(code).toBe(1);
+    expect(connected).toBe(false);
+  });
+
+  it('does not ask about ZAP for the plan listing', async () => {
+    const world = fakeWorld();
+
+    await main(ENV, world.deps, ['--plan']);
+
     expect(world.calls).toEqual([]);
   });
 
@@ -673,6 +906,7 @@ describe('main', () => {
 
     expect(code).toBe(0);
     expect(world.labels()).toEqual([
+      'gh run list zap',
       'gh run list',
       'gh run download',
       'gh release list',
@@ -701,8 +935,69 @@ describe('main', () => {
         .filter((call) => call.command === MSDEPLOY_PATH)
         .every((call) => call.args.includes('-allowUntrusted')),
     ).toBe(true);
-    expect(mismatch.calls).toEqual([]);
+    expect(mismatch.labels()).toEqual(['gh run list zap']);
     expect(mismatch.logged.join('\n')).toContain('does not match WEBDEPLOY_CERT_SHA256');
+  });
+
+  it('names an untrusted certificate in plain words and deploys nothing (14 D-39, D-89)', async () => {
+    const world = fakeWorld({}, gh);
+    const failure = Object.assign(new Error('self-signed certificate'), { code: 'DEPTH_ZERO_SELF_SIGNED_CERT' });
+
+    const code = await main(
+      { ...ENV, WEBDEPLOY_CERT_SHA256: 'aa:bb' },
+      { ...world.deps, connectTls: () => Promise.reject(failure) },
+      [],
+    );
+
+    expect(code).toBe(1);
+    expect(world.logged.join('\n')).toContain(
+      'The certificate of host.example on port 8172 is not trusted (self-signed certificate). With WEBDEPLOY_CERT_SHA256 set it must also pass normal checks. Nothing was deployed.',
+    );
+    expect(world.labels()).toEqual(['gh run list zap']);
+  });
+
+  it('names a host-name mismatch as an untrusted certificate too', async () => {
+    const world = fakeWorld({}, gh);
+    const failure = Object.assign(new Error("Host: host.example. is not in the cert's altnames"), {
+      code: 'ERR_TLS_CERT_ALTNAME_INVALID',
+    });
+
+    const code = await main(
+      { ...ENV, WEBDEPLOY_CERT_SHA256: 'aa:bb' },
+      { ...world.deps, connectTls: () => Promise.reject(failure) },
+      [],
+    );
+
+    expect(code).toBe(1);
+    expect(world.logged.join('\n')).toContain('on port 8172 is not trusted (Host: host.example.');
+  });
+
+  it('reports a pin mismatch found during the handshake as the usual mismatch', async () => {
+    const world = fakeWorld({}, gh);
+    const failure = Object.assign(new Error('pin'), { code: 'CSPS_PIN_MISMATCH' });
+
+    const code = await main(
+      { ...ENV, WEBDEPLOY_CERT_SHA256: 'aa:bb' },
+      { ...world.deps, connectTls: () => Promise.reject(failure) },
+      [],
+    );
+
+    expect(code).toBe(1);
+    expect(world.logged.join('\n')).toContain('does not match WEBDEPLOY_CERT_SHA256. Nothing was deployed.');
+    expect(world.labels()).toEqual(['gh run list zap']);
+  });
+
+  it('still says it could not read the certificate for any other connection error', async () => {
+    const world = fakeWorld({}, gh);
+
+    const code = await main(
+      { ...ENV, WEBDEPLOY_CERT_SHA256: 'aa:bb' },
+      { ...world.deps, connectTls: () => Promise.reject(new Error('timed out')) },
+      [],
+    );
+
+    expect(code).toBe(1);
+    expect(world.logged.join('\n')).toContain('Could not read the certificate of host.example on port 8172: timed out');
   });
 
   it('never uses -allowUntrusted when no fingerprint is set', async () => {
@@ -897,6 +1192,7 @@ describe('main failure paths and actions', () => {
 
     expect(code).toBe(1);
     expect(world.labels()).toEqual([
+      'gh run list zap',
       'gh run list',
       'gh run download',
       'gh release list',
@@ -923,7 +1219,13 @@ describe('main failure paths and actions', () => {
     const code = await main(ENV, world.deps, []);
 
     expect(code).toBe(1);
-    expect(world.labels()).toEqual(['gh run list', 'gh run download', 'gh release list', 'gh release download']);
+    expect(world.labels()).toEqual([
+      'gh run list zap',
+      'gh run list',
+      'gh run download',
+      'gh release list',
+      'gh release download',
+    ]);
     expect(world.logged.join('\n')).toContain(`The release ${LAST_GOOD.tag} could not be downloaded.`);
   });
 
@@ -935,6 +1237,7 @@ describe('main failure paths and actions', () => {
 
     expect(code).toBe(1);
     expect(world.labels()).toEqual([
+      'gh run list zap',
       'gh run list',
       'gh run download',
       'gh release list',
@@ -952,7 +1255,7 @@ describe('main failure paths and actions', () => {
     const code = await main({ ...ENV, INPUT_DRY_RUN: 'true' }, world.deps, []);
 
     expect(code).toBe(0);
-    expect(world.labels()).toEqual(['gh run list', 'gh run download', 'whatif']);
+    expect(world.labels()).toEqual(['gh run list zap', 'gh run list', 'gh run download', 'whatif']);
     expect(world.sleeps).toEqual([]);
   });
 
