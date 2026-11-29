@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  ACCESS_TOKEN_VARIABLE,
   AUTH_CHECK_PATH,
   getOperations,
   renderPlan,
@@ -149,6 +150,15 @@ describe('toRequestorJob', () => {
       expect(url.startsWith(`${ORIGIN}/api/v1/`)).toBe(true);
     }
     expect(job.match(/"User-Agent: [^"]+"/g)).toEqual(operations.map(() => `"User-Agent: ${SCANNER_USER_AGENT}"`));
+  });
+
+  it('puts the sign-in header on every request by environment name only, never a token value (WR-03)', () => {
+    const job = toRequestorJob(operations, ORIGIN);
+    expect(job.match(/"Authorization: [^"]+"/g)).toEqual(
+      operations.map(() => `"Authorization: Bearer \${${ACCESS_TOKEN_VARIABLE}}"`),
+    );
+    expect(ACCESS_TOKEN_VARIABLE).toBe('ZAP_ACCESS_TOKEN');
+    expect(job).not.toMatch(/eyJ[A-Za-z0-9_-]/);
   });
 
   it('names the signed-in check, and only that one, with an expected 200', () => {

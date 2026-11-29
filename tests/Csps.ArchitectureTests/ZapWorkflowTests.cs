@@ -546,6 +546,16 @@ public sealed class ZapWorkflowTests
         text.ShouldContain("ZAP_AUTH_HEADER_VALUE=\"Bearer $(cat \"$RUNNER_TEMP/zap-secrets/token\")\"", Case.Sensitive, "The token is read from the file on this step only.");
         text.ShouldContain("-e ZAP_AUTH_HEADER_VALUE", Case.Sensitive, "The value is passed to the container by name, never written in the command line.");
         text.ShouldContain("-e ZAP_AUTH_HEADER_SITE=localhost:7028", Case.Sensitive, "14 D-04: the header goes to localhost:7028 only.");
+
+        // WR-03: the plan's own requests also carry the token through ${ZAP_ACCESS_TOKEN}, so the scan does not rest on one
+        // ZAP feature. The value is read from the file here and handed over by name only.
+        text.ShouldContain("ZAP_ACCESS_TOKEN=\"$(cat \"$RUNNER_TEMP/zap-secrets/token\")\"", Case.Sensitive, "The token is read from the file on this step only.");
+        text.ShouldContain("export ZAP_AUTH_HEADER_VALUE ZAP_ACCESS_TOKEN", Case.Sensitive);
+        text.ShouldContain("-e ZAP_ACCESS_TOKEN ", Case.Sensitive, "The value is passed to the container by name, never written in the command line.");
+        text.ShouldNotContain("-e ZAP_ACCESS_TOKEN=", Case.Sensitive);
+        EveryStepExcept("signed-in zap scan").ShouldNotContain(
+            step => step.Lines.Any(line => line.Contains("ZAP_ACCESS_TOKEN", StringComparison.Ordinal)),
+            "Only the signed-in scan step holds the token in its environment (T-14-33).");
         text.ShouldContain("docker run --rm --network host");
         text.ShouldContain("\"$ZAP_IMAGE\"");
         text.ShouldContain("/zap/plan/ci-signed-in-plan.yaml");

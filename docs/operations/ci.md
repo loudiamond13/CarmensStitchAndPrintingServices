@@ -1,6 +1,6 @@
 # Guide: what CI runs, and when
 
-*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-11-29T08:41:08-06:00*
+*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-11-29T08:44:47-06:00*
 
 GitHub Actions checks every pull request and every push to `main`. One workflow, `.github/workflows/ci.yml`, holds the whole pipeline (OPS-02). A small second workflow, `.github/workflows/weekly.yml`, runs the same pipeline once a week with every browser engine (D-15). This page says which checks run in which situation, how to read a failed run, how many of the free minutes it should use, and what to do when the minutes run out. The last section, "Workflows at a glance", describes every workflow file and Dependabot one by one, including when each runs, what rights it has and what every job and step checks.
 
@@ -289,7 +289,7 @@ It runs the whole of `zap.yml` (see [ZAP scan](#zap-scan)). It passes no input a
 | `bootstrap manager` | Makes the one test Manager on `CSPS_Zap` with the bootstrap-manager tool (14 D-102: that database name is allowed only on this loopback container) | The log names the refused setting. Never point it at another database |
 | `sign in` | Invite, password, sign in and emailed code, the way a person does. The token is hidden at once and kept in a file under the runner's temp folder that no upload reads | Read the log. No password or token is printed |
 | `signed-in plan` | Writes one GET request per staff API operation into the plan, from the committed OpenAPI snapshot | Read the log. The operation list comes from `tools/openapi-gen/openapi.v1.json` |
-| `signed-in zap scan` | The same approved ZAP image, passive, with the token handed to the container by name and added only to requests for the one local address | Read the ZAP log in the step |
+| `signed-in zap scan` | The same approved ZAP image, passive, with the token handed to the container by name and added only to requests for the one local address. Two ways add it: ZAP's own header variables and `${ZAP_ACCESS_TOKEN}` in each plan request, so the scan does not rest on one ZAP feature. The plan never holds the token | Read the ZAP log in the step. If `/api/v1/profile` did not answer 200, neither way signed the scanner in |
 | `signed-in triage` | The same triage against `rules.tsv`, with no page count | Add a row, or fix the cause. See [ZAP scan](#zap-scan) |
 | `signed-in secret scan` | The pinned gitleaks looks through the signed-in report folder | Do not upload. Remove the value from what the scan prints, then re-run |
 | `upload signed-in report` | Keeps the artifact `zap-ci-signed-in-report` for 7 days, only when its secret scan passed | A GitHub outage. Re-run the job |
