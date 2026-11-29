@@ -193,3 +193,37 @@ test('@pwa the staff app head tags follow the person into the portal and back to
   await expect(page.locator('meta[name="theme-color"]')).toHaveCount(0);
   await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveCount(0);
 });
+
+/** The four staff app tags, each exactly once (`1`) or all gone (`0`). */
+async function expectStaffTags(page: Page, count: 0 | 1): Promise<void> {
+  await expect(page.locator('link[rel="manifest"][href="/manifest.webmanifest"]')).toHaveCount(count);
+  await expect(page.locator('meta[name="theme-color"][content="#572e2b"]')).toHaveCount(count);
+  await expect(page.locator('link[rel="apple-touch-icon"][href="/pwa/apple-touch-icon-180.png"]')).toHaveCount(count);
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"][content="CSPS Admin"]')).toHaveCount(count);
+}
+
+test('@pwa a direct load keeps the server tags once, and the move back to a public page removes them (14 D-105)', async ({
+  page,
+  guard,
+}) => {
+  // Both loads of the sign-in page ask the refresh cookie for a session first; with none that answer is a 401.
+  guard.expectStatus('/api/v1/auth/refresh', 401);
+  await page.goto('/admin/login');
+  await expect(page.getByRole('button', { name: 'Sign In' })).toBeVisible();
+  // The server wrote the four tags into this page; the layout adds no second copy.
+  await expectStaffTags(page, 1);
+
+  // A client-side move back to the public site removes the server's tags too.
+  await page.evaluate(`window.cspsSameDocument = true`);
+  await page.getByRole('link', { name: 'Back to the CSPS website' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  expect(await page.evaluate(`window.cspsSameDocument === true`), 'the move back was client-side').toBe(true);
+  await expectStaffTags(page, 0);
+
+  // The next staff layout adds them back, once.
+  await page.getByRole('link', { name: 'Staff Login' }).click();
+  await expect(page.getByRole('button', { name: 'Sign In' })).toBeVisible();
+  expect(await page.evaluate(`window.cspsSameDocument === true`), 'the move in was client-side').toBe(true);
+  await expectStaffTags(page, 1);
+});

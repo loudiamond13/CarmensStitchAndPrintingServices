@@ -1,8 +1,8 @@
 // The staff app's install tags in the document head (PERF-06; 14 D-12, D-33): the manifest link, the theme colour, the Apple
 // icon and the app title. The server writes them into a page it serves under /admin (PublicHeadWriter.AppendAdminAppTags),
-// and public pages never carry them. A person who moves from a public page into the portal without a page load needs them
-// added here, and a public page must not keep them afterwards. Tags the server wrote stay as they are; only the tags
-// this hook added are removed. The elements are made with createElement, so no inline script or style is involved.
+// and public pages never carry them. A person who moves from a public page into the portal without a page load gets them
+// added here. When the last staff layout leaves, all four are removed, the server's ones too (14 D-105), and the next staff
+// layout adds them back. The elements are made with createElement, so no inline script or style is involved.
 import { useEffect } from 'react';
 
 interface HeadTag {
@@ -28,12 +28,18 @@ const ADMIN_TAGS: readonly HeadTag[] = [
   },
 ];
 
-/** Marks the tags this hook added, so the page can tell them from the server's. */
-const ADDED_MARK = 'data-csps-admin-tag';
+/** Matches only the exact staff tag, so no other head tag is ever removed. */
+const exactSelector = (tag: HeadTag): string =>
+  `${tag.name}${Object.entries(tag.attributes)
+    .map(([attribute, value]) => `[${attribute}="${value}"]`)
+    .join('')}`;
+
+/** How many staff layouts are mounted. Both layouts call the hook, and in a layout swap the new one may mount first. */
+let mounted = 0;
 
 export function useAdminHeadTags(): void {
   useEffect(() => {
-    const added: Element[] = [];
+    mounted += 1;
     for (const tag of ADMIN_TAGS) {
       if (document.head.querySelector(tag.existing) !== null) {
         continue;
@@ -42,13 +48,17 @@ export function useAdminHeadTags(): void {
       for (const [attribute, value] of Object.entries(tag.attributes)) {
         element.setAttribute(attribute, value);
       }
-      element.setAttribute(ADDED_MARK, '');
       document.head.append(element);
-      added.push(element);
     }
     return () => {
-      for (const element of added) {
-        element.remove();
+      mounted -= 1;
+      if (mounted > 0) {
+        return;
+      }
+      for (const tag of ADMIN_TAGS) {
+        for (const element of document.head.querySelectorAll(exactSelector(tag))) {
+          element.remove();
+        }
       }
     };
   }, []);

@@ -52,27 +52,49 @@ describe('useAdminHeadTags', () => {
     expect(document.head.querySelector('title')).not.toBeNull();
   });
 
-  it('adds nothing to a head the server already wrote them to, and removes nothing on unmount', () => {
-    addToHead(...SERVER_TAGS);
-    const before = document.head.children.length;
+  it('adds nothing to a head the server already wrote them to, and removes those too on unmount (14 D-105)', () => {
+    addToHead(['title', {}], ...SERVER_TAGS);
     const { unmount } = renderHook(() => {
       useAdminHeadTags();
     });
-    expect(document.head.children).toHaveLength(before);
+    expect(document.head.children).toHaveLength(5);
     unmount();
-    expect(document.head.children).toHaveLength(before);
-    expect(tagCount()).toBe(4);
+    expect(tagCount()).toBe(0);
+    expect(document.head.children).toHaveLength(1);
+    expect(document.head.querySelector('title')).not.toBeNull();
   });
 
-  it('adds only the missing tags, and removes only those', () => {
+  it('adds only the missing tags, and removes all four on unmount', () => {
     addToHead(['meta', { name: 'theme-color', content: '#572e2b' }]);
     const { unmount } = renderHook(() => {
       useAdminHeadTags();
     });
     expect(document.head.children).toHaveLength(4);
     unmount();
-    expect(document.head.children).toHaveLength(1);
-    expect(document.head.querySelector('meta[name="theme-color"]')).not.toBeNull();
+    expect(document.head.children).toHaveLength(0);
+  });
+
+  it('removes nothing that is not one of the four staff tags', () => {
+    addToHead(['meta', { name: 'description', content: 'Jerseys' }], ['link', { rel: 'icon', href: '/mark.svg' }]);
+    const { unmount } = renderHook(() => {
+      useAdminHeadTags();
+    });
+    unmount();
+    expect(document.head.children).toHaveLength(2);
+  });
+
+  it('keeps the tags while another staff layout is still mounted, whatever the order of a layout swap', () => {
+    addToHead(...SERVER_TAGS);
+    const first = renderHook(() => {
+      useAdminHeadTags();
+    });
+    const second = renderHook(() => {
+      useAdminHeadTags();
+    });
+    first.unmount();
+    expect(tagCount()).toBe(4);
+    second.unmount();
+    expect(tagCount()).toBe(0);
   });
 
   it('leaves no tag behind after a remount (a layout swap)', () => {
