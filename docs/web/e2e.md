@@ -1,6 +1,6 @@
 # End-to-end tests: the Playwright host on HTTPS 5199
 
-*Created: 2026-10-08T12:05:27-05:00 · Updated: 2026-11-21T19:00:00-06:00*
+*Created: 2026-10-08T12:05:27-05:00 · Updated: 2026-11-28T22:58:00-06:00*
 
 This page explains how to run the browser tests in `web/e2e/` (requirements QUAL-04 and A11Y-01). They drive the **real** API host, serving the real e2e build, in three browser engines and two phone profiles. Every test fails on console noise, Content-Security-Policy violations, unexpected failed responses and accessibility (axe) findings.
 
@@ -61,6 +61,10 @@ Details that matter on this machine:
 ## 4. Why HTTPS
 
 The app's strict CSP ends with `upgrade-insecure-requests`. WebKit applies that to `http://localhost` too, so the webkit and iphone projects would load a blank page over plain http (research Pitfall 2, decision D-30). The host therefore runs on `https://localhost:5199` with the development certificate, and the tests set `ignoreHTTPSErrors`. No test turns the CSP off.
+
+## 5a. The staff worker in the suite (14 D-41)
+
+The build the host serves (`.e2e-dist`) carries the staff service worker (`sw.js`, scope `/admin`). `playwright.config.ts` sets `serviceWorkers: 'block'` for every project, so no spec but `pwa.spec.ts` ever registers it; `pwa.spec.ts` sets `test.use({ serviceWorkers: 'allow' })` and runs in desktop Chromium only. The reason is a measurement: with the worker allowed, a full Chromium run (564 tests) failed 3 specs (`@money-sweep` at 320 and 1440 px, `@site-content-sweep`) on Chromium console warnings about the worker answering the one preloaded runtime chunk, and the guard counts every console warning. The guard accepts the two exact Chromium wordings for that chunk (`WORKER_PRELOAD_MISMATCH`, `WORKER_PRELOAD_UNUSED` in `fixtures.ts`), so only a spec that lets the worker run can ever meet them. A blocked registration also makes Playwright write one console note ("Service Worker registration blocked by Playwright") on every admin page; the guard accepts that exact text too (`WORKER_BLOCKED_NOTE`). Each new browser context that allows the worker installs it and precaches about 2.4 MB once.
 
 ## 5. Projects
 
@@ -137,6 +141,7 @@ Put the tag at the start of the test title so `--grep` can select it.
 | `@fonts` | One font preload, same-origin woff2 only, ₱ drawn in Archivo Variable | plan 02-35 |
 | `@a11y-rulings` | The owner's accessibility rulings on computed styles (D-02, D-03, D-05, D-BL-02, O-3, O-6) | plan 02-35 |
 | `@testing-host` | The Testing environment on the E2E host: `createStaff` makes a staff user under `csps.test` and `readEmails` returns an empty mailbox for it (Chromium only) | plan 04-10 |
+| `@pwa` | The staff worker in desktop Chromium only (plan 14-22): after signing in it controls `/admin` and the pages under it (scope `/admin`); after signed-in use of the dashboard, Orders and one order its caches hold no `/api/` URL and no HTML but `/admin/app-shell`; an `/api` request fails with the context offline; a public page registers no worker and loads no worker file; and the staff app head tags (manifest link, theme colour, Apple icon, app title) are added on a client-side move from a public page to the sign-in screen and removed on the move back | plan 14-22 |
 | `@auth` | Sign-in end to end in all five projects: S1, the emailed code read from the sink, S2 (`Check your email`), the admin shell and a reload that keeps the session through the refresh cookie; page-level axe on S1 and S2; the six boxes never submit by themselves; and, in Chromium and Pixel with the CPU slowed down from the verify answer on, `signInAs` returns only once the admin top bar is on screen (the sign-in layout's empty main would otherwise pass for the shell) | plan 04-27 |
 | `@auth-cookies` | The refresh cookie `__Secure-csps_rt` in chromium, firefox and webkit (the phone projects skip it), with and without "Keep me signed in": the Set-Cookie header the server sent and the cookie jar both show HttpOnly, Secure, Path `/api/v1/auth`; SameSite Strict in the header everywhere and in the jar for chromium and firefox; about 90 days with the box ticked, a session cookie without it; `document.cookie` cannot see it; the ticket cookie is gone; a visit to `/admin/login` goes on to `/admin` because the cookie still holds the session | plan 04-27 |
 | `@auth-reset` | Forgot a password end to end in all five projects: S1 `Forgot password?`, S4 (`Reset your password`, then the same `Check your email` card with focus on its h1), the reset email's link opening S5 with the token gone from the address bar, a new password saved, S1 with the `Your password was changed` notice, signing in with the new password and a fresh emailed code, and a second browser context whose refresh cookie no longer works (D-19); page-level axe on S4 (both states) and S5 | plan 04-28 |

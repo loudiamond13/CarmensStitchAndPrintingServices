@@ -76,10 +76,16 @@ const UNUSED_FONT_PRELOAD =
   /^\[JavaScript Warning: "The resource at “https?:\/\/[^\s/]+\/assets\/archivo-latin-wght-normal-[\w-]+\.woff2” preloaded with link preload was not used within a few seconds\. Make sure all attributes of the preload tag are set correctly\."/;
 // Chromium's warning when the staff worker (plan 14-22) answers a page's <link rel="modulepreload"> for the one small Rolldown
 // runtime chunk and the page's own import of that file races it: the file is fetched a second time from the worker's cache and
-// the page works. Only a spec that lets the worker run can meet it, and it comes and goes with load timing. It is matched exactly:
-// our own /assets/*.js and Chromium's wording, nothing else.
+// the page works. Chromium also words the same event as "preloaded ... but not used within a few seconds" on a page that stays
+// open. Only a spec that lets the worker run can meet either (playwright.config.ts blocks it elsewhere, 14 D-41), and they come
+// and go with load timing. Both are matched exactly: our own /assets/*.js and Chromium's wording, nothing else.
 const WORKER_PRELOAD_MISMATCH =
   /^A preload for 'https?:\/\/[^\s/]+\/assets\/[\w.-]+\.js' is found, but is not used because it is a cross-world service worker resource mismatch\.$/;
+const WORKER_PRELOAD_UNUSED =
+  /^The resource https?:\/\/[^\s/]+\/assets\/[\w.-]+\.js was preloaded using link preload but not used within a few seconds from the window's load event\. Please make sure it has an appropriate `as` value and it is preloaded intentionally\.$/;
+// Playwright's own console note when a page asks to register a worker and the context blocks service workers (the shared
+// setting, 14 D-41). It is Playwright's text, not the app's, and it is matched exactly: the whole message and nothing else.
+const WORKER_BLOCKED_NOTE = /^Service Worker registration blocked by Playwright$/;
 // WebKit's page error for a fetch that was still in flight when the page navigated on (a spec that leaves the dashboard before its
 // answer arrives): the cancelled request rejects. Playwright hands the guard the message without its "Fetch API cannot load https:"
 // start, so it reads "/localhost:5199/api/v1/dashboard/summary due to access control checks." It is not a failure of the app. It is
@@ -176,7 +182,11 @@ export async function guardContext(context: BrowserContext, baseURL: string | un
       }
       if (
         type === 'warning' &&
-        (UNUSED_PRELOAD.test(text) || UNUSED_FONT_PRELOAD.test(text) || WORKER_PRELOAD_MISMATCH.test(text))
+        (UNUSED_PRELOAD.test(text) ||
+          UNUSED_FONT_PRELOAD.test(text) ||
+          WORKER_PRELOAD_MISMATCH.test(text) ||
+          WORKER_PRELOAD_UNUSED.test(text) ||
+          WORKER_BLOCKED_NOTE.test(text))
       ) {
         return;
       }

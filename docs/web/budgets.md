@@ -1,6 +1,6 @@
 # Bundle budgets: what the build measures and what to do when it fails
 
-*Created: 2026-10-09T03:15:00-05:00 · Updated: 2026-11-28T10:12:00-06:00*
+*Created: 2026-10-09T03:15:00-05:00 · Updated: 2026-11-28T21:58:00-06:00*
 
 Every `vite build` measures how much JavaScript and CSS a visitor's phone has to download before the first page appears, and the build **fails** when a number passes its limit (requirement PERF-01, plan 02-33). Nobody has to remember to check: `npm run build`, `npm run build:budget` and `npm run verify` all run the same check, and Phase 3 CI runs the same commands.
 
@@ -252,6 +252,8 @@ Watch two rows. **Quote form has 1.11 KB left**, and the photo picker (plan 13-1
 
 The offline worker (`vite-plugin-pwa`) is for the staff portal only. Its page-side code, the virtual register module (`/@vite-plugin-pwa/virtual:pwa-register`, also written `virtual:pwa-register`) and the `workbox-window` package it imports, may not appear in any public page's initial JS. The build fails and names the page and the module if one does (`WORKER_PAGE_MODULE_PREFIXES` in `budget.ts`, tests in `budget.test.ts`). The worker file `sw.js` and its `workbox-*.js` file are build outputs, not chunks, so they are not counted in any row. The plugin is on in the production, e2e and budget builds and off in development, test and parity.
 
+Registration (plan 14-22): the two admin layouts (`AdminLayout`, `AuthLayout`) call `useAppUpdate()`, whose store loads the register module with a dynamic import. In the real build the register module (id `/@vite-plugin-pwa/virtual:pwa-register`) and `workbox-window` each sit in a lazy chunk of their own, and `useAppUpdate.ts` sits in a shared admin chunk. The development and parity builds alias the register module to the no-op `src/test/pwaRegisterStub.ts`; Vitest aliases it to the same file in `vitest.config.ts`. `scripts/pwa-build.test.ts` reads the real ids from `artifacts/budget/graph.e2e.json` and shows the ban fires on them: it adds each real id to the public entry chunk and the budget check fails naming the id.
+
 ## Current figures after the wave 2 review fixes (Phase 14, plans 14-13 to 14-16)
 
 The motion audit (plan 14-16) changed one class string and added tests, so it moved no figure: `npm --prefix web run build:budget` gave the same bytes before and after it. The Privacy row did move across the wave, by hundredths of a kilobyte, as plans changed the entry chunk (14-13 saw 149.90 KB, 14-15 and 14-16 saw 149.93 to 149.96 KB). A change to an admin file can also nudge it by 0.01 KB, because the public entry holds the file names of the lazy chunks and a new file name changes how it compresses. The figures below are from `npm --prefix web run build:budget` run twice on 2026-11-28 after the review fixes, with the same bytes both times. They are gzip -9, 1 KB = 1000 B.
@@ -392,6 +394,7 @@ Every build writes its numbers to the git-ignored `artifacts/budget/` folder at 
 
 - `budget.json`: the latest build,
 - `budget.<mode>.json`: the latest build of each mode (`budget.production.json`, `budget.budget.json`, `budget.e2e.json`, `budget.parity.json`).
+- `graph.<mode>.json`: the chunk graph of that build with its real module ids (plan 14-22). Post-build tests read it to check a rule against the ids the bundler really reports.
 
 Each file holds `mode`, `build` (`production`, `dev-routes` or `parity`), the `limits`, `publicJs`, `adminJs`, `css`, every measurement with its file list, the `errors` and the `notes`. The build also prints the size table.
 
