@@ -266,7 +266,7 @@ describe('reload (14 D-14): only the tab where Reload was pressed reloads', () =
     expect(reloadPage).toHaveBeenCalledTimes(1);
   });
 
-  it('goes back to Reload 5 seconds after the press when the page is still there, and a later takeover does not reload it', async () => {
+  it('goes back to Reload 5 seconds after the press, and a takeover after that still reloads this tab once (WR-02)', async () => {
     const { own, reloadPage, options } = await startedStore();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
@@ -277,7 +277,9 @@ describe('reload (14 D-14): only the tab where Reload was pressed reloads', () =
 
     expect(own.getSnapshot()).toEqual({ waiting: true, pending: false });
     options?.onNeedReload?.();
-    expect(reloadPage).not.toHaveBeenCalled();
+    expect(reloadPage).toHaveBeenCalledTimes(1);
+    options?.onNeedReload?.();
+    expect(reloadPage).toHaveBeenCalledTimes(1);
   });
 
   it('starts from the given snapshot, for the showcase demos', () => {

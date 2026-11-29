@@ -54,7 +54,7 @@ export function createAppUpdateStore({
   let registration: ServiceWorkerRegistration | undefined;
   let updateWorker: ReturnType<typeof RegisterSW> | undefined;
   let lastCheck: number | null = null;
-  // Set only while a Reload pressed in this tab is under way.
+  // Set by a Reload pressed in this tab; the takeover that follows uses it up.
   let reloadAsked = false;
   const listeners = new Set<() => void>();
 
@@ -114,6 +114,7 @@ export function createAppUpdateStore({
           // The new version now runs every tab; only the one where Reload was pressed reloads.
           onNeedReload: () => {
             if (reloadAsked) {
+              reloadAsked = false;
               reloadPage();
             }
           },
@@ -131,12 +132,13 @@ export function createAppUpdateStore({
       return;
     }
     publish({ ...snapshot, pending: true });
+    // Only the button look resets: a slow takeover after this still reloads this tab.
     window.setTimeout(() => {
-      reloadAsked = false;
       publish({ ...snapshot, pending: false });
     }, PENDING_RESET_MS);
     if (updateWorker === undefined || !registration?.waiting) {
       // Nothing waits any more (another tab already took the new version): a plain reload brings it.
+      reloadAsked = false;
       reloadPage();
       return;
     }
