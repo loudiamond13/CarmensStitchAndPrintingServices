@@ -25,10 +25,21 @@ const adminShellTransform = (outDir: string): ManifestTransforms[number] => {
   };
 };
 
-/** `outDir` is the folder the build writes to (the shell's index.html is read from it). */
-export function pwaOptions(mode: string, outDir: string): Partial<VitePWAOptions> {
+/** The build variable that turns the staff worker off on every device that loads the new build (plan 14-21, T-14-41). */
+export const SELF_DESTROY_VARIABLE = 'CSPS_PWA_SELF_DESTROY';
+
+/**
+ * `outDir` is the folder the build writes to (the shell's index.html is read from it). `env` is the build's environment,
+ * read when called; only the exact value `true` of CSPS_PWA_SELF_DESTROY builds a worker that removes itself and its caches.
+ */
+export function pwaOptions(
+  mode: string,
+  outDir: string,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): Partial<VitePWAOptions> {
   return {
     disable: !PWA_MODES.includes(mode),
+    selfDestroying: env[SELF_DESTROY_VARIABLE] === 'true',
     strategies: 'generateSW',
     // 14 D-14: the app asks before updating; nothing reloads by itself.
     registerType: 'prompt',

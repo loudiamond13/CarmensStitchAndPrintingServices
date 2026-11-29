@@ -1,6 +1,6 @@
 # Guide: what CI runs, and when
 
-*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-11-28T10:05:30-06:00*
+*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-11-28T21:16:00-06:00*
 
 GitHub Actions checks every pull request and every push to `main`. One workflow, `.github/workflows/ci.yml`, holds the whole pipeline (OPS-02). A small second workflow, `.github/workflows/weekly.yml`, runs the same pipeline once a week with every browser engine (D-15). This page says which checks run in which situation, how to read a failed run, how many of the free minutes it should use, and what to do when the minutes run out. The last section, "Workflows at a glance", describes every workflow file and Dependabot one by one, including when each runs, what rights it has and what every job and step checks.
 
@@ -55,7 +55,7 @@ Two free GitHub checks run besides the gate (owner approval 2026-10-16, recorded
 
 ## ZAP scan
 
-`zap.yml` scans the whole app with OWASP ZAP before a release (SEC-05, 14 D-01 to D-03). It is a baseline scan: it reads pages and never attacks. It submits no form, it is not signed in, and it uses no real account or live data.
+`zap.yml` scans the whole app with OWASP ZAP before a release (SEC-05, 14 D-01 to D-03). It is a baseline scan: it reads pages and never attacks. It submits no form and uses no real account or live data. It scans twice: first signed out, then signed in as a test Manager that exists only in that run (14 D-04).
 
 What it does, in plain words:
 
@@ -63,6 +63,7 @@ What it does, in plain words:
 - It runs the one ZAP image the owner approved (14 D-45), by digest. It crawls the public pages, asks for the seed pages and files (`/`, `/products`, `/gallery`, `/contact`, `/privacy`, `/terms`, `/accessibility`, `/admin/login`, `/robots.txt`, `/sitemap.xml`, `/health`) and passes every answer through the passive checks. The plan is `.github/zap/ci-plan.yaml`. Every request names itself `OWASP-ZAP`, so Visitor Stats does not count it.
 - A step called `triage` compares the report with `.github/zap/rules.tsv` (14 D-03). It prints every alert, High first, with `PASS` or `FAIL`. The job is green only when every alert has a row, no High or Medium alert is left without a fix or a named owner ruling, and the crawl found enough pages. A missing or empty report fails the job, so a scan that did not run is never counted as clean.
 - It scans its own report for secrets, then keeps the report as the artifact `zap-ci-report` for 7 days.
+- Then the signed-in part (14-19). It makes the one test Manager on the empty `CSPS_Zap` database with the bootstrap-manager tool, signs in the way a person does (invite, password, sign in, emailed code from the CI mailbox tool), and passively scans one GET request for every staff API operation, taken from the committed OpenAPI snapshot. The password and the token are made up in the run and hidden in the log. The same triage runs on that report, with no page count. After its own secret scan, the report is kept as the artifact `zap-ci-signed-in-report` for 7 days.
 
 When it runs:
 
@@ -74,7 +75,8 @@ A pull request from a fork runs the fork's own copy of `zap.yml` and of the plan
 How to read a run:
 
 1. Open the run and the `triage` step. A line that starts with `FAIL` says what is missing. A `PASS` line shows the outcome and reason of its row.
-2. For the full report, download `zap-ci-report` from the run page. Open `zap-report.md` for reading or `zap-report.json` for the data. `zap.log` is ZAP's own log.
+2. For the full report, download `zap-ci-report` from the run page. Open `zap-report.md` for reading or `zap-report.json` for the data. `zap.log` is ZAP's own log. The signed-in part has the same files in `zap-ci-signed-in-report`, and its triage step is called `signed-in triage`.
+3. A deploy needs a green run of this workflow on its exact commit (14 D-38). See [deploy.md](deploy.md#before-you-deploy-the-zap-scan).
 
 A new alert needs a row in `.github/zap/rules.tsv`: the ZAP rule id, an outcome (`fixed`, `accepted` or `false-alarm`) and a reason. A High or Medium alert is fixed in the code, or accepted by the owner: the row says `accepted` and its reason names the ruling, for example `14 D-120`. A Low or Info alert needs any outcome with a reason. A rule id appears once. The first real run, and the outcome of every alert it finds, is plan 14-27.
 
@@ -152,6 +154,7 @@ A workflow is one file under `.github/workflows`. A job is one box on a run page
 | `ci.yml` | CI | Pull requests to `main`, every push to `main`, the Run workflow button, and when `weekly.yml` calls it | `classify`, then `gate (fast)`, `gate (docs)`, `gate (full)` or `gate (package)` (which one depends on the mode, see [The pipeline, in order](#the-pipeline-in-order)), then `gate result` | `gate result` only |
 | `weekly.yml` | Weekly | Sundays 18:00 UTC, and the Run workflow button | `weekly all engines`, `weekly zap scan` | No |
 | `zap.yml` | ZAP | When `weekly.yml` calls it, the Run workflow button, and pull requests to `main` that change the ZAP files | `zap scan` | No |
+| `live-audit.yml` | Live audit | Only when the owner presses Run workflow on `main`, right after a deploy's smoke test | `live audit` | No |
 | `codeql.yml` | CodeQL | Pull requests to `main`, every push to `main`, Sundays 19:23 UTC | `analyze (csharp)`, `analyze (javascript-typescript)` | Both |
 | `hygiene.yml` | Hygiene | Pull requests to `main`, every push to `main` | `secret scan`, `commit messages`, `actionlint`, `zizmor`, `dependency review` | All five |
 | `deploy.yml` | Deploy | Only when the owner presses Run workflow on `main` | `deploy` | No |
@@ -282,7 +285,36 @@ It runs the whole of `zap.yml` (see [ZAP scan](#zap-scan)). It passes no input a
 | `triage` | Checks every alert against `.github/zap/rules.tsv` (14 D-03) | Add a row, or fix the cause. See [ZAP scan](#zap-scan) |
 | `report secret scan` | The pinned gitleaks looks through the report folder | Do not upload. Remove the value from what the scan prints, then re-run |
 | `upload report` | Keeps the artifact `zap-ci-report` for 7 days, only when the secret scan passed | A GitHub outage. Re-run the job |
+| `build mailbox tool` | Builds the CI mailbox tool once, so the sign-in can read the invite and the emailed code | Same fix as `2 build` in the gate |
+| `bootstrap manager` | Makes the one test Manager on `CSPS_Zap` with the bootstrap-manager tool (14 D-102: that database name is allowed only on this loopback container) | The log names the refused setting. Never point it at another database |
+| `sign in` | Invite, password, sign in and emailed code, the way a person does. The token is hidden at once and kept in a file under the runner's temp folder that no upload reads | Read the log. No password or token is printed |
+| `signed-in plan` | Writes one GET request per staff API operation into the plan, from the committed OpenAPI snapshot | Read the log. The operation list comes from `tools/openapi-gen/openapi.v1.json` |
+| `signed-in zap scan` | The same approved ZAP image, passive, with the token handed to the container by name and added only to requests for the one local address | Read the ZAP log in the step |
+| `signed-in triage` | The same triage against `rules.tsv`, with no page count | Add a row, or fix the cause. See [ZAP scan](#zap-scan) |
+| `signed-in secret scan` | The pinned gitleaks looks through the signed-in report folder | Do not upload. Remove the value from what the scan prints, then re-run |
+| `upload signed-in report` | Keeps the artifact `zap-ci-signed-in-report` for 7 days, only when its secret scan passed | A GitHub outage. Re-run the job |
 | `stop host` | Stops the one app process this job started. Prints the app log tail when the job failed | None |
+
+### Live audit (`live-audit.yml`)
+
+- **Runs when:** the owner presses **Run workflow** on `main`, right after the deploy's smoke test passes (14 D-01 (2)). Nothing else starts it, and a run from another branch does nothing. The steps to follow are in [deploy.md](deploy.md#after-the-smoke-test-the-live-audit).
+- **Permissions:** none at the top; the one job may read the repository (`contents: read`). It uses no secret. The site address is the repository variable `SITE_ORIGIN`, so no host name is in the repository. The address shows in the run log and the report, and the site is public.
+- **Concurrency:** two presses run one after the other, so two scans never hit the shared host together.
+- **Runner and time limit:** `ubuntu-24.04`, 40 minutes.
+- **Required on `main`:** no.
+
+#### `live audit`
+
+| Step | What it does and checks | If it fails |
+|---|---|---|
+| `checkout`, `setup node`, `npm ci`, `playwright chromium` | The code, Node, the web packages without install scripts, and the pinned Playwright Chromium that the CI Lighthouse gate uses | A download problem can be re-run once |
+| `live checks` | Three GET requests: `/openapi/v1.json` and `/scalar` must answer 404, and the home page must send one `X-Frame-Options: DENY` and the strict CSP (14 D-23) | The step prints which check failed. Fix the host or the app, never the check |
+| `lighthouse` | Mobile Lighthouse on the seven public pages with the CI limits: every category 0.95 or more, LCP reported only (14 D-05, D-44). It runs after a failed check too | A page under 0.95 is re-run from your PC before it is put down to the host (14 D-44) |
+| `zap scan` | The approved ZAP image by digest (14 D-45), signed out, passive, GET only, from `.github/zap/live-plan.yaml`. It never signs in or submits a form | Read the ZAP log in the step. `SITE_ORIGIN` must be an `https` address |
+| `triage` | Checks every alert against `.github/zap/rules.tsv` (14 D-03) | Add a row, or fix the cause. See [ZAP scan](#zap-scan) |
+| `collect reports` | Puts the Lighthouse reports next to the ZAP report | None |
+| `report secret scan` | The pinned gitleaks looks through the ZAP report, its log and the Lighthouse reports | Do not upload. Remove the value from what the scan prints, then re-run |
+| `upload report` | Keeps the artifact `live-audit-report` for 7 days, only when the secret scan passed | A GitHub outage. Re-run the job |
 
 ### CodeQL (`codeql.yml`)
 

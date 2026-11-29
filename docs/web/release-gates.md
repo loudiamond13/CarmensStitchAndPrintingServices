@@ -1,6 +1,6 @@
 # Release gates: every check the web app must pass, and the order to run them
 
-*Created: 2026-10-09T04:45:00-05:00 · Updated: 2026-11-12T23:55:00-06:00*
+*Created: 2026-10-09T04:45:00-05:00 · Updated: 2026-11-28T21:16:00-06:00*
 
 This page lists every automated gate for the web app (Phase 2, plan 02-35), the command that runs it and the rule it passes on. Run them in the order of section 3 before `/gsd-verify-work`. A gate that fails is fixed in the code. **No gate is ever passed by loosening a limit, adding a tolerance or skipping a check.** If the only fix would change how an approved screen looks, its words or its accessibility structure, stop and take it to the owner (decision D-08).
 
@@ -29,6 +29,9 @@ This page lists every automated gate for the web app (Phase 2, plan 02-35), the 
 | Lighthouse | `npm --prefix web run lighthouse` | On the production build served by the real host, mobile profile, on each of `/`, `/products`, `/gallery` and `/contact`: every category (performance, accessibility, best practices, SEO) ≥ 0.95, LCP < 2000 ms, CLS < 0.05, TBT < 200 ms (the lab stand-in for INP). **LCP is report-only (owner waiver 2026-10-16, kept after Phase 11 by D-29): it is measured and printed for every page on every run, but a miss does not fail the step. Every other limit, on every page, still fails the step.** | section 2 |
 | API contract drift | `npm --prefix tools/openapi-gen run check` | The generated `web/src/types/api.generated.ts` matches the committed OpenAPI snapshot. | [api.md](api.md) |
 | .NET tests | `dotnet test --solution Csps.slnx` | Every .NET test passes (architecture, authorization matrix, API, migrations). | `docs/development.md` |
+| CI ZAP scan | `zap.yml` (Actions, ZAP, Run workflow on `main`; also weekly) | The run is green on the release commit: every alert has a row in `.github/zap/rules.tsv` and no High or Medium alert is left without a fix or an owner ruling. The Deploy workflow refuses a commit with no green run (14 D-38). | [ci.md](../operations/ci.md#zap-scan), [deploy.md](../operations/deploy.md) |
+| Live audit | `live-audit.yml` (Actions, Live audit, Run workflow on `main`, right after the deploy's smoke test) | The three exposure and header checks pass, the seven public pages score 95 or more on mobile Lighthouse with the same limits as the CI gate, and the ZAP triage is clean. A score under 95 is re-run from your PC before it is put down to the host (14 D-44). | [ci.md](../operations/ci.md#live-audit-live-audityml), [deploy.md](../operations/deploy.md) |
+| CodeQL | The `analyze (csharp)` and `analyze (javascript-typescript)` checks | Zero open alerts under Security, Code scanning, on the release commit. Fix the code; a dismissal needs a written reason and the owner's word. | [ci.md](../operations/ci.md#security-scans-public-repository) |
 
 ### The E2E tags
 
@@ -76,6 +79,8 @@ Run them one after another, not in parallel: they share CPU, and the E2E and Lig
 4. `npm --prefix web run e2e`, all tags in all seven projects: the five (chromium, firefox, webkit, Pixel 7, iPhone 15) plus the two Chromium scrollbar projects (`chromium-classic-scrollbars` and `chromium-overlay-scrollbars`), which run only `dialog-scrollbars.spec.ts`.
 5. `npm --prefix web run parity`, the full matrix in three engines (452 rows). This is the slowest gate, at about 30 minutes on this machine.
 6. `npm --prefix web run lighthouse` on an otherwise idle machine. The performance score is measured on this computer, so a busy CPU lowers it.
+
+7. Before a release: the CI ZAP scan on the release commit and CodeQL with zero open alerts. After the deploy's smoke test: the live audit. The order of the release itself is in [deploy.md](../operations/deploy.md).
 
 If any gate fails, fix the cause, then re-run that gate and every gate after it.
 

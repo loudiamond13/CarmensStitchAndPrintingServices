@@ -92,6 +92,49 @@ describe('pwaOptions for the shipped builds', () => {
   });
 });
 
+describe('pwaOptions kill switch (plan 14-21, T-14-41)', () => {
+  it('builds a normal worker when CSPS_PWA_SELF_DESTROY is not set', () => {
+    expect(pwaOptions('production', outDir, {}).selfDestroying).toBe(false);
+  });
+
+  it('builds a self-destroying worker when CSPS_PWA_SELF_DESTROY is true on the build', () => {
+    const options = pwaOptions('production', outDir, { CSPS_PWA_SELF_DESTROY: 'true' });
+
+    expect(options.selfDestroying).toBe(true);
+    expect(options.disable).not.toBe(true);
+  });
+
+  it.each(['false', '1', 'TRUE', '', ' true'])(
+    'ignores the value %j: only the exact word true switches it on',
+    (value) => {
+      expect(pwaOptions('production', outDir, { CSPS_PWA_SELF_DESTROY: value }).selfDestroying).toBe(false);
+    },
+  );
+
+  it('reads the flag when called, not when the module loads', () => {
+    const before = pwaOptions('production', outDir, {}).selfDestroying;
+    const after = pwaOptions('production', outDir, { CSPS_PWA_SELF_DESTROY: 'true' }).selfDestroying;
+
+    expect([before, after]).toEqual([false, true]);
+  });
+
+  it('reads the process environment when none is passed', () => {
+    const saved = process.env.CSPS_PWA_SELF_DESTROY;
+    try {
+      process.env.CSPS_PWA_SELF_DESTROY = 'true';
+      expect(pwaOptions('production', outDir).selfDestroying).toBe(true);
+      delete process.env.CSPS_PWA_SELF_DESTROY;
+      expect(pwaOptions('production', outDir).selfDestroying).toBe(false);
+    } finally {
+      if (saved === undefined) {
+        delete process.env.CSPS_PWA_SELF_DESTROY;
+      } else {
+        process.env.CSPS_PWA_SELF_DESTROY = saved;
+      }
+    }
+  });
+});
+
 describe('pwaOptions per mode (D-42)', () => {
   it.each(['production', 'e2e', 'budget'])('is on for %s', (mode) => {
     expect(PWA_MODES).toContain(mode);
