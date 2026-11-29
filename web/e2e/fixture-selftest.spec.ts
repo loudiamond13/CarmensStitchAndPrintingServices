@@ -5,7 +5,9 @@
 // two prove the D-71 re-check: a target only a sticky bar partly covers passes once scrolled clear, one still covered fails.
 // Nothing here uses test.fail(), which could hide a real failure.
 // Page scripts are strings: the e2e TypeScript program has no DOM types, and Playwright evaluates them outside the CSP.
+import type { Page } from '@playwright/test';
 import { assertNoFindings, expect, expectNoAxeViolations, listFindings, pageAxe, test } from './fixtures.ts';
+import type { Guard } from './fixtures.ts';
 import { ensureDemoSiteContent, isDemoSeeded } from './site-content-lock.ts';
 
 // Home lists the demo shown orders, so the demo content is put in place first (once per worker, under the site content lock).
@@ -340,6 +342,113 @@ test('@fixture the WebKit cancelled-request wording is still a finding for anoth
   expect(() => {
     assertNoFindings(record);
   }).toThrow(`pageerror: ${String(messages[0])}`);
+});
+
+// Firefox's console line for a font download cut off by a navigation, word for word as Firefox writes it (14 D-69, R-21).
+const FIREFOX_FONT_ABORT = 'downloadable font: download failed';
+const abortedFontLine = (source: string, status = '2152398850'): string =>
+  `[JavaScript Error: "${FIREFOX_FONT_ABORT} (font-family: "Archivo Variable" style:normal weight:100..900 width:100 src index:0): status=${status} source: ${source}"]`;
+
+/** Writes each line with console.error in the page, then a sentinel line, and waits until the guard has the sentinel. */
+async function logInOrder(page: Page, guard: Guard, lines: readonly string[]): Promise<void> {
+  await page.evaluate(
+    (all) => {
+      for (const line of all) {
+        console.error(line);
+      }
+    },
+    [...lines, DELIBERATE],
+  );
+  await expect.poll(async () => (await guard.peek()).console.some((line) => line.includes(DELIBERATE))).toBe(true);
+}
+
+test("@fixture Firefox's aborted font line for the app's own /assets/ woff2 is ignored in Firefox only", async ({
+  page,
+  guard,
+  baseURL,
+  browserName,
+}) => {
+  await page.goto('/');
+  const line = abortedFontLine(`${String(baseURL)}/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2`);
+
+  await logInOrder(page, guard, [line]);
+  const record = await guard.take();
+
+  if (browserName === 'firefox') {
+    expect(record.console).toEqual([expect.stringContaining(DELIBERATE)]);
+  } else {
+    expect(record.console).toEqual([expect.stringContaining(line), expect.stringContaining(DELIBERATE)]);
+  }
+});
+
+test('@fixture the Firefox font wording is still a finding for another host, path, file type, status or extra text, in every engine', async ({
+  page,
+  guard,
+  baseURL,
+}) => {
+  await page.goto('/');
+  const own = String(baseURL);
+  const host = new URL(own).host;
+  const lines = [
+    abortedFontLine('https://example.invalid/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2'),
+    abortedFontLine(`https://${host}.example.invalid/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2`),
+    abortedFontLine(`${own}/fonts/archivo-latin-ext-wght-normal-C4zznr8T.woff2`),
+    abortedFontLine(`${own}/assets/../archivo-latin-ext-wght-normal-C4zznr8T.woff2`),
+    abortedFontLine(`${own}/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff`),
+    abortedFontLine(`${own}/assets/index-C4zznr8T.js`),
+    abortedFontLine(`${own}/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2`, '2147746065'),
+    `${abortedFontLine(`${own}/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2`)} Extra.`,
+    `Note: ${abortedFontLine(`${own}/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2`)}`,
+    `${FIREFOX_FONT_ABORT} (font-family: "Archivo Variable"): status=2152398850 source: ${own}/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2`,
+  ];
+
+  await logInOrder(page, guard, lines);
+  const record = await guard.take();
+
+  expect(record.console).toEqual([
+    ...lines.map((line) => expect.stringContaining(line)),
+    expect.stringContaining(DELIBERATE),
+  ]);
+  expect(() => {
+    assertNoFindings(record);
+  }).toThrow(FIREFOX_FONT_ABORT);
+});
+
+// A real cut-off download: the latin-ext Archivo file is held back, text that needs it is drawn, and the page moves on.
+test('@fixture a font download a navigation cuts off is no finding, and Firefox really wrote its line', async ({
+  page,
+  guard,
+  browserName,
+}) => {
+  const written: string[] = [];
+  page.on('console', (message) => {
+    if (message.text().includes(FIREFOX_FONT_ABORT)) written.push(message.text());
+  });
+  await page.goto('/');
+  await page.locator('main').waitFor();
+  let held = 0;
+  await page.route('**/assets/archivo-latin-ext-*.woff2', () => {
+    held += 1;
+  });
+  await page.evaluate(() => {
+    const scope = globalThis as unknown as {
+      document: { createElement: (tag: string) => { textContent: string }; querySelector: (s: string) => unknown };
+    };
+    const paragraph = scope.document.createElement('p');
+    paragraph.textContent = '₱ 12,450.00 ĀāĂ';
+    (scope.document.querySelector('main') as { append: (node: unknown) => void }).append(paragraph);
+  });
+  await expect.poll(() => held).toBe(1);
+
+  await page.goto('/products');
+  await page.locator('main').waitFor();
+  if (browserName === 'firefox') {
+    await expect.poll(() => written.length).toBeGreaterThan(0);
+  }
+  const record = await guard.take();
+
+  expect(record.console).toEqual([]);
+  expect(written.length > 0).toBe(browserName === 'firefox');
 });
 
 test('@fixture a second page of the same context is guarded too', async ({ page, guard }) => {
