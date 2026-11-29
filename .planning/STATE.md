@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 14
 current_phase_name: Hardening & Release Readiness
 status: executing
-stopped_at: Completed 14-21-PLAN.md
-last_updated: "2026-11-29T03:20:01.481Z"
+stopped_at: Completed 14-22-PLAN.md
+last_updated: "2026-11-29T05:40:29.216Z"
 last_activity: 2026-11-27
 last_activity_desc: Phase 14 execution started
-state_head: 1de5e98613f1d3d526ccabdde5f82da2fde15ffc
+state_head: b31e52f13dd534ade3a61fd5fbc7c6c83b5409d2
 progress:
   total_phases: 19
   completed_phases: 10
   total_plans: 447
-  completed_plans: 436
+  completed_plans: 437
   percent: 53
 created: "2026-10-07T00:08:54-05:00"
 updated: "2026-11-28T11:30:00-06:00"
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 ## Current Position
 
 Phase: 14 (Hardening & Release Readiness) — EXECUTING
-Plan: 21 of 30
+Plan: 22 of 30
 Status: Ready to execute
 Last activity: 2026-11-27 — Phase 14 execution started
 
@@ -340,6 +340,7 @@ Progress: [█████░░░░░] 53%
 | Phase 14 P20 | 20min | 2 tasks | 8 files |
 | Phase 14 P19 | about 45 min (two sessions) | 2 tasks | 12 files |
 | Phase 14 P21 | 18min | 3 tasks | 7 files |
+| Phase 14 P22 | 2h20m | 3 tasks | 23 files |
 
 ## Accumulated Context
 
@@ -958,6 +959,8 @@ Decisions are logged in the PROJECT.md Key Decisions table. Recent decisions tha
 - [Phase 14]: 14 D-101: redirects when a session ends on its own change the page instantly, no fade; fades are only for moves the person starts (owner, 2026-11-28)
 - [Phase 14]: 14-16: each animate-* class string names its own motion-reduce partner (checked by web/src/test/motion-inventory.node.test.ts); the D-30 button spinner is the only exception
 - [Phase 14]: 14 D-102: the bootstrap-manager guard allows CSPS_Zap only on a loopback server with an explicit port and still requires --confirm-database CSPS_Zap; LocalDB and every other name stay refused (owner, 2026-11-28)
+- [Phase 14]: 14-22: service workers are blocked in the shared Playwright setting and allowed only in pwa.spec.ts (14 D-41): a full Chromium run with the worker on took 27.2 min and failed 3 specs on Chromium preload warnings, with it blocked 22.5 min and 0 failed
+- [Phase 14]: 14-22: the e2e guard accepts exact-match Chromium worker preload wordings and Playwright's blocked-worker note; the Chromium preload warning when the worker answers the runtime chunk is left for the owner to rule on (rec: accept)
 
 ### Pending Todos
 
@@ -1232,8 +1235,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T03:19:55.375Z
-Stopped at: Completed 14-21-PLAN.md
+Last session: 2026-11-29T05:40:23.114Z
+Stopped at: Completed 14-22-PLAN.md
 Resume file: None
 
 Handoff for the next `/gsd-execute-phase 9` run (2026-11-04):
