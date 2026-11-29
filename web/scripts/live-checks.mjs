@@ -3,7 +3,8 @@
 // of the owner-started live audit (.github/workflows/live-audit.yml). Three GET requests, nothing else:
 //   - /openapi/v1.json and /scalar must answer 404 (the API docs exist in Development only);
 //   - / must answer 200 with exactly one X-Frame-Options header whose value is DENY (IIS adds it, plan 14-03) and with a
-//     strict Content-Security-Policy (no unsafe-inline, no unsafe-eval, no wildcard source, frame-ancestors 'none').
+//     strict Content-Security-Policy (no unsafe-inline, no unsafe-eval, no wildcard or whole-scheme script source,
+//     frame-ancestors 'none').
 // It exits 1 when any check fails. The address is the site's real one on the live run and the run log is public, so it is
 // never printed, and a network error is reported as a fixed sentence without the error text. Node built-ins only.
 import path from 'node:path';
@@ -16,6 +17,9 @@ export const BAD_ORIGIN =
   'SITE_ORIGIN must be an https address with no path, query or sign-in details, in lower case, with no :443 and no slash at the end.';
 
 const DOCS_PATHS = Object.freeze(['/openapi/v1.json', '/scalar']);
+
+/** Scheme sources that allow any host, so they are not strict in default-src or script-src. */
+const OPEN_SCHEMES = Object.freeze(['http:', 'https:', 'data:', 'blob:']);
 
 /**
  * @typedef {{ readonly name: string, readonly ok: boolean, readonly detail: string }} CheckResult
@@ -84,8 +88,12 @@ function cspProblem(value) {
   const directives = new Map();
   for (const part of value.split(';')) {
     const [name, ...sources] = part.trim().split(/\s+/);
-    if (name !== undefined && name !== '') {
-      directives.set(name.toLowerCase(), sources);
+    // A browser uses the first copy of a repeated directive and ignores the rest.
+    if (name !== undefined && name !== '' && !directives.has(name.toLowerCase())) {
+      directives.set(
+        name.toLowerCase(),
+        sources.map((source) => source.toLowerCase()),
+      );
     }
   }
   if (!directives.get('default-src')?.includes("'self'")) {
@@ -98,8 +106,14 @@ function cspProblem(value) {
     if (sources.includes("'unsafe-inline'") || sources.includes("'unsafe-eval'")) {
       return `${name} allows unsafe code`;
     }
-    if ((name === 'default-src' || name === 'script-src') && sources.includes('*')) {
-      return `${name} allows any source`;
+    if (name === 'default-src' || name === 'script-src') {
+      if (sources.includes('*')) {
+        return `${name} allows any source`;
+      }
+      const scheme = sources.find((source) => OPEN_SCHEMES.includes(source));
+      if (scheme !== undefined) {
+        return `${name} allows any ${scheme} source`;
+      }
     }
   }
   return null;

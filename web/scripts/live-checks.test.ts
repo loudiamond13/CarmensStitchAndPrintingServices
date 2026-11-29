@@ -149,6 +149,11 @@ describe('runLiveChecks (live-checks.mjs)', () => {
     ['no frame-ancestors', "default-src 'self'; script-src 'self'"],
     ['a wildcard script source', "default-src 'self'; script-src *; frame-ancestors 'none'"],
     ['two policies', "default-src 'self'; frame-ancestors 'none', default-src 'self'"],
+    ['an https: script source', "default-src 'self'; script-src 'self' https:; frame-ancestors 'none'"],
+    ['an http: script source', "default-src 'self'; script-src 'self' HTTP:; frame-ancestors 'none'"],
+    ['a data: script source', "default-src 'self'; script-src 'self' data:; frame-ancestors 'none'"],
+    ['a blob: default source', "default-src 'self' blob:; frame-ancestors 'none'"],
+    ['a repeated directive whose first copy is open', "default-src *; default-src 'self'; frame-ancestors 'none'"],
   ])('fails a CSP with %s', async (_label, csp) => {
     const { fetch } = site({
       '/': {
