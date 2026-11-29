@@ -1,6 +1,6 @@
 # Guide: what CI runs, and when
 
-*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-11-28T21:16:00-06:00*
+*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-11-29T08:36:47-06:00*
 
 GitHub Actions checks every pull request and every push to `main`. One workflow, `.github/workflows/ci.yml`, holds the whole pipeline (OPS-02). A small second workflow, `.github/workflows/weekly.yml`, runs the same pipeline once a week with every browser engine (D-15). This page says which checks run in which situation, how to read a failed run, how many of the free minutes it should use, and what to do when the minutes run out. The last section, "Workflows at a glance", describes every workflow file and Dependabot one by one, including when each runs, what rights it has and what every job and step checks.
 
@@ -308,9 +308,9 @@ It runs the whole of `zap.yml` (see [ZAP scan](#zap-scan)). It passes no input a
 | Step | What it does and checks | If it fails |
 |---|---|---|
 | `checkout`, `setup node`, `npm ci`, `playwright chromium` | The code, Node, the web packages without install scripts, and the pinned Playwright Chromium that the CI Lighthouse gate uses | A download problem can be re-run once |
-| `live checks` | Three GET requests: `/openapi/v1.json` and `/scalar` must answer 404, and the home page must send one `X-Frame-Options: DENY` and the strict CSP (14 D-23) | The step prints which check failed. Fix the host or the app, never the check |
+| `live checks` | Three GET requests: `/openapi/v1.json` and `/scalar` must answer 404, and the home page must send one `X-Frame-Options: DENY` and the strict CSP (14 D-23). It first checks that `SITE_ORIGIN` is written exactly as an origin: `https://` and the host in lower case, an optional port other than 443, and no slash at the end. Lighthouse and the ZAP step use the same rule | The step prints which check failed. Fix the host or the app, never the check. If it says the address is wrong, fix the variable |
 | `lighthouse` | Mobile Lighthouse on the seven public pages with the CI limits: every category 0.95 or more, LCP reported only (14 D-05, D-44). It runs after a failed check too | A page under 0.95 is re-run from your PC before it is put down to the host (14 D-44) |
-| `zap scan` | The approved ZAP image by digest (14 D-45), signed out, passive, GET only, from `.github/zap/live-plan.yaml`. It never signs in or submits a form | Read the ZAP log in the step. `SITE_ORIGIN` must be an `https` address |
+| `zap scan` | The approved ZAP image by digest (14 D-45), signed out, passive, GET only, from `.github/zap/live-plan.yaml`. It never signs in or submits a form | Read the ZAP log in the step. The scanner does not start unless `SITE_ORIGIN` passes the same address check as `live checks` |
 | `triage` | Checks every alert against `.github/zap/rules.tsv` (14 D-03) | Add a row, or fix the cause. See [ZAP scan](#zap-scan) |
 | `collect reports` | Puts the Lighthouse reports next to the ZAP report | None |
 | `report secret scan` | The pinned gitleaks looks through the ZAP report, its log and the Lighthouse reports | Do not upload. Remove the value from what the scan prints, then re-run |

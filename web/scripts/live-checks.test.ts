@@ -192,11 +192,12 @@ describe('runLiveChecks (live-checks.mjs)', () => {
 });
 
 describe('parseOrigin and originFromArgs (live-checks.mjs)', () => {
-  it('accepts a plain https origin and drops a trailing slash', () => {
+  it('accepts a plain https origin written exactly as its own origin', () => {
     expect(parseOrigin('https://example.test')).toBe(ORIGIN);
-    expect(parseOrigin(' https://example.test/ ')).toBe(ORIGIN);
+    expect(parseOrigin('https://example.test:8443')).toBe('https://example.test:8443');
   });
 
+  // ZAP and triage get the raw value, so any form that is not already the origin is refused (WR-01).
   it.each([
     undefined,
     '',
@@ -206,6 +207,11 @@ describe('parseOrigin and originFromArgs (live-checks.mjs)', () => {
     'https://example.test/?q=1',
     'https://user:pass@example.test',
     'ftp://example.test',
+    'https://example.test/',
+    ' https://example.test',
+    'https://EXAMPLE.test',
+    'https://example.test:443',
+    'https:example.test',
   ])('refuses %s', (raw) => {
     expect(parseOrigin(raw)).toBeNull();
   });
@@ -251,5 +257,18 @@ describe('runCli (live-checks.mjs)', () => {
     expect(calls).toHaveLength(0);
     expect(lines.join('\n')).toContain('SITE_ORIGIN must be an https address with no path');
     expect(lines.join('\n')).not.toContain('example.test');
+  });
+
+  it('with --check-origin only checks the address and sends no request', async () => {
+    const { fetch, calls } = site();
+    const lines: string[] = [];
+    const log = (line: string) => lines.push(line);
+
+    expect(await runCli(['--check-origin', '--origin', ORIGIN], { fetch, log })).toBe(0);
+    expect(await runCli(['--check-origin', '--origin', `${ORIGIN}/`], { fetch, log })).toBe(1);
+
+    expect(calls).toHaveLength(0);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('SITE_ORIGIN must be an https address with no path');
   });
 });

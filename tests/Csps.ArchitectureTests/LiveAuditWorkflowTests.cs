@@ -186,7 +186,11 @@ public sealed class LiveAuditWorkflowTests
         scan.ShouldContain("chmod 777", Case.Sensitive, "The work folder must be writable by the container's own user (Pitfall 11).");
         scan.ShouldNotContain("--network host", Case.Sensitive, "The scanner reaches the live site over the internet, not through the runner's own network.");
         scan.ShouldNotContain("--privileged");
-        scan.ShouldContain("https:*)", Case.Sensitive, "The step refuses an address that is not https before it starts the scanner.");
+        // WR-01: the same parseOrigin rule as the live checks and Lighthouse, so ZAP and triage never get a form they disagree on.
+        const string originCheck = "node web/scripts/live-checks.mjs --check-origin --origin \"$SITE_ORIGIN\"";
+        scan.ShouldContain(originCheck, Case.Sensitive, "The step refuses an address that is not exactly an https origin before it starts the scanner.");
+        scan.IndexOf(originCheck, StringComparison.Ordinal).ShouldBeLessThan(scan.IndexOf("docker run", StringComparison.Ordinal), "The address is checked before the scanner starts.");
+        scan.ShouldNotContain("https:*)", Case.Sensitive, "The loose case check let https:evil through.");
     }
 
     [Fact]

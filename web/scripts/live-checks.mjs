@@ -12,7 +12,8 @@ import { fileURLToPath } from 'node:url';
 /** 14 D-06: the one scanner user agent, so the bot filter keeps these requests out of Visitor Stats. */
 export const LIVE_USER_AGENT = 'Mozilla/5.0 (compatible; OWASP-ZAP/2.17.0; CSPS security scan)';
 
-export const BAD_ORIGIN = 'SITE_ORIGIN must be an https address with no path, query or sign-in details.';
+export const BAD_ORIGIN =
+  'SITE_ORIGIN must be an https address with no path, query or sign-in details, in lower case, with no :443 and no slash at the end.';
 
 const DOCS_PATHS = Object.freeze(['/openapi/v1.json', '/scalar']);
 
@@ -24,19 +25,20 @@ const DOCS_PATHS = Object.freeze(['/openapi/v1.json', '/scalar']);
  */
 
 /**
- * The site origin when it is an https address with no path, query or sign-in details; otherwise null.
+ * The site origin when the value is already exactly an https origin (lower case, no default port, no slash, path, query or
+ * sign-in details); otherwise null. ZAP and triage use the raw value, so only that one form is accepted.
  * @param {string | undefined} raw
  * @returns {string | null}
  */
 export function parseOrigin(raw) {
+  const value = raw ?? '';
   let url;
   try {
-    url = new URL((raw ?? '').trim());
+    url = new URL(value);
   } catch {
     return null;
   }
-  const plain = url.protocol === 'https:' && url.pathname === '/' && url.search === '' && url.hash === '';
-  return plain && url.username === '' && url.password === '' ? url.origin : null;
+  return url.protocol === 'https:' && url.origin === value ? url.origin : null;
 }
 
 /**
@@ -159,6 +161,10 @@ export async function runCli(args, deps) {
   if (origin === null) {
     deps.log(BAD_ORIGIN);
     return 1;
+  }
+  // --check-origin: the address check alone, run by the ZAP step before the scanner starts.
+  if (args.includes('--check-origin')) {
+    return 0;
   }
   const result = await runLiveChecks(origin, deps);
   for (const check of result.results) {

@@ -74,13 +74,8 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
-          case "$SITE_ORIGIN" in
-            https:*) ;;
-            *)
-              echo "SITE_ORIGIN must be an https address, so the scan did not start."
-              exit 1
-              ;;
-          esac
+          # The same address rule as the live checks: ZAP and triage use the raw value, so it must already be the origin.
+          node web/scripts/live-checks.mjs --check-origin --origin "$SITE_ORIGIN"
           wrk="$RUNNER_TEMP/zap-wrk"
           mkdir -p "$wrk/live"
           chmod 777 "$wrk" "$wrk/live"
