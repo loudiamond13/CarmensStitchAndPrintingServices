@@ -1,6 +1,6 @@
 # Guide: what CI runs, and when
 
-*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-11-29T08:46:46-06:00*
+*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-11-29T08:48:07-06:00*
 
 GitHub Actions checks every pull request and every push to `main`. One workflow, `.github/workflows/ci.yml`, holds the whole pipeline (OPS-02). A small second workflow, `.github/workflows/weekly.yml`, runs the same pipeline once a week with every browser engine (D-15). This page says which checks run in which situation, how to read a failed run, how many of the free minutes it should use, and what to do when the minutes run out. The last section, "Workflows at a glance", describes every workflow file and Dependabot one by one, including when each runs, what rights it has and what every job and step checks.
 
@@ -299,7 +299,7 @@ It runs the whole of `zap.yml` (see [ZAP scan](#zap-scan)). It passes no input a
 
 - **Runs when:** the owner presses **Run workflow** on `main`, right after the deploy's smoke test passes (14 D-01 (2)). Nothing else starts it, and a run from another branch does nothing. The steps to follow are in [deploy.md](deploy.md#after-the-smoke-test-the-live-audit).
 - **Permissions:** none at the top; the one job may read the repository (`contents: read`). It uses no secret. The site address is the repository variable `SITE_ORIGIN`, so no host name is in the repository. The address shows in the run log and the report, and the site is public.
-- **Concurrency:** two presses run one after the other, so two scans never hit the shared host together.
+- **Concurrency:** two presses run one after the other, so two scans never hit the shared host together. GitHub keeps only one waiting run, so a third press while one run is waiting replaces the waiting run, with no message. Press once and wait for the run to finish.
 - **Runner and time limit:** `ubuntu-24.04`, 40 minutes.
 - **Required on `main`:** no.
 

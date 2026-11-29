@@ -15,6 +15,7 @@ public sealed class LiveAuditWorkflowTests
     private const string ChecksPath = "web/scripts/live-checks.mjs";
     private const string LighthouseLivePath = "web/scripts/lighthouse-live.mjs";
     private const string HygienePath = ".github/workflows/hygiene.yml";
+    private const string CiGuidePath = "docs/operations/ci.md";
 
     // 14 D-06: the one scanner user agent; the bot filter (AnalyticsBots) knows its OWASP-ZAP token.
     private const string ScannerUserAgent = "Mozilla/5.0 (compatible; OWASP-ZAP/2.17.0; CSPS security scan)";
@@ -74,6 +75,10 @@ public sealed class LiveAuditWorkflowTests
     {
         WorkflowText.Section(WorkflowText.Lines(WorkflowPath), "concurrency").Select(line => line.Trim()).ToList()
             .ShouldBe(["group: live-audit", "cancel-in-progress: false"], "Two presses run one after the other, so two scans never hit the shared host together (T-14-36).");
+
+        // IN-02: GitHub keeps one waiting run per group, so a third press replaces the waiting one. The guide says so.
+        var guide = string.Join('\n', WorkflowText.Lines(CiGuidePath));
+        guide.ShouldContain("a third press while one run is waiting replaces the waiting run", Case.Sensitive);
     }
 
     [Fact]

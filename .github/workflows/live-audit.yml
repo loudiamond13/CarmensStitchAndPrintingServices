@@ -14,7 +14,8 @@ on:
 # The token starts with no rights; the one job reads the repository and nothing more. No secret is used.
 permissions: {}
 
-# Two presses run one after the other, so two scans never hit the shared host together (T-14-36).
+# Two presses run one after the other, so two scans never hit the shared host together (T-14-36). GitHub keeps one waiting
+# run per group, so a third press replaces the waiting one (docs/operations/ci.md says so).
 concurrency:
   group: live-audit
   cancel-in-progress: false
