@@ -1,6 +1,6 @@
 # Runbook: deploy the site to production
 
-*Created: 2026-10-16T01:38:00-05:00 · Updated: 2026-11-29T08:41:08-06:00*
+*Created: 2026-10-16T01:38:00-05:00 · Updated: 2026-11-29T08:51:54-06:00*
 
 CSPS goes live only when you press Run on the **Deploy** workflow (OPS-04, D-11). Pressing Run is the approval. A merge to `main` never deploys by itself, and the workflow refuses to run from any other branch.
 
@@ -91,13 +91,15 @@ A rollback is a normal deploy, so it also shows the "back in a minute" page and 
 
 ## Redeploying an older release
 
-A manual rollback or redeploy of an older commit needs a passing ZAP scan of that commit too (14 D-90). A release made before the ZAP gate existed has none, so scan it first, on its release tag:
+A manual rollback or redeploy of an older commit needs a passing ZAP scan of that commit too (14 D-90). If the release has no passing scan yet, scan it first, on its release tag:
 
 1. Find the release's tag on the releases page, for example `deploy-<date and time>-<sha7>`.
 2. Run the scan on that tag, from a terminal: `gh workflow run zap.yml --ref <the release tag>`. In the browser, open Actions, then **ZAP**, then **Run workflow** and pick the tag in the branch list.
 3. Wait for it to pass, then run the Deploy workflow with that release's full sha.
 
 The scan runs against the code of that tag, so the sha it passes is the sha the release holds. The automatic rollback after a failed deploy does not need this: it puts back a package that was already live.
+
+**Releases made before the ZAP gate cannot be redeployed.** GitHub runs a workflow from the file at the chosen tag. A commit made before `zap.yml` existed has no such file, so step 2 fails and that commit can never get a passing scan. On 2026-11-29 this is true of every existing release (the newest is from 2026-11-26). To go back to the code of such a release, put that code back on `main` as a new commit (for example, revert the changes made since), let CI and the ZAP scan pass on it, and deploy that commit. The automatic rollback is not affected, because it puts back a package that was already live.
 
 ## Turning the staff app's offline helper off
 

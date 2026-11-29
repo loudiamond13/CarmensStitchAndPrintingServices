@@ -239,6 +239,10 @@ public sealed partial class DeployWorkflowTests
         {
             text.ShouldContain(name);
         }
+
+        // IN-05: a commit from before zap.yml existed has no zap.yml at its tag, so it can never get a passing scan.
+        text.ShouldContain("Releases made before the ZAP gate cannot be redeployed", Case.Sensitive, "The runbook must not promise a route that fails for old releases.");
+        text.ShouldContain("as a new commit", Case.Sensitive, "The runbook names the way out: a newer commit that gets its own scan.");
     }
 
     private static WorkflowJob DeployJob()
