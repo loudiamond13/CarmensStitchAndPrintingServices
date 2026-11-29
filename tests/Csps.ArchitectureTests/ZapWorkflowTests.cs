@@ -176,8 +176,12 @@ public sealed class ZapWorkflowTests
         var publish = StepText("publish release");
         publish.ShouldContain("dotnet publish src/Csps.Server -c Release");
         WorkflowText.RunBlocks(lines).ShouldNotContain(
-            block => block.Contains("-c Debug", StringComparison.Ordinal) || block.Contains("--configuration Debug", StringComparison.Ordinal) || block.Contains("dotnet run", StringComparison.Ordinal),
+            block => block.Contains("-c Debug", StringComparison.Ordinal) || block.Contains("--configuration Debug", StringComparison.Ordinal),
             "A Debug build refuses to start as Production, so the host is always the Release publish (Pattern 5).");
+        WorkflowText.RunBlocks(lines).SelectMany(block => block.Split('\n')).Where(line => line.Contains("dotnet run", StringComparison.Ordinal)).ToList()
+            .ShouldAllBe(
+                line => line.Contains("--project tools/", StringComparison.Ordinal) && line.Contains("--configuration Release", StringComparison.Ordinal),
+                "The host is never started with dotnet run. Only a tool under tools/ may be, and only in Release (14 D-36).");
 
         var environments = lines.Where(line => line.Contains("ASPNETCORE_ENVIRONMENT", StringComparison.Ordinal)).Select(line => line.Trim()).ToList();
         environments.ShouldBe(["ASPNETCORE_ENVIRONMENT: Production"], "Production is set on one step only, never on the job or at any wider level.");
@@ -425,6 +429,186 @@ public sealed class ZapWorkflowTests
             guide.ShouldContain(phrase, Case.Sensitive, $"docs/operations/ci.md must explain: {phrase}.");
         }
     }
+
+    // 14 D-04, D-36, D-102: the signed-in scan. A test Manager is made on the empty CI database, signs in the real way, and ZAP
+    // reads the GET answers with that token. The steps sit after the signed-out upload and before the host is stopped.
+    [Fact]
+    public void TheSignedInStepsFollowTheSignedOutUploadAndComeBeforeTheHostIsStopped()
+    {
+        var names = WorkflowText.StepNames(TheJob().Lines).ToList();
+        string[] order =
+        [
+            "upload report",
+            "build mailbox tool",
+            "bootstrap manager",
+            "sign in",
+            "signed-in plan",
+            "signed-in zap scan",
+            "signed-in triage",
+            "signed-in secret scan",
+            "upload signed-in report",
+            "stop host",
+        ];
+
+        var positions = order.Select(name => names.IndexOf(name)).ToList();
+        positions.ShouldAllBe(position => position >= 0, "A step of the signed-in scan is missing.");
+        positions.ShouldBe([.. positions.Order()], "14 D-04: the signed-in scan runs after the signed-out upload and before the host is stopped.");
+    }
+
+    [Fact]
+    public void TheTestManagerIsMadeByTheBootstrapToolOnTheCiDatabaseOnly()
+    {
+        var bootstrap = Step(WorkflowText.Steps(TheJob().Lines), "bootstrap manager");
+        var code = bootstrap.Where(line => !line.StartsWith('#')).ToList();
+        var text = string.Join('\n', code);
+
+        text.ShouldContain("dotnet run --project tools/Csps.BootstrapManager --configuration Release --");
+        text.ShouldContain("--email zap-manager@example.test");
+        text.ShouldContain("--first-name ZAP");
+        text.ShouldContain("--last-name Scanner");
+        text.ShouldContain("--confirm-database CSPS_Zap", Case.Sensitive, "14 D-102: the guard still needs the database named a second time.");
+        text.ShouldContain("--public-base-url https://localhost:7028");
+
+        var connection = code.Single(line => line.StartsWith("CSPS_BOOTSTRAP_CONNECTION:", StringComparison.Ordinal));
+        connection.ShouldContain("Server=127.0.0.1,1433;", Case.Sensitive, "14 D-102: the tool allows CSPS_Zap only on a loopback server with a port.");
+        connection.ShouldContain("Database=CSPS_Zap;", Case.Sensitive);
+        connection.ShouldContain("${{ env.SQL_SA_PASSWORD }}");
+        code.ShouldContain(line => line.StartsWith("DataProtection__CertificateBase64: ${{ env.ZAP_CI_DP_CERT }}", StringComparison.Ordinal), "The invite is protected with the job's own Data Protection certificate.");
+        code.ShouldContain(line => line.StartsWith("DataProtection__CertificatePassword: ${{ env.ZAP_CI_DP_PASSWORD }}", StringComparison.Ordinal));
+
+        EveryStepExcept("bootstrap manager").ShouldNotContain(
+            step => step.Lines.Any(line => line.Contains("CSPS_BOOTSTRAP_CONNECTION", StringComparison.Ordinal)),
+            "The bootstrap connection is set on that one step only (T-14-33).");
+        WorkflowText.Lines(ZapPath).Where(line => line.Contains("--confirm-database", StringComparison.Ordinal)).ToList()
+            .ShouldAllBe(line => line.Contains("--confirm-database CSPS_Zap", StringComparison.Ordinal), "Only CSPS_Zap is ever named as the target (14 D-102).");
+    }
+
+    [Fact]
+    public void TheSignInStepMasksEveryValueBeforeUseAndKeepsTheTokenOutOfUploadedFolders()
+    {
+        var steps = WorkflowText.Steps(TheJob().Lines);
+        var signIn = Step(steps, "sign in");
+        var code = signIn.Where(line => !line.StartsWith('#')).ToList();
+        var text = string.Join('\n', code);
+
+        var mailbox = code.Single(line => line.StartsWith("CSPS_CI_MAILBOX_CONNECTION:", StringComparison.Ordinal));
+        mailbox.ShouldContain("Database=CSPS_Zap;", Case.Sensitive);
+        mailbox.ShouldContain("Server=127.0.0.1,1433;", Case.Sensitive);
+        EveryStepExcept("sign in").ShouldNotContain(
+            step => step.Lines.Any(line => line.Contains("CSPS_CI_MAILBOX_CONNECTION", StringComparison.Ordinal)),
+            "The mailbox connection is set on the sign-in step only (T-14-33).");
+
+        text.ShouldContain("node web/scripts/zap-signin.mjs --origin https://localhost:7028 --email zap-manager@example.test");
+        text.ShouldContain("ZAP_MANAGER_PASSWORD=\"$password\" node web/scripts/zap-signin.mjs", Case.Sensitive, "The password reaches the one command that needs it and no other process.");
+        EveryStepExcept("sign in").ShouldNotContain(
+            step => step.Lines.Any(line => line.Contains("ZAP_MANAGER_PASSWORD", StringComparison.Ordinal)),
+            "The password is never set for another step.");
+
+        var lines = text.Split('\n').Select(line => line.Trim()).ToList();
+        var passwordAt = lines.FindIndex(line => RandomAssignment.IsMatch(line) && line.StartsWith("password=", StringComparison.Ordinal));
+        passwordAt.ShouldBeGreaterThanOrEqualTo(0, "The password is made in this step with openssl rand.");
+        IsMaskLine(lines[passwordAt + 1], "password").ShouldBeTrue("The password is masked on the very next line.");
+
+        var uses = lines.Select((line, index) => (line, index)).Where(entry => entry.line.Contains("$token", StringComparison.Ordinal) || entry.line.Contains("${token}", StringComparison.Ordinal)).ToList();
+        uses.ShouldNotBeEmpty();
+        IsMaskLine(uses[0].line, "token").ShouldBeTrue("The first use of the token after it is read is the mask line.");
+        lines.ShouldNotContain(line => line.StartsWith("echo ", StringComparison.Ordinal) && !line.StartsWith("echo \"::add-mask::", StringComparison.Ordinal), "Nothing else is echoed in the sign-in step.");
+        text.ShouldNotContain("set -x");
+        text.ShouldNotContain("GITHUB_ENV", Case.Sensitive, "The token and the password never go to the job environment: later steps would all see them.");
+        text.ShouldNotContain("GITHUB_OUTPUT", Case.Sensitive);
+        text.ShouldContain("$RUNNER_TEMP/zap-secrets", Case.Sensitive, "The token file sits under the runner temp folder, outside every uploaded folder.");
+        text.ShouldNotContain("zap-wrk");
+        text.ShouldNotContain("artifacts/");
+
+        var all = string.Join('\n', WorkflowText.Lines(ZapPath));
+        all.ShouldNotContain("rejectUnauthorized", Case.Sensitive, "TLS is checked against the job's own certificate, never switched off.");
+        all.ShouldNotContain("NODE_TLS_REJECT_UNAUTHORIZED", Case.Sensitive);
+    }
+
+    [Fact]
+    public void TheKestrelCertificatesPublicPartIsKeptSoTheSignInChecksTls()
+    {
+        var secrets = StepText("throwaway secrets");
+        secrets.ShouldContain("echo \"ZAP_CI_KESTREL_CERT=$RUNNER_TEMP/zap-certs/kestrel.crt\" >> \"$GITHUB_ENV\"", Case.Sensitive);
+        secrets.Split('\n').Where(line => line.TrimStart().StartsWith("rm -f", StringComparison.Ordinal)).ToList()
+            .ShouldAllBe(line => !line.Contains("kestrel.crt", StringComparison.Ordinal), "The public certificate stays; the private keys and the PFX files are removed.");
+        secrets.ShouldContain("kestrel.key", Case.Sensitive);
+        secrets.Split('\n').Single(line => line.TrimStart().StartsWith("rm -f", StringComparison.Ordinal)).ShouldContain("$certs/kestrel.key", Case.Sensitive, "The Kestrel private key is still removed.");
+    }
+
+    [Fact]
+    public void TheSignedInScanSendsTheTokenToLocalhostOnlyAndOnlyOnItsOwnStep()
+    {
+        var steps = WorkflowText.Steps(TheJob().Lines);
+        var scan = Step(steps, "signed-in zap scan").Where(line => !line.StartsWith('#')).ToList();
+        var text = string.Join('\n', scan);
+
+        text.ShouldContain("ZAP_AUTH_HEADER_VALUE=\"Bearer $(cat \"$RUNNER_TEMP/zap-secrets/token\")\"", Case.Sensitive, "The token is read from the file on this step only.");
+        text.ShouldContain("-e ZAP_AUTH_HEADER_VALUE", Case.Sensitive, "The value is passed to the container by name, never written in the command line.");
+        text.ShouldContain("-e ZAP_AUTH_HEADER_SITE=localhost:7028", Case.Sensitive, "14 D-04: the header goes to localhost:7028 only.");
+        text.ShouldContain("docker run --rm --network host");
+        text.ShouldContain("\"$ZAP_IMAGE\"");
+        text.ShouldContain("/zap/plan/ci-signed-in-plan.yaml");
+        text.ShouldContain("-cmd -autorun");
+        text.ShouldContain("artifacts/zap-plan:/zap/plan:ro", Case.Sensitive, "The finished plan is mounted read only.");
+        text.ShouldContain("$RUNNER_TEMP/zap-wrk-signed-in", Case.Sensitive, "The signed-in report has its own folder, apart from the token and the signed-out report.");
+        text.ShouldContain("chmod 777", Case.Sensitive);
+        text.ShouldNotContain("--privileged");
+        text.ShouldNotContain("zap-secrets/token\" >", Case.Sensitive);
+
+        EveryStepExcept("signed-in zap scan").ShouldNotContain(
+            step => step.Lines.Any(line => line.Contains("ZAP_AUTH_HEADER", StringComparison.Ordinal)),
+            "Only the signed-in scan step knows the auth header (T-14-33).");
+        WorkflowText.Lines(ZapPath).Where(line => !line.TrimStart().StartsWith('#')).ToList()
+            .ShouldNotContain(line => line.Contains("ZAP_AUTH_HEADER", StringComparison.Ordinal) && !line.Contains("ZAP_AUTH_HEADER_VALUE", StringComparison.Ordinal) && !line.Contains("ZAP_AUTH_HEADER_SITE=localhost:7028", StringComparison.Ordinal), "Only the value and the site are set.");
+
+        var plan = Step(steps, "signed-in plan");
+        plan.ShouldContain("run: node web/scripts/zap-requests.mjs");
+    }
+
+    [Fact]
+    public void TheSignedInReportIsTriagedSecretScannedAndUploadedLikeTheSignedOutOne()
+    {
+        var steps = WorkflowText.Steps(TheJob().Lines);
+
+        var triage = Step(steps, "signed-in triage");
+        triage.ShouldContain("if: ${{ !cancelled() }}", "A failed scan still shows what the report holds.");
+        triage.ShouldContain("run: node web/scripts/zap-triage.mjs \"$RUNNER_TEMP/zap-wrk-signed-in/zap-report.json\" .github/zap/rules.tsv https://localhost:7028 0 0", "No spider runs here, so no URL count is needed (14 D-03).");
+
+        var leaks = Step(steps, "signed-in secret scan");
+        leaks.ShouldContain("id: leaks_signed_in");
+        leaks.ShouldContain("if: ${{ !cancelled() }}");
+        var text = string.Join('\n', leaks);
+        text.ShouldContain("gitleaks dir \"$RUNNER_TEMP/zap-wrk-signed-in\" --redact --no-banner --verbose");
+        var signedOut = string.Join('\n', Step(steps, "report secret scan"));
+        Regex.Match(text, @"https://github\.com/gitleaks/gitleaks/releases/download/v[0-9.]+/gitleaks_[0-9.]+_linux_x64\.tar\.gz").Value
+            .ShouldBe(Regex.Match(signedOut, @"https://github\.com/gitleaks/gitleaks/releases/download/v[0-9.]+/gitleaks_[0-9.]+_linux_x64\.tar\.gz").Value, "The same pinned tarball.");
+        Regex.Match(text, @"[0-9a-f]{64}  gitleaks_[0-9.]+_linux_x64\.tar\.gz").Value
+            .ShouldBe(Regex.Match(signedOut, @"[0-9a-f]{64}  gitleaks_[0-9.]+_linux_x64\.tar\.gz").Value, "The same SHA-256.");
+        text.IndexOf("sha256sum -c", StringComparison.Ordinal).ShouldBeLessThan(text.IndexOf("tar -xzf", StringComparison.Ordinal), "The tarball is checked before it is unpacked.");
+
+        var upload = Step(steps, "upload signed-in report");
+        upload.ShouldContain(line => line.StartsWith("uses: actions/upload-artifact@", StringComparison.Ordinal));
+        upload.ShouldContain("name: zap-ci-signed-in-report");
+        upload.ShouldContain("retention-days: 7");
+        upload.ShouldContain("path: ${{ runner.temp }}/zap-wrk-signed-in", "Only the signed-in report folder leaves the runner; the token file is elsewhere.");
+        upload.ShouldContain(line => line.StartsWith("if: ${{ !cancelled() && steps.leaks_signed_in.outcome == 'success' }}", StringComparison.Ordinal), "A report that failed the secret scan is never uploaded (T-14-22).");
+    }
+
+    [Fact]
+    public void TheSignedInScanAddsNoWriteRightNoSecretAndNoNewImage()
+    {
+        var lines = WorkflowText.Lines(ZapPath);
+        WorkflowText.Section(TheJob().Lines, "permissions").Select(line => line.Trim()).ToList().ShouldBe(["contents: read"]);
+        lines.ShouldNotContain(line => line.Contains("secrets.", StringComparison.Ordinal), "Only values made in the job are used, so a fork pull request run is unchanged (14 D-91).");
+        lines.Where(line => !line.TrimStart().StartsWith('#') && line.Contains("docker run", StringComparison.Ordinal)).Count().ShouldBe(3, "The SQL container, the signed-out scan and the signed-in scan are the only containers.");
+    }
+
+    private static List<(string Name, List<string> Lines)> EveryStepExcept(string name) =>
+        WorkflowText.Steps(TheJob().Lines)
+            .Select(step => (Name: WorkflowText.StepName(step) ?? string.Empty, Lines: step.Select(line => line.Trim()).Where(line => !line.StartsWith('#')).ToList()))
+            .Where(step => step.Name != name)
+            .ToList();
 
     private static int IndentOf(string line) => line.Length - line.TrimStart(' ').Length;
 
