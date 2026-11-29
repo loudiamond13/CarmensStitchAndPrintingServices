@@ -26,6 +26,7 @@ public sealed partial class DeployWorkflowTests
         "INPUT_SHA: ${{ inputs.sha }}",
         "INPUT_DRY_RUN: ${{ inputs.dry_run }}",
         "INPUT_PROBE_REWRITE: ${{ inputs.probe_rewrite }}",
+        "INPUT_ALLOW_UNTRUSTED_CERTIFICATE: ${{ inputs.allow_untrusted_certificate }}",
         "WEBDEPLOY_SERVER: ${{ secrets.WEBDEPLOY_SERVER }}",
         "WEBDEPLOY_SITE: ${{ secrets.WEBDEPLOY_SITE }}",
         "WEBDEPLOY_USERNAME: ${{ secrets.WEBDEPLOY_USERNAME }}",
@@ -100,7 +101,10 @@ public sealed partial class DeployWorkflowTests
         InputLines(inputs, "sha").ShouldContain("type: string");
         InputLines(inputs, "dry_run").ShouldContain("type: boolean");
         InputLines(inputs, "probe_rewrite").ShouldContain("type: boolean");
-        foreach (var name in new[] { "action", "sha", "dry_run", "probe_rewrite" })
+        // 14 D-107: the certificate-check opt-out is off unless the owner ticks it for one run.
+        InputLines(inputs, "allow_untrusted_certificate").ShouldContain("type: boolean");
+        InputLines(inputs, "allow_untrusted_certificate").ShouldContain("default: false", "msdeploy checks the certificate unless the owner opts out for one deploy.");
+        foreach (var name in new[] { "action", "sha", "dry_run", "probe_rewrite", "allow_untrusted_certificate" })
         {
             InputLines(inputs, name).ShouldContain(line => line.StartsWith("description:", StringComparison.Ordinal), $"The {name} input needs a description for the Run workflow form.");
         }

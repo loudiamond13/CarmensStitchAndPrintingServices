@@ -922,7 +922,7 @@ describe('main', () => {
     expect(everythingLogged(world)).not.toContain(PASSWORD);
   });
 
-  it('adds -allowUntrusted only after the certificate pin matches, and refuses a mismatch', async () => {
+  it('leaves -allowUntrusted out after a matching pin by default (14 D-107), and refuses a mismatch', async () => {
     const pinned = { ...ENV, WEBDEPLOY_CERT_SHA256: 'aa:bb' };
     const match = fakeWorld({}, gh);
     const mismatch = fakeWorld({}, gh);
@@ -930,13 +930,42 @@ describe('main', () => {
     expect(await main(pinned, match.deps, [])).toBe(0);
     expect(await main({ ...pinned, WEBDEPLOY_CERT_SHA256: 'cc:dd' }, mismatch.deps, [])).toBe(1);
 
-    expect(
-      match.calls
-        .filter((call) => call.command === MSDEPLOY_PATH)
-        .every((call) => call.args.includes('-allowUntrusted')),
-    ).toBe(true);
+    const msdeploy = match.calls.filter((call) => call.command === MSDEPLOY_PATH);
+    expect(msdeploy.length).toBeGreaterThan(0);
+    expect(msdeploy.some((call) => call.args.includes('-allowUntrusted'))).toBe(false);
+    expect(match.logged.join('\n')).not.toContain('allow_untrusted_certificate');
     expect(mismatch.labels()).toEqual(['gh run list zap']);
     expect(mismatch.logged.join('\n')).toContain('does not match WEBDEPLOY_CERT_SHA256');
+  });
+
+  it('adds -allowUntrusted to every msdeploy call only with the opt-in and a matching pin, and says so loudly', async () => {
+    const world = fakeWorld({}, gh);
+
+    const code = await main(
+      { ...ENV, WEBDEPLOY_CERT_SHA256: 'aa:bb', INPUT_ALLOW_UNTRUSTED_CERTIFICATE: 'true' },
+      world.deps,
+      [],
+    );
+
+    expect(code).toBe(0);
+    const msdeploy = world.calls.filter((call) => call.command === MSDEPLOY_PATH);
+    expect(msdeploy.length).toBeGreaterThan(0);
+    expect(msdeploy.every((call) => call.args.includes('-allowUntrusted'))).toBe(true);
+    expect(world.logged).toContain(
+      '::warning::allow_untrusted_certificate is on for this run: msdeploy skips its own certificate check (-allowUntrusted). Only the pinned check protected the connection. Leave it off for the next deploy (14 D-107).',
+    );
+  });
+
+  it('refuses the opt-in without a certificate pin, before the host is touched', async () => {
+    const world = fakeWorld({}, gh);
+
+    const code = await main({ ...ENV, INPUT_ALLOW_UNTRUSTED_CERTIFICATE: 'true' }, world.deps, []);
+
+    expect(code).toBe(1);
+    expect(world.calls.some((call) => call.command === MSDEPLOY_PATH)).toBe(false);
+    expect(world.logged.join('\n')).toContain(
+      'allow_untrusted_certificate needs the WEBDEPLOY_CERT_SHA256 secret, so the host is still checked by its pin. Nothing was deployed.',
+    );
   });
 
   it('names an untrusted certificate in plain words and deploys nothing (14 D-39, D-89)', async () => {

@@ -1,6 +1,6 @@
 # Guide: what CI runs, and when
 
-*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-11-29T08:36:47-06:00*
+*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-11-29T08:41:08-06:00*
 
 GitHub Actions checks every pull request and every push to `main`. One workflow, `.github/workflows/ci.yml`, holds the whole pipeline (OPS-02). A small second workflow, `.github/workflows/weekly.yml`, runs the same pipeline once a week with every browser engine (D-15). This page says which checks run in which situation, how to read a failed run, how many of the free minutes it should use, and what to do when the minutes run out. The last section, "Workflows at a glance", describes every workflow file and Dependabot one by one, including when each runs, what rights it has and what every job and step checks.
 
@@ -410,6 +410,7 @@ Inputs:
 | `sha` | Text, empty | The full 40-character commit id of a `main` build that passed CI. Needed for `deploy` |
 | `dry_run` | Yes or no, no | A read-only check of the login, the port and the certificate. Nothing is changed |
 | `probe_rewrite` | Yes or no, no | `hostprobe` only: also tests whether the host has URL Rewrite |
+| `allow_untrusted_certificate` | Yes or no, no | For this one run only, Web Deploy skips its own certificate check (`-allowUntrusted`), with a warning in the log. It needs `WEBDEPLOY_CERT_SHA256`, and the pin check still runs (14 D-107). See [deploy.md](deploy.md#secrets-and-variables) |
 
 #### `deploy`
 

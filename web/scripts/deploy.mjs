@@ -339,7 +339,7 @@ function normalizeFingerprint(value) {
 
 /**
  * True when the server's leaf certificate SHA-256 equals the expected fingerprint (T-03-26). With nothing expected it is
- * false without connecting, so -allowUntrusted is never used.
+ * false without connecting.
  * @param {{ host: string, expected: string | undefined, connect: (host: string, port: number, expected: string) => Promise<string> }} options
  * @returns {Promise<boolean>}
  */
@@ -888,6 +888,14 @@ async function run(env, deps, argv, log) {
   const probeKey = action === 'hostprobe' ? requireProbeKey(env) : '';
   const origin = action === 'online' ? '' : new URL(required(env, 'SITE_ORIGIN')).origin;
   const dryRun = env.INPUT_DRY_RUN?.trim() === 'true';
+  const pin = env.WEBDEPLOY_CERT_SHA256?.trim() ?? '';
+  // 14 D-107: msdeploy checks the certificate itself unless the owner opts out for this one run, and only with a pin.
+  const optOutOfCertificateCheck = env.INPUT_ALLOW_UNTRUSTED_CERTIFICATE?.trim() === 'true';
+  if (optOutOfCertificateCheck && pin === '') {
+    throw new Error(
+      'allow_untrusted_certificate needs the WEBDEPLOY_CERT_SHA256 secret, so the host is still checked by its pin. Nothing was deployed.',
+    );
+  }
   const workDir = path.join(env.RUNNER_TEMP ?? os.tmpdir(), 'csps-deploy');
   const packageDir = action === 'hostprobe' ? path.join(workDir, 'probe') : path.join(workDir, 'package', 'site');
   const base = {
@@ -925,19 +933,24 @@ async function run(env, deps, argv, log) {
       `msdeploy.exe was not found at ${MSDEPLOY_PATH}. The windows-2025 image should include Web Deploy.`,
     );
   }
-  const pin = env.WEBDEPLOY_CERT_SHA256?.trim() ?? '';
-  let allowUntrusted = false;
   if (pin !== '') {
+    let pinOk;
     try {
-      allowUntrusted = await certificatePinOk({ host: connection.server, expected: pin, connect: deps.connectTls });
+      pinOk = await certificatePinOk({ host: connection.server, expected: pin, connect: deps.connectTls });
     } catch (error) {
       throw certificateFailure(connection.server, error);
     }
-    if (!allowUntrusted) {
+    if (!pinOk) {
       throw new Error(
         `The server certificate of ${connection.server} does not match WEBDEPLOY_CERT_SHA256. Nothing was deployed. If the host renewed its certificate, update the secret.`,
       );
     }
+  }
+  const allowUntrusted = optOutOfCertificateCheck;
+  if (allowUntrusted) {
+    log(
+      '::warning::allow_untrusted_certificate is on for this run: msdeploy skips its own certificate check (-allowUntrusted). Only the pinned check protected the connection. Leave it off for the next deploy (14 D-107).',
+    );
   }
   const config = { ...base, allowUntrusted };
   /** @type {ExecuteDeps} */

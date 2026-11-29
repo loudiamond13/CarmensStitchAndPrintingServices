@@ -1,6 +1,6 @@
 # Runbook: deploy the site to production
 
-*Created: 2026-10-16T01:38:00-05:00 · Updated: 2026-11-28T21:16:00-06:00*
+*Created: 2026-10-16T01:38:00-05:00 · Updated: 2026-11-29T08:41:08-06:00*
 
 CSPS goes live only when you press Run on the **Deploy** workflow (OPS-04, D-11). Pressing Run is the approval. A merge to `main` never deploys by itself, and the workflow refuses to run from any other branch.
 
@@ -164,7 +164,13 @@ If the host renews its certificate and you use `WEBDEPLOY_CERT_SHA256`, update t
 
 The consequence is that the host's certificate must be one Node trusts. Node uses its own list of authorities, not the Windows list. A self-signed certificate, or one from an authority that is not on Node's list, now stops the deploy with `is not trusted`, even when its fingerprint matches the pin. The owner accepted this (D-89). If the first dry run shows it, the reason is in the message, and it goes to the owner.
 
-**What the certificate pin still does not do.** The check is made on that one connection. When it passes, Web Deploy is told to skip its own certificate check (`-allowUntrusted`) and sends the deploy password on its own connections. Someone who sits on the network path could pass the check and then intercept those later connections. So the check catches a wrong or renewed certificate, but it is not proof that the password goes only to the real host. Leave `WEBDEPLOY_CERT_SHA256` unset once the host's certificate is trusted by Windows, so the check is Web Deploy's own. Making Web Deploy validate the pinned certificate itself depends on host facts that are not verified yet, so it is not built.
+**Web Deploy checks the certificate too (14 D-107).** The pin check is made on that one separate connection. Web Deploy then opens its own connections, which carry the deploy password, and by default it checks the host certificate on them itself, against the Windows list of authorities. So a normal deploy needs a certificate that both Node and Windows trust, and the pin only adds to that. Web Deploy does not compare the pin itself.
+
+**The one-run opt-out: `allow_untrusted_certificate`.** If a deploy stops because Web Deploy rejects a certificate that the pin check accepted, you can tick **allow_untrusted_certificate** for that one run. Web Deploy then skips its own certificate check (`-allowUntrusted`) on every connection of that run, and the log shows a warning that says so. The pin check still runs first, and the option is refused (nothing is deployed) when `WEBDEPLOY_CERT_SHA256` is not set. While it is on, someone on the network path could pass the pin check and then intercept the later connections, so the password is not proven to reach only the real host. Leave it off for the next deploy, and ask the host to fix the certificate.
+
+```bash
+gh workflow run deploy.yml --ref main -f action=deploy -f sha=<sha> -f allow_untrusted_certificate=true
+```
 
 ## Migrations before a deploy
 
