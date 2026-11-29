@@ -123,6 +123,8 @@ const clockFiles = [...new Set([...orderFiles, ...adminSources.filter((path) => 
 const CLOCK_ALLOWED: Readonly<Record<string, string>> = {
   'modules/admin/hooks/useSessionCapWarning.ts':
     'Counts down to the session expiry, a moment in time and not the business day.',
+  'modules/admin/hooks/useAppUpdate.ts':
+    'Spaces the update checks one hour apart in elapsed wall time (PERF-06), and is not a business date.',
 };
 
 describe('the shared comment stripper', () => {
