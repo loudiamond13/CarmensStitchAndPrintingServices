@@ -11,12 +11,14 @@ import { SkipLink } from '@/components/entry';
 import { ToastProvider } from '@/components/feedback';
 import { authPageRootClasses } from '@/components/layout/layout.recipe';
 import { AuthFrame } from '@/modules/admin/components/AuthFrame';
+import { useAdminHeadTags } from '@/modules/admin/hooks/useAdminHeadTags';
 import { useAppUpdate } from '@/modules/admin/hooks/useAppUpdate';
 import { setNavigator } from '@/modules/admin/services/session';
 
 export default function AuthLayout() {
   // PERF-06 (14 D-12): the sign-in screens install the staff worker too, once per page load.
   useAppUpdate();
+  useAdminHeadTags();
   // A session that ended on its own changes the page instantly, no fade (14 D-101).
   const navigate = useNavigate();
   useEffect(() => {

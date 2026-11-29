@@ -1394,3 +1394,13 @@ describe('AdminLayout service worker (PERF-06, 14 D-12)', () => {
     });
   });
 });
+
+describe('AdminLayout head tags (PERF-06, 14 D-33)', () => {
+  it('adds the staff app tags to the head while it shows, and removes them when it leaves', async () => {
+    answerSignOut();
+    const { unmount } = await renderAt('/admin/orders');
+    expect(document.head.querySelector('link[rel="manifest"]')).not.toBeNull();
+    unmount();
+    expect(document.head.querySelector('link[rel="manifest"]')).toBeNull();
+  });
+});

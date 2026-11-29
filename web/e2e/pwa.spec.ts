@@ -64,6 +64,9 @@ async function controller(page: Page): Promise<{ script: string; scope: string }
   return value as { script: string; scope: string } | null;
 }
 
+const MANIFEST_LINK = 'link[rel="manifest"]';
+const APPLE_ICON = 'link[rel="apple-touch-icon"]';
+
 test('@pwa the worker installs from the sign-in screen and controls /admin and the pages under it', async ({
   page,
   request,
@@ -157,4 +160,36 @@ test('@pwa a public page registers no worker and loads no worker file', async ({
   expect(registrations).toBe(0);
   expect(await controller(page)).toBeNull();
   expect(workerRequests).toEqual([]);
+});
+
+test('@pwa the staff app head tags follow the person into the portal and back to a public page', async ({
+  page,
+  guard,
+}) => {
+  // Opening the sign-in page asks the refresh cookie for a session first; with none that answer is a 401.
+  guard.expectStatus('/api/v1/auth/refresh', 401);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.locator(MANIFEST_LINK)).toHaveCount(0);
+
+  // A client-side move: no page load, so the server's tags are not there and the layout adds them.
+  await page.evaluate(`window.cspsSameDocument = true`);
+  await page.getByRole('link', { name: 'Staff Login' }).click();
+  await expect(page).toHaveURL(/\/admin\/login$/);
+  await expect(page.getByRole('button', { name: 'Sign In' })).toBeVisible();
+  expect(await page.evaluate(`window.cspsSameDocument === true`), 'the move was client-side').toBe(true);
+  await expect(page.locator(MANIFEST_LINK)).toHaveAttribute('href', '/manifest.webmanifest');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#572e2b');
+  await expect(page.locator(APPLE_ICON)).toHaveAttribute('href', '/pwa/apple-touch-icon-180.png');
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', 'CSPS Admin');
+
+  // Back to the public site by the sign-in screen's own link: the staff tags go.
+  await page.getByRole('link', { name: 'Back to the CSPS website' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  expect(await page.evaluate(`window.cspsSameDocument === true`), 'the move back was client-side').toBe(true);
+  await expect(page.locator(MANIFEST_LINK)).toHaveCount(0);
+  await expect(page.locator(APPLE_ICON)).toHaveCount(0);
+  await expect(page.locator('meta[name="theme-color"]')).toHaveCount(0);
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveCount(0);
 });
