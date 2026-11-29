@@ -8,6 +8,7 @@ import { registerCalls } from '@/test/pwaRegisterStub';
 import { allowViewTransitions, forgetViewTransitions } from '@/test/viewTransitionSpy';
 import AuthLayout from '@/layouts/AuthLayout';
 import { setNavigator } from '@/modules/admin/services/session';
+import { appUpdateStore } from '@/modules/admin/hooks/useAppUpdate';
 
 // Keeps the session's own setNavigator and records the function the layout registers, so a test can call it.
 vi.mock('@/modules/admin/services/session', async (importOriginal) => {
@@ -100,9 +101,14 @@ describe('AuthLayout (App. E.5)', () => {
 });
 
 describe('AuthLayout service worker (PERF-06, 14 D-12)', () => {
+  // The store is module state and an earlier test may already have registered, so the start call of this render is counted.
   it('starts the staff worker, so the sign-in screens install it too', async () => {
+    const start = vi.spyOn(appUpdateStore, 'start');
     renderLayout();
     await screen.findByText('Inside the card');
+    await waitFor(() => {
+      expect(start).toHaveBeenCalledTimes(1);
+    });
     await waitFor(() => {
       expect(registerCalls).toHaveLength(1);
     });

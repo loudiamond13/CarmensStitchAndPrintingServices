@@ -167,6 +167,12 @@ describe('the update check (14 D-33)', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(calls).toHaveBeenCalledTimes(1);
     expect(store.appUpdateStore.getSnapshot()).toEqual({ waiting: false, pending: false });
+    now += HOUR - 1;
+    showPage('visible');
+    expect(calls).toHaveBeenCalledTimes(1);
+    now += 1;
+    showPage('visible');
+    expect(calls).toHaveBeenCalledTimes(2);
   });
 
   it('swallows a check that throws at once', async () => {

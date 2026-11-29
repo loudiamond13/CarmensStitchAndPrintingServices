@@ -37,6 +37,7 @@ vi.mock('@/modules/admin/services/session', async (importOriginal) => {
 });
 import { DEV_USER } from '@/modules/admin/sections';
 import { useAdminTheme } from '@/modules/admin/hooks/useAdminTheme';
+import { appUpdateStore } from '@/modules/admin/hooks/useAppUpdate';
 import { ProfileRoute } from '@/modules/admin/pages/ProfilePage';
 /**
  * The dev previews these layout tests render in the shell: the placeholder-user /admin entry that plan 10-07 took out of
@@ -1386,9 +1387,14 @@ describe('AdminLayout page fade (PERF-07, 14 D-33)', () => {
 });
 
 describe('AdminLayout service worker (PERF-06, 14 D-12)', () => {
-  it('starts the staff worker once', async () => {
+  // The store is module state and an earlier test may already have registered, so the start call of this render is counted.
+  it('starts the staff worker once when it shows, and the page registers it once', async () => {
+    const start = vi.spyOn(appUpdateStore, 'start');
     answerSignOut();
     await renderAt('/admin/orders');
+    await waitFor(() => {
+      expect(start).toHaveBeenCalledTimes(1);
+    });
     await waitFor(() => {
       expect(registerCalls).toHaveLength(1);
     });
