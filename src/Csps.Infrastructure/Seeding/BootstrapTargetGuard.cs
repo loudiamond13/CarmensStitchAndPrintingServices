@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 
@@ -17,6 +18,8 @@ public sealed record BootstrapTargetCheck(bool Allowed, string? DatabaseName, st
 /// "This machine" means a <c>(localdb)</c> instance, a loopback server (<c>127.0.0.1</c>, <c>localhost</c>, <c>::1</c> with
 /// or without brackets, <c>.</c>, <c>(local)</c>) with or without <c>tcp:</c>, or an <c>np:</c> named pipe on one of those
 /// servers or a <c>LOCALDB#</c> pipe name (IN-07).
+/// One more name passes (14 D-102): <c>CSPS_Zap</c>, the CI scan database, only on <c>127.0.0.1,&lt;port&gt;</c> or
+/// <c>localhost,&lt;port&gt;</c>. On any other server it is refused, and it still needs the matching <c>--confirm-database</c>.
 /// Reasons never repeat the connection string, which holds a password.
 /// </summary>
 public static partial class BootstrapTargetGuard
@@ -24,7 +27,11 @@ public static partial class BootstrapTargetGuard
     private const string OtherProjectPrefix = "BetsLLC_";
     private const string LegacyRestore = "CSPS_Legacy_Restore";
 
+    private const string CiScanDatabase = "CSPS_Zap";
+
     private static readonly string[] SystemDatabases = ["master", "model", "msdb", "tempdb"];
+
+    private static readonly string[] CiContainerHosts = ["127.0.0.1", "localhost"];
 
     private static readonly string[] LoopbackHosts = ["127.0.0.1", "localhost", "::1", ".", "(local)"];
 
@@ -72,7 +79,13 @@ public static partial class BootstrapTargetGuard
             return Refused(database, protectedReason);
         }
 
-        if (IsLocalServer(builder.DataSource) && !LocalDatabase().IsMatch(database))
+        var isCiScanDatabase = string.Equals(database, CiScanDatabase, StringComparison.OrdinalIgnoreCase);
+        if (isCiScanDatabase && !IsCiContainerServer(builder.DataSource))
+        {
+            return Refused(database, $"{CiScanDatabase} is allowed only on a SQL Server container on this machine, addressed as 127.0.0.1,<port> or localhost,<port>.");
+        }
+
+        if (!isCiScanDatabase && IsLocalServer(builder.DataSource) && !LocalDatabase().IsMatch(database))
         {
             return Refused(database, $"On this machine the command touches only CSPS_Dev, CSPS_E2E or CSPS_Test_<guid>, not '{database}'.");
         }
@@ -141,6 +154,16 @@ public static partial class BootstrapTargetGuard
     {
         var server = pipePath.TrimStart('\\').Split('\\')[0].Trim();
         return IsLoopbackHost(server) || server.StartsWith("LOCALDB#", StringComparison.OrdinalIgnoreCase);
+    }
+
+    // 14 D-102: the CI scan container only: exactly "127.0.0.1,<port>" or "localhost,<port>", nothing else.
+    private static bool IsCiContainerServer(string dataSource)
+    {
+        var parts = dataSource.Trim().Split(',');
+        return parts.Length == 2
+            && CiContainerHosts.Contains(parts[0], StringComparer.OrdinalIgnoreCase)
+            && int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var port)
+            && port is >= 1 and <= 65535;
     }
 
     private static bool IsLoopbackHost(string host) =>
