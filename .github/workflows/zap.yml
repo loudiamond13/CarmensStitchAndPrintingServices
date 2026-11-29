@@ -16,6 +16,12 @@ on:
       - .github/workflows/zap.yml
       - .github/zap/**
       - web/scripts/zap-triage.mjs
+      # What the signed-in scan runs, so a change that breaks the sign-in or the guard is scanned before the merge.
+      - web/scripts/zap-signin.mjs
+      - web/scripts/zap-requests.mjs
+      - tools/Csps.CiMailbox/**
+      - tools/Csps.BootstrapManager/**
+      - src/Csps.Infrastructure/Seeding/BootstrapTargetGuard.cs
 
 # The token starts with no rights; the one job reads the repository and nothing more, on a pull request too.
 permissions: {}

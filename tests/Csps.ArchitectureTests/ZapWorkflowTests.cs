@@ -80,8 +80,13 @@ public sealed class ZapWorkflowTests
                 "- .github/workflows/zap.yml",
                 "- .github/zap/**",
                 "- web/scripts/zap-triage.mjs",
+                "- web/scripts/zap-signin.mjs",
+                "- web/scripts/zap-requests.mjs",
+                "- tools/Csps.CiMailbox/**",
+                "- tools/Csps.BootstrapManager/**",
+                "- src/Csps.Infrastructure/Seeding/BootstrapTargetGuard.cs",
             ],
-            "D-91: only a change to the ZAP files starts it on a pull request. The path filter is deliberate: this check is not required on main.");
+            "D-91: only a change to the ZAP files, or to what the signed-in scan runs (IN-01), starts it on a pull request. The path filter is deliberate: this check is not required on main.");
     }
 
     [Fact]

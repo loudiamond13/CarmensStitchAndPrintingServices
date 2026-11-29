@@ -1,6 +1,6 @@
 # Guide: what CI runs, and when
 
-*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-11-29T08:44:47-06:00*
+*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-11-29T08:46:46-06:00*
 
 GitHub Actions checks every pull request and every push to `main`. One workflow, `.github/workflows/ci.yml`, holds the whole pipeline (OPS-02). A small second workflow, `.github/workflows/weekly.yml`, runs the same pipeline once a week with every browser engine (D-15). This page says which checks run in which situation, how to read a failed run, how many of the free minutes it should use, and what to do when the minutes run out. The last section, "Workflows at a glance", describes every workflow file and Dependabot one by one, including when each runs, what rights it has and what every job and step checks.
 
@@ -68,7 +68,7 @@ What it does, in plain words:
 When it runs:
 
 - Every Sunday, as the `weekly zap scan` job of `weekly.yml`, and by hand: open the **Actions** tab, choose **ZAP**, press **Run workflow** and pick `main`. Run it once before each release too (14 D-02).
-- On a pull request that changes `zap.yml`, the files in `.github/zap/` or `web/scripts/zap-triage.mjs` (14 D-91). That way the first scan happens before the merge. GitHub shows a hand-started workflow only once it is on `main`, so this is the only way to try it earlier. Any other pull request does not start it, and it is not a required check.
+- On a pull request that changes `zap.yml`, the files in `.github/zap/` or `web/scripts/zap-triage.mjs` (14 D-91), or what the signed-in scan runs: `web/scripts/zap-signin.mjs`, `web/scripts/zap-requests.mjs`, the `tools/Csps.CiMailbox` and `tools/Csps.BootstrapManager` folders, and `src/Csps.Infrastructure/Seeding/BootstrapTargetGuard.cs`. That way the first scan happens before the merge. GitHub shows a hand-started workflow only once it is on `main`, so this is the only way to try it earlier. Any other pull request does not start it, and it is not a required check.
 
 A pull request from a fork runs the fork's own copy of `zap.yml` and of the plan in `.github/zap/`, so a changed plan could point the scanner at an address outside this project. It gets no secrets and a read-only token. The repository setting that holds such a run back is **Settings, Actions, General, Fork pull request workflows from outside collaborators: Require approval for all outside collaborators**. It must stay on. Check it after any change to the repository settings.
 
@@ -264,7 +264,7 @@ It runs the whole of `zap.yml` (see [ZAP scan](#zap-scan)). It passes no input a
 
 ### ZAP (`zap.yml`)
 
-- **Runs when:** `weekly.yml` calls it, someone presses **Run workflow**, or a pull request to `main` changes `zap.yml`, `.github/zap/**` or `web/scripts/zap-triage.mjs`. The why is in [ZAP scan](#zap-scan).
+- **Runs when:** `weekly.yml` calls it, someone presses **Run workflow**, or a pull request to `main` changes `zap.yml`, `.github/zap/**`, `web/scripts/zap-triage.mjs` or a file the signed-in scan runs (the sign-in and request scripts, the CI mailbox and bootstrap-manager tools, and the bootstrap target guard). The why is in [ZAP scan](#zap-scan).
 - **Permissions:** none at the top. The one job may read the repository (`contents: read`) and nothing else, on a pull request too. It writes no issue and no comment.
 - **Concurrency:** a newer push to a pull request cancels its older scan. Weekly and hand-started runs are never cancelled, and each has a group of its own (the run id), so GitHub never drops a queued run.
 - **Runner and time limit:** `ubuntu-24.04`, 45 minutes.
