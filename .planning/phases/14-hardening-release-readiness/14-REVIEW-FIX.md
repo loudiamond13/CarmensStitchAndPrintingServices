@@ -1,119 +1,191 @@
 ---
 phase: 14-hardening-release-readiness
-created: 2026-11-28T10:18:30-06:00
-updated: 2026-11-28T10:18:30-06:00
-fixed_at: 2026-11-28T10:18:30-06:00
+created: 2026-11-29T09:18:52-06:00
+updated: 2026-11-29T09:18:52-06:00
+fixed_at: 2026-11-29T09:18:52-06:00
 review_path: .planning/phases/14-hardening-release-readiness/14-REVIEW.md
 iteration: 1
-findings_in_scope: 9
-fixed: 9
+findings_in_scope: 13
+fixed: 12
 skipped: 0
-status: all_fixed
+accepted_by_owner: 1
+status: partial
 ---
 
-# Phase 14: Code Review Fix Report (wave 2)
+# Phase 14: Code Review Fix Report (wave 3)
 
-*Created: 2026-11-28T10:18:30-06:00 · Updated: 2026-11-28T10:18:30-06:00*
+*Created: 2026-11-29T09:18:52-06:00 · Updated: 2026-11-29T09:18:52-06:00*
 
-**Fixed at:** 2026-11-28
+**Fixed at:** 2026-11-29
 **Source review:** `.planning/phases/14-hardening-release-readiness/14-REVIEW.md`
-**Iteration:** 1 (wave 2; this file replaces the wave 1 report, which is in git history)
+**Iteration:** 1 (wave 3; this file replaces the wave 2 report, which is in git history at commit 93086cf3)
 
 **Summary:**
-- Findings in scope: 9 (WR-01, WR-02, IN-01 to IN-06, and G-01 from the wave 2 gate)
-- Fixed: 9
+- Items in scope: 13 (WR-01 to WR-03, IN-01 to IN-08, and the owner-ruled builds G-02 and G-03)
+- Fixed: 12
+- Accepted by owner: 1 (IN-03, D-108)
 - Skipped: 0
+- Every item has an outcome. The status says `partial` only because IN-03 is an accepted item, not a fix. One side point of IN-06 is deferred to the owner (see "Deferred").
 
-Work ran inside the phase worktree on `gsd/phase-14-hardening-release-readiness`, with no extra worktree. Tests ran in the same tree. Each fix is one commit, with gitleaks run on the staged change first (no leaks). No GitHub setting, package or limit was changed.
+Work ran inside the phase worktree on `gsd/phase-14-hardening-release-readiness`, with no extra worktree. Each fix is one commit, with gitleaks run on the staged change first (no leaks each time). No GitHub setting, package or limit value was changed.
+
+## Outcomes
+
+| Item | Outcome | Commit |
+|---|---|---|
+| WR-01 | fixed | 664fdc97 |
+| WR-02 | fixed (D-107): requires human verification | 4d13e480 |
+| WR-03 | fixed: requires human verification (first CI run) | 4fc8bc8d |
+| IN-01 | fixed | f9ed1297 |
+| IN-02 | fixed (docs and a test, serialization kept) | b39ea4aa |
+| IN-03 | accepted by owner, D-108: D-102 stays; local loopback runs of CSPS_Zap must remain possible | none |
+| IN-04 | fixed | ed562284 |
+| IN-05 | fixed (docs-level, the honest answer) | 3a2cf529 |
+| IN-06 | fixed; the "retry sooner after a failed check" side point is deferred to the owner | d6992aa6 |
+| IN-07 | fixed | b3debcd5 |
+| IN-08 | fixed | 28f9a7e0 |
+| G-02 | fixed (D-104) | 3ac81a19 |
+| G-03 | fixed (D-105): requires human verification | 19c3ec38 |
 
 ## Fixed Issues
 
-### WR-01: NewPasswordRoute re-ran its ticket check when the reduced-motion setting changed, and its load-time redirect faded
+### WR-01: the live audit tools disagreed on what a valid address is
 
-**Files modified:** `web/src/modules/admin/pages/NewPasswordPage.tsx`, `web/src/modules/admin/pages/NewPasswordPage.test.tsx`
-**Commit:** d18287ff
-**Applied fix:** The check effect in `NewPasswordRoute` now uses plain `useNavigate`, so a change of the reduced-motion setting cannot re-run it, and the load-time 401 redirect changes the page at once (14 D-101). `NewPasswordFormState` keeps `useTransitionNavigate`, because its moves follow a submit the person made.
-**Tests (written first, both red):** (1) the old "asks for a page fade on the move back to sign-in" case was turned into "moves to sign-in at once, with no page fade" (red: the call carried `viewTransition: true`). (2) New case "checks the sign-in once, even when the device reduced-motion setting changes while the check is running" (red: two requests, `['1','1']`). After the fix, 17 of 17 pass in the file. ESLint, Prettier and `tsc -p tsconfig.app.json` are clean.
-**Status:** fixed: requires human verification (it is a behaviour and logic fix; the tests cover it, a look at the sign-in flow in a browser would confirm it).
+**Files modified:** `web/scripts/live-checks.mjs`, `web/scripts/live-checks.test.ts`, `.github/workflows/live-audit.yml`, `tests/Csps.ArchitectureTests/LiveAuditWorkflowTests.cs`, `docs/operations/ci.md`
+**Commit:** 664fdc97
+**Applied fix:** `parseOrigin` now accepts `SITE_ORIGIN` only when the raw value is already exactly its own https origin. A trailing slash, upper case, `:443`, spaces and `https:host` are refused, so the first step stops with the existing message. Lighthouse uses the same function. The ZAP step's loose `case "$SITE_ORIGIN" in https:*)` (which let `https:evil` through) is replaced by `node web/scripts/live-checks.mjs --check-origin --origin "$SITE_ORIGIN"` before `docker run`, so one rule covers checks, Lighthouse, ZAP and triage. A new `--check-origin` flag checks the address and sends no request.
+**Tests (red first):** 6 Vitest cases failed (the five new refused forms and the `--check-origin` case), then passed (53 of 53 with `lighthouse-live.test.ts`). `LiveAuditWorkflowTests` was red on the missing check line, then 16 of 16 passed.
 
-### WR-02: the public-chunk ban on worker code was never shown to fire against a real module id
+### WR-02: msdeploy got `-allowUntrusted` whenever the pin passed (14 D-107)
 
-**Files modified:** `web/scripts/budget.ts`, `web/scripts/budget.test.ts`
-**Commit:** c78184fc
-**Applied fix:** The forbidden-prefix check and the worker-message choice now strip one leading NUL character from the module id before matching. The reported text still shows the id as the build gave it. Two NUL-prefixed ids were added to the worker cases (red: 4 failures, green: 126 of 126 pass).
-**Not done here, by design:** the real-build proof (a budget test built from a real build output with the register module imported, shown to fail) is plan 14-22's job. It is the first plan that imports the register module. This fix makes the match tolerant now; it does not prove the real id. Keep that follow-up open.
+**Files modified:** `web/scripts/deploy.mjs`, `web/scripts/deploy.test.ts`, `.github/workflows/deploy.yml`, `tests/Csps.ArchitectureTests/DeployWorkflowTests.cs`, `docs/operations/deploy.md`, `docs/operations/ci.md`
+**Commit:** 4d13e480
+**Applied fix:** A passing pin no longer turns on `-allowUntrusted`, so msdeploy checks the host certificate itself on the connections that carry the password. The opt-in follows the script's existing option style: a new Deploy workflow input `allow_untrusted_certificate` (boolean, default false), passed as `INPUT_ALLOW_UNTRUSTED_CERTIFICATE` and read with `=== 'true'`, like `dry_run` and `probe_rewrite`. With it on, every msdeploy call of that run gets `-allowUntrusted` and the log shows `::warning::allow_untrusted_certificate is on for this run: msdeploy skips its own certificate check (-allowUntrusted). Only the pinned check protected the connection. Leave it off for the next deploy (14 D-107).` The opt-in is refused, before the host is touched, when `WEBDEPLOY_CERT_SHA256` is not set, so the skip always comes with the pin, as it did before.
+**Tests (red first):** 3 deploy cases failed, then 124 of 124 passed: the default leaves `-allowUntrusted` out after a matching pin; the opt-in adds it to every msdeploy call with the warning line; the opt-in without a pin is refused. `DeployWorkflowTests` was red on the missing input and env line, then green.
+**Docs:** `deploy.md` replaces "What the certificate pin still does not do" with "Web Deploy checks the certificate too (14 D-107)" and "The one-run opt-out", with the `gh workflow run` line. `ci.md` lists the input. `docs/web/release-gates.md` never described the skip (no mention of `-allowUntrusted`, the pin or port 8172), so it needed no change.
+**Status:** fixed: requires human verification. If Windows does not trust the host's certificate, the next deploy now stops where it used to pass. Run a dry-run deploy before the next real one. If Web Deploy rejects the certificate, use `allow_untrusted_certificate` for that one run and ask the host to fix the certificate.
 
-### IN-01: the fork pull request trigger runs PR-controlled code on a runner
+### WR-03: the signed-in scan relied only on ZAP reading `ZAP_AUTH_HEADER_VALUE`
 
-**Files modified:** `docs/operations/ci.md`
-**Commit:** 640890c2
-**Applied fix:** The ZAP section now says a fork pull request runs the fork's own `zap.yml` and plan, gets no secrets and a read-only token, and that the repository setting "Require approval for all outside collaborators" must stay on and be checked after any settings change. No GitHub setting was touched. The Zap, Maintenance and CI doc tests pass.
+**Files modified:** `web/scripts/zap-requests.mjs`, `web/scripts/zap-requests.test.ts`, `.github/workflows/zap.yml`, `.github/zap/ci-signed-in-plan.yaml`, `tests/Csps.ArchitectureTests/ZapWorkflowTests.cs`, `docs/operations/ci.md`
+**Commit:** 4fc8bc8d
+**Applied fix:** Every request in the generated plan now also has `"Authorization: Bearer ${ZAP_ACCESS_TOKEN}"`, which ZAP fills in from its own environment when it reads the plan. The ZAP header variables stay too, so either way signs the scanner in. If ZAP sets the header from its variable, it replaces the requestor's header, so there is never a second one. The scan still fails closed: `/api/v1/profile` expects a 200. The token is read from its file on the scan step only (`ZAP_ACCESS_TOKEN="$(cat "$RUNNER_TEMP/zap-secrets/token")"`), exported there, and handed to the container by name (`-e ZAP_ACCESS_TOKEN`). The plan file and the finished plan hold only the variable name.
+**Token never exposed (tests):** a new Vitest case checks every request carries the header by variable name only and that no JWT-like text is in the job. New `ZapWorkflowTests` assertions check the read and the pass-by-name, that `-e ZAP_ACCESS_TOKEN=` never appears, and that no other step mentions `ZAP_ACCESS_TOKEN`. The existing tests still pass: the token is masked first, never goes to `GITHUB_ENV`, the token file sits outside every uploaded folder, and the signed-in report is gitleaks-scanned before upload. Red first (1 Vitest, 1 xUnit), then green (Vitest 46 of 46, `ZapWorkflowTests` and `CiWorkflowTests` 63 of 63).
+**Status:** fixed: requires human verification. Neither way of adding the header can be proven without a real ZAP run. The first CI run of `zap.yml` shows it: a 200 on `/api/v1/profile`.
 
-### IN-02: the concurrency group could silently drop a queued by-hand run
+### IN-01: the ZAP pull request filter missed the files the signed-in scan runs
 
-**Files modified:** `.github/workflows/zap.yml`, `docs/operations/ci.md`, `tests/Csps.ArchitectureTests/ZapWorkflowTests.cs`
-**Commit:** b4d0c155
-**Applied fix:** The group is now `zap-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}`, so a by-hand or weekly run never shares a group. The `ci.md` concurrency sentence now says each such run has its own group (the run id), so it stays true. `ZapWorkflowTests` did not pin the group, so a new test `OnlyAPullRequestSharesAConcurrencyGroup` does (red first, then green). `ZapWorkflowTests` and `CiWorkflowTests` pass.
+**Files modified:** `.github/workflows/zap.yml`, `tests/Csps.ArchitectureTests/ZapWorkflowTests.cs`, `docs/operations/ci.md`
+**Commit:** f9ed1297
+**Applied fix:** `paths` now also lists `web/scripts/zap-signin.mjs`, `web/scripts/zap-requests.mjs`, `tools/Csps.CiMailbox/**`, `tools/Csps.BootstrapManager/**` and `src/Csps.Infrastructure/Seeding/BootstrapTargetGuard.cs`. The OpenAPI snapshot is left out on purpose: it changes with every API change, and the deploy gate still needs a green run on the exact commit. Both "when it runs" sentences in `ci.md` list the new paths. Test red, then green (25 of 25).
 
-### IN-03: the Orders search check was case sensitive
+### IN-02: a third live audit press silently replaces the waiting one
 
-**Files modified:** `web/src/layouts/AdminLayout.tsx`, `web/src/layouts/AdminLayout.test.tsx`
-**Commit:** ef03cf5a
-**Applied fix:** `onOrders` compares the path, with trailing slashes removed, in lower case. Two cases (`/admin/Orders`, `/admin/ORDERS/`) were added (red first, both failed; the whole file then passes, 77 of 77).
+**Files modified:** `.github/workflows/live-audit.yml` (comment), `tests/Csps.ArchitectureTests/LiveAuditWorkflowTests.cs`, `docs/operations/ci.md`
+**Commit:** b39ea4aa
+**Applied fix:** The fixed group `live-audit` stays, so two scans never hit the shared host together (T-14-36). That matters more than queueing a third press. `ci.md` now says "a third press while one run is waiting replaces the waiting run, with no message", and the workflow comment says the same. A test pins the sentence (red first, then green).
 
-### IN-04: the motion audit had blind spots
+### IN-04: the live CSP check missed scheme sources and kept the last copy of a directive
 
-**Files modified:** `web/src/test/motion-inventory.node.test.ts`
-**Commit:** f81bdb95
-**Applied fix:** The class scan now reports `animate-[...]` arbitrary values, `[animation:...]` arbitrary properties and `animate-${...}` template placeholders that lack a `motion-reduce:` partner. A new `scanCss` reads every `.css` file in `web/src` and reports an `animation:` or `animation-name:` declaration that is neither `none` nor inside a `prefers-reduced-motion: no-preference` block (comments and `--animate-*` theme tokens are ignored). Five new cases were red first; all 21 now pass.
-**Real gaps found:** none. The run over the real source is clean, so no `motion-reduce:` partner had to be added. Only `animate-csp-*` theme tokens exist in `app.css`, and `base.css` has transitions only.
+**Files modified:** `web/scripts/live-checks.mjs`, `web/scripts/live-checks.test.ts`
+**Commit:** ed562284
+**Applied fix:** `default-src` and `script-src` now fail on `http:`, `https:`, `data:` and `blob:` (any case), and the first copy of a repeated directive is kept, as a browser does. The app's real policy (`SecurityHeadersMiddleware.cs`: `data:` only in `img-src`) still passes. Five new cases were red, then 41 of 41 passed.
 
-### IN-05: audit exception reasons used an unqualified "D-45"
+### IN-05: the documented redeploy route fails for releases older than `zap.yml`
 
-**Files modified:** `docs/audit-exceptions.json`, `web/scripts/audit-policy.test.ts`
-**Commit:** c70de6be
-**Applied fix:** Both reasons now say "owner ruling 11 D-45". A new policy test requires a phase number before every ruling number in a reason (red first). The existing "names a ruling" test stays green (17 of 17). `npm --prefix web run audit:check` passes: the two advisories are accepted, "no unaccepted advisories".
+**Files modified:** `docs/operations/deploy.md`, `tests/Csps.ArchitectureTests/DeployWorkflowTests.cs`
+**Commit:** 3a2cf529
+**Checked:** ten deploy releases exist (2026-10-17 to 2026-11-26), and `zap.yml` was first added on 2026-11-28, so every existing release predates the gate. The `gh workflow run zap.yml --ref <release tag>` route fails for all of them.
+**Applied fix:** docs-level, which is the honest answer. A code change would weaken D-38. "Redeploying an older release" now says releases made before the ZAP gate cannot be redeployed and names the way out: put the code back on `main` as a new commit, let CI and ZAP pass, and deploy that. It also says the automatic rollback is not affected. A runbook test pins both sentences (red, then green).
 
-### IN-06: budget doc and ZAP rules file
+### IN-06: two layout tests could not fail on their own render, and one hook test checked less than its title
 
-**Files modified:** `docs/web/budgets.md`, `.planning/phases/14-hardening-release-readiness/14-REVIEW-PACK.md`
-**Commit:** 9a8c126a
-**Applied fix:**
-- (a) The budget limit is unchanged. The section "Current figures after the reduced-motion audit" is now "Current figures after the wave 2 review fixes" and states the measured numbers. `npm --prefix web run build:budget` was run twice with identical results. **Privacy row: 149.95 KB of 150 KB, 0.05 KB left** (the old doc said 149.96 and "no figure moved"). It also explains that the Privacy row moved by hundredths during the wave (149.90 in 14-13, 149.93 to 149.96 in 14-15 and 14-16) and that an admin-only edit can nudge it by 0.01 KB, because the public entry holds the lazy chunk file names. The other rows were refreshed too (Home 147.40, Contact 149.10, Admin JS 227.21, Quote form 44.46, CSS 20.55).
-- (b) The review pack row for STATE L1051 now points at commit `09c7f521` and git history instead of the deleted "Cookie bar" section. Only that row and the file's `updated` value changed.
-- (c) `rules.tsv` stays header-only until plan 14-27: recorded, no change.
+**Files modified:** `web/src/layouts/AdminLayout.test.tsx`, `web/src/layouts/AuthLayout.test.tsx`, `web/src/modules/admin/hooks/useAppUpdate.test.ts`
+**Commit:** d6992aa6
+**Applied fix:** Both layout worker tests now spy on `appUpdateStore.start` (spies are restored after each test, `restoreMocks: true`) and expect one call from this render, then the registration. Mutation check: with `useAppUpdate()` removed from both layouts, both tests failed. With it back, they pass. The hook test "tries again only after the hour" now moves the clock and shows no second check one millisecond before the hour and a second check at the hour. That passes on today's code, which is correct: the code already does this, and the test now proves it.
+**Deferred:** the review's side point, that an offline first check blocks any retry for an hour because `lastCheck` is set before the check runs. Changing it means checking more often than once an hour after a failure, which changes 14 D-33. That is the owner's call. Recommendation: keep it as built. A missed check costs at most an hour's delay for an update.
 
-### G-01: showcase lazy-chunk test fails under full-suite load
+### IN-07: a failed load of the register chunk was never retried in that page session
 
-**Files modified:** `web/src/modules/admin/pages/ComponentShowcasePage.lazy.test.tsx`
-**Commit:** 2e892af9
-**Applied fix:** The three lazy-chunk cases (Phase 10, 11, 13) now wait up to 15 seconds (`{ timeout: 15_000 }`) for their demo element, as other lazy-chunk tests in the repo do (the test itself has 20 s). The assertions are the same: the same test ids and the same load counts. Nothing is skipped or loosened.
-**Honest note on RED:** a load flake cannot be shown red on demand. I tried: the whole `src/modules/admin/pages` folder (30 files, 1304 tests) passed before the change, and the flake did not show. It only appeared in the full-suite runs, twice (14-16 and the wave 2 gate). The evidence after the fix is the file alone (3 of 3 pass) and the whole folder (30 files, 1304 of 1304 pass). The proof that the flake is gone needs the next full-suite run at the gate; if it shows again, the cause is something other than the wait, and it needs a look.
-**Status:** fixed: requires human verification (load-dependent, see above).
+**Files modified:** `web/src/modules/admin/hooks/useAppUpdate.ts`, `web/src/modules/admin/hooks/useAppUpdate.test.ts`
+**Commit:** b3debcd5
+**Applied fix:** If the dynamic import fails or the plugin throws, the store sets `started = false`, so the next layout mount tries again. The visibility listener has its own flag, so a retry never adds a second one. Nothing shows on screen either way. New test red (no retry), then 14 of 14 passed.
 
-## Skipped Issues
+### IN-08: the kill switch had no test of the file it builds
 
-None.
+**Files modified:** `web/scripts/pwa-kill-switch.test.ts` (new file)
+**Commit:** 28f9a7e0
+**Applied fix:** A node test builds a one-page app with the real `pwaOptions('e2e', ...)` through Vite's own `build()` into a temp folder (removed afterwards) and reads `sw.js`. With `CSPS_PWA_SELF_DESTROY=true` the worker has no `precacheAndRoute`, does `unregister`, and calls `caches.keys()` and `caches.delete(`. Without the flag the normal precaching worker is written, so the test can tell the two apart. The flag is passed to `pwaOptions` as its env argument, so no process variable is set at all. That `pwaOptions` reads the process environment is already pinned in `pwa-config.test.ts`. It takes about 2 seconds, so it sits in the unit suite. It does not touch `.e2e-dist` or `artifacts/budget`. Mutation check: with `selfDestroying` forced off, the kill switch case failed.
+
+### G-02: the parity build skips the public JS size check (14 D-104)
+
+**Files modified:** `web/scripts/budget.ts`, `web/scripts/budget.test.ts`, `web/vite.config.ts` (comment), `docs/web/budgets.md`, `.planning/phases/14-hardening-release-readiness/deferred-items.md`
+**Commit:** 3ac81a19
+**Applied fix:** In the `parity` build only, the public JS rows are still measured and printed, now with the result `not checked (D-104)` and a note under the table. They no longer fail the build. Admin JS, the quote form, CSS and every build-shape rule are still checked there. The `budget`, `e2e` and `production` builds keep the 150 KB public limit exactly. `BUDGETS` is unchanged, and the test asserts `BUDGETS.publicJs === 150_000`.
+**Tests (red first):** the new parity case failed, then 129 of 129 passed. One test shows 150.1 KB passing in parity. Two show it failing in production and in the budget/e2e (`dev-routes`) builds, with no "not checked" and no D-104 note. The existing wiring test (`vite-budget-plugin.test.ts`) still shows `budget` maps to `dev-routes`, `e2e` to `dev-routes` and `parity` to `parity`.
+**Real build:** before the fix, `npx vite build --mode parity` exited 1 with `public JS (privacy) is 150.41 KB, over its 150.00 KB limit`. After the fix it exits 0, with Privacy at 150.41 KB shown as `not checked (D-104)` and no warning line.
+**Docs:** `budgets.md` (the limits table, the builds table and a new D-104 paragraph). The `deferred-items.md` entry is marked "Resolved by 14 D-104". `npm run parity` itself (the look-equality run) was not run.
+
+### G-03: leaving the staff portal removes the server-written head tags too (14 D-105)
+
+**Files modified:** `web/src/modules/admin/hooks/useAdminHeadTags.ts`, `web/src/modules/admin/hooks/useAdminHeadTags.test.ts`, `web/e2e/pwa.spec.ts`, `docs/web/e2e.md`
+**Commit:** 19c3ec38
+**Applied fix:** When the last staff layout unmounts, the hook removes all four staff tags, including the server's, and the next staff layout adds them back. Only the exact four tags (matched by every attribute) are removed. A count of mounted staff layouts keeps the tags during a layout swap in either order (AuthLayout to AdminLayout). The now-unused `data-csps-admin-tag` mark was dropped. The code is admin-only.
+**Tests (red first):** unit, 3 of 6 red, then 6 of 6 green, plus the two layout files (93 tests in the three files). E2E: a new `@pwa` case. A direct load of `/admin/login` shows each server tag once. "Back to the CSPS website" (client-side, proved by a window flag) removes all four. "Staff Login" adds them back once. On the old hook it failed at the move back (`Expected: 0, Received: 1` for the manifest link). With the fix, all five `@pwa` cases pass (Chromium, 23.6 s).
+**Status:** fixed: requires human verification (logic change; a look in a real browser at a direct load and the move back would confirm it).
+
+## Accepted by owner
+
+### IN-03: `BootstrapTargetGuard` is looser than `CiMailboxTargetGuard` for CSPS_Zap
+
+**File:** `src/Csps.Infrastructure/Seeding/BootstrapTargetGuard.cs:82-91, 160-167`
+**Outcome:** accepted by owner, D-108: D-102 stays; local loopback runs of CSPS_Zap must remain possible. No code or doc change.
+
+## Deferred
+
+- **IN-06 side point (retry sooner after a failed offline check):** this would change 14 D-33 (one check an hour), so it needs an owner ruling. Recommendation: keep as built. The next free ruling number is D-109.
+
+## Public JS budget (`npm --prefix web run build:budget`)
+
+Measured before the first change to bundled code (IN-07) and after the last (G-03). The limit was not moved.
+
+| Measure | Before | After | Limit |
+|---|---|---|---|
+| public JS (home) | 147.37 KB | 147.38 KB | 150.00 KB |
+| public JS (products) | 144.27 KB | 144.29 KB | 150.00 KB |
+| public JS (gallery) | 145.42 KB | 145.44 KB | 150.00 KB |
+| public JS (contact) | 149.06 KB | 149.09 KB | 150.00 KB |
+| public JS (privacy) | 149.92 KB | 149.94 KB | 150.00 KB |
+| public JS (terms) | 148.05 KB | 148.07 KB | 150.00 KB |
+| public JS (accessibility) | 147.61 KB | 147.63 KB | 150.00 KB |
+| public JS (notFound) | 140.14 KB | 140.16 KB | 150.00 KB |
+| admin JS | 228.27 KB | 228.40 KB | 250.00 KB |
+| Quote form | 44.46 KB | 44.46 KB | 45.00 KB |
+| CSS | 20.55 KB | 20.55 KB | 35.00 KB |
+
+Privacy rose 0.02 KB (0.06 KB left). Only admin code changed (`useAppUpdate.ts`, `useAdminHeadTags.ts`). Every public row moved by 0.01 to 0.03 KB together, which fits the known effect: the public entry holds the lazy chunk file names, and admin edits change their hashes. The brief gave Privacy as 149.89; the build measured 149.92 before any change, the same as 14-30 and the review.
 
 ## Checks and where they ran
 
-All checks ran in the phase worktree (`C:/Work/CarmensStitchAndPrintingServices/.claude/worktrees/p14`), not the main checkout, after the preflight showed the ports free and no other project busy.
+All checks ran in the phase worktree (`C:/Work/CarmensStitchAndPrintingServices/.claude/worktrees/p14`), not the main checkout. The preflight showed the ports free and no other project's test processes, before Playwright and again at the end (nothing left running).
 
-- Vitest, focused files only: `NewPasswordPage.test.tsx` (17), `budget.test.ts` (126), `AdminLayout.test.tsx` (77), `motion-inventory.node.test.ts` (21), `audit-policy.test.ts` (17), the `src/modules/admin/pages` folder (30 files, 1304).
-- .NET: `ZapWorkflowTests`, `CiWorkflowTests` and `MaintenanceWorkflowTests` pass. The full architecture suite was not run.
-- `tsc -p tsconfig.app.json` and `tsc -p tsconfig.node.json` clean after all fixes. ESLint and Prettier clean on every web file touched. `docs/web/budgets.md` fails `prettier --check` on its own, which is outside the web format gate (`prettier --check .` runs inside `web`) and was not changed by this pass.
-- The full suite was not run, as instructed.
+- Vitest, the 16 touched files together: 557 of 557 pass (`live-checks`, `lighthouse-live`, `deploy`, `zap-requests`, `zap-signin`, `budget`, `vite-budget-plugin`, `pwa-config`, `pwa-kill-switch`, `useAppUpdate`, `useAdminHeadTags`, `AdminLayout`, `AuthLayout`, `no-long-dash`, `source-layout`, `build-config`).
+- .NET: the whole `Csps.ArchitectureTests` project, 443 of 443 pass.
+- Playwright: `npm run e2e -- --grep @pwa --project chromium`, 5 of 5 pass (the new case was red first on the old hook).
+- `npm --prefix web run lint` (0 warnings), `typecheck` and `format:check`: all pass.
+- Builds: `npm --prefix web run build:budget` before and after (both exit 0). `npx vite build --mode parity` before (exit 1) and after (exit 0).
+- The full suites were not run, as instructed.
 
 ## For the owner
 
-- **IN-01:** the repository setting "Require approval for all outside collaborators" (Settings, Actions, General, Fork pull request workflows) must stay on. I changed no GitHub setting. Please check it is on.
-- **Public JS budget:** Privacy has 0.05 KB left (149.95 of 150). Plan the 0.3 KB room D-100 asks for before any later public change.
-- **WR-02:** the real-build proof is still open for plan 14-22.
-- **IN-06 (c):** `.github/zap/rules.tsv` has only its header, so the first ZAP check on the pull request shows red by design until plan 14-27. Worth a line in the PR description.
-- **Related stale pointer, not changed:** row STATE L1074 of the review pack (line 603) still cites `budgets.md` "The speed reader is gone", which commit `09c7f521` also removed. I changed only the row I was asked to; the same fix (point at the commit) would apply.
+- **WR-02:** run a dry-run deploy before the next real one. Web Deploy now checks the certificate itself. If it refuses, use `allow_untrusted_certificate` for that one run (it needs the pin) and ask the host to fix the certificate.
+- **WR-03:** the first `zap.yml` run on GitHub proves the signed-in header (a 200 on `/api/v1/profile`). If it fails, neither way signed the scanner in, and plan 14-27 should look at the ZAP log.
+- **IN-05:** no existing release can be redeployed by its sha. Going back means a new commit on `main`.
+- **IN-06:** one deferred side point (see "Deferred").
+- **Budget:** Privacy has 0.06 KB left (149.94 of 150).
 
 ---
 
-_Fixed: 2026-11-28T10:18:30-06:00_
+_Fixed: 2026-11-29T09:18:52-06:00_
 _Fixer: Claude (gsd-code-fixer)_
 _Iteration: 1_
