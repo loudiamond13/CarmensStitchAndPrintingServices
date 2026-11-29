@@ -62,33 +62,68 @@ interface FocusReading {
   readonly description: string;
   readonly opacity: number;
   readonly visibility: string;
+  /** Where the element sits against the walk's part of the page: inside it, past its end, or before its start (wrapped). */
+  readonly place: 'in' | 'after' | 'before';
 }
+
+/** A page-script helper: an element's place against the `[data-e2e-part-start]` and `[data-e2e-part-end]` sections, when set. */
+const PLACE = `const place = (element) => {
+  const start = document.querySelector('[data-e2e-part-start]');
+  const end = document.querySelector('[data-e2e-part-end]');
+  if (end !== null && (end.contains(element) || end.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING)) return 'after';
+  if (start !== null && !start.contains(element) && start.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_PRECEDING) return 'before';
+  return 'in';
+};`;
 
 const READ_FOCUS = `(() => {
   ${EFFECTIVE_OPACITY}
+  ${PLACE}
   const element = document.activeElement;
-  if (!element || element === document.body) return { key: null, description: 'body', opacity: 1, visibility: 'visible' };
+  if (!element || element === document.body) return { key: null, description: 'body', opacity: 1, visibility: 'visible', place: 'in' };
   if (!element.hasAttribute('data-e2e-focus')) element.setAttribute('data-e2e-focus', String(document.querySelectorAll('[data-e2e-focus]').length));
   return {
     key: element.getAttribute('data-e2e-focus'),
     description: describe(element),
     opacity: effectiveOpacity(element),
     visibility: getComputedStyle(element).visibility,
+    place: place(element),
   };
 })()`;
 
-/** The number of elements Tab can reach at most (a bound for the walk). */
-const COUNT_TABBABLE = `[...document.querySelectorAll('a[href], button, input, select, textarea, [tabindex]')].filter(
-  (element) => element.tabIndex >= 0 && !element.disabled,
-).length`;
+/** The number of elements in the walk's part that Tab can reach at most (a bound for the walk). */
+const COUNT_TABBABLE = `(() => {
+  ${PLACE}
+  return [...document.querySelectorAll('a[href], button, input, select, textarea, [tabindex]')].filter(
+    (element) => element.tabIndex >= 0 && !element.disabled && place(element) === 'in',
+  ).length;
+})()`;
 
-/** Tabs through the whole page from the top and returns every stop where the focused element cannot be seen. */
-async function tabThrough(page: Page): Promise<{ stops: number; hidden: string[] }> {
-  await page.evaluate(`document.activeElement instanceof HTMLElement && document.activeElement.blur()`);
-  const bound = (await page.evaluate<number>(COUNT_TABBABLE)) + 5;
+/** Starts the walk: at the top of the page, or on the part's first section (made focusable by script only, never by Tab). */
+const START_WALK = `(() => {
+  const start = document.querySelector('[data-e2e-part-start]');
+  if (start !== null) {
+    start.tabIndex = -1;
+    start.focus();
+  } else if (document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur();
+  }
+  return true;
+})()`;
+
+/** How a walk ended: past its part's end, wrapped to before its start, back at a visited element, or at the press bound. */
+type WalkEnd = 'after' | 'before' | 'revisit' | 'bound';
+
+/** Tabs through the page (or one part of it) and returns every stop where the focused element cannot be seen. */
+async function tabThrough(page: Page): Promise<{ stops: number; hidden: string[]; end: WalkEnd }> {
+  await page.evaluate<boolean>(START_WALK);
+  // A native date field takes up to four Tab presses (its month, day and year parts, and its picker button) on one element.
+  const bound = (await page.evaluate<number>(COUNT_TABBABLE)) * 4 + 20;
   const hidden: string[] = [];
   const seen = new Set<string>();
+  let last: string | null = null;
+  let repeats = 0;
   let stops = 0;
+  let end: WalkEnd = 'bound';
   for (let press = 0; press < bound; press += 1) {
     await page.keyboard.press('Tab');
     let focus = await page.evaluate<FocusReading>(READ_FOCUS);
@@ -101,8 +136,26 @@ async function tabThrough(page: Page): Promise<{ stops: number; hidden: string[]
     if (focus.key === null) {
       continue;
     }
+    if (focus.place !== 'in') {
+      // Past the part's end (the next part checks it) or wrapped to before its start.
+      end = focus.place;
+      break;
+    }
+    if (focus.key === last) {
+      // Still on the same element: Tab moved between the parts of a native date field (Chromium, Firefox). More presses
+      // than a date field has parts means Tab stays put: Firefox keeps focus on the page's last element.
+      repeats += 1;
+      if (repeats > 4) {
+        end = 'revisit';
+        break;
+      }
+      continue;
+    }
+    repeats = 0;
+    last = focus.key;
     if (seen.has(focus.key)) {
       // Back at an element visited before: the walk went round the whole page.
+      end = 'revisit';
       break;
     }
     seen.add(focus.key);
@@ -111,15 +164,14 @@ async function tabThrough(page: Page): Promise<{ stops: number; hidden: string[]
       hidden.push(`${focus.description} opacity ${focus.opacity.toFixed(2)} visibility ${focus.visibility}`);
     }
   }
-  return { stops, hidden };
+  return { stops, hidden, end };
 }
 
-for (const pageCase of PAGES) {
+for (const pageCase of PAGES.filter((candidate) => !isShowcase(candidate))) {
   test(`@a11y-rulings D-05 no focused element on ${pageCase.name} computes to opacity 0 or visibility hidden while Tabbing`, async ({
     page,
   }) => {
-    // The showcase has a few hundred Tab stops; WebKit under a full parallel run takes up to five minutes for them.
-    test.setTimeout(isShowcase(pageCase) ? 600_000 : 60_000);
+    test.setTimeout(60_000);
     await page.setViewportSize(DESKTOP);
     await openPage(page, pageCase);
 
@@ -129,6 +181,65 @@ for (const pageCase of PAGES) {
     expect(stops).toBeGreaterThan(0);
     expect(hidden).toEqual([]);
   });
+}
+
+// The showcase has a few hundred Tab stops, which took 7 to 8 minutes in one walk on iPhone (14 D-70, R-22). The walk is split at
+// section starts into parts of about the same number of stops: part 1 starts at the top of the page, each later part on its first
+// section, and each part ends where the next begins; the last part ends where Tab wraps to the top. Together they check every stop
+// of the one walk. (In Chromium and Firefox the one walk used to end at the first native date field, whose parts read as a revisit.)
+const SHOWCASE_PARTS = 8;
+
+/** Marks the part's first section and the next part's first section; returns the section count and the start of each later part. */
+function markShowcasePart(part: number): string {
+  return `(() => {
+  const parts = ${String(SHOWCASE_PARTS)};
+  const part = ${String(part)};
+  const sections = [...document.querySelectorAll('main section[aria-labelledby]')].filter(
+    (section) => section.parentElement.closest('section[aria-labelledby]') === null,
+  );
+  const counts = sections.map((section) => [...section.querySelectorAll('a[href], button, input, select, textarea, [tabindex]')].filter(
+    (element) => element.tabIndex >= 0 && !element.disabled,
+  ).length);
+  const total = counts.reduce((sum, count) => sum + count, 0);
+  const starts = [];
+  let before = 0;
+  counts.forEach((count, index) => {
+    if (index > 0 && starts.length < parts - 1 && before >= (total * (starts.length + 1)) / parts) starts.push(index);
+    before += count;
+  });
+  if (starts.length === parts - 1) {
+    if (part > 1) sections[starts[part - 2]].setAttribute('data-e2e-part-start', '');
+    if (part < parts) sections[starts[part - 1]].setAttribute('data-e2e-part-end', '');
+  }
+  return { sections: sections.length, starts };
+})()`;
+}
+
+for (const pageCase of PAGES.filter(isShowcase)) {
+  for (let part = 1; part <= SHOWCASE_PARTS; part += 1) {
+    test(`@a11y-rulings D-05 no focused element on ${pageCase.name} computes to opacity 0 or visibility hidden while Tabbing, part ${String(part)} of ${String(SHOWCASE_PARTS)}`, async ({
+      page,
+    }) => {
+      test.setTimeout(600_000);
+      await page.setViewportSize(DESKTOP);
+      await openPage(page, pageCase);
+      const split = await page.evaluate<{ sections: number; starts: number[] }>(markShowcasePart(part));
+      expect(split.starts, `${String(SHOWCASE_PARTS)} parts from ${String(split.sections)} sections`).toHaveLength(
+        SHOWCASE_PARTS - 1,
+      );
+
+      const { stops, hidden, end } = await tabThrough(page);
+      test.info().annotations.push({ type: 'd05-part', description: `${String(stops)} stops, ended ${end}` });
+      expect(stops).toBeGreaterThan(0);
+      expect(hidden).toEqual([]);
+      // Each part must reach the next part's first section, and the last must wrap, so no stop is left unchecked.
+      if (part < SHOWCASE_PARTS) {
+        expect(end, 'the walk reached the next part').toBe('after');
+      } else {
+        expect(['before', 'revisit'], 'the walk went round to the top').toContain(end);
+      }
+    });
+  }
 }
 
 const SHOWCASE_LIGHT = PAGES.find((pageCase) => isShowcase(pageCase) && pageCase.theme === 'light');

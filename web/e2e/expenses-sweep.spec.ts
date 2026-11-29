@@ -338,7 +338,10 @@ for (const theme of ['light', 'dark'] as const) {
       await page.evaluate(`localStorage.setItem('csps-theme', '${theme}')`);
       await page.setViewportSize({ width, height });
       await page.goto('/admin/components');
-      await expect(page.getByRole('heading', { level: 1, name: 'Component Showcase' })).toBeVisible();
+      // The showcase takes 6 to 10 s to show in WebKit under load: the same 30 s as openDeleteOrder (14 D-70).
+      await expect(page.getByRole('heading', { level: 1, name: 'Component Showcase' })).toBeVisible({
+        timeout: 30_000,
+      });
       await expect(page.locator('[data-theme]').first()).toHaveAttribute('data-theme', theme);
       const section = page.getByRole('region', { name: 'Expenses and settings' });
       await section.scrollIntoViewIfNeeded();

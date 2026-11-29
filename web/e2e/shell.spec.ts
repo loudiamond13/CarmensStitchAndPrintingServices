@@ -84,8 +84,8 @@ async function openAt(page: Page, path: string, width: number, height: number): 
   await page.setViewportSize({ width, height });
   const response = await page.goto(path);
   expect(response?.status()).toBe(200);
-  // The showcase takes about 7 s to show in WebKit, and the load event fires earlier since D-42.
-  await expect(page.locator('h1')).toBeVisible({ timeout: 20_000 });
+  // The showcase takes 6 to 10 s to show in WebKit under load, and the load event fires earlier since D-42 (14 D-70: 30 s).
+  await expect(page.locator('h1')).toBeVisible({ timeout: 30_000 });
   await page.evaluate('document.fonts.ready.then(() => true)');
 }
 
@@ -316,8 +316,8 @@ for (const path of SWEEP_PATHS) {
       await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
       if (!opened) {
         await page.goto(path);
-        // The showcase takes about 7 s to show in WebKit, and the load event fires earlier since D-42.
-        await expect(page.locator('main')).toBeVisible({ timeout: 20_000 });
+        // The showcase takes 6 to 10 s to show in WebKit under load, and the load event fires earlier since D-42 (14 D-70: 30 s).
+        await expect(page.locator('main')).toBeVisible({ timeout: 30_000 });
         await page.evaluate('document.fonts.ready.then(() => true)');
         opened = true;
       }
@@ -402,7 +402,12 @@ for (const { path, shell } of PHASE5_SCREENS) {
       }
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto(path);
-      await expect(page.locator('main')).toBeVisible();
+      // The showcase takes 6 to 10 s to show in WebKit under load: its h1 gets the same 30 s as openDeleteOrder (14 D-70).
+      const showcase = path === '/admin/components';
+      await expect(page.locator('main')).toBeVisible(showcase ? { timeout: 30_000 } : {});
+      if (showcase) {
+        await expect(page.locator('h1')).toHaveText('Component Showcase', { timeout: 30_000 });
+      }
       await expect(page.locator('[data-theme]').first()).toHaveAttribute('data-theme', theme);
       await page.evaluate('document.fonts.ready.then(() => true)');
       for (const viewport of SWEEP_VIEWPORTS) {
