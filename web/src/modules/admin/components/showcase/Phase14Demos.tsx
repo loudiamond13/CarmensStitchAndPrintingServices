@@ -17,15 +17,17 @@ const noop = (): undefined => undefined;
 
 interface BannerDemoProps {
   theme: 'light' | 'dark';
+  /** Makes this copy's region name unique on the page. */
+  label: string;
   pending?: boolean;
   phone?: boolean;
 }
 
-function BannerDemo({ theme, pending = false, phone = false }: BannerDemoProps) {
+function BannerDemo({ theme, label, pending = false, phone = false }: BannerDemoProps) {
   const [store] = useState(() => createAppUpdateStore({ reloadPage: noop, initial: { waiting: true, pending } }));
   return (
     <div data-theme={theme} className={clsx(frameClasses, phone && phoneWidthFrameClasses)}>
-      <UpdateBanner store={store} />
+      <UpdateBanner store={store} label={label} />
     </div>
   );
 }
@@ -35,19 +37,19 @@ export function Phase14Demos() {
   return (
     <div className={staffStackClasses}>
       <DemoCase id="update-banner-blush">
-        <BannerDemo theme="light" />
+        <BannerDemo theme="light" label="Blush demo" />
       </DemoCase>
       <DemoCase id="update-banner-espresso">
-        <BannerDemo theme="dark" />
+        <BannerDemo theme="dark" label="Espresso demo" />
       </DemoCase>
       <DemoCase id="update-banner-pending-blush">
-        <BannerDemo theme="light" pending />
+        <BannerDemo theme="light" label="Pending Blush demo" pending />
       </DemoCase>
       <DemoCase id="update-banner-pending-espresso">
-        <BannerDemo theme="dark" pending />
+        <BannerDemo theme="dark" label="Pending Espresso demo" pending />
       </DemoCase>
       <DemoCase id="update-banner-320">
-        <BannerDemo theme="light" phone />
+        <BannerDemo theme="light" label="320px demo" phone />
       </DemoCase>
     </div>
   );

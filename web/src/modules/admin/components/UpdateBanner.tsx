@@ -18,16 +18,22 @@ import {
 export interface UpdateBannerProps {
   /** The store to read; the app's own by default, a demo store in the showcase. */
   store?: AppUpdateStore;
+  /** Words added to the region's name, so each showcase copy has its own name. */
+  label?: string;
 }
 
-export function UpdateBanner({ store = appUpdateStore }: UpdateBannerProps) {
+export function UpdateBanner({ store = appUpdateStore, label }: UpdateBannerProps) {
   const { waiting, pending } = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const messageId = useId();
   const copy = ADMIN_COPY.update;
   return (
     <div data-ui="update-banner" aria-live="polite">
       {waiting && (
-        <section aria-labelledby={messageId} className={updateBannerClasses}>
+        <section
+          aria-labelledby={label === undefined ? messageId : undefined}
+          aria-label={label === undefined ? undefined : `${copy.message} ${label}`}
+          className={updateBannerClasses}
+        >
           <Icon name="info" size={20} />
           <div className={updateBannerTextClasses}>
             <p id={messageId} className={updateBannerMessageClasses}>

@@ -4,6 +4,7 @@
 // nothing registers a worker, sends a request or reloads the page.
 import { render, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { expectNoAxeViolations } from '@/test/axe';
 import { registerCalls, resetRegisterStub, updateCalls } from '@/test/pwaRegisterStub';
@@ -19,11 +20,11 @@ function caseFrame(id: string): HTMLElement {
 }
 
 const CASES = [
-  ['update-banner-blush', 'light', 'Reload'],
-  ['update-banner-espresso', 'dark', 'Reload'],
-  ['update-banner-pending-blush', 'light', 'Reloading'],
-  ['update-banner-pending-espresso', 'dark', 'Reloading'],
-  ['update-banner-320', 'light', 'Reload'],
+  ['update-banner-blush', 'light', 'Reload', 'Blush demo'],
+  ['update-banner-espresso', 'dark', 'Reload', 'Espresso demo'],
+  ['update-banner-pending-blush', 'light', 'Reloading', 'Pending Blush demo'],
+  ['update-banner-pending-espresso', 'dark', 'Reloading', 'Pending Espresso demo'],
+  ['update-banner-320', 'light', 'Reload', '320px demo'],
 ] as const;
 
 let fetchSpy: MockInstance<typeof fetch>;
@@ -45,12 +46,13 @@ describe('Phase14Demos', () => {
     expect(ids).toEqual(CASES.map(([id]) => id));
   });
 
-  it.each(CASES)('%s shows the banner in the %s theme with "%s"', (id, theme, label) => {
+  it.each(CASES)('%s shows the banner in the %s theme with "%s"', (id, theme, label, name) => {
     render(<Phase14Demos />);
     const frame = caseFrame(id);
 
     expect(frame.querySelector(`[data-theme="${theme}"]`)).not.toBeNull();
-    const banner = within(frame).getByRole('region', { name: 'A new version is available.' });
+    const banner = within(frame).getByRole('region', { name: `A new version is available. ${name}` });
+    expect(within(banner).getByText('A new version is available.')).toBeInTheDocument();
     expect(within(banner).getByText('Save your work first, then reload.')).toBeInTheDocument();
     expect(within(banner).getByRole('button', { name: label })).toBeInTheDocument();
   });
@@ -79,6 +81,14 @@ describe('Phase14Demos', () => {
     const { container } = render(<Phase14Demos />);
 
     await expectNoAxeViolations(container);
+  });
+
+  it('names every banner region differently, so axe landmark-unique passes (IN-04)', async () => {
+    const { container } = render(<Phase14Demos />);
+
+    const results = await axe.run(container, { runOnly: { type: 'rule', values: ['landmark-unique'] } });
+    expect(results.violations.map((violation) => violation.id)).toEqual([]);
+    expect(results.passes.map((pass) => pass.id)).toEqual(['landmark-unique']);
   });
 
   it('is listed at the end of the Feedback section', () => {
