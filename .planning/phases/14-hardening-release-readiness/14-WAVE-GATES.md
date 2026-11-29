@@ -1,7 +1,7 @@
 ---
 phase: "14"
 created: "2026-11-28T03:01:45-06:00"
-updated: "2026-11-28T10:57:21-06:00"
+updated: "2026-11-29T09:57:59-06:00"
 ---
 
 # Phase 14: Wave gate results
@@ -34,9 +34,25 @@ The end-of-wave gate runs `dotnet test --solution Csps.slnx` (CSPS_TEST_SQL=loca
 - .NET: 11,114 total, 11,112 passed, 0 failed, 2 skipped. The wave 1 flake did not appear.
 - Web verify: exit 0. 464 test files, 12,401 tests passed. Budget ok (public JS Privacy 149.95 of 150.00 KB), license gate passed, notices up to date (33 packages).
 
+## Wave 3 (plans 14-19 to 14-22, 14-30)
+
+**First run (HEAD 3d316c44):** green.
+
+- .NET: 11,159 total, 11,157 passed, 0 failed, 2 skipped.
+- Web verify: exit 0. 470 test files, 12,591 tests passed. Budget ok (public JS Privacy 149.89 of 150.00 KB), license gate passed, notices up to date (33 packages).
+
+**Code review:** `14-REVIEW.md` (wave 3), 0 critical, 3 warnings, 8 info. Owner rulings on two of them: D-107 (msdeploy checks the certificate unless an opt-in switch is set) and D-108 (the D-102 guard stays). 12 fixed, IN-03 accepted by the owner (D-108). Owner builds G-02 (D-104, the parity build skips the size check) and G-03 (D-105, leaving the portal removes the staff head tags) are also fixed. The IN-06 side point was accepted as D-109 (`14-REVIEW-FIX.md`, commits 664fdc97 to 590295d4).
+
+**Second run after the fixes (HEAD 4a73782c):** green.
+
+- .NET: 11,159 total, 11,157 passed, 0 failed, 2 skipped. The wave 1 flake did not appear.
+- Web verify: exit 0. 471 test files, 12,613 tests passed. Budget ok (public JS Privacy 149.94 of 150.00 KB in the budget build, 149.88 KB in the production build), license gate passed, notices up to date (33 packages).
+- Wave-post gates: schema drift none (no migration, DbContext or configuration file changed), codebase drift skipped (no structure doc).
+- Not run in the gate: Playwright. The fixer ran `@pwa` on Chromium, 5 of 5. Plan 14-22 measured the full Chromium project with workers blocked: 555 passed, 0 failed.
+
 ## Flake log
 
 | Test | Seen | Alone | Outcome |
 |------|------|-------|---------|
-| `AuthorizationMatrixTests.ParallelCallersEachGetTheirOwnStatus` | wave 1 gate, full suite | 3 of 3 pass | Load flake, recorded; watch in later gates. If it repeats, give it to plan 14-18 or a gap plan (owner ruling 14 D-68, R-20). Not seen in the wave 2 gate |
+| `AuthorizationMatrixTests.ParallelCallersEachGetTheirOwnStatus` | wave 1 gate, full suite | 3 of 3 pass | Load flake, recorded; watch in later gates. If it repeats, give it to plan 14-18 or a gap plan (owner ruling 14 D-68, R-20). Not seen in the wave 2 or wave 3 gates |
 | `ComponentShowcasePage.lazy.test.tsx` Phase 13 demos case | 14-16 full unit run; wave 2 gate first run | 3 of 3 pass | Fixed as G-01 (longer wait for the lazy chunk, same assertion); passed in the wave 2 re-run |
