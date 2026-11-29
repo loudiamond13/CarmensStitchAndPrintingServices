@@ -3,7 +3,8 @@
 // new version waits (the ToastProvider pattern, no role, so nothing is read twice). The strip then reads once, never
 // takes focus, scrolls with the page and has no close button. Reload goes pending and reloads only this tab.
 import { useId, useSyncExternalStore } from 'react';
-import { Button, Icon } from '@/components';
+import { Button } from '@/components/actions';
+import { Icon } from '@/components/brand';
 import { ADMIN_COPY } from '@/modules/admin/copy';
 import { appUpdateStore, type AppUpdateStore } from '@/modules/admin/hooks/useAppUpdate';
 import {
