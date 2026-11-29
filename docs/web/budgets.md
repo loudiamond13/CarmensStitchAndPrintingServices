@@ -1,6 +1,6 @@
 # Bundle budgets: what the build measures and what to do when it fails
 
-*Created: 2026-10-09T03:15:00-05:00 · Updated: 2026-11-28T21:58:00-06:00*
+*Created: 2026-10-09T03:15:00-05:00 · Updated: 2026-11-29T09:03:36-06:00*
 
 Every `vite build` measures how much JavaScript and CSS a visitor's phone has to download before the first page appears, and the build **fails** when a number passes its limit (requirement PERF-01, plan 02-33). Nobody has to remember to check: `npm run build`, `npm run build:budget` and `npm run verify` all run the same check, and Phase 3 CI runs the same commands.
 
@@ -10,7 +10,7 @@ The code: `web/scripts/budget.ts` (the pure rules, tested with made-up chunk gra
 
 | Measure | Limit (gzip -9) | Measured in |
 |---|---|---|
-| Public initial JS | **150 KB** | every build |
+| Public initial JS | **150 KB** | every build except the look-only parity build, which shows the figure but does not check it (14 D-104, see "The builds") |
 | Admin initial JS | **250 KB** | builds with the dev-only routes (`npm run build:budget`, the e2e build and the parity build) |
 | CSS, all files together | **35 KB** | every build |
 | Quote form piece | **45 KB** | every build (Phase 13, plan 13-09, D-35); see "The quote form piece" below |
@@ -363,11 +363,13 @@ What a build is comes from its **Vite mode only** (`MODES` in `web/vite.config.t
 | `npm run build` | `production` | `src/Csps.Server/wwwroot` (what ships) | public JS, admin JS and CSS, plus the "no dev code" rules below |
 | `npm run build:budget` | `budget` | `web/.budget-dist` (git-ignored) | public JS, admin JS and CSS with the admin routes built in |
 | `npm run build:e2e` (run by `npm run e2e`) | `e2e` | `web/.e2e-dist` (git-ignored) | the same as the budget build |
-| `npm run parity` (its app build) | `parity` | `web/.parity-dist` (git-ignored) | the same, with the parity page added |
+| `npm run parity` (its app build) | `parity` | `web/.parity-dist` (git-ignored) | the same, with the parity page added, except that the public JS size is shown and not checked (14 D-104) |
 
 `npm run verify` runs `build` and then `build:budget`, so both are checked every time.
 
-**The parity page is in the parity build only** (orchestrator-approved measurement fix, 2026-10-13). `parity.html` is a test-only page that imports nearly every component. Built into the budget and e2e builds, it reshaped the shared chunks the public route loads and added about 0.3 KB that no visitor ever downloads. So the budget and e2e builds have `index.html` as their only entry and measure the **shipped topology** with the admin routes added, and they fail if a second entry appears. The parity build keeps the page as a second entry, still meets every limit, and never measures the page as a route. The limits themselves did not change.
+**The parity page is in the parity build only** (orchestrator-approved measurement fix, 2026-10-13). `parity.html` is a test-only page that imports nearly every component. Built into the budget and e2e builds, it reshaped the shared chunks the public route loads and added about 0.3 KB that no visitor ever downloads. So the budget and e2e builds have `index.html` as their only entry and measure the **shipped topology** with the admin routes added, and they fail if a second entry appears. The parity build keeps the page as a second entry and never measures the page as a route. The limits themselves did not change.
+
+**The parity build does not check the public JS size (14 D-104, owner 2026-11-29).** The parity build is look-only and never ships. It leaves out the initial-chunk grouping (`codeSplitting` is off when `parityEntry` is true in `vite.config.ts`), so its public rows measure more than the shipped build: Privacy reached 150.41 KB and stopped `npm run parity`. Since D-104 the parity build still prints every public row, with the result `not checked (D-104)` and a note under the table, and it still checks admin JS, the quote form piece, CSS and every rule in the next section. The `budget`, `e2e` and `production` builds keep the 150 KB public limit exactly (D-42, D-74), and no limit value moved. `budget.test.ts` pins both sides: 150.1 KB passes in the parity build and fails in the production and budget builds.
 
 ## Rules that fail the build besides the limits
 

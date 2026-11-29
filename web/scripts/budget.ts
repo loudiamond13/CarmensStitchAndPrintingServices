@@ -36,7 +36,8 @@ export interface BudgetGraph {
  * - `production`: the build that ships. index.html is its only entry and no dev-only module may ship code.
  * - `dev-routes`: the e2e and budget builds. The admin routes are in, and index.html is still the only entry, so the
  *   budgets measure the shipped topology with the admin routes added.
- * - `parity`: the test-only build of `npm run parity`. It also has the parity page (parity.html) as a second entry.
+ * - `parity`: the test-only build of `npm run parity`. It also has the parity page (parity.html) as a second entry, and
+ *   its public JS size is shown but not checked (14 D-104).
  */
 export type BudgetBuild = 'production' | 'dev-routes' | 'parity';
 
@@ -342,11 +343,16 @@ function measureQuoteForm(graph: BudgetGraph, contactFiles: readonly string[], e
   }
 }
 
-function renderTable(measurements: readonly BudgetMeasurement[]): string {
+function renderTable(
+  measurements: readonly BudgetMeasurement[],
+  sizeChecked: (m: BudgetMeasurement) => boolean,
+): string {
   const rows = measurements.map((m) => {
     let result = 'ok';
     if (m.bytes === null) {
       result = 'NOT MEASURED';
+    } else if (!sizeChecked(m)) {
+      result = 'not checked (D-104)';
     } else if (m.bytes > m.limit) {
       result = 'OVER';
     }
@@ -529,10 +535,17 @@ export function evaluateBudgets(graph: BudgetGraph, options: BudgetOptions): Bud
     errors.push(...showcaseErrors(graph, initialFiles));
   }
 
+  // 14 D-104: the look-only parity build never ships, so its public JS size is shown but not checked.
+  const sizeChecked = (m: BudgetMeasurement): boolean => !(options.build === 'parity' && m.name === 'publicJs');
   for (const m of measurements) {
-    if (m.bytes !== null && m.bytes > m.limit) {
+    if (sizeChecked(m) && m.bytes !== null && m.bytes > m.limit) {
       errors.push(`${m.label} is ${formatKb(m.bytes)}, over its ${formatKb(m.limit)} limit.`);
     }
+  }
+  if (options.build === 'parity') {
+    notes.push(
+      'Note: the parity build does not check the public JS limit (14 D-104). The budget and production builds do.',
+    );
   }
 
   // PERF-02: every chunk of every public page's initial JS is free of TanStack Query and admin code; nuqs and the
@@ -586,6 +599,6 @@ export function evaluateBudgets(graph: BudgetGraph, options: BudgetOptions): Bud
     measurements,
     errors,
     notes,
-    table: renderTable(measurements),
+    table: renderTable(measurements, sizeChecked),
   };
 }

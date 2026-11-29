@@ -76,7 +76,8 @@ export default defineConfig(({ mode }) => {
       // SPEC-DEVIATION: PERF-05 preload. Build-only: one <link rel="preload"> for the hashed Archivo latin woff2 (the
       // LCP font), and the build fails if that file is missing or matched twice (research Pattern 14).
       preloadFontPlugin(/archivo-latin-wght-normal-.*\.woff2$/),
-      // SPEC-DEVIATION: PERF-01 budgets. Build-only: every build measures public initial JS (<= 150 KB gz), CSS
+      // SPEC-DEVIATION: PERF-01 budgets. Build-only: every build measures public initial JS (<= 150 KB gz; the look-only
+      // parity build shows it without checking it, 14 D-104), CSS
       // (<= 35 KB gz, exactly one CSS file) and, with dev routes, admin initial JS (<= 250 KB gz); the production build
       // also fails on any admin, dev or parity module. Over a limit the build fails with the size table
       // (research Pattern 12, docs/web/budgets.md).
