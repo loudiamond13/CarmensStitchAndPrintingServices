@@ -3,8 +3,8 @@
 // holds, in keyboard order, the skip link and the App. E.6 frame (AdminFrame):
 //   - the side column (`data-ui="s-admin-side"`) with the Sidebar: 248px, a 72px icon rail from 768 to 1023px (the
 //     rail looks are `pg-tablet:in-data-[ui=s-admin-side]:` variants in the navigation recipes), hidden on phones;
-//   - the main column (`data-ui="s-admin-main"`): the sticky Topbar, `main#main` in the `.s-body` look, and the phone
-//     tab bar.
+//   - the main column (`data-ui="s-admin-main"`): the sticky Topbar, the W2 update banner (14 D-14), `main#main` in the
+//     `.s-body` look, and the phone tab bar.
 // After the frame comes the phone navigation drawer (SPEC-GAP MobileNavDrawer, plan 02-32): the Topbar's "Open
 // navigation" button opens it (`aria-expanded`, `aria-controls`), it holds a second Sidebar for the same section, and
 // while it is open the frame behind it is `inert`, so neither the keyboard nor assistive technology reaches the page
@@ -36,6 +36,7 @@ import {
   skeletonHeadClasses,
 } from '@/modules/admin/components/admin.recipe';
 import { SignOutOthersDialog } from '@/modules/admin/components/SignOutOthersDialog';
+import { UpdateBanner } from '@/modules/admin/components/UpdateBanner';
 import { ADMIN_COPY } from '@/modules/admin/copy';
 import { adminNavItemForPath, isShellUser, type ShellUser } from '@/modules/admin/sections';
 import { usePostSignInToast } from '@/modules/admin/hooks/usePostSignInToast';
@@ -87,6 +88,8 @@ export interface AdminFrameProps {
   withQuoteRequests?: boolean | undefined;
   /** The New counts per section (D-14): the Quote Requests item shows its count. */
   counts?: SidebarProps['counts'];
+  /** The W2 update banner, between the Topbar and `main` (14 D-14); the real shell sets it, the dev scenarios do not. */
+  banner?: ReactNode;
   children?: ReactNode;
 }
 
@@ -108,6 +111,7 @@ export function AdminFrame({
   withMoney = false,
   withQuoteRequests = false,
   counts,
+  banner,
   children,
 }: AdminFrameProps) {
   const [navOpen, setNavOpen] = useState(false);
@@ -143,6 +147,7 @@ export function AdminFrame({
             menuExpanded={navOpen}
             menuControls={drawerId}
           />
+          {banner}
           <main id="main" tabIndex={-1} aria-busy={loading ? true : undefined} className={adminBodyClasses}>
             {loading ? <SkeletonPageHead /> : children}
           </main>
@@ -259,6 +264,7 @@ function AdminShell({ themeContext }: { themeContext: AdminThemeContext }) {
         withMoney
         withQuoteRequests
         counts={newCount === undefined ? undefined : { quotes: newCount }}
+        banner={<UpdateBanner />}
       >
         <Outlet context={themeContext} />
       </AdminFrame>

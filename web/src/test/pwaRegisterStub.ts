@@ -14,6 +14,9 @@ export interface RegisterOptions {
 /** Every call of registerSW since the last reset, oldest first. */
 export const registerCalls: RegisterOptions[] = [];
 
+/** How often the update function registerSW returned was called since the last reset. */
+export const updateCalls = { count: 0 };
+
 let failure: Error | null = null;
 
 /** The next calls throw this error, as a broken plugin would; `null` goes back to working. */
@@ -23,6 +26,7 @@ export function failRegisterWith(error: Error | null): void {
 
 export function resetRegisterStub(): void {
   registerCalls.length = 0;
+  updateCalls.count = 0;
   failure = null;
 }
 
@@ -31,5 +35,8 @@ export function registerSW(options: RegisterOptions = {}): () => Promise<void> {
     throw failure;
   }
   registerCalls.push(options);
-  return () => Promise.resolve();
+  return () => {
+    updateCalls.count += 1;
+    return Promise.resolve();
+  };
 }

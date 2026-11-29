@@ -1401,6 +1401,30 @@ describe('AdminLayout service worker (PERF-06, 14 D-12)', () => {
   });
 });
 
+describe('AdminLayout update banner (PERF-06, 14 D-14, UI-SPEC W2)', () => {
+  it('keeps an empty polite region under the Topbar while no version waits', async () => {
+    answerSignOut();
+    const { container } = await renderAt('/admin/orders');
+    const region = container.querySelector('[data-ui="s-admin-main"] > [data-ui="update-banner"][aria-live="polite"]');
+    expect(region).toBeEmptyDOMElement();
+    expect(screen.queryByRole('region', { name: 'A new version is available.' })).toBeNull();
+  });
+
+  it('shows the banner after the Topbar and before main#main when a version waits, in keyboard order', async () => {
+    vi.spyOn(appUpdateStore, 'getSnapshot').mockReturnValue({ waiting: true, pending: false });
+    answerSignOut();
+    await renderAt('/admin/orders');
+
+    const banner = screen.getByRole('region', { name: 'A new version is available.' });
+    const search = screen.getByRole('searchbox', { name: 'Search' });
+    const main = screen.getByRole('main');
+    expect(search.compareDocumentPosition(banner) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(banner.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(main).not.toContainElement(banner);
+    expect(within(banner).getByRole('button', { name: 'Reload' })).not.toHaveAttribute('tabindex');
+  });
+});
+
 describe('AdminLayout head tags (PERF-06, 14 D-33)', () => {
   it('adds the staff app tags to the head while it shows, and removes them when it leaves', async () => {
     answerSignOut();

@@ -195,6 +195,98 @@ describe('the update check (14 D-33)', () => {
   });
 });
 
+describe('reload (14 D-14): only the tab where Reload was pressed reloads', () => {
+  /** A started store with a fake page reload; `waiting` says whether the registration has a worker waiting. */
+  async function startedStore(waiting = true) {
+    const reloadPage = vi.fn();
+    const own = store.createAppUpdateStore({ reloadPage });
+    own.start();
+    await waitFor(() => {
+      expect(stub.registerCalls).toHaveLength(1);
+    });
+    const options = stub.registerCalls[0];
+    const registration = {
+      update: () => Promise.resolve(),
+      waiting: waiting ? ({} as ServiceWorker) : null,
+    } as unknown as ServiceWorkerRegistration;
+    options?.onRegisteredSW?.('/sw.js', registration);
+    options?.onNeedRefresh?.();
+    return { own, reloadPage, options };
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('goes pending, asks the waiting version to take over and reloads this tab once it has', async () => {
+    const { own, reloadPage, options } = await startedStore();
+
+    own.reload();
+
+    expect(own.getSnapshot()).toEqual({ waiting: true, pending: true });
+    expect(stub.updateCalls.count).toBe(1);
+    expect(reloadPage).not.toHaveBeenCalled();
+    options?.onNeedReload?.();
+    expect(reloadPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores more presses while pending', async () => {
+    const { own } = await startedStore();
+
+    own.reload();
+    own.reload();
+
+    expect(stub.updateCalls.count).toBe(1);
+  });
+
+  it('does not reload when another tab pressed Reload, and the banner stays', async () => {
+    const { own, reloadPage, options } = await startedStore();
+
+    options?.onNeedReload?.();
+
+    expect(reloadPage).not.toHaveBeenCalled();
+    expect(own.getSnapshot()).toEqual({ waiting: true, pending: false });
+  });
+
+  it('reloads this tab at once when nothing is waiting any more', async () => {
+    const { own, reloadPage } = await startedStore(false);
+
+    own.reload();
+
+    expect(reloadPage).toHaveBeenCalledTimes(1);
+    expect(stub.updateCalls.count).toBe(0);
+  });
+
+  it('reloads this tab at once when there is no registration', () => {
+    const reloadPage = vi.fn();
+    const own = store.createAppUpdateStore({ reloadPage, initial: { waiting: true } });
+
+    own.reload();
+
+    expect(reloadPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes back to Reload 5 seconds after the press when the page is still there, and a later takeover does not reload it', async () => {
+    const { own, reloadPage, options } = await startedStore();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    own.reload();
+    vi.advanceTimersByTime(4999);
+    expect(own.getSnapshot().pending).toBe(true);
+    vi.advanceTimersByTime(1);
+
+    expect(own.getSnapshot()).toEqual({ waiting: true, pending: false });
+    options?.onNeedReload?.();
+    expect(reloadPage).not.toHaveBeenCalled();
+  });
+
+  it('starts from the given snapshot, for the showcase demos', () => {
+    const own = store.createAppUpdateStore({ reloadPage: vi.fn(), initial: { waiting: true, pending: true } });
+
+    expect(own.getSnapshot()).toEqual({ waiting: true, pending: true });
+  });
+});
+
 describe('useAppUpdate', () => {
   it('starts the store once, however many components use it, and returns the snapshot', async () => {
     const first = renderHook(() => store.useAppUpdate());

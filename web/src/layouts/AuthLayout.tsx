@@ -11,6 +11,7 @@ import { SkipLink } from '@/components/entry';
 import { ToastProvider } from '@/components/feedback';
 import { authPageRootClasses } from '@/components/layout/layout.recipe';
 import { AuthFrame } from '@/modules/admin/components/AuthFrame';
+import { UpdateBanner } from '@/modules/admin/components/UpdateBanner';
 import { useAdminHeadTags } from '@/modules/admin/hooks/useAdminHeadTags';
 import { useAppUpdate } from '@/modules/admin/hooks/useAppUpdate';
 import { setNavigator } from '@/modules/admin/services/session';
@@ -30,6 +31,8 @@ export default function AuthLayout() {
     <div data-theme="light" className={authPageRootClasses}>
       <ToastProvider>
         <SkipLink />
+        {/* W2: at the top of the page, after the skip link so the skip link stays the first stop (14 D-33). */}
+        <UpdateBanner />
         <AuthFrame>
           <Outlet />
         </AuthFrame>
