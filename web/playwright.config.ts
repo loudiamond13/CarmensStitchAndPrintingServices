@@ -26,8 +26,9 @@ const noThrottle = '100000';
 // The fixture self-tests prove the guards once per engine; the phone projects reuse those engines.
 const engineOnly = ['**/fixture-selftest.spec.ts'];
 
-// The Testing host smoke calls API routes only, so one engine proves it (plan 04-10).
-const chromiumOnly = ['**/testing-host.spec.ts'];
+// The Testing host smoke calls API routes only, so one engine proves it (plan 04-10). The staff worker specs run in desktop
+// Chromium only (plan 14-22): the worker's caches and offline behavior are checked there.
+const chromiumOnly = ['**/testing-host.spec.ts', '**/pwa.spec.ts'];
 
 // The cookie attributes belong to the engine, not the screen size; the phone projects reuse the same engines (plan 04-27).
 // The two-tab session proof (Web Locks, BroadcastChannel) is likewise per engine (plan 04-30).

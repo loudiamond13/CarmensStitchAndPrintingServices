@@ -6,10 +6,14 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { evaluateBudgets, type BudgetGraph } from './budget.ts';
 
 const buildDirectory = fileURLToPath(new URL('../.e2e-dist/', import.meta.url));
 const swPath = join(buildDirectory, 'sw.js');
 const missing = `${swPath} is missing: run "npm --prefix web run build:e2e" first.`;
+
+const graphPath = fileURLToPath(new URL('../../artifacts/budget/graph.e2e.json', import.meta.url));
+const missingGraph = `${graphPath} is missing: run "npm --prefix web run build:e2e" first.`;
 
 const readSw = (): string => (existsSync(swPath) ? readFileSync(swPath, 'utf8') : '');
 
@@ -108,6 +112,69 @@ describe('the e2e build worker (sw.js)', () => {
     expect(files, missing).toHaveLength(1);
     for (const file of files) {
       expect(readFileSync(join(buildDirectory, file), 'utf8')).not.toContain('/api/');
+    }
+  });
+});
+
+// 14 D-12, review WR-02: the public-chunk ban on worker code, shown against the module ids the real build reports. The
+// e2e build writes its chunk graph (vite-budget-plugin.ts); nothing here builds anything.
+describe('the e2e build keeps the worker page code out of public chunks (14 D-12)', () => {
+  const readGraph = (): BudgetGraph =>
+    existsSync(graphPath) ? (JSON.parse(readFileSync(graphPath, 'utf8')) as BudgetGraph) : { chunks: [], assets: [] };
+  const isRegister = (id: string): boolean => id.includes('pwa-register');
+  const isWorkboxWindow = (id: string): boolean => id.startsWith('node_modules/workbox-window/');
+
+  /** The ids the build reported for the register module and for workbox-window, as the build wrote them. */
+  const workerIds = (graph: BudgetGraph): string[] =>
+    graph.chunks.flatMap((chunk) => chunk.moduleIds.filter((id) => isRegister(id) || isWorkboxWindow(id)));
+
+  it('reports the register module and workbox-window, each in a lazy chunk of its own', () => {
+    const graph = readGraph();
+    expect(graph.chunks.length, missingGraph).toBeGreaterThan(0);
+    const ids = workerIds(graph);
+    expect(
+      ids.some((id) => isRegister(id)),
+      'the register module is not in the build',
+    ).toBe(true);
+    expect(
+      ids.some((id) => isWorkboxWindow(id)),
+      'workbox-window is not in the build',
+    ).toBe(true);
+    for (const chunk of graph.chunks.filter((candidate) =>
+      candidate.moduleIds.some((id) => workerIds(graph).includes(id)),
+    )) {
+      expect(chunk.isEntry, `${chunk.fileName} must not be an entry`).toBe(false);
+      expect(chunk.isDynamicEntry, `${chunk.fileName} must load on demand`).toBe(true);
+    }
+  });
+
+  it('passes the budget rules as built: no public page loads a chunk that holds worker page code', () => {
+    const graph = readGraph();
+    expect(graph.chunks.length, missingGraph).toBeGreaterThan(0);
+    const report = evaluateBudgets(graph, { build: 'dev-routes' });
+    expect(report.errors.filter((error) => error.includes('14 D-12'))).toEqual([]);
+  });
+
+  it('fails the same graph once the real register module id, or workbox-window, sits in the public entry chunk', () => {
+    const graph = readGraph();
+    expect(graph.chunks.length, missingGraph).toBeGreaterThan(0);
+    const entry = graph.chunks.find((chunk) => chunk.isEntry);
+    expect(entry, 'the build has no entry chunk').toBeDefined();
+    for (const matches of [isRegister, isWorkboxWindow]) {
+      const id = workerIds(graph).find(matches);
+      expect(id, `no real id matches ${matches.name}`).toBeDefined();
+      const tampered: BudgetGraph = {
+        ...graph,
+        chunks: graph.chunks.map((chunk) =>
+          chunk === entry ? { ...chunk, moduleIds: [...chunk.moduleIds, id ?? ''] } : chunk,
+        ),
+      };
+      const report = evaluateBudgets(tampered, { build: 'dev-routes' });
+      expect(report.ok).toBe(false);
+      expect(
+        report.errors.some((error) => error.includes(id ?? '') && error.includes('14 D-12')),
+        `no rule named ${id ?? ''}: ${report.errors.join(' | ')}`,
+      ).toBe(true);
     }
   });
 });

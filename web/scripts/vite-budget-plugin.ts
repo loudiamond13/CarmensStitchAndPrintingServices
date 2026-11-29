@@ -1,6 +1,7 @@
 // PERF-01 budget plugin (research Pattern 12). At the end of generateBundle it turns the real Rolldown bundle into a
 // chunk graph (gzip level 9 sizes, web-root-relative module ids), evaluates it with budget.ts, writes the numbers to
-// the git-ignored artifacts/budget/ folder and fails the build through this.error with the size table when a limit or
+// the git-ignored artifacts/budget/ folder (budget.<mode>.json, and graph.<mode>.json with the chunk graph and its real
+// module ids, which post-build tests read, plan 14-22) and fails the build through this.error with the size table when a limit or
 // a build-shape rule is broken. Same fail-closed shape as vite-preload-font-plugin.ts.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -90,7 +91,7 @@ export function toBudgetGraph(bundle: Rollup.OutputBundle, root: string): Budget
   return { chunks, assets };
 }
 
-function writeReport(reportDir: string, mode: string, report: BudgetReport): void {
+function writeReport(reportDir: string, mode: string, report: BudgetReport, graph: BudgetGraph): void {
   const summary = {
     mode,
     build: report.build,
@@ -109,6 +110,12 @@ function writeReport(reportDir: string, mode: string, report: BudgetReport): voi
   // budget.json is the latest build; budget.<mode>.json keeps each mode's numbers (verify builds two modes).
   writeFileSync(path.join(reportDir, 'budget.json'), text);
   writeFileSync(path.join(reportDir, `budget.${mode}.json`), text);
+  // The graph as the build saw it, so a test can check a rule against the real module ids (14 D-12, review WR-02).
+  writeFileSync(
+    path.join(reportDir, `graph.${mode}.json`),
+    `${JSON.stringify(graph)}
+`,
+  );
 }
 
 export function budgetPlugin(options: BudgetPluginOptions): Plugin {
@@ -131,8 +138,9 @@ export function budgetPlugin(options: BudgetPluginOptions): Plugin {
       // After every other plugin has emitted and rewritten its output, so the sizes are the shipped bytes.
       order: 'post',
       handler(_outputOptions, bundle) {
-        const report = evaluateBudgets(toBudgetGraph(bundle, root), { build: options.build });
-        writeReport(options.reportDir ?? path.resolve(root, '..', 'artifacts', 'budget'), mode, report);
+        const graph = toBudgetGraph(bundle, root);
+        const report = evaluateBudgets(graph, { build: options.build });
+        writeReport(options.reportDir ?? path.resolve(root, '..', 'artifacts', 'budget'), mode, report, graph);
         if (!report.ok) {
           return this.error(
             `budgetPlugin: the build broke a budget rule.\n${report.table}\n${report.errors.join('\n')}`,

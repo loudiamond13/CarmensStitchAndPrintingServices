@@ -74,6 +74,12 @@ const UNUSED_PRELOAD =
 // It is matched exactly: our own /assets/archivo-latin-wght-normal-*.woff2 and Firefox's wording, nothing else.
 const UNUSED_FONT_PRELOAD =
   /^\[JavaScript Warning: "The resource at “https?:\/\/[^\s/]+\/assets\/archivo-latin-wght-normal-[\w-]+\.woff2” preloaded with link preload was not used within a few seconds\. Make sure all attributes of the preload tag are set correctly\."/;
+// Chromium's warning when the staff worker (plan 14-22) answers a page's <link rel="modulepreload"> for the one small Rolldown
+// runtime chunk and the page's own import of that file races it: the file is fetched a second time from the worker's cache and
+// the page works. Only a spec that lets the worker run can meet it, and it comes and goes with load timing. It is matched exactly:
+// our own /assets/*.js and Chromium's wording, nothing else.
+const WORKER_PRELOAD_MISMATCH =
+  /^A preload for 'https?:\/\/[^\s/]+\/assets\/[\w.-]+\.js' is found, but is not used because it is a cross-world service worker resource mismatch\.$/;
 // WebKit's page error for a fetch that was still in flight when the page navigated on (a spec that leaves the dashboard before its
 // answer arrives): the cancelled request rejects. Playwright hands the guard the message without its "Fetch API cannot load https:"
 // start, so it reads "/localhost:5199/api/v1/dashboard/summary due to access control checks." It is not a failure of the app. It is
@@ -168,7 +174,10 @@ export async function guardContext(context: BrowserContext, baseURL: string | un
       if (loadFailure === null && NETWORK_FAILURE.test(text) && isDeclaredFailure(url)) {
         return;
       }
-      if (type === 'warning' && (UNUSED_PRELOAD.test(text) || UNUSED_FONT_PRELOAD.test(text))) {
+      if (
+        type === 'warning' &&
+        (UNUSED_PRELOAD.test(text) || UNUSED_FONT_PRELOAD.test(text) || WORKER_PRELOAD_MISMATCH.test(text))
+      ) {
         return;
       }
       consoleMessages.push(`console.${type}: ${text}${url ? ` (${url}:${String(lineNumber)})` : ''}`);

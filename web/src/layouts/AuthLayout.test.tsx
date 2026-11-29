@@ -1,9 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations } from '@/test/axe';
+import { registerCalls } from '@/test/pwaRegisterStub';
 import { allowViewTransitions, forgetViewTransitions } from '@/test/viewTransitionSpy';
 import AuthLayout from '@/layouts/AuthLayout';
 import { setNavigator } from '@/modules/admin/services/session';
@@ -95,5 +96,15 @@ describe('AuthLayout (App. E.5)', () => {
     await screen.findByText('Inside the card');
 
     await expectNoAxeViolations(container);
+  });
+});
+
+describe('AuthLayout service worker (PERF-06, 14 D-12)', () => {
+  it('starts the staff worker, so the sign-in screens install it too', async () => {
+    renderLayout();
+    await screen.findByText('Inside the card');
+    await waitFor(() => {
+      expect(registerCalls).toHaveLength(1);
+    });
   });
 });

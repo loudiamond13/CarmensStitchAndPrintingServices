@@ -40,6 +40,7 @@ import { ADMIN_COPY } from '@/modules/admin/copy';
 import { adminNavItemForPath, isShellUser, type ShellUser } from '@/modules/admin/sections';
 import { usePostSignInToast } from '@/modules/admin/hooks/usePostSignInToast';
 import { useThemeState, type AdminThemeContext } from '@/modules/admin/hooks/useAdminTheme';
+import { useAppUpdate } from '@/modules/admin/hooks/useAppUpdate';
 import { useSession } from '@/modules/admin/hooks/useSession';
 import { useSessionCapWarning } from '@/modules/admin/hooks/useSessionCapWarning';
 import { shownNewQuoteCount, useNewQuoteCountQuery } from '@/modules/admin/hooks/useNewQuoteCountQuery';
@@ -277,6 +278,8 @@ function AdminShell({ themeContext }: { themeContext: AdminThemeContext }) {
 
 export default function AdminLayout() {
   const themeContext = useThemeState();
+  // PERF-06 (14 D-12): the staff worker registers here and in AuthLayout only, once per page load.
+  useAppUpdate();
   return (
     <div data-theme={themeContext.theme} data-fill="viewport" className={pageRootClasses}>
       <ToastProvider>

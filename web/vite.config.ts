@@ -93,7 +93,16 @@ export default defineConfig(({ mode }) => {
       // never /api (scripts/pwa-config.ts). Registration is bundled admin code, so no public page gets worker code.
       ...(PWA_MODES.includes(mode) ? [VitePWA(pwaOptions(mode, resolve(webRoot, buildOutDir)))] : []),
     ],
-    resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+    // 14 D-42: the development and parity builds make no worker, so the plugin's register module is a no-op stub there
+    // (test mode gets its own alias in vitest.config.ts).
+    resolve: {
+      alias: {
+        '@': fileURLToPath(new URL('./src', import.meta.url)),
+        ...(mode === 'development' || mode === 'parity'
+          ? { 'virtual:pwa-register': fileURLToPath(new URL('./src/test/pwaRegisterStub.ts', import.meta.url)) }
+          : {}),
+      },
+    },
     // SPEC-DEVIATION: dev-only routes (showcase, admin preview) exist in development and in the e2e and budget
     // builds, and never in production (D-20). A literal false lets Rolldown drop the unreachable imports.
     define: { __DEV_ROUTES__: JSON.stringify(devRoutes) },

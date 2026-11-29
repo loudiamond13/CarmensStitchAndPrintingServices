@@ -5,6 +5,7 @@ import { RouterProvider } from 'react-router/dom';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations } from '@/test/axe';
+import { registerCalls } from '@/test/pwaRegisterStub';
 import { server } from '@/test/msw';
 import { sessionResponse } from '@/test/sessionFixtures';
 import { allowViewTransitions, forgetViewTransitions, transitionOf } from '@/test/viewTransitionSpy';
@@ -1382,4 +1383,14 @@ describe('AdminLayout page fade (PERF-07, 14 D-33)', () => {
       );
     },
   );
+});
+
+describe('AdminLayout service worker (PERF-06, 14 D-12)', () => {
+  it('starts the staff worker once', async () => {
+    answerSignOut();
+    await renderAt('/admin/orders');
+    await waitFor(() => {
+      expect(registerCalls).toHaveLength(1);
+    });
+  });
 });
