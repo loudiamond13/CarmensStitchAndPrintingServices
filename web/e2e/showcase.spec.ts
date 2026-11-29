@@ -37,8 +37,8 @@ const SECTIONS = [
   'Quote requests',
 ];
 
-/** WebKit and Firefox can take several seconds to show this page of about 210 cases (as in shell.spec.ts, plan 12-31). */
-const FIRST_PAINT = { timeout: 20_000 };
+/** WebKit takes 6 to 10 s to show this page of about 250 cases under load: the same 30 s as openDeleteOrder (14 D-70). */
+const FIRST_PAINT = { timeout: 30_000 };
 
 /**
  * Opens the showcase and waits for its page head. About 190 cases: under a full parallel run these tests get the same
