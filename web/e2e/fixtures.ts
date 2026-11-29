@@ -1,6 +1,6 @@
 // Shared E2E fixture (QUAL-04, A11Y-01, research Pattern 11). Import `test` and `expect` from here, never from
 // @playwright/test, so every E2E test fails on:
-//   - any console message of type error or warning,
+//   - any console message of type error or warning (except the exact browser lines named below, each with its ruling),
 //   - any uncaught page error,
 //   - any Content-Security-Policy violation (reported through a Playwright binding, so it survives navigation, L-23),
 //   - any same-origin response with status 400 or higher that the test did not declare with guard.expectStatus,
@@ -92,6 +92,12 @@ const WORKER_BLOCKED_NOTE = /^Service Worker registration blocked by Playwright$
 // matched exactly (the whole message, nothing before or after), and only counts for WebKit and for the app's own host with a path
 // under /api/ (checked in the listener); any other page error stays a finding (D-111).
 const CANCELLED_FETCH = /^\/([^\s/]+)(\/api\/\S*) due to access control checks\.$/;
+// Firefox's console error for a font download that a navigation cut off (status 2152398850 is NS_BINDING_ABORTED). The page
+// already moved on, so it is not a failure of the app. It is matched exactly (the whole message), and only counts for Firefox
+// and for a woff2 under /assets/ on the app's own origin (checked in the listener); any other console error stays a finding
+// (14 D-69, review pack R-21, with the limits of D-111).
+const ABORTED_FONT =
+  /^\[JavaScript Error: "downloadable font: download failed \(font-family: "[^"]+"[^()"]*\): status=2152398850 source: (\S+)"\]$/;
 // How each engine names a cancelled request: Chromium net::ERR_ABORTED, Firefox NS_BINDING_ABORTED, WebKit cancelled.
 const CANCELLED = /ERR_ABORTED|NS_BINDING_ABORTED|cancel/i;
 
@@ -149,7 +155,16 @@ export async function guardContext(context: BrowserContext, baseURL: string | un
     expected.some((entry) => entry.status === status && url.includes(entry.urlPart));
 
   const isSameOrigin = (url: string): boolean => URL.canParse(url) && new URL(url).origin === origin;
-  const isWebKit = context.browser()?.browserType().name() === 'webkit';
+  const browserName = context.browser()?.browserType().name();
+  const isWebKit = browserName === 'webkit';
+  // Firefox's aborted download of one of the app's own /assets/*.woff2 fonts (14 D-69); nothing else matches.
+  const isAbortedSelfHostedFontLine = (type: string, text: string): boolean => {
+    const source = ABORTED_FONT.exec(text)?.[1];
+    if (browserName !== 'firefox' || type !== 'error' || source === undefined || !isSameOrigin(source)) {
+      return false;
+    }
+    return /^\/assets\/[\w.-]+\.woff2$/.test(new URL(source).pathname);
+  };
   // WebKit's cancelled-request page error for one of the app's own /api/ requests (D-111); nothing else matches.
   const isCancelledApiFetch = (message: string): boolean => {
     const match = CANCELLED_FETCH.exec(message);
@@ -188,6 +203,9 @@ export async function guardContext(context: BrowserContext, baseURL: string | un
           WORKER_PRELOAD_UNUSED.test(text) ||
           WORKER_BLOCKED_NOTE.test(text))
       ) {
+        return;
+      }
+      if (isAbortedSelfHostedFontLine(type, text)) {
         return;
       }
       consoleMessages.push(`console.${type}: ${text}${url ? ` (${url}:${String(lineNumber)})` : ''}`);
