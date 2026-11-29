@@ -94,6 +94,22 @@ describe('appUpdateStore.start', () => {
     store.appUpdateStore.checkNow();
   });
 
+  it('tries the registration again on the next start after a failed one, with still one page listener (IN-07)', async () => {
+    const add = vi.spyOn(document, 'addEventListener');
+    stub.failRegisterWith(new Error('chunk did not load'));
+    store.appUpdateStore.start();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(stub.registerCalls).toHaveLength(0);
+
+    stub.failRegisterWith(null);
+    await startAndRegister();
+    store.appUpdateStore.start();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(stub.registerCalls).toHaveLength(1);
+    expect(add.mock.calls.filter(([type]) => type === 'visibilitychange')).toHaveLength(1);
+  });
+
   it('keeps working when the registration is missing', async () => {
     await startAndRegister();
     stub.registerCalls[0]?.onRegisteredSW?.('/sw.js', undefined);

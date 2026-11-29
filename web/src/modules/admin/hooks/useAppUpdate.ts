@@ -18,6 +18,7 @@ const CHECK_EVERY_MS = 60 * 60 * 1000;
 
 let snapshot: AppUpdateSnapshot = { waiting: false, pending: false };
 let started = false;
+let listening = false;
 let registration: ServiceWorkerRegistration | undefined;
 let lastCheck: number | null = null;
 const listeners = new Set<() => void>();
@@ -49,16 +50,21 @@ function checkNow(): void {
   }
 }
 
+function onVisibilityChange(): void {
+  if (document.visibilityState === 'visible') {
+    checkNow();
+  }
+}
+
 function start(): void {
   if (started) {
     return;
   }
   started = true;
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
-      checkNow();
-    }
-  });
+  if (!listening) {
+    listening = true;
+    document.addEventListener('visibilitychange', onVisibilityChange);
+  }
   import('virtual:pwa-register')
     .then(({ registerSW }) => {
       registerSW({
@@ -75,7 +81,10 @@ function start(): void {
         onRegisterError: () => undefined,
       });
     })
-    .catch(() => undefined);
+    .catch(() => {
+      // The chunk did not load or the plugin threw: the next layout mount tries again.
+      started = false;
+    });
 }
 
 export const appUpdateStore = {
