@@ -2,12 +2,12 @@
 phase: 14-hardening-release-readiness
 plan: 14-10
 created: "2026-11-28T03:12:00-06:00"
-updated: "2026-11-28T10:18:55-06:00"
+updated: "2026-11-28T21:21:21-06:00"
 ---
 
 # Phase 14 review pack (14 D-26)
 
-*Created: 2026-11-28T03:12:00-06:00 · Updated: 2026-11-28T10:18:55-06:00*
+*Created: 2026-11-28T03:12:00-06:00 · Updated: 2026-11-28T21:21:21-06:00*
 
 Status: ruled on 2026-11-28. The owner answered "Approve all (Recommended)", so every item takes option A. See Rulings and Builds chosen at the end.
 
@@ -725,6 +725,7 @@ Each line: the R number, the files, the test that proves it, and which plan carr
 - R-45 (D-93): `.github/workflows/deploy.yml` and `web/scripts/deploy.mjs` (the `offline` input) and `docs/operations/breach-response.md`; test: the workflow test and the `deploy.mjs` unit test. Plan: gap
 - R-46 (D-94): `docs/operations/lockout.md` (one sentence naming the one-off unlock as preferred); test: `OperationsRunbookTests`. Plan: gap
 - R-49 (D-97): `docs/operations/backup-restore.md` (real screen names, after the first live drill in plan 14-17); test: `OperationsRunbookTests`. Plan: gap
+- K-01 (D-103, raised by plan 14-21 after the pack): the CI package build step reads a repository variable (off by default) and sets `CSPS_PWA_SELF_DESTROY` for the web build; `deploy.md` says how to use it; test: the CI workflow shape test. Plan: gap
 
 Next step before plan 14-26: plan every build marked gap with `/gsd-plan-phase 14 --gaps`, write its new plan id in place of gap on its line, add that id to the depends_on of plan 14-26 (and move plans 14-26 to 14-29 to later waves if a gap plan lands in wave 7 or later), then run those plans before 14-26. Plan 14-26 checks this first and stops if a build is missing.
 
