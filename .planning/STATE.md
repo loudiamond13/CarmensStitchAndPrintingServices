@@ -3,19 +3,19 @@ gsd_state_version: "1.0"
 current_phase: 14
 current_phase_name: Hardening & Release Readiness
 status: executing
-stopped_at: Completed 14-30-PLAN.md
-last_updated: "2026-11-29T06:12:54.839Z"
+stopped_at: Completed 14-23-PLAN.md
+last_updated: "2026-11-29T17:06:18.466Z"
 last_activity: 2026-11-27
 last_activity_desc: Phase 14 execution started
-state_head: f8eb7d3606113df5a0f7285da71762689c72672b
+state_head: 4d0fef6c71ac8e616365b13f57c7ff92144144c0
 progress:
   total_phases: 19
   completed_phases: 10
   total_plans: 447
-  completed_plans: 438
+  completed_plans: 439
   percent: 53
 created: "2026-10-07T00:08:54-05:00"
-updated: "2026-11-29T00:13:00-06:00"
+updated: "2026-11-29T11:06:31-06:00"
 ---
 
 # Project State
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 ## Current Position
 
 Phase: 14 (Hardening & Release Readiness) — EXECUTING
-Plan: 23 of 30
+Plan: 24 of 30
 Status: Ready to execute
 Last activity: 2026-11-27 — Phase 14 execution started
 
@@ -342,6 +342,7 @@ Progress: [█████░░░░░] 53%
 | Phase 14 P21 | 18min | 3 tasks | 7 files |
 | Phase 14 P22 | 2h20m | 3 tasks | 23 files |
 | Phase 14 P30 | 30 min | 2 tasks | 18 files |
+| Phase 14 P23 | 65 min | 3 tasks | 17 files |
 
 ## Accumulated Context
 
@@ -964,6 +965,8 @@ Decisions are logged in the PROJECT.md Key Decisions table. Recent decisions tha
 - [Phase 14]: 14-22: the e2e guard accepts exact-match Chromium worker preload wordings and Playwright's blocked-worker note; the Chromium preload warning when the worker answers the runtime chunk is left for the owner to rule on (rec: accept)
 - [Phase 14]: 14-30: the quote request back link's navigate(-1) goes through useTransitionNavigate, which passes a number on, so history Back never fades
 - [Phase 14]: 14-30: lint bans useNavigate from react-router outside seven listed files (hook, lightbox, both layouts, NewPasswordPage, SiteHeader, one guard test), each with its reason
+- [Phase 14]: 14-23: only the tab where Reload was pressed reloads (request flag + onNeedReload); Reload reloads at once when nothing waits; flag and pending clear after 5 s
+- [Phase 14]: 14-23: the update e2e cases make a real new worker by adding a comment line to .e2e-dist/sw.js under a cross-worker lock, because Playwright cannot route the worker script fetch
 
 ### Pending Todos
 
@@ -1238,8 +1241,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T06:12:48.323Z
-Stopped at: Completed 14-30-PLAN.md
+Last session: 2026-11-29T17:06:12.484Z
+Stopped at: Completed 14-23-PLAN.md
 Resume file: None
 
 Handoff for the next `/gsd-execute-phase 9` run (2026-11-04):
