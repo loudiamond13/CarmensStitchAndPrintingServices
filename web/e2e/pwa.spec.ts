@@ -592,12 +592,26 @@ const SWEEP_WIDTHS = [320, 390, 820, 1440, 1920] as const;
 interface CardFit {
   readonly fits: boolean;
   readonly buttonFillsCard: boolean;
+  /** Set only when the screen's h1 or Try Again is not in `main#main`. */
+  readonly missing?: string;
 }
 
-/** Whether the card's heading, subline and status line stay inside the card, and Try Again takes the card's full width. */
+/**
+ * Whether the card's heading, subline and status line stay inside the card, and Try Again takes the card's full width.
+ * The card is the smallest element holding both the h1 and Try Again, so a wrapper in the frame does not matter (IN-04).
+ */
 const OFFLINE_CARD_FIT = `(() => {
-  const card = document.querySelector('main#main > div');
-  const button = card.querySelector('button');
+  const main = document.querySelector('main#main');
+  const named = (selector, text) => [...(main?.querySelectorAll(selector) ?? [])].find((el) => el.textContent.trim() === text);
+  const heading = named('h1', "You're offline");
+  const button = named('button', 'Try Again');
+  if (!heading || !button) {
+    return { fits: false, buttonFillsCard: false, missing: heading ? 'Try Again in main#main' : 'the h1 in main#main' };
+  }
+  let card = heading.parentElement;
+  while (!card.contains(button)) {
+    card = card.parentElement;
+  }
   const box = card.getBoundingClientRect();
   const inside = [...card.querySelectorAll('h1, p')].every((part) => {
     const rect = part.getBoundingClientRect();
