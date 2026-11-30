@@ -112,6 +112,23 @@ public sealed partial class SecurityReviewDocTests
             .ShouldBe(Phase14Controls, ignoreOrder: true, "Every control Phase 14 added needs exactly one row.");
 
     [Fact]
+    public void NoTableLineSitsOutsideTheNamedTables() =>
+        StrayTableLines(ReadReview(), CweHeading, AttackHeading, Phase14Heading, AcceptedRisksHeading)
+            .ShouldBeEmpty("Every row belongs to one of the four named tables.");
+
+    [Fact]
+    public void ARowSplitFromItsTableFails()
+    {
+        string Doc(params string[] rows) =>
+            string.Join('\n', [Phase14Heading, "", "| Control | Name | Status | Mitigation | Tests |", "|---|---|---|---|---|", .. rows, ""]);
+        const string row = "| CWE-1 | A control | Mitigated | A line. | `NoInlineSqlTests.cs` |";
+
+        TableAfter(Doc(row), Phase14Heading).Rows.ShouldHaveSingleItem();
+        Should.Throw<ShouldAssertException>(() => TableAfter(Doc(row, "", row), Phase14Heading)).Message.ShouldContain("outside");
+        Should.Throw<ShouldAssertException>(() => TableAfter(Doc(row, "Some text.", "> " + row), Phase14Heading)).Message.ShouldContain("outside");
+    }
+
+    [Fact]
     public void TheAcceptedRisksTableListsEveryPhase9AcceptedRiskAndTheChecklistHasARowForEach()
     {
         var table = TableAfter(ReadReview(), AcceptedRisksHeading);

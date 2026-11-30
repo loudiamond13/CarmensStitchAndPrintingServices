@@ -27,24 +27,50 @@ internal static partial class MarkdownDoc
         return File.ReadAllText(path).ReplaceLineEndings("\n");
     }
 
+    /// <summary>The text split into lines, whatever the line ends.</summary>
+    public static string[] Lines(string text) => text.ReplaceLineEndings("\n").Split('\n');
+
     /// <summary>The lines under a <c>## </c> heading, up to the next <c>## </c> heading.</summary>
     public static List<string> SectionAfter(string text, string heading)
     {
-        var lines = text.ReplaceLineEndings("\n").Split('\n');
+        var lines = Lines(text);
+        var (start, end) = SectionRange(lines, heading);
+        return lines[start..end].ToList();
+    }
+
+    /// <summary>The line range of a section's body: from the line after its heading up to the next <c>## </c> heading.</summary>
+    public static (int Start, int End) SectionRange(string[] lines, string heading)
+    {
         var start = Array.FindIndex(lines, line => string.Equals(line.Trim(), heading, StringComparison.Ordinal));
         start.ShouldBeGreaterThanOrEqualTo(0, $"The doc has no '{heading}' section.");
 
-        return lines.Skip(start + 1).TakeWhile(line => !line.StartsWith("## ", StringComparison.Ordinal)).ToList();
+        var end = start + 1;
+        while (end < lines.Length && !lines[end].StartsWith("## ", StringComparison.Ordinal))
+        {
+            end++;
+        }
+
+        return (start + 1, end);
     }
 
-    /// <summary>The first markdown table under a heading: its header cells and its rows.</summary>
+    /// <summary>
+    /// The first markdown table under a heading: its header cells and its rows. Any other line in the section that a
+    /// renderer could show as a table (after a blank line, in a quote, or with no leading pipe) fails, so no row is skipped.
+    /// </summary>
     public static (List<string> Header, List<List<string>> Rows) TableAfter(string text, string heading)
     {
-        var tableLines = SectionAfter(text, heading)
-            .SkipWhile(line => !line.TrimStart().StartsWith('|'))
-            .TakeWhile(line => line.TrimStart().StartsWith('|'))
+        var lines = Lines(text);
+        var section = SectionRange(lines, heading);
+        var (tableStart, tableEnd) = TableRange(lines, section);
+        var tableLines = lines[tableStart..tableEnd];
+
+        var stray = Enumerable.Range(section.Start, section.End - section.Start)
+            .Where(index => (index < tableStart || index >= tableEnd) && IsTableLike(lines[index]))
+            .Select(index => lines[index].Trim())
             .ToList();
-        tableLines.Count.ShouldBeGreaterThanOrEqualTo(2, $"The '{heading}' section has no markdown table.");
+        stray.ShouldBeEmpty($"A table line sits outside the '{heading}' table: a blank line or text splits it, or a second table follows.");
+
+        tableLines.Length.ShouldBeGreaterThanOrEqualTo(2, $"The '{heading}' section has no markdown table.");
         TableSeparator().IsMatch(tableLines[1]).ShouldBeTrue($"The '{heading}' table's second line must be its |---| separator.");
 
         var header = Cells(tableLines[0]);
@@ -57,6 +83,48 @@ internal static partial class MarkdownDoc
         }
 
         return (header, rows);
+    }
+
+    /// <summary>Every table-looking line of the doc that is not part of the table under one of the named headings.</summary>
+    public static List<string> StrayTableLines(string text, params string[] tableHeadings)
+    {
+        var lines = Lines(text);
+        var known = new HashSet<int>();
+        foreach (var heading in tableHeadings)
+        {
+            var (tableStart, tableEnd) = TableRange(lines, SectionRange(lines, heading));
+            known.UnionWith(Enumerable.Range(tableStart, tableEnd - tableStart));
+        }
+
+        return Enumerable.Range(0, lines.Length)
+            .Where(index => !known.Contains(index) && IsTableLike(lines[index]))
+            .Select(index => lines[index].Trim())
+            .ToList();
+    }
+
+    /// <summary>Whether a renderer could show the line as part of a table: it starts with a pipe, also inside a quote, or it is a |---| separator.</summary>
+    public static bool IsTableLike(string line)
+    {
+        var body = line.TrimStart(' ', '\t', '>');
+        return body.StartsWith('|') || DelimiterRow().IsMatch(body);
+    }
+
+    // The first block of lines that start with a pipe inside the section.
+    private static (int Start, int End) TableRange(string[] lines, (int Start, int End) section)
+    {
+        var start = section.Start;
+        while (start < section.End && !lines[start].TrimStart().StartsWith('|'))
+        {
+            start++;
+        }
+
+        var end = start;
+        while (end < section.End && lines[end].TrimStart().StartsWith('|'))
+        {
+            end++;
+        }
+
+        return (start, end);
     }
 
     /// <summary>The trimmed cells of one table line. An escaped pipe stays inside its cell. A lone pipe has no cells.</summary>
@@ -101,6 +169,9 @@ internal static partial class MarkdownDoc
 
     [GeneratedRegex(@"^\s*\|(\s*:?-{3,}:?\s*\|)+\s*$", RegexOptions.CultureInvariant)]
     private static partial Regex TableSeparator();
+
+    [GeneratedRegex(@"^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)+\|?\s*$", RegexOptions.CultureInvariant)]
+    private static partial Regex DelimiterRow();
 
     [GeneratedRegex(@"(?<!\\)\|", RegexOptions.CultureInvariant)]
     private static partial Regex UnescapedPipe();

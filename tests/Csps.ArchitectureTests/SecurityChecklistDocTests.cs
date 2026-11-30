@@ -23,6 +23,7 @@ public sealed partial class SecurityChecklistDocTests
     private const string NotYet = "Not yet";
     private const string Done = "Done";
     private const string Pending = "Pending";
+    private const string TestEvidence = "`tests/Csps.ArchitectureTests/SecurityChecklistDocTests.cs`";
 
     private static readonly string[] ExpectedColumns = ["Check", "Evidence", "Status", "Date"];
 
@@ -244,6 +245,30 @@ public sealed partial class SecurityChecklistDocTests
     }
 
     [Fact]
+    public void NoTableLineSitsOutsideTheNamedTables() =>
+        StrayTableLines(ReadChecklist(), ChecksHeading, AlertsHeading).ShouldBeEmpty("Every row belongs to the Checks or the CodeQL alerts table.");
+
+    [Fact]
+    public void ATableLineOutsideTheChecksTableFails()
+    {
+        var done = Row("A check", TestEvidence, Done, "2026-11-30");
+        var pending = Row("A late check", TestEvidence, Pending, NotYet);
+        const string signed = "Signed: owner, 2026-12-01";
+
+        SignOffProblems(Fixture([done], signed)).ShouldBeEmpty();
+
+        // A blank line splits the table: the Pending row under it was dropped by the old reader.
+        Should.Throw<ShouldAssertException>(() => SignOffProblems(Fixture([done, "", pending], signed)))
+            .Message.ShouldContain("outside the '## Checks' table");
+
+        // A row after the table, in another section, as a quote, or in a table with no leading pipe.
+        SignOffProblems(Fixture([done], signed, "## Notes", "", pending, "")).ShouldContain(problem => problem.Contains("outside", StringComparison.Ordinal));
+        SignOffProblems(Fixture([done], signed, "## Notes", "", "> " + pending, "")).ShouldContain(problem => problem.Contains("outside", StringComparison.Ordinal));
+        SignOffProblems(Fixture([done], signed, "## Notes", "", "Check | Status", "--- | ---", "A late check | Pending", ""))
+            .ShouldContain(problem => problem.Contains("outside", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void ASignedLineWhileAnyRowIsPendingFails()
     {
         SignOffProblems(Fixture(Pending, "")).ShouldBeEmpty();
@@ -282,7 +307,9 @@ public sealed partial class SecurityChecklistDocTests
     {
         var anyPending = TableAfter(text, ChecksHeading).Rows.Any(row => row[2] == Pending);
         var lines = SectionAfter(text, SignOffHeading).Select(line => line.Trim()).Where(line => line.Length > 0).ToList();
-        var problems = new List<string>();
+        var problems = StrayTableLines(text, TableHeadings(text))
+            .Select(line => $"'{line}' is a table line outside the Checks and CodeQL alerts tables, so no rule reads it.")
+            .ToList();
 
         foreach (var line in lines)
         {
@@ -432,19 +459,24 @@ public sealed partial class SecurityChecklistDocTests
         DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
 
     private static string Fixture(string status, string signOff) =>
-        string.Join('\n',
-            "# Fixture",
-            "",
-            ChecksHeading,
-            "",
-            "| Check | Evidence | Status | Date |",
-            "|-------|----------|--------|------|",
-            $"| A check | `tests/Csps.ArchitectureTests/SecurityChecklistDocTests.cs` | {status} | 2026-11-30 |",
-            "",
-            SignOffHeading,
-            "",
-            signOff,
-            "");
+        Fixture([Row("A check", TestEvidence, status, "2026-11-30")], signOff);
+
+    // An in-memory checklist: the Checks table with the given rows, any extra lines, then the Sign-off section.
+    private static string Fixture(IEnumerable<string> rows, string signOff, params string[] extra)
+    {
+        List<string> lines = ["# Fixture", "", ChecksHeading, "", "| Check | Evidence | Status | Date |", "|-------|----------|--------|------|"];
+        lines.AddRange(rows);
+        lines.Add("");
+        lines.AddRange(extra);
+        lines.AddRange([SignOffHeading, "", signOff, ""]);
+        return string.Join('\n', lines);
+    }
+
+    private static string Row(string check, string evidence, string status, string date) => $"| {check} | {evidence} | {status} | {date} |";
+
+    // The checklist's two tables. An in-memory fixture may leave out the CodeQL alerts section.
+    private static string[] TableHeadings(string text) =>
+        Lines(text).Any(line => string.Equals(line.Trim(), AlertsHeading, StringComparison.Ordinal)) ? [ChecksHeading, AlertsHeading] : [ChecksHeading];
 
     private static string ReadChecklist() => Read(ChecklistPath);
 
