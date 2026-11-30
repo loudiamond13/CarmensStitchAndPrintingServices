@@ -6,20 +6,35 @@ namespace Csps.ArchitectureTests;
 /// <summary>
 /// Doc-lint for the SEC-05 security review (<c>docs/operations/security-review.md</c>). The review is written by hand, so
 /// these rules keep it honest: the CWE Top 25 (2025) rows are all there in rank order, the ATT&amp;CK techniques are all
-/// there, every row has a valid status and names test files that exist, and the review holds no personal or machine details.
+/// there, the Phase 14 controls and the Phase 9 accepted risks have their rows, every row has a valid status and names test
+/// files that exist, and the review holds no personal or machine details.
 /// </summary>
 public sealed partial class SecurityReviewDocTests
 {
     private const string ReviewPath = "docs/operations/security-review.md";
     private const string CweHeading = "## CWE Top 25 (2025)";
     private const string AttackHeading = "## ATT&CK techniques";
+    private const string Phase14Heading = "## Phase 14 additions";
+    private const string AcceptedRisksHeading = "## Accepted risks (Phase 9)";
     private const string PhaseHeading = "## Per-phase records";
     private const string CheckedHeading = "## Checked on";
     private const string UnsafeCitation = "NoUnsafeCodeTests.cs";
+    private const string ChecklistPath = "docs/operations/security-checklist.md";
+    private const string Phase9RecordPath = ".planning/phases/09-order-images-maintenance-jobs/09-SECURITY.md";
 
     private static readonly string[] ExpectedCweColumns = ["Rank", "CWE", "Name", "Status", "Mitigation", "Tests"];
 
     private static readonly string[] ExpectedAttackColumns = ["Technique", "Name", "Status", "Mitigation", "Tests"];
+
+    private static readonly string[] ExpectedPhase14Columns = ["Control", "Name", "Status", "Mitigation", "Tests"];
+
+    private static readonly string[] ExpectedAcceptedRiskColumns = ["Risk", "Threat", "What is accepted", "Sign-off"];
+
+    // The controls Phase 14 added (plan 14-25): four CWE entries off the Top 25, the scanners and the CI mailbox tool.
+    private static readonly string[] Phase14Controls =
+    [
+        "CWE-1021", "CWE-295", "CWE-524", "CWE-614", "Scanner traffic", "CI ZAP scan", "Live audit", "CI mailbox",
+    ];
 
     private static readonly string[] ValidStatuses = ["Mitigated", "Not applicable"];
 
@@ -91,8 +106,38 @@ public sealed partial class SecurityReviewDocTests
         var problems = new List<string>();
         problems.AddRange(StatusProblems(TableAfter(ReadReview(), CweHeading).Rows, idColumn: 1, statusColumn: 3));
         problems.AddRange(StatusProblems(TableAfter(ReadReview(), AttackHeading).Rows, idColumn: 0, statusColumn: 2));
+        problems.AddRange(StatusProblems(TableAfter(ReadReview(), Phase14Heading).Rows, idColumn: 0, statusColumn: 2));
 
         problems.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ThePhase14TableHasTheExpectedColumns() =>
+        string.Join(" | ", TableAfter(ReadReview(), Phase14Heading).Header)
+            .ShouldBe(string.Join(" | ", ExpectedPhase14Columns), "The Phase 14 table columns must be: Control | Name | Status | Mitigation | Tests.");
+
+    [Fact]
+    public void ThePhase14TableListsEachPhase14ControlExactlyOnce() =>
+        TableAfter(ReadReview(), Phase14Heading).Rows.Select(row => row[0])
+            .ShouldBe(Phase14Controls, ignoreOrder: true, "Every control Phase 14 added needs exactly one row.");
+
+    [Fact]
+    public void TheAcceptedRisksTableListsEveryPhase9AcceptedRiskAndTheChecklistHasARowForEach()
+    {
+        var table = TableAfter(ReadReview(), AcceptedRisksHeading);
+        string.Join(" | ", table.Header).ShouldBe(string.Join(" | ", ExpectedAcceptedRiskColumns));
+
+        var recorded = AcceptedRiskId().Matches(File.ReadAllText(RepoRoot.PathOf(Phase9RecordPath)))
+            .Select(match => match.Groups["id"].Value).Distinct(StringComparer.Ordinal).ToList();
+        recorded.Count.ShouldBe(5, "09-SECURITY.md lists AR-09-01 to AR-09-05.");
+        table.Rows.Select(row => row[0]).ShouldBe(recorded, ignoreOrder: true, "Each Phase 9 accepted risk needs one row (14 D-83).");
+
+        var checklist = File.ReadAllText(RepoRoot.PathOf(ChecklistPath));
+        foreach (var row in table.Rows)
+        {
+            checklist.ShouldContain(row[0], Case.Sensitive, $"The security checklist needs a row for {row[0]}, signed at plan 14-29 (14 D-83).");
+            row[3].ShouldContain("14 D-83", Case.Sensitive, $"{row[0]} says when the owner signs it.");
+        }
     }
 
     [Fact]
@@ -105,6 +150,11 @@ public sealed partial class SecurityReviewDocTests
         }
 
         foreach (var row in TableAfter(ReadReview(), AttackHeading).Rows)
+        {
+            problems.AddRange(MissingTestFiles(row[4], TestFileNames.Value).Select(problem => $"{row[0]}: {problem}"));
+        }
+
+        foreach (var row in TableAfter(ReadReview(), Phase14Heading).Rows)
         {
             problems.AddRange(MissingTestFiles(row[4], TestFileNames.Value).Select(problem => $"{row[0]}: {problem}"));
         }
@@ -316,6 +366,9 @@ public sealed partial class SecurityReviewDocTests
 
     [GeneratedRegex(@"`(?<name>[^`]+)`", RegexOptions.CultureInvariant)]
     private static partial Regex BackTicked();
+
+    [GeneratedRegex(@"^\|\s*(?<id>AR-09-\d{2})\s*\|", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
+    private static partial Regex AcceptedRiskId();
 
     [GeneratedRegex(@"\]\((?<target>[^)\s]+)\)", RegexOptions.CultureInvariant)]
     private static partial Regex PhaseLink();
