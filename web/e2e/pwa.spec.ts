@@ -578,3 +578,75 @@ test('@pwa with the signal back, Try Again opens the asked page with the live se
   await expect(page.getByRole('heading', OFFLINE_HEADING)).toHaveCount(0);
   expect(new URL(page.url()).pathname).toBe('/admin/orders');
 });
+
+// The layout sweep (UI-SPEC W3 long text and overflow, A11Y): each new screen at five widths, with no sideways scroll,
+// one h1 and no axe finding.
+const SWEEP_WIDTHS = [320, 390, 820, 1440, 1920] as const;
+
+interface CardFit {
+  readonly fits: boolean;
+  readonly buttonFillsCard: boolean;
+}
+
+/** Whether the card's heading, subline and status line stay inside the card, and Try Again takes the card's full width. */
+const OFFLINE_CARD_FIT = `(() => {
+  const card = document.querySelector('main#main > div');
+  const button = card.querySelector('button');
+  const box = card.getBoundingClientRect();
+  const inside = [...card.querySelectorAll('h1, p')].every((part) => {
+    const rect = part.getBoundingClientRect();
+    return rect.left >= box.left - 0.5 && rect.right <= box.right + 0.5 && part.scrollWidth <= part.clientWidth;
+  });
+  return { fits: inside, buttonFillsCard: Math.abs(button.getBoundingClientRect().width - box.width) < 1 };
+})()`;
+
+test('@pwa the offline screen at 320 to 1920 px scrolls nothing sideways, keeps one h1 and has no axe finding', async ({
+  page,
+  guard,
+}) => {
+  test.setTimeout(Math.max(test.info().timeout, 120_000));
+  guard.expectFailure('/api/v1/auth/refresh');
+  await page.route('**/api/v1/auth/refresh', (route) => route.abort('internetdisconnected'));
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/admin/orders');
+  await expectOfflineScreen(page, '/admin/orders');
+  expect(await page.evaluate<CardFit>(OFFLINE_CARD_FIT)).toEqual({ fits: true, buttonFillsCard: true });
+
+  // The longest state: after a failed retry, with the status line shown.
+  await tryAgainStillOffline(page);
+  for (const width of SWEEP_WIDTHS) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(NO_SIDEWAYS_SCROLL), `sideways scroll at ${String(width)} px`).toBe(true);
+    expect(await page.evaluate<CardFit>(OFFLINE_CARD_FIT), `the card at ${String(width)} px`).toEqual({
+      fits: true,
+      buttonFillsCard: true,
+    });
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expectNoAxeViolations(page);
+  }
+});
+
+test('@pwa the update banner at 320 to 1920 px scrolls nothing sideways, keeps one h1 and has no axe finding', async ({
+  page,
+  request,
+  guard,
+}) => {
+  const banner = page.getByRole('region', BANNER);
+  await withWorkerScript(async (serveNewVersion) => {
+    await signInFreshStaff(page, request, guard);
+    await activeScope(page);
+    await page.goto('/admin/orders');
+    await expect(page.getByRole('navigation', { name: 'Admin' })).toBeVisible();
+    serveNewVersion();
+    await checkForUpdate(page);
+    await expect(banner).toBeVisible({ timeout: 30_000 });
+  });
+
+  for (const width of SWEEP_WIDTHS) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(banner).toBeVisible();
+    expect(await page.evaluate(NO_SIDEWAYS_SCROLL), `sideways scroll at ${String(width)} px`).toBe(true);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expectNoAxeViolations(page);
+  }
+});

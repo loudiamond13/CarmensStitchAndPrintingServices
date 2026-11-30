@@ -1,6 +1,8 @@
 // SPEC-GAP: UpdateBanner
+// SPEC-GAP: OfflineCard
 // Phase 14 demos in the Component Showcase (UI-SPEC Visual Review "Component Showcase additions"; plan 14-23): the W2
-// update banner shown and pending, in Blush and Espresso, and at a phone's width. Each demo has its own demo store, so
+// update banner shown and pending, in Blush and Espresso, and at a phone's width; the W3 offline card at rest, pending and after
+// a failed retry (plan 14-24). Each demo has its own demo store or state, so
 // nothing registers a worker, sends a request or reloads the page.
 import { render, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -27,6 +29,12 @@ const CASES = [
   ['update-banner-320', 'light', 'Reload', '320px demo'],
 ] as const;
 
+const OFFLINE_CASES = [
+  ['offline-card-rest', 'Try Again', ''],
+  ['offline-card-pending', 'Checking', ''],
+  ['offline-card-retry-failed', 'Try Again', 'Still no signal. Check your mobile data or Wi-Fi, then try again.'],
+] as const;
+
 let fetchSpy: MockInstance<typeof fetch>;
 
 beforeEach(() => {
@@ -39,11 +47,41 @@ afterEach(() => {
 });
 
 describe('Phase14Demos', () => {
-  it('draws the five cases in order', () => {
+  it('draws the five banner cases, then the three offline card cases, in order', () => {
     render(<Phase14Demos />);
 
     const ids = [...document.querySelectorAll('[data-case]')].map((frame) => frame.getAttribute('data-case'));
-    expect(ids).toEqual(CASES.map(([id]) => id));
+    expect(ids).toEqual([...CASES.map(([id]) => id), ...OFFLINE_CASES.map(([id]) => id)]);
+  });
+
+  it.each(OFFLINE_CASES)('%s shows the offline card in Blush with "%s" and the status line "%s"', (id, label, status) => {
+    render(<Phase14Demos />);
+    const frame = caseFrame(id);
+
+    expect(frame.querySelector('[data-theme="light"]')).not.toBeNull();
+    // The showcase page has its own h1, so each card's title is an h2 here, and no demo takes focus.
+    const heading = within(frame).getByRole('heading', { level: 2, name: "You're offline" });
+    expect(heading).not.toHaveFocus();
+    expect(within(frame).queryByRole('heading', { level: 1 })).toBeNull();
+    expect(
+      within(frame).getByText('Orders and payments need a connection. Try again when you have signal.'),
+    ).toBeInTheDocument();
+    expect(within(frame).getByRole('button', { name: label })).toBeInTheDocument();
+    expect(within(frame).getByRole('status').textContent).toBe(status);
+  });
+
+  it('a press on the offline card at rest only shows its pending state, and sends nothing', async () => {
+    render(<Phase14Demos />);
+    const user = userEvent.setup();
+
+    await user.click(within(caseFrame('offline-card-rest')).getByRole('button', { name: 'Try Again' }));
+
+    expect(within(caseFrame('offline-card-rest')).getByRole('button', { name: 'Checking' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+    expect(within(caseFrame('offline-card-retry-failed')).getByRole('button', { name: 'Try Again' })).toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it.each(CASES)('%s shows the banner in the %s theme with "%s"', (id, theme, label, name) => {
