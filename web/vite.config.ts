@@ -27,6 +27,10 @@ const isAppSource = (id: string | undefined): boolean => {
   return normalized.startsWith(sourceDirectory) && /\.tsx?$/.test(normalized);
 };
 
+/** The admin boot check (W3): the offline screen and the sign-in frame parts the admin route file loads at start. */
+const ADMIN_BOOT_MODULES =
+  /src[\\/]modules[\\/]admin[\\/](offlineBoot\.ts|authCopy\.ts|components[\\/](OfflineCard\.tsx|AuthFrame\.tsx|AuthHeader\.tsx|pwa\.recipe\.ts))$/;
+
 /** The web root: .env files are read from here, whatever the working directory (TOOL-CR-01). */
 const webRoot = fileURLToPath(new URL('.', import.meta.url));
 
@@ -137,7 +141,17 @@ export default defineConfig(({ mode }) => {
           // PERF-01, D-42: every module the entry imports statically ships in the entry chunk. Each route already
           // downloads all of them before it renders, so nothing loads earlier or later: the saving is fewer files and
           // one gzip stream. Off in the parity build: the tag would merge parity.html's modules into the visitor entry.
-          ...(settings.parityEntry ? {} : { codeSplitting: { groups: [{ name: 'index', tags: ['$initial'] }] } }),
+          // The admin boot check's small parts (W3) ship as one chunk: the entry lists one file name for them, not six.
+          ...(settings.parityEntry
+            ? {}
+            : {
+                codeSplitting: {
+                  groups: [
+                    { name: 'index', tags: ['$initial'] },
+                    { name: 'admin-boot', test: ADMIN_BOOT_MODULES },
+                  ],
+                },
+              }),
         },
         // SPEC-DEVIATION: D-20 / CWE-489. Only the parity build of `npm run parity` (and development) adds the
         // look-equality page, parity.html (WEB-02, D-33). The production, e2e and budget builds keep index.html as their
