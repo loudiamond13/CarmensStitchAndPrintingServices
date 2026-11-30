@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 14
 current_phase_name: Hardening & Release Readiness
 status: executing
-stopped_at: Completed 14-18-PLAN.md
-last_updated: "2026-11-29T22:58:01.941Z"
+stopped_at: Completed 14-24-PLAN.md
+last_updated: "2026-11-30T05:59:29.243Z"
 last_activity: 2026-11-27
 last_activity_desc: Phase 14 execution started
-state_head: f19dd6c4e66b851beeb8bd21c02688424d38ff2f
+state_head: fa994dfc80d102f9b543af104f74cdfa20456723
 progress:
   total_phases: 19
   completed_phases: 10
   total_plans: 447
-  completed_plans: 440
+  completed_plans: 441
   percent: 53
 created: "2026-10-07T00:08:54-05:00"
 updated: "2026-11-29T11:06:31-06:00"
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 ## Current Position
 
 Phase: 14 (Hardening & Release Readiness) — EXECUTING
-Plan: 25 of 30
+Plan: 26 of 30
 Status: Ready to execute
 Last activity: 2026-11-27 — Phase 14 execution started
 
@@ -344,6 +344,7 @@ Progress: [█████░░░░░] 53%
 | Phase 14 P30 | 30 min | 2 tasks | 18 files |
 | Phase 14 P23 | 65 min | 3 tasks | 17 files |
 | Phase 14 P18 | 5h 48m | 6 tasks | 13 files |
+| Phase 14 P24 | 60min | 3 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -969,6 +970,9 @@ Decisions are logged in the PROJECT.md Key Decisions table. Recent decisions tha
 - [Phase 14]: 14-23: only the tab where Reload was pressed reloads (request flag + onNeedReload); Reload reloads at once when nothing waits; flag and pending clear after 5 s
 - [Phase 14]: 14-23: the update e2e cases make a real new worker by adding a comment line to .e2e-dist/sw.js under a cross-worker lock, because Playwright cannot route the worker script fetch
 - [Phase 14]: 14-18: D-69 built as one exact Firefox matcher (status 2152398850, own /assets/*.woff2); D-70 D-05 showcase walk split into 8 parts per theme; D-51 Staff Login got hitAreaClasses; D-110 message box scrolls fully into view on focus
+- [Phase 14]: 14-24: only a network failure or navigator.onLine false at the document's first session check shows the offline screen; a timeout, a cancel and every server answer keep today's behavior (for the owner's UI review)
+- [Phase 14]: 14-24: the offline check runs only until the first session answer, so a lost signal later never replaces a page (14 D-29)
+- [Phase 14]: 14-24: the offline-aware root boundary lives in admin code (OfflineCard.tsx) and the four sign-in routes sit under a pathless boot-check route, so no public JS grows and the update banner never shows on the offline screen
 
 ### Pending Todos
 
@@ -1243,8 +1247,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T22:57:56.782Z
-Stopped at: Completed 14-18-PLAN.md
+Last session: 2026-11-30T05:59:22.398Z
+Stopped at: Completed 14-24-PLAN.md
 Resume file: None
 
 Handoff for the next `/gsd-execute-phase 9` run (2026-11-04):
