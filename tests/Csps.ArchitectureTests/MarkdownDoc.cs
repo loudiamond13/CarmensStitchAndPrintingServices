@@ -30,7 +30,7 @@ internal static partial class MarkdownDoc
     /// <summary>The text split into lines, whatever the line ends.</summary>
     public static string[] Lines(string text) => text.ReplaceLineEndings("\n").Split('\n');
 
-    /// <summary>The lines under a <c>## </c> heading, up to the next <c>## </c> heading.</summary>
+    /// <summary>The lines under a <c>## </c> heading, up to the next <c># </c> or <c>## </c> heading.</summary>
     public static List<string> SectionAfter(string text, string heading)
     {
         var lines = Lines(text);
@@ -38,19 +38,24 @@ internal static partial class MarkdownDoc
         return lines[start..end].ToList();
     }
 
-    /// <summary>The line range of a section's body: from the line after its heading up to the next <c>## </c> heading.</summary>
+    /// <summary>
+    /// The line range of a section's body: from the line after its heading up to the next <c># </c> or <c>## </c> heading.
+    /// The heading must appear exactly once.
+    /// </summary>
     public static (int Start, int End) SectionRange(string[] lines, string heading)
     {
-        var start = Array.FindIndex(lines, line => string.Equals(line.Trim(), heading, StringComparison.Ordinal));
-        start.ShouldBeGreaterThanOrEqualTo(0, $"The doc has no '{heading}' section.");
+        var starts = Enumerable.Range(0, lines.Length)
+            .Where(index => string.Equals(lines[index].Trim(), heading, StringComparison.Ordinal))
+            .ToList();
+        starts.Count.ShouldBe(1, $"The doc must have exactly one '{heading}' heading (found {starts.Count}).");
 
-        var end = start + 1;
-        while (end < lines.Length && !lines[end].StartsWith("## ", StringComparison.Ordinal))
+        var end = starts[0] + 1;
+        while (end < lines.Length && !lines[end].StartsWith("# ", StringComparison.Ordinal) && !lines[end].StartsWith("## ", StringComparison.Ordinal))
         {
             end++;
         }
 
-        return (start + 1, end);
+        return (starts[0] + 1, end);
     }
 
     /// <summary>

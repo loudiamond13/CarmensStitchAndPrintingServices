@@ -23,7 +23,8 @@ public sealed partial class SecurityChecklistDocTests
     private const string NotYet = "Not yet";
     private const string Done = "Done";
     private const string Pending = "Pending";
-    private const string TestEvidence = "`tests/Csps.ArchitectureTests/SecurityChecklistDocTests.cs`";
+    private const string SignedTemplate = "`Signed: owner, YYYY-MM-DD`";
+    private const string TestEvidence ="`tests/Csps.ArchitectureTests/SecurityChecklistDocTests.cs`";
 
     private static readonly string[] ExpectedColumns = ["Check", "Evidence", "Status", "Date"];
 
@@ -269,6 +270,34 @@ public sealed partial class SecurityChecklistDocTests
     }
 
     [Fact]
+    public void ASignedLineAnywhereButTheStartOfALineInSignOffFails()
+    {
+        const string signed = "Signed: owner, 2026-12-01";
+        var done = Row("A check", TestEvidence, Done, "2026-11-30");
+        static void Outside(List<string> problems) => problems.ShouldHaveSingleItem().ShouldContain("outside the Sign-off section");
+
+        // The how-to sentence may quote the exact form in back-ticks.
+        SignOffProblems(Fixture([done], "", "## Notes", "", "Add exactly `Signed: owner, YYYY-MM-DD` under Sign-off.", "")).ShouldBeEmpty();
+
+        // In another section, in a comment, in a code fence, as a quote or in lower case.
+        Outside(SignOffProblems(Fixture([done], "", "## Notes", "", signed, "")));
+        Outside(SignOffProblems(Fixture([done], "", "## Notes", "", $"<!-- {signed} -->", "")));
+        Outside(SignOffProblems(Fixture([done], "", "## Notes", "", "```", signed, "```", "")));
+        Outside(SignOffProblems(Fixture([done], "", "## Notes", "", "> " + signed, "")));
+        Outside(SignOffProblems(Fixture([done], "", "## Notes", "", "signed: owner, 2026-12-01", "")));
+
+        // Indented four spaces it renders as code, not as a signature.
+        SignOffProblems(Fixture(Done, "    " + signed)).ShouldHaveSingleItem().ShouldContain("indented");
+
+        // A top-level heading ends the Sign-off section.
+        Outside(SignOffProblems(Fixture(Done, $"{signed}\n\n# Appendix\n\nSigned: owner, 2026-12-02")));
+
+        // A second Sign-off heading is refused.
+        Should.Throw<ShouldAssertException>(() => SignOffProblems(Fixture(Done, $"{signed}\n\n{SignOffHeading}\n\n{signed}")))
+            .Message.ShouldContain("exactly one");
+    }
+
+    [Fact]
     public void ASignedLineWhileAnyRowIsPendingFails()
     {
         SignOffProblems(Fixture(Pending, "")).ShouldBeEmpty();
@@ -306,17 +335,32 @@ public sealed partial class SecurityChecklistDocTests
     private static List<string> SignOffProblems(string text)
     {
         var anyPending = TableAfter(text, ChecksHeading).Rows.Any(row => row[2] == Pending);
-        var lines = SectionAfter(text, SignOffHeading).Select(line => line.Trim()).Where(line => line.Length > 0).ToList();
+        var all = Lines(text);
+        var (start, end) = SectionRange(all, SignOffHeading);
+        var lines = all[start..end].Select(line => line.TrimEnd()).Where(line => line.Length > 0).ToList();
         var problems = StrayTableLines(text, TableHeadings(text))
             .Select(line => $"'{line}' is a table line outside the Checks and CodeQL alerts tables, so no rule reads it.")
             .ToList();
 
+        // Anywhere else, even in a comment, a code block or a quote, a Signed line fails. The how-to may quote the form in back-ticks.
+        for (var index = 0; index < all.Length; index++)
+        {
+            if ((index < start || index >= end) && SignedWord().IsMatch(all[index].Replace(SignedTemplate, "", StringComparison.Ordinal)))
+            {
+                problems.Add($"Line {index + 1} '{all[index].Trim()}' is a Signed line outside the Sign-off section.");
+            }
+        }
+
         foreach (var line in lines)
         {
             var match = SignedLine().Match(line);
-            if (!match.Success)
+            if (char.IsWhiteSpace(line[0]))
             {
-                problems.Add($"'{line}' is not 'Signed: owner, YYYY-MM-DD'.");
+                problems.Add($"'{line}' is indented, so it shows as code. A Signed line starts at the beginning of the line.");
+            }
+            else if (!match.Success)
+            {
+                problems.Add($"'{line}' is not 'Signed: owner, YYYY-MM-DD'. The Sign-off section holds that one line and nothing else: no comment, code fence or note.");
             }
             else if (!IsRealDate(match.Groups["date"].Value))
             {
@@ -482,6 +526,9 @@ public sealed partial class SecurityChecklistDocTests
 
     [GeneratedRegex(@"^Signed: owner, (?<date>\d{4}-\d{2}-\d{2})$", RegexOptions.CultureInvariant)]
     private static partial Regex SignedLine();
+
+    [GeneratedRegex(@"\bsigned\s*:", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex SignedWord();
 
     [GeneratedRegex(@"\bPlan 14-\d{2}\b", RegexOptions.CultureInvariant)]
     private static partial Regex PlanReference();
