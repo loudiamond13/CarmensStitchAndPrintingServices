@@ -1,6 +1,6 @@
 # Pre-release security checklist
 
-*Created: 2026-11-30T10:46:00-06:00 · Updated: 2026-11-30T12:15:24-06:00*
+*Created: 2026-11-30T10:46:00-06:00 · Updated: 2026-11-30T13:21:00-06:00*
 
 This is the security checklist the owner signs before the first release (SEC-05, PRD section 11.5). Each row is one check. It names its evidence and says whether the check is finished. A test in the architecture suite (`SecurityChecklistDocTests.cs`) keeps it honest. It fails if a required check has no row, if a status is not valid, if an evidence path does not exist, or if the checklist is signed while a row is still Pending.
 
@@ -46,7 +46,7 @@ This is the security checklist the owner signs before the first release (SEC-05,
 | The live site sends one X-Frame-Options DENY and the strict page policy | `.github/workflows/live-audit.yml#live-audit`, `web/scripts/live-checks.test.ts`. Plan 14-27: the live checks run after the release deploy. | Pending | Not yet |
 | OpenAPI and Scalar answer 404 in Production (14 D-23). They are the API description pages, for development only | `tests/Csps.Server.IntegrationTests/Http/OpenApiExposureTests.cs`, `.github/workflows/live-audit.yml#live-audit`. Plan 14-27: the test passes today; the live check in the live audit confirms it on the live site. | Pending | Not yet |
 | Data Protection keys are encrypted with the host certificate (14 D-24) | `tests/Csps.Server.IntegrationTests/Security/DataProtectionTests.cs`, `docs/operations/data-protection-rotation.md`. Plan 14-27: the test passes today; the owner checks the live logs show no "No XML encryptor configured" warning. | Pending | Not yet |
-| Service worker cache rule: the staff app's worker stores only scripts, styles, fonts, icons and the app shell, never an /api answer (CWE-524) | `web/scripts/pwa-build.test.ts`, `web/e2e/pwa.spec.ts`. Plan 14-27: re-run @pwa after the wave 5 changes. The unit test passed on 2026-11-30. | Pending | Not yet |
+| Service worker cache rule: the staff app's worker stores only scripts, styles, fonts, icons and the app shell, never an /api answer (CWE-524) | `web/scripts/pwa-build.test.ts`, `web/e2e/pwa.spec.ts` (@pwa on Chromium, 17 of 17, after the last change to the spec) | Done | 2026-11-30 |
 | Scanner traffic: ZAP and Lighthouse visits are not counted as visitors (14 D-06) | `tests/Csps.Domain.UnitTests/Analytics/AnalyticsBotsTests.cs` | Done | 2026-11-30 |
 | Restore drill: a production backup restores into a separate copy and checks clean (14 D-07, D-40, D-96) | `tools/scripts/Restore-BackupDrill.ps1`, `tests/Csps.ArchitectureTests/RestoreDrillScriptTests.cs`, `docs/operations/backup-restore.md`. Plan 14-17: waits on the owner's backup; the result is written here as Pass or Fail. | Pending | Not yet |
 | LEGAL-06 runbooks: data requests, breach response, break-glass mail and lockout pages exist and keep to the rulings | `docs/operations/data-requests.md`, `docs/operations/breach-response.md`, `docs/operations/break-glass-mail.md`, `docs/operations/lockout.md`, `tests/Csps.ArchitectureTests/OperationsRunbookTests.cs` | Done | 2026-11-30 |

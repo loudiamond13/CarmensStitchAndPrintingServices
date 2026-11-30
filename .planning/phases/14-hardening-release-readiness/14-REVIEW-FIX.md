@@ -1,204 +1,263 @@
 ---
 phase: 14-hardening-release-readiness
-created: 2026-11-30T01:13:18-06:00
-updated: 2026-11-30T01:13:18-06:00
-fixed_at: 2026-11-30T01:13:18-06:00
+created: 2026-11-30T12:22:20-06:00
+updated: 2026-11-30T13:25:00-06:00
+fixed_at: 2026-11-30T12:22:20-06:00
 review_path: .planning/phases/14-hardening-release-readiness/14-REVIEW.md
 iteration: 1
-findings_in_scope: 10
-fixed: 8
-skipped: 1
-accepted_by_owner: 1
-status: all_resolved
+findings_in_scope: 16
+fixed: 16
+skipped: 0
+accepted_by_owner: 0
+status: all_fixed
 ---
 
-# Phase 14: Code Review Fix Report (wave 5)
+# Phase 14: Code Review Fix Report (wave 6)
 
-*Created: 2026-11-30T01:13:18-06:00 · Updated: 2026-11-30T01:13:18-06:00*
+*Created: 2026-11-30T12:22:20-06:00 · Updated: 2026-11-30T13:25:00-06:00*
 
 **Fixed at:** 2026-11-30
-**Source review:** `.planning/phases/14-hardening-release-readiness/14-REVIEW.md` (wave 5, plan 14-24, diff 3e0a417c..HEAD at review time)
-**Iteration:** 1 (wave 5; this file replaces the wave 4 report, which is in git history at commit 293d556e)
+**Source review:** `.planning/phases/14-hardening-release-readiness/14-REVIEW.md` (wave 6, plan 14-25, diff 34ccb6bf..HEAD at review time)
+**Iteration:** 1 (wave 6; this file replaces the wave 5 report, which is in git history at commit bcb4cd2a)
 
 **Summary:**
-- Findings in scope: 10 (WR-01 to WR-06, IN-01 to IN-04)
-- Fixed: 8 (WR-01 to WR-05, IN-01, IN-02, IN-04)
-- Accepted by the owner: 1 (WR-06, D-113)
-- No change, by instruction: 1 (IN-03, counted as skipped; noted for the owner's UI review, D-33)
-- Every finding has an outcome below.
+- Findings in scope: 16 (WR-01 to WR-09, IN-01 to IN-07)
+- Fixed: 16
+- Skipped: 0
+- Accepted by the owner: 0
+- Every finding has an outcome below. No owner ruling was written, and no Signed line was added.
 
-Work ran inside the phase worktree (`.claude/worktrees/p14`, branch `gsd/phase-14-hardening-release-readiness`), with no extra worktree. Each fix is one commit. Before each one, `gitleaks protect --staged` ran on the staged change (no leaks each time), and the staged diff was checked for local paths, emails, machine names and long dashes (none). No package, limit value, schema or GitHub setting was changed, and no public-bundle code was added.
+Work ran inside the phase worktree (`.claude/worktrees/p14`, branch `gsd/phase-14-hardening-release-readiness`), with no extra worktree. Each fix is one commit. Before each one, the root pin printed nothing, `gitleaks protect --staged` found no leaks, and the added lines were read for local paths, emails, hosts, IP addresses and long dashes. The only matches are the clearly fake detector samples the tests need (`example.invalid`, `example.org`, `example.net`, `shop.invalid`, `192.0.2.10` from the documentation range, `someone`, `SomeShop`). No package, schema, workflow or app code changed.
 
 ## Outcomes
 
 | Finding | Outcome | Commit |
 |---|---|---|
-| WR-01 | fixed: requires human verification (logic change) | ec5d9dc1 |
-| WR-02 | fixed: requires human verification (logic change) | aaf7f33a |
-| WR-03 | fixed: requires human verification (state change) | 431922d5 |
-| WR-04 | fixed | a7d0f0bb |
-| WR-05 | fixed | 16b6a587 |
-| WR-06 | accepted by the owner (D-113, 2026-11-30): the three email-link pages keep their own failure | none |
-| IN-01 | fixed | 8cd07748 |
-| IN-02 | fixed | 9fe1d8b6 |
-| IN-03 | no change: UI-SPEC W3 defines any no-answer as the offline screen; noted for the owner's UI review (D-33) | none |
-| IN-04 | fixed | 5302c807 |
+| WR-01 | fixed: requires human verification (parser logic) | 48205391 |
+| WR-02 | fixed: requires human verification (parser logic) | a11c9b7b |
+| WR-03 | fixed: requires human verification (rule change) | 18354230 |
+| WR-04 | fixed | 15c37142 |
+| WR-05 | fixed: requires human verification (rule change) | b9dc8c2e |
+| WR-06 | fixed | a0281347 |
+| WR-07 | fixed: the orchestrator re-ran @pwa on Chromium (17 of 17, 2026-11-30, after the last spec change), so the row is Done with that date | 8f125b4d, then the wave 6 fix-report commit |
+| WR-08 | fixed | 6703eaae |
+| WR-09 | fixed | 151f69e9 |
+| IN-01 | fixed | 4e94e6fd |
+| IN-02 | fixed | 4edf42b9 |
+| IN-03 | fixed | d41d87ed |
+| IN-04 | fixed; the "Signed on or after the last Done date" part is not added, by owner ruling D-114 | f74b579c |
+| IN-05 | fixed | 1d5fdb44 |
+| IN-06 | fixed | b93b7e49 |
+| IN-07 | fixed | 1e83f451 |
+
+IN-03 went first, so every later fix to the shared parser and detectors was made once.
 
 ## Fixed Issues
 
-### WR-01: `bootAnswered` was set on failures that are not answers
+### IN-03: the two doc test classes copied the same parser and detectors
 
-**Files modified:** `web/src/modules/admin/guard.ts`, `web/src/modules/admin/guard.test.ts`
-**Commit:** ec5d9dc1
-**Applied fix:** the first session check marks the boot as answered only when the server answered: a success, an `HttpError` of kind `http` (any status) or `parse`. A `timeout`, an `aborted` check and a failure that is not an `HttpError` (for example a Web Locks failure) leave the flag unset, so the next check still runs the offline test. As the owner ruled (D-112), a boot timeout or cancel still shows today's admin error screen ("Reload Page"), or opens the sign-in form on `/admin/login`. It does not turn into the offline screen.
-**Note:** the brief named timeout and cancel. The review also listed a non-`HttpError` failure, which is not a server answer either, so it is treated the same way. That keeps the flag's rule simple: only a server answer switches the check off.
-**Tests (red first):** 4 new cases failed on the old code (`expected false to be true`):
-- a timeout, a cancel or a non-`HttpError` failure at boot, then a check with no answer: still the offline screen;
-- a timeout on the sign-in page opens the form, then the boot-check route still shows the offline screen on a check with no answer.
+**Files modified:** `tests/Csps.ArchitectureTests/MarkdownDoc.cs` (new), `SecurityChecklistDocTests.cs`, `SecurityReviewDocTests.cs`
+**Commit:** d41d87ed
+**Applied fix:** one internal `MarkdownDoc` helper, next to `RepoRoot`, holds the doc reader, sections, tables, cells, back-ticked names, the timestamp check and the private-detail detectors. Both classes use it through `using static`. No behavior change: 32 of 32 before and after.
 
-The 503 case is now a table with a `parse` row: both still count as the first answer. Green: `guard.test.ts` and `offlineBoot.test.tsx`, 77 of 77.
+### WR-09: the timestamp check broke on CRLF text
 
-### WR-02: Try Again never asked the server while `navigator.onLine` read false
+**Files modified:** `MarkdownDoc.cs`, both doc test classes
+**Commit:** 151f69e9
+**Applied fix:** `Read` returns LF text, and `HasTimestampLine` normalizes its input.
+**Tests (red first):** `TheTimestampCheckReadsLfAndCrlfText` in each class runs the check on its doc as LF and as CRLF. Both failed on "CRLF text" before the fix.
 
-**Files modified:** `web/src/modules/admin/offlineBoot.ts`, `web/src/modules/admin/guard.ts`, `web/src/modules/admin/components/OfflineCard.tsx`, `web/src/modules/admin/guard.test.ts`, `web/src/modules/admin/offlineBoot.test.tsx`, `web/e2e/pwa.spec.ts`, `docs/web/e2e.md`
-**Commit:** aaf7f33a
+### IN-05: a lone pipe crashed, root files were refused, and path case was ignored on Windows
+
+**Files modified:** `MarkdownDoc.cs`, `SecurityChecklistDocTests.cs`
+**Commit:** 1d5fdb44
 **Applied fix:**
-- `offlineBoot.ts` has `markRetry()` and `retryWasPressed()`. The offline screen calls `markRetry()` on each Try Again press.
-- After a press, the boot check skips the `navigator.onLine` shortcut and asks the server every time. A stale "offline" reading can no longer keep anyone on the offline screen. With no signal, the request fails at once as a network failure, so the screen still says "Still no signal".
-- The first open still goes straight to the offline screen when `navigator.onLine` is false, without a request (UI-SPEC W3).
-- There is still no automatic retry: nothing but a press calls the check.
-- The flag stays set once pressed. It is not used up per call, because a retry on `/admin/login` runs two loaders (the boot-check route and the sign-in loader) that share one session request.
+- `Cells("|")` returns no cells, so the row-width check reports "0 cells instead of 4" with the raw line.
+- A root file such as `Directory.Packages.props` may be evidence.
+- `ExistsWithExactName` walks the path one name at a time and compares each with the name on disk (ordinal), so a wrong letter case or a trailing space fails on Windows as it would on Linux CI.
+
+**Tests (red first):** the lone-pipe test crashed with `ArgumentOutOfRangeException`, and the root-file test failed on the old code.
+
+### WR-01: a row after a blank line, or outside the table, was silently ignored
+
+**Files modified:** `MarkdownDoc.cs`, both doc test classes
+**Commit:** 48205391
+**Applied fix:**
+- `TableAfter` fails when any other table-looking line sits in the section. A table-looking line starts with a pipe (also inside a quote) or is a `---|---` separator row.
+- `StrayTableLines` lists every table-looking line in the whole doc outside the named tables.
+- Both docs have a test that it is empty (`NoTableLineSitsOutsideTheNamedTables`), and the checklist's sign-off rule reports each one.
+
+**Tests (red first):** fixtures with a blank line inside the table, a Pending row in another section, a quoted row and a table with no leading pipe. The checklist fixture and the review fixture both passed silently on the old parser.
+
+### WR-02: a Signed line outside the Sign-off section passed
+
+**Files modified:** `MarkdownDoc.cs`, `SecurityChecklistDocTests.cs`
+**Commit:** a11c9b7b
+**Applied fix:**
+- The whole doc is scanned. A `Signed:` anywhere outside Sign-off fails, in any letter case, also inside a comment, a code fence or a quote. Only the back-ticked form `` `Signed: owner, YYYY-MM-DD` `` in the how-to text is allowed.
+- Inside Sign-off only `TrimEnd` is used, so an indented line is refused ("it shows as code").
+- Any other line there gets a message that says the section holds that one line and nothing else.
+- A `# ` heading now ends a section, and each heading must appear exactly once.
+
+**Tests (red first):** `ASignedLineAnywhereButTheStartOfALineInSignOffFails`. A Signed line under another section passed on the old code.
+
+### WR-05: N/A needed no reason, and a mistyped status counted as "not Pending"
+
+**Files modified:** `SecurityChecklistDocTests.cs`, `docs/operations/security-checklist.md`
+**Commit:** b9dc8c2e
+**Applied fix:**
+- The sign-off rule refuses a Signed line while any row is not exactly Done or N/A.
+- It also reports every status that is not exactly Done, Pending or N/A, so the signing guard does not depend on a second test.
+- An N/A row must give `N/A: <reason of three words or more>` in its Evidence cell.
+- A required check may be N/A only if the test lists it in `RequiredMayBeNotApplicable`. The list is empty; adding one needs the owner's ruling.
+- "How to read" says so.
+
+**Tests (red first):** the typo statuses (`Pendng`, `done`, `DONE`, `N/a`, `Done.`, `Pending?`, empty) and the N/A fixtures all passed the old rule.
+
+### IN-04: dates were not bounded
+
+**Files modified:** `SecurityChecklistDocTests.cs`
+**Commit:** f74b579c
+**Applied fix:**
+- A Done or N/A date and the Signed date may not be after the latest allowed day.
+- The real-doc tests take that day from `TimeProvider.System`: one day past today in UTC, so today in any time zone passes.
+- The in-memory fixtures use a fixed clock (2026-12-31).
+- The sign-off rule also reports a future row date.
+
+**Tests (red first):** a Done row dated 2027-01-01 passed the old rule.
+**Not added:** the review also suggested "the Signed date is on or after the latest Done date". That would force a new signature whenever a Done row is re-run after the signing, which is the owner's call. It can be added on request.
+
+### WR-06: the CAPEC-62 row did not cite the test that proves the refresh cookie flags
+
+**Files modified:** `docs/operations/security-checklist.md`, `docs/operations/security-review.md`
+**Commit:** a0281347
+**Applied fix:** checked first. `VerifyCodeEndpointTests.cs` lines 48 to 51 assert that the refresh cookie (`__Secure-csps_rt`) is HttpOnly, Secure and SameSite Strict. The CAPEC-62 row now cites it, and so do the review's CWE-352 and T1539 rows, which make the same claim. `VerifyCodeEndpointTests` and `CsrfHeaderTests` ran today: 28 of 28, so the row's date stays backed by a run. WR-04 pins the citation.
+
+### WR-07: the service worker row claimed a run of `pwa.spec.ts`
+
+**Files modified:** `docs/operations/security-checklist.md`
+**Commit:** 8f125b4d
+**Applied fix:**
+- The row is Pending: "Plan 14-27: re-run @pwa after the wave 5 changes. The unit test passed on 2026-11-30."
+- "How to read" says a Done date is the day the cited tests last ran, and a row goes back to Pending when a cited file changes after that run.
+- Playwright was not run, as instructed.
+
+**Note:** the record suggests the row could have stayed Done:
+- The last change to `pwa.spec.ts` is 5302c807 (2026-11-30 01:02).
+- The wave 5 fixer then ran `@pwa` on Chromium, 17 of 17.
+- G-05 re-ran it in the wave 5 gate, also 17 of 17, both on 2026-11-30 (`14-WAVE-GATES.md`).
+
+Pending is still the safe choice, because plan 14-25 itself did not run it. Plan 14-27 only needs one `@pwa` run to close the row.
+
+### IN-07: the dependency row did not name the dismissed Dependabot alert
+
+**Files modified:** `docs/operations/security-checklist.md`, `SecurityChecklistDocTests.cs`
+**Commit:** 1e83f451
+**Applied fix:** the row says "Dependabot alert 6 (minimatch) was dismissed with the owner's yes, also 14 D-47". `TheDependencyRowNamesEachAuditExceptionAndItsReviewDate` requires "Dependabot alert 6" (red first: it failed on the old row).
+
+### IN-01: "job name" and "How to sign" step 1 were not accurate
+
+**Files modified:** `docs/operations/security-checklist.md`, `SecurityChecklistDocTests.cs`
+**Commit:** 4e94e6fd
+**Applied fix:**
+- "How to read" says "job id": the key under `jobs:`, which is not always the name GitHub shows.
+- Step 1 says the plan named in each Pending row finishes it, and names 14-17, 14-27 and 14-29.
+- The new test `TheHowToSignStepsNameEveryPlanThatFinishesAPendingRow` failed on "14-29" before the change.
+
+### IN-02: cells too hard for the owner to read
+
+**Files modified:** `docs/operations/security-checklist.md`, `SecurityChecklistDocTests.cs`
+**Commit:** 4edf42b9
+**Applied fix:**
+- The long dependency row is three rows: the dependency gate (with the D-47 advisories, the review date and alert 6), the license gate, and dependency review. Its nine evidence paths are kept, each under the row it proves.
+- Jargon has a short gloss:
+  - SameSite Strict: the browser sends it only from this site's pages.
+  - HttpOnly: page scripts cannot read it.
+  - Secure: sent only over HTTPS.
+  - Passive scan: it only looks and sends no attacks.
+  - The cross-ticket code cap: wrong sign-in codes are counted across sign-in attempts.
+  - Also explained: the pinned certificate, CodeQL, ZAP, the 14-day cool-down and the OpenAPI pages.
+- No evidence path, status or date changed.
+
+### WR-04: required rows did not pin their evidence, and several binding rows were not required
+
+**Files modified:** `SecurityChecklistDocTests.cs`
+**Commit:** 15c37142
+**Applied fix:**
+- `RequiredChecks` is a list of `RequiredCheck(Id, Evidence, OwnerAcceptance)`. Each row must cite every listed file name as a back-ticked token, with `#job` for a workflow job. Examples:
+  - D-23: `OpenApiExposureTests.cs` and `live-audit.yml#live-audit`.
+  - D-24: `DataProtectionTests.cs`.
+  - CAPEC-62: `CsrfHeaderTests.cs` and `VerifyCodeEndpointTests.cs`.
+- New required rows: D-86 (the owner reads the review sentences), D-38 (a deploy needs a passing ZAP scan), D-39 and D-107 (the deploy keeps certificate checks on), the live X-Frame-Options check, gitleaks, CodeQL runs, and package approvals.
+- A row whose Check cell matches two required checks fails.
+- The test keeps its name `EveryRequiredCheckHasExactlyOneRow`, so the 14-25 SUMMARY coverage link stays valid.
+
+**Tests (red first):** `ARequiredRowThatDropsItsEvidenceOrNamesTwoChecksIsCaught` failed against a stub that reported nothing. The cases were a dropped `live-audit.yml#live-audit`, a file named outside back-ticks or under another job, a row naming AR-09-01 and AR-09-02 together, and a missing row.
+
+### WR-03: the owner-acceptance rows could not turn Done
+
+**Files modified:** `SecurityChecklistDocTests.cs`, `docs/operations/security-checklist.md`
+**Commit:** 18354230
+**Applied fix:**
+- An owner acceptance row is Done only when its Evidence cites the owner's ruling, as `.planning/phases/14-hardening-release-readiness/14-CONTEXT.md#D-NNN`. The rows are the D-86 row and every AR-09 row.
+- A test path alone no longer closes such a row, because no test can prove an acceptance.
+- Other rows keep the stricter rule: a ruling is not test evidence.
+- The ruling must be exactly one bullet (`- **D-NNN`) in 14-CONTEXT.md, and that line must carry `(owner, YYYY-MM-DD)` with a real date.
+- The sign-off rule applies the same check, and "How to read" explains it.
+- The six rows stay Pending, and no ruling was written.
 
 **Tests (red first):**
-- guard: after `markRetry()`, with the device offline, the check calls `ensureSession` (red: `boot.markRetry is not a function`).
-- real routes: with `navigator.onLine` stuck at false, Try Again asks the server. It says "Still no signal" while the server cannot be reached, and opens the sign-in form once it answers (red: `expected +0 to be 1`, no request was sent).
-- The old route case "still offline ... probe.count toBe(0)" locked in the shortcut for a retry. It now counts one request per press.
-- The two e2e Try Again cases now expect the failed refresh request (`guard.expectFailure`) that the retry sends with no signal. The `@pwa` row in `docs/web/e2e.md` says so.
+- `AnOwnerAcceptanceRowIsDoneOnlyWithAnOwnerRuling` failed under the old rule: an AR row with a ruling was refused.
+- `ARulingCitedAsEvidenceMustExistAndBeMarkedAsTheOwners` failed too: the ruling token was refused as "a #job may follow only a workflow file". It uses an in-memory 14-CONTEXT text and also checks the real file: D-68 passes, and D-22 has no owner mark, so it fails.
 
-Green: `guard.test.ts`, `offlineBoot.test.tsx` and `OfflineCard.test.tsx`, 88 of 88.
+### IN-06: the accepted-risk test hard-coded 5 and searched the whole checklist
 
-### WR-03: "Checking" could stick, because pending was read from error identity
-
-**Files modified:** `web/src/modules/admin/components/OfflineCard.tsx`, `web/src/modules/admin/components/OfflineCard.test.tsx`
-**Commit:** 431922d5
+**Files modified:** `MarkdownDoc.cs`, both doc test classes
+**Commit:** b93b7e49
 **Applied fix:**
-- `OfflineScreen` no longer compares route errors. Pending is `revalidator.state !== 'idle'`.
-- Failed means Try Again was pressed and the revalidation has ended while the offline screen is still up.
-- An answer replaces the screen with the asked route, so failed never shows then.
-- The press count is set inside `startTransition`, in the same event as `revalidate()`. React Router sets its "loading" state in a transition too, so both appear in the same render, and a press never shows as failed before the check starts.
-- **Double presses:** a press is ignored while checking. A ref also ignores a second press that comes before the first one has rendered. That ref clears itself on the next render, so it cannot stick.
-- **Unmounting:** nothing updates state after a press. There is no timer, promise callback or listener, so nothing runs after the screen goes away.
+- The review test reads the AR-09-NN rows from `09-SECURITY.md` and needs exactly one review row for each, with no fixed count.
+- It needs exactly one Check cell per id in the checklist table, so a mention in prose or in another row's evidence no longer counts.
+- The checklist test builds its AR required rows from the same record.
+- `ContainsId` and `AcceptedRiskIds` moved into `MarkdownDoc`.
 
-**Tests (red first):**
-- A loader that throws the same error object each time. On the old code the second press left "Checking" stuck (the test timed out after 5 s). Now each press ends with "Try Again", focus on it and the status line read.
-- A double press inside one `act` checks once. The old code checked twice (`expected "vi.fn()" to be called 2 times, but got 3 times`).
+**Tests (red first):** a fixture with six risks failed on the fixed count. A fixture with AR-09-02 only in prose passed the old whole-file search.
 
-Green: `OfflineCard.test.tsx` and `offlineBoot.test.tsx`, 20 of 20. The earlier cases (pending "Checking", the line cleared during a second check, focus kept) still pass.
+### WR-08: the private-data detectors missed hosts, URLs, IPs and local paths
 
-### WR-04: e2e race after `setOffline(false)`
-
-**Files modified:** `web/e2e/pwa.spec.ts`
-**Commit:** a7d0f0bb
-**Applied fix:** `withNoSignal` waits for `navigator.onLine` to be true in the page (`page.waitForFunction('navigator.onLine')`) after `setOffline(false)`, before the next Try Again click. The string form keeps the e2e lint rules happy (no DOM types in the e2e config). The wait runs only when the work passed, so it cannot hide the real failure.
-
-### WR-05: the "never checks again by itself" test could pass for the wrong reason
-
-**Files modified:** `web/src/modules/admin/components/OfflineCard.test.tsx`
-**Commit:** 16b6a587
+**Files modified:** `MarkdownDoc.cs`, `MarkdownDocTests.cs` (new), both doc test classes
+**Commit:** 6703eaae
 **Applied fix:**
-- The test first waits for the screen's effects to run (the title "You're offline · CSPS Admin" is set in one).
-- Inside an async `act`, it then fires `online` and `visibilitychange` and advances fake timers by 30 minutes with `advanceTimersByTimeAsync`, which also lets the microtasks run. A second async `act` advances 1 more second.
-- Only then does it check: still one loader call, the offline h1 still shown, and no "Sign in" heading.
+- **New detectors:**
+  - a URL whose host is not on `AllowedHosts`: github.com, learn.microsoft.com, owasp.org, cwe.mitre.org, capec.mitre.org, attack.mitre.org, example.com and localhost, with an optional `www.`;
+  - a bare lower-case host name with a common top-level domain;
+  - an IPv4 address that is not part of a longer dotted version;
+  - `C:\Work` and `C:/Work` paths;
+  - absolute `/home/<name>` and `/Users/<name>` paths.
+- attack.mitre.org was added to the brief's list, because the review cites it.
+- The email pattern needs a domain ending in two or more letters, so `checkout@v7.0.1` and `vite@8.0.3` no longer match.
+- Findings read "detector: value".
 
-**Proof that it can fail:**
-- With a temporary `online` listener in `OfflineScreen` that called `revalidate()`, the old test still passed. The real gap was that it fired the event before the screen's effects had run.
-- The new test failed: `expected "vi.fn()" to be called 1 times, but got 2 times`.
-- A temporary 2-minute timer retry also failed it, with the same message.
-- Both were removed. `OfflineCard.tsx` matched the committed file again (`git diff` empty), and the test passes (11 of 11).
-
-### IN-01: same-folder imports used `@/`
-
-**Files modified:** `web/src/modules/admin/components/OfflineCard.tsx`
-**Commit:** 8cd07748
-**Applied fix:** `AuthFrame` and `AuthHeader` are imported with `./`. `authCopy` and `offlineBoot` sit in the parent folder and keep `@/`.
-
-### IN-02: test-only re-exports, and a stale routes header
-
-**Files modified:** `web/src/modules/admin/guard.ts`, `web/src/modules/admin/guard.test.ts`, `web/src/modules/admin/routes.tsx`
-**Commit:** 9fe1d8b6
-**Applied fix:**
-- `guard.ts` no longer re-exports `OfflineBootError` and `isOfflineBoot`.
-- The guard tests import them from `offlineBoot.ts`, loaded fresh in the same module graph as the fresh guard (17 references).
-- The `routes.tsx` header now says:
-  - the four sign-in routes sit under a pathless route whose loader is the offline boot check (W3);
-  - the three email-link pages have no session check and keep their own failure with no signal (D-113).
-- The old line also said every route's loader sends a live session to /admin, which was not true for those three pages.
-
-### IN-04: the e2e sweep selector depended on markup shape
-
-**Files modified:** `web/e2e/pwa.spec.ts`
-**Commit:** 5302c807
-**Applied fix:**
-- `OFFLINE_CARD_FIT` finds the h1 "You're offline" and the Try Again button in `main#main` by their text. It takes the smallest element that holds both as the card, so a wrapper added in `AuthFrame` does not break it.
-- When either is missing, it returns a `missing` note that shows in the assertion diff, instead of throwing a TypeError.
-- No app code changed (no new test id), as the brief asked.
-- The sub-pixel width check was left as it is, so no check was loosened.
-
-## Not changed
-
-### WR-06: the email-link pages are outside the boot check
-
-**File:** `web/src/modules/admin/routes.tsx:251-260`
-**Outcome:** accepted by the owner (D-113, 2026-11-30): the three email-link pages keep their own failure. No code change. People open these links from an email while they have signal. The routes header now records this (IN-02).
-
-### IN-03: a down server, a bad certificate or a blocked request also reads as "no signal"
-
-**File:** `web/src/modules/admin/guard.ts`
-**Outcome:** no change. UI-SPEC W3 defines any no-answer as the offline screen. This is noted for the owner's UI review (D-33): the failed-retry line "Still no signal. Check your mobile data or Wi-Fi, then try again." could send staff to the wrong fix when the server, not the phone, is the problem.
-
-## Public JS budget (`npm --prefix web run build:budget`)
-
-Run once, after the last commit. No limit was moved. "Before" is the 14-24 SUMMARY's last row (after Task 3).
-
-| Measure | Before (14-24) | After these fixes | Limit |
-|---|---|---|---|
-| public JS (home) | 147.22 KB | 147.25 KB | 150.00 KB |
-| public JS (products) | 144.13 KB | 144.15 KB | 150.00 KB |
-| public JS (gallery) | 145.27 KB | 145.29 KB | 150.00 KB |
-| public JS (contact) | 148.95 KB | 148.98 KB | 150.00 KB |
-| public JS (privacy) | 149.78 KB | 149.81 KB | 150.00 KB |
-| public JS (terms) | 147.91 KB | 147.95 KB | 150.00 KB |
-| public JS (accessibility) | 147.47 KB | 147.50 KB | 150.00 KB |
-| public JS (notFound) | 140.03 KB | 140.05 KB | 150.00 KB |
-| admin JS | 231.47 KB | 231.60 KB | 250.00 KB |
-| Quote form | 44.46 KB | 44.47 KB | 45.00 KB |
-| CSS | 20.58 KB | 20.58 KB | 35.00 KB |
-
-- Every row is "ok" and the build exits 0. Privacy is 149.81 of 150.00 KB (0.19 KB left).
-- All the changed app code is in admin chunks. The 0.02 to 0.04 KB rise in the public rows comes from the lazy admin chunk names that the public entry lists: admin edits change their hashes. The admin row rose 0.13 KB (the retry flag, the transition and the press guard).
+**Tests (red first):** `MarkdownDocTests` has, for each detector, samples it must catch and look-alikes it must leave alone. The look-alikes include `deploy.test.ts`, `web.config`, `System.Net.Http`, versions, and repository paths with a `home` or `Users` folder. 12 of 28 cases failed on the old detectors.
+**Limit:** a bare machine name (one word with no dots) cannot be told apart from ordinary words. It is still left to the by-eye check before each commit.
 
 ## Checks and where they ran
 
-All checks ran in the phase worktree (`.claude/worktrees/p14`), not the main checkout.
+All checks ran in the phase worktree (`.claude/worktrees/p14`), not the main checkout, after the preflight showed ports 5180, 5115, 7028 and 5199 free with no other project's test processes. `CSPS_TEST_SQL=localdb` was set for each test process only.
 
-- **Unit tests, the touched files and the layout gates:** `guard.test.ts`, `offlineBoot.test.tsx`, `OfflineCard.test.tsx`, `routes.test.tsx`, `Phase14Demos.test.tsx`, `no-long-dash.node.test.ts` and `source-layout.node.test.ts`: 7 files, **200 of 200** pass. Each red run is quoted under its finding.
-- **Type check:** `npm --prefix web run typecheck` exits 0 (app, node and reference configs).
-- **Lint:** `npm --prefix web run lint` exits 0 (`eslint . --max-warnings 0`). The first form of the WR-04 wait (`() => navigator.onLine`) hit `no-unsafe-return` in the e2e config. It was changed to the string form before its commit.
-- **Prettier:** `npm --prefix web run format:check`: "All matched files use Prettier code style!" (exit 0).
-- **Playwright:** the preflight showed ports 5180, 5115, 7028 and 5199 free, with no other project's test processes. Then one run: `npm --prefix web run e2e -- --grep @pwa --project chromium`, which seeds CSPS_E2E, rebuilds `.e2e-dist` and runs `playwright test --grep @pwa --project chromium`. Result: **17 passed (1.4 min)**, exit 0.
-  - The brief named `npx playwright test` directly. That would have tested the old `.e2e-dist` bundle without these fixes, so the project's `e2e` wrapper ran it with the same filter.
-  - No test failed, so no flake was recorded.
-- **After the run:** the preflight lists no dev or test process, and the four ports are free. No background shell of this fixer is left running.
-- The full unit suite and the full e2e suite were not run, as instructed.
+- Each red run is quoted under its finding. Each green run of the two doc classes passed before its commit.
+- One slip, caught and corrected: the first WR-07 commit went in with a failing run, because the helper script returned 0 whatever the result. The row's prose named `pwa-build.test.ts` in back-ticks, which the evidence check reads as a path. The script was fixed to return the real exit code, the prose was changed, the commit was amended before any later commit, and the run passed (44 of 44).
+- `dotnet test --project tests/Csps.ArchitectureTests` (full): **508 total, 0 failed**, no warnings in the output (462 before this pass).
+- Server integration, for WR-06: `VerifyCodeEndpointTests` and `CsrfHeaderTests`, 28 of 28.
+- Playwright: not run, as instructed.
 
 ## For the owner
 
-- **WR-01, WR-02, WR-03:** logic and state changes, covered by unit and route tests and the `@pwa` e2e cases. One look on a real phone during the D-10 device pass would confirm them: open the installed app in flight mode, turn the signal back on, and press Try Again at once. It should open the sign-in page, even if the phone still says it is offline for a moment.
-- **WR-01 note:** a failure that is not an `HttpError` (for example a Web Locks failure) is also not counted as an answer. It is not a server answer, the same as a timeout.
-- **IN-03:** for `/gsd-ui-review 14` (D-33). Should the failed-retry line stay "Still no signal...", or become a neutral "Still no connection to the server..."?
+- **WR-07:** settled. The orchestrator re-ran `@pwa` on Chromium (17 of 17) after the last change to `pwa.spec.ts`, and the row is Done with that date.
+- **WR-03:** at the plan 14-29 signing, each of your acceptances is written as a dated ruling from D-114 on. The D-86 and AR-09 rows then cite it as `14-CONTEXT.md#D-NNN`.
+- **IN-04:** ruled D-114 (owner, 2026-11-30): no Signed-after-Done rule. Answer: "No date rule (Recommended)".
 
 ---
 
-_Fixed: 2026-11-30T01:13:18-06:00_
+_Fixed: 2026-11-30T12:22:20-06:00_
 _Fixer: Claude (gsd-code-fixer)_
 _Iteration: 1_
