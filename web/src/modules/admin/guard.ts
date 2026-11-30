@@ -5,8 +5,6 @@ import { isHttpError } from '@/core/api/errors';
 import { isOfflineBoot, OfflineBootError, retryWasPressed } from './offlineBoot';
 import { ensureSession, type SessionUser } from './services/session';
 
-export { isOfflineBoot, OfflineBootError };
-
 const ADMIN_HOME = '/admin';
 const LOGIN_PATH = '/admin/login';
 

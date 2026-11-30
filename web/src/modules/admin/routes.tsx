@@ -8,8 +8,11 @@
 //     later phases keep their state in the URL. Its AdminRouteErrorBoundary shows the admin error screen inside the
 //     shell's `main` when a page crashes or a page chunk fails to load.
 //   - The index is the dashboard (DASH-01).
-//   - The sign-in screens (`admin/login`, `admin/login/verify`, `admin/forgot-password`, `admin/reset-password`, `admin/accept-invite`, the email-change confirm screen and `admin/login/new-password`) sit in a pathless
-//     AuthLayout branch beside the guarded layout, never under it; each route's loader sends a live session to /admin.
+//   - The sign-in screens sit in a pathless AuthLayout branch beside the guarded layout, never under it. The four sign-in
+//     routes (`admin/login`, `admin/login/verify`, `admin/login/new-password`, `admin/forgot-password`) sit under a
+//     pathless route whose loader is the offline boot check (W3), and each of their loaders sends a live session to
+//     /admin. The three email-link pages (`admin/reset-password`, `admin/accept-invite`, `admin/confirm-email`) have no
+//     session check and keep their own failure with no signal (14 D-113).
 //   - An unknown `/admin/...` address is the splat route inside the shell (D-89), not the public 404 page.
 //   - `/admin/components` is the Component Showcase for Managers (D-30..D-33), a lazy chunk of its own.
 //   - The dev-only table (the /dev previews) lives in ./devRoutes.tsx.
