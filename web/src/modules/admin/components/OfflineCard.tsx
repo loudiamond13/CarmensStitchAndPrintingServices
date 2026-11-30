@@ -10,9 +10,9 @@ import { Button } from '@/components/actions/Button';
 import { authPageRootClasses, loginCardClasses } from '@/components/layout/layout.recipe';
 import { AdminRootErrorBoundary } from '@/core/routes/ErrorBoundary';
 import { AUTH_COPY } from '@/modules/admin/authCopy';
-import { AuthFrame } from '@/modules/admin/components/AuthFrame';
-import { AuthHeader } from '@/modules/admin/components/AuthHeader';
 import { isOfflineBoot, markRetry } from '@/modules/admin/offlineBoot';
+import { AuthFrame } from './AuthFrame';
+import { AuthHeader } from './AuthHeader';
 import { offlineScreenClasses, offlineStatusClasses } from './pwa.recipe';
 
 const noop = (): undefined => undefined;
