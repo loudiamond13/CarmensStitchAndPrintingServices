@@ -134,17 +134,58 @@ public sealed partial class SecurityReviewDocTests
         var table = TableAfter(ReadReview(), AcceptedRisksHeading);
         string.Join(" | ", table.Header).ShouldBe(string.Join(" | ", ExpectedAcceptedRiskColumns));
 
-        var recorded = AcceptedRiskId().Matches(File.ReadAllText(RepoRoot.PathOf(Phase9RecordPath)))
-            .Select(match => match.Groups["id"].Value).Distinct(StringComparer.Ordinal).ToList();
-        recorded.Count.ShouldBe(5, "09-SECURITY.md lists AR-09-01 to AR-09-05.");
-        table.Rows.Select(row => row[0]).ShouldBe(recorded, ignoreOrder: true, "Each Phase 9 accepted risk needs one row (14 D-83).");
+        AcceptedRiskProblems(table.Rows, Read(Phase9RecordPath), Read(ChecklistPath)).ShouldBeEmpty();
+    }
 
-        var checklist = File.ReadAllText(RepoRoot.PathOf(ChecklistPath));
-        foreach (var row in table.Rows)
+    // The count comes from 09-SECURITY.md, and each id needs its own Check cell in the checklist, not a mention elsewhere.
+    [Fact]
+    public void TheAcceptedRiskCheckCountsFromThePhase9RecordAndNeedsAChecklistRowForEach()
+    {
+        static string Record(params string[] ids) => string.Join('\n', ids.Select(id => $"| {id} | T-09-01 | A risk. | owner |"));
+        static List<List<string>> Rows(params string[] ids) => ids.Select(id => new List<string> { id, "T-09-01", "A risk.", "At the checklist signing, plan 14-29 (14 D-83)" }).ToList();
+        static string Checklist(params string[] checks) =>
+            string.Join('\n', ["## Checks", "", "| Check | Evidence | Status | Date |", "|---|---|---|---|", .. checks.Select(check => $"| {check} | `x.md` | Pending | Not yet |"), ""]);
+
+        string[] six = ["AR-09-01", "AR-09-02", "AR-09-03", "AR-09-04", "AR-09-05", "AR-09-06"];
+        AcceptedRiskProblems(Rows(six), Record(six), Checklist([.. six.Select(id => $"Accepted risk {id}")])).ShouldBeEmpty();
+
+        // AR-09-02 only in prose after the table: not a row of its own.
+        AcceptedRiskProblems(Rows("AR-09-01", "AR-09-02"), Record("AR-09-01", "AR-09-02"), Checklist("Accepted risk AR-09-01") + "\n## Notes\n\nAR-09-02 is covered above.\n")
+            .ShouldHaveSingleItem().ShouldContain("AR-09-02");
+        AcceptedRiskProblems(Rows("AR-09-01"), Record("AR-09-01", "AR-09-02"), Checklist("Accepted risk AR-09-01", "Accepted risk AR-09-02"))
+            .ShouldNotBeEmpty();
+    }
+
+    private static List<string> AcceptedRiskProblems(List<List<string>> rows, string phase9Record, string checklist)
+    {
+        var problems = new List<string>();
+        var recorded = AcceptedRiskIds(phase9Record);
+        if (recorded.Count == 0)
         {
-            checklist.ShouldContain(row[0], Case.Sensitive, $"The security checklist needs a row for {row[0]}, signed at plan 14-29 (14 D-83).");
-            row[3].ShouldContain("14 D-83", Case.Sensitive, $"{row[0]} says when the owner signs it.");
+            problems.Add("09-SECURITY.md lists no accepted risk (AR-09-NN rows), so the table cannot be checked.");
         }
+
+        if (!rows.Select(row => row[0]).Order(StringComparer.Ordinal).SequenceEqual(recorded.Order(StringComparer.Ordinal)))
+        {
+            problems.Add($"Each Phase 9 accepted risk in 09-SECURITY.md ({string.Join(", ", recorded)}) needs one row here (14 D-83).");
+        }
+
+        var checks = TableAfter(checklist, "## Checks").Rows.Select(row => row[0]).ToList();
+        foreach (var row in rows)
+        {
+            var count = checks.Count(check => ContainsId(check, row[0]));
+            if (count != 1)
+            {
+                problems.Add($"The security checklist needs exactly one Check cell for {row[0]}, signed at plan 14-29 (14 D-83) (found {count}).");
+            }
+
+            if (!row[3].Contains("14 D-83", StringComparison.Ordinal))
+            {
+                problems.Add($"{row[0]} says when the owner signs it.");
+            }
+        }
+
+        return problems;
     }
 
     [Fact]
@@ -334,9 +375,6 @@ public sealed partial class SecurityReviewDocTests
     }
 
     private static string ReadReview() => Read(ReviewPath);
-
-    [GeneratedRegex(@"^\|\s*(?<id>AR-09-\d{2})\s*\|", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
-    private static partial Regex AcceptedRiskId();
 
     [GeneratedRegex(@"\]\((?<target>[^)\s]+)\)", RegexOptions.CultureInvariant)]
     private static partial Regex PhaseLink();

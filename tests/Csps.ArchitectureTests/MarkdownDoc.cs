@@ -145,6 +145,28 @@ internal static partial class MarkdownDoc
         return UnescapedPipe().Split(inner).Select(cell => cell.Trim()).ToList();
     }
 
+    /// <summary>Whether the text names the id, not as the start of a longer id (CAPEC-1 is not found in CAPEC-112).</summary>
+    public static bool ContainsId(string text, string id)
+    {
+        var index = text.IndexOf(id, StringComparison.Ordinal);
+        while (index >= 0)
+        {
+            var end = index + id.Length;
+            if (end == text.Length || !char.IsDigit(text[end]))
+            {
+                return true;
+            }
+
+            index = text.IndexOf(id, index + 1, StringComparison.Ordinal);
+        }
+
+        return false;
+    }
+
+    /// <summary>The accepted risk ids (AR-09-NN) that start a table row in the Phase 9 security record, in order.</summary>
+    public static List<string> AcceptedRiskIds(string phase9Record) =>
+        AcceptedRiskRow().Matches(phase9Record.ReplaceLineEndings("\n")).Select(match => match.Groups["id"].Value).Distinct(StringComparer.Ordinal).ToList();
+
     /// <summary>Whether the doc has the <c>*Created: ... · Updated: ...*</c> line.</summary>
     public static bool HasTimestampLine(string text) => TimestampLine().IsMatch(text.ReplaceLineEndings("\n"));
 
@@ -156,6 +178,9 @@ internal static partial class MarkdownDoc
 
     [GeneratedRegex(@"`(?<name>[^`]+)`", RegexOptions.CultureInvariant)]
     public static partial Regex BackTicked();
+
+    [GeneratedRegex(@"^\|\s*(?<id>AR-09-\d{2})\s*\|", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
+    private static partial Regex AcceptedRiskRow();
 
     [GeneratedRegex(@"^\*Created: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2} · Updated: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}\*$", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
     private static partial Regex TimestampLine();

@@ -20,6 +20,7 @@ public sealed partial class SecurityChecklistDocTests
     private const string SignOffHeading = "## Sign-off";
     private const string AuditExceptionsPath = "docs/audit-exceptions.json";
     private const string ContextPath = ".planning/phases/14-hardening-release-readiness/14-CONTEXT.md";
+    private const string Phase9RecordPath = ".planning/phases/09-order-images-maintenance-jobs/09-SECURITY.md";
     private const string WorkflowFolder = ".github/workflows/";
     private const string NotYet = "Not yet";
     private const string Done = "Done";
@@ -46,7 +47,7 @@ public sealed partial class SecurityChecklistDocTests
 
     // Each id must appear in the Check column of exactly one row, and that row must cite each listed evidence (a file name,
     // with #job for a workflow job). An id is not matched inside a longer id (CAPEC-1 vs CAPEC-112).
-    private static readonly RequiredCheck[] RequiredChecks =
+    private static readonly RequiredCheck[] FixedRequiredChecks =
     [
         new("CWE Top 25 and ATT&CK review", ["security-review.md", "SecurityReviewDocTests.cs"]),
         new("Per-phase security reviews", ["security-review.md", "SecurityReviewDocTests.cs"]),
@@ -79,12 +80,22 @@ public sealed partial class SecurityChecklistDocTests
         new("Scanner traffic", ["AnalyticsBotsTests.cs"]),
         new("Restore drill", ["Restore-BackupDrill.ps1", "RestoreDrillScriptTests.cs"]),
         new("LEGAL-06 runbooks", ["OperationsRunbookTests.cs"]),
-        new("AR-09-01", ["09-SECURITY.md"], OwnerAcceptance: true),
-        new("AR-09-02", ["09-SECURITY.md"], OwnerAcceptance: true),
-        new("AR-09-03", ["09-SECURITY.md"], OwnerAcceptance: true),
-        new("AR-09-04", ["09-SECURITY.md"], OwnerAcceptance: true),
-        new("AR-09-05", ["09-SECURITY.md"], OwnerAcceptance: true),
     ];
+
+    // The Phase 9 accepted risks come from 09-SECURITY.md, so a risk added there needs its own row here too (14 D-83).
+    private static readonly Lazy<RequiredCheck[]> AllRequiredChecks = new(() =>
+        [.. FixedRequiredChecks, .. AcceptedRiskIds(Read(Phase9RecordPath)).Select(id => new RequiredCheck(id, ["09-SECURITY.md"], OwnerAcceptance: true))]);
+
+    private static RequiredCheck[] RequiredChecks => AllRequiredChecks.Value;
+
+    [Fact]
+    public void ThePhase9AcceptedRisksAreRequiredRows()
+    {
+        var recorded = AcceptedRiskIds(Read(Phase9RecordPath));
+        recorded.ShouldNotBeEmpty("09-SECURITY.md lists its accepted risks as AR-09-NN table rows.");
+        RequiredChecks.Where(check => check.OwnerAcceptance && check.Id.StartsWith("AR-09-", StringComparison.Ordinal)).Select(check => check.Id)
+            .ShouldBe(recorded, "Every accepted risk in 09-SECURITY.md is a required owner acceptance row (14 D-83).");
+    }
 
     [Fact]
     public void TheChecksTableHasTheExpectedColumns() =>
@@ -713,23 +724,6 @@ public sealed partial class SecurityChecklistDocTests
             .Where(match => match.Success)
             .Select(match => match.Groups["job"].Value)
             .ToList();
-    }
-
-    private static bool ContainsId(string text, string id)
-    {
-        var index = text.IndexOf(id, StringComparison.Ordinal);
-        while (index >= 0)
-        {
-            var end = index + id.Length;
-            if (end == text.Length || !char.IsDigit(text[end]))
-            {
-                return true;
-            }
-
-            index = text.IndexOf(id, index + 1, StringComparison.Ordinal);
-        }
-
-        return false;
     }
 
     private static bool IsRealDate(string value) =>
