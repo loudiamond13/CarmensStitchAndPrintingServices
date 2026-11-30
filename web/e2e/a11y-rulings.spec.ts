@@ -110,11 +110,62 @@ const START_WALK = `(() => {
   return true;
 })()`;
 
-/** How a walk ended: past its part's end, wrapped to before its start, back at a visited element, or at the press bound. */
-type WalkEnd = 'after' | 'before' | 'revisit' | 'bound';
+/**
+ * How a walk ended: past its part's end, wrapped to before its start, back at a visited element, held on one element for
+ * more presses than a date field has parts, or at the press bound.
+ */
+type WalkEnd = 'after' | 'before' | 'revisit' | 'stuck' | 'bound';
+
+interface Walk {
+  readonly stops: number;
+  readonly hidden: string[];
+  readonly end: WalkEnd;
+  /** The key of the walk's last stop. */
+  readonly lastStop: string | null;
+}
+
+/**
+ * The page's last element in document order that Tab can reach (the COUNT_TABBABLE filter, drawn and not hidden; one
+ * radio per group), with its walk key, or null key when the walk never focused it. WebKit's Tab skips links.
+ */
+function lastTabbable(skipLinks: boolean): string {
+  return `(() => {
+  const candidates = [...document.querySelectorAll('a[href], button, input, select, textarea, [tabindex]')].filter(
+    (element) =>
+      element.tabIndex >= 0 &&
+      !element.disabled &&
+      element.getClientRects().length > 0 &&
+      getComputedStyle(element).visibility !== 'hidden' &&
+      !element.closest('[inert]') &&
+      !(${String(skipLinks)} && element.matches('a[href]:not([tabindex])')),
+  );
+  const tabbable = candidates.filter((element) => {
+    if (!(element instanceof HTMLInputElement) || element.type !== 'radio' || element.name === '') return true;
+    const group = candidates.filter((other) => other instanceof HTMLInputElement && other.type === 'radio' && other.name === element.name && other.form === element.form);
+    const checked = group.find((other) => other.checked);
+    return element === (checked ?? group[0]);
+  });
+  const last = tabbable.at(-1);
+  if (last === undefined) return { key: null, description: 'none' };
+  const text = (last.textContent || last.getAttribute('aria-label') || '').trim().replace(/\\s+/g, ' ').slice(0, 40);
+  return { key: last.getAttribute('data-e2e-focus'), description: last.tagName.toLowerCase() + ' "' + text + '"' };
+})()`;
+}
+
+/**
+ * Whether the last part's walk went round the whole page: it wrapped to before its start after visiting the page's last
+ * tabbable element, or it stopped on that element (Firefox keeps focus there). A control that holds Tab anywhere else fails.
+ */
+async function lastPartWentRound(page: Page, walk: Walk, skipLinks: boolean): Promise<{ ok: boolean; why: string }> {
+  const last = await page.evaluate<{ key: string | null; description: string }>(lastTabbable(skipLinks));
+  const why = `ended ${walk.end} on stop ${String(walk.lastStop)}; the page's last tabbable element is ${last.description} (stop ${String(last.key)})`;
+  const wrapped = walk.end === 'before' && last.key !== null;
+  const heldOnLast = walk.end === 'stuck' && last.key !== null && walk.lastStop === last.key;
+  return { ok: wrapped || heldOnLast, why };
+}
 
 /** Tabs through the page (or one part of it) and returns every stop where the focused element cannot be seen. */
-async function tabThrough(page: Page): Promise<{ stops: number; hidden: string[]; end: WalkEnd }> {
+async function tabThrough(page: Page): Promise<Walk> {
   await page.evaluate<boolean>(START_WALK);
   // A native date field takes up to four Tab presses (its month, day and year parts, and its picker button) on one element.
   const bound = (await page.evaluate<number>(COUNT_TABBABLE)) * 4 + 20;
@@ -146,7 +197,7 @@ async function tabThrough(page: Page): Promise<{ stops: number; hidden: string[]
       // than a date field has parts means Tab stays put: Firefox keeps focus on the page's last element.
       repeats += 1;
       if (repeats > 4) {
-        end = 'revisit';
+        end = 'stuck';
         break;
       }
       continue;
@@ -164,7 +215,7 @@ async function tabThrough(page: Page): Promise<{ stops: number; hidden: string[]
       hidden.push(`${focus.description} opacity ${focus.opacity.toFixed(2)} visibility ${focus.visibility}`);
     }
   }
-  return { stops, hidden, end };
+  return { stops, hidden, end, lastStop: last };
 }
 
 for (const pageCase of PAGES.filter((candidate) => !isShowcase(candidate))) {
@@ -219,6 +270,7 @@ for (const pageCase of PAGES.filter(isShowcase)) {
   for (let part = 1; part <= SHOWCASE_PARTS; part += 1) {
     test(`@a11y-rulings D-05 no focused element on ${pageCase.name} computes to opacity 0 or visibility hidden while Tabbing, part ${String(part)} of ${String(SHOWCASE_PARTS)}`, async ({
       page,
+      browserName,
     }) => {
       test.setTimeout(600_000);
       await page.setViewportSize(DESKTOP);
@@ -228,19 +280,69 @@ for (const pageCase of PAGES.filter(isShowcase)) {
         SHOWCASE_PARTS - 1,
       );
 
-      const { stops, hidden, end } = await tabThrough(page);
-      test.info().annotations.push({ type: 'd05-part', description: `${String(stops)} stops, ended ${end}` });
-      expect(stops).toBeGreaterThan(0);
-      expect(hidden).toEqual([]);
-      // Each part must reach the next part's first section, and the last must wrap, so no stop is left unchecked.
+      const walk = await tabThrough(page);
+      test.info().annotations.push({ type: 'd05-part', description: `${String(walk.stops)} stops, ended ${walk.end}` });
+      expect(walk.stops).toBeGreaterThan(0);
+      expect(walk.hidden).toEqual([]);
+      // Each part must reach the next part's first section, and the last must go round the page, so no stop is left unchecked.
       if (part < SHOWCASE_PARTS) {
-        expect(end, 'the walk reached the next part').toBe('after');
+        expect(walk.end, 'the walk reached the next part').toBe('after');
       } else {
-        expect(['before', 'revisit'], 'the walk went round to the top').toContain(end);
+        const round = await lastPartWentRound(page, walk, browserName === 'webkit');
+        test.info().annotations.push({ type: 'd05-end', description: round.why });
+        expect(round.ok, `the walk went round the page: ${round.why}`).toBe(true);
       }
     });
   }
 }
+
+// WR-01 (wave 4 review): the last part's end check, on a small page. Part of the page is marked as the walk's part, as on
+// the showcase; the page's last element is "Three".
+const END_CHECK_PAGE = `<main>
+  <section><button>Zero</button></section>
+  <section data-e2e-part-start><button>One</button><button id="hold">Two</button><button>Three</button></section>
+</main>`;
+
+test('@a11y-rulings D-05 self-test: the last part fails a walk held on a control before the page ends', async ({
+  page,
+  browserName,
+}) => {
+  await page.setContent(END_CHECK_PAGE);
+  await page.evaluate(() => {
+    const scope = globalThis as unknown as {
+      document: {
+        getElementById: (id: string) => {
+          addEventListener: (
+            type: string,
+            listener: (event: { key: string; preventDefault: () => void }) => void,
+          ) => void;
+        };
+      };
+    };
+    scope.document.getElementById('hold').addEventListener('keydown', (event) => {
+      if (event.key === 'Tab') event.preventDefault();
+    });
+  });
+
+  const walk = await tabThrough(page);
+  const round = await lastPartWentRound(page, walk, browserName === 'webkit');
+
+  expect(walk.end, round.why).toBe('stuck');
+  expect(round.ok, round.why).toBe(false);
+});
+
+test("@a11y-rulings D-05 self-test: the last part passes a walk that goes round from the page's last element", async ({
+  page,
+  browserName,
+}) => {
+  await page.setContent(END_CHECK_PAGE);
+
+  const walk = await tabThrough(page);
+  const round = await lastPartWentRound(page, walk, browserName === 'webkit');
+
+  expect(walk.stops, round.why).toBe(3);
+  expect(round.ok, round.why).toBe(true);
+});
 
 const SHOWCASE_LIGHT = PAGES.find((pageCase) => isShowcase(pageCase) && pageCase.theme === 'light');
 
