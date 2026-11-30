@@ -1,7 +1,7 @@
 ---
 phase: "14"
 created: "2026-11-28T03:01:45-06:00"
-updated: "2026-11-30T03:12:00-06:00"
+updated: "2026-11-30T13:59:00-06:00"
 ---
 
 # Phase 14: Wave gate results
@@ -83,12 +83,28 @@ The end-of-wave gate runs `dotnet test --solution Csps.slnx` (CSPS_TEST_SQL=loca
 - Playwright, not part of the gate: plan 14-24 ran `@pwa` (Chromium and iPhone projects) and `@showcase` on Chromium, all passing. The fixer and G-05 each re-ran `@pwa` on Chromium: 17 of 17.
 - Process note: the executor left a hung `python -I -` (reads stdin) that the permission system would not let it stop; it touches no file, port or database and was reported to the owner.
 
+## Wave 6 (plan 14-25)
+
+**First run (HEAD aa172bf9):** web verify green (475 test files, 12,695 tests; production Privacy 149.77 of 150.00 KB, admin 230.46). .NET: 11,178 total, 11,175 passed, 1 failed, 2 skipped. The failure was `AuthorizationMatrixTests.ParallelCallersEachGetTheirOwnStatus` again (Anonymous `POST /api/testing/site-content` got 500, `DbUpdateConcurrencyException` in `TestingSiteContentSeeder.ResetAsync`). Second sighting after wave 1. Re-run alone 3 times: 1 of 3 failed (599 tests, 1 failure), so it is a real race, not only load. Per D-68 it was fixed, never loosened (G-06 below).
+
+**Code review:** `14-REVIEW.md` (wave 6), 0 critical, 9 warnings, 7 info. All 16 fixed (`14-REVIEW-FIX.md`, commits d41d87ed to 6703eaae). Owner ruling D-114 (IN-04: the Signed date need not follow the newest Done date). WR-07 was settled by re-running `@pwa` on Chromium (17 of 17) after the last spec change, so the service worker row is Done.
+
+**G-06** (acb23cf2): the test-only content reset and a Manager's real share-picture removal both change the versioned SiteSettings row. The real writer takes the site-content lock in a transaction; the reset did not. The reset now takes the same lock (`DatabaseLocks.TakeAsync`, EF's own API) inside one transaction. A new seeder test failed first with the gate's exact error. The matrix test is unchanged. Alone after the fix: 6 of 6 runs, 599 of 599 each.
+
+**Second run after the fixes (HEAD 6b797c45):** green.
+
+- .NET: 11,226 total, 11,224 passed, 0 failed, 2 skipped.
+- Web verify: exit 0. 475 test files, 12,695 tests passed. Production build: Privacy 149.77 of 150.00 KB, admin 230.46 of 250.00, Quote form 43.91 of 45.00. Budget build: Privacy 149.76, admin 231.40, Quote form 44.46. License gate passed, notices up to date (33 packages).
+- Wave-post gates: schema drift none (no migration, DbContext or configuration file changed; G-06 changes a test-only seeder's transaction only), codebase drift skipped (no structure doc).
+- Playwright, not part of the gate: `@pwa` on Chromium, 17 of 17, for the checklist's service worker row.
+
 ## Flake log
 
 | Test | Seen | Alone | Outcome |
 |------|------|-------|---------|
-| `AuthorizationMatrixTests.ParallelCallersEachGetTheirOwnStatus` | wave 1 gate, full suite | 3 of 3 pass | Load flake, recorded; watch in later gates. If it repeats, give it to plan 14-18 or a gap plan (owner ruling 14 D-68, R-20). Not seen in the wave 2, wave 3, wave 4 or wave 5 gates |
+| `AuthorizationMatrixTests.ParallelCallersEachGetTheirOwnStatus` | wave 1 gate, full suite | 3 of 3 pass | Load flake, recorded; watch in later gates. If it repeats, give it to plan 14-18 or a gap plan (owner ruling 14 D-68, R-20). Not seen in the wave 2 to wave 5 gates. Seen again in the wave 6 gate (1 of 3 alone): fixed as G-06 (acb23cf2); 6 of 6 alone after, and passed in the wave 6 re-run |
 | Playwright showcase and sweep cases near their time limit (expenses-sweep Phase 6 showcase at 1440 px, dashboard showcase at 1440 px Blush, orders-sweep UIC-70, and others; see `14-18-SUMMARY.md`) | 14-18 full Firefox and iPhone runs, under load | each passed alone | Load flakes, recorded. The expenses-sweep case takes 2.3 to 3.0 of its 4 minutes alone. Follow-up: a longer time limit or a split, in a later plan |
+| `AuthorizationMatrixTests.ParallelCallersEachGetTheirOwnStatus`, a second cause: Admin `GET /api/v1/dashboard/summary` got 500, a SQL deadlock victim in `OrderReader.ListNewestAsync` | wave 6 fixer, one full Server run | passed alone right after | Load flake, recorded; not the seeder. Watch under D-68: fix only if it repeats, never loosen. Not seen in the wave 6 re-run |
 | `OrderFormPage.test.tsx` "has no axe violations with the card in each state" (New Order card) | wave 5 gate first and second runs, full suite | 3 of 3 pass (2.6 s of 5 s) | Fixed as G-04 (20 s time limit, same assertions, 7f62beb2); passed in the final wave 5 run |
 | `AdminLayout.test.tsx` "adds the staff app tags to the head while it shows..." | plan 14-24 full unit run | 81 of 81 pass | Load flake, recorded in `deferred-items.md` by plan 14-24; not seen in the wave 5 gate runs |
 | `ComponentShowcasePage.lazy.test.tsx` Phase 13 demos case | 14-16 full unit run; wave 2 gate first run | 3 of 3 pass | Fixed as G-01 (longer wait for the lazy chunk, same assertion); passed in the wave 2 re-run |
