@@ -268,13 +268,40 @@ describe('the offline boot check (W3)', () => {
     expect(await thrown(() => guard.requireSessionLoader(args('/admin/users')))).toBe(failure);
   });
 
-  it('a server answer at boot also counts as the first answer', async () => {
-    ensureSession.mockRejectedValueOnce(httpError({ kind: 'http', status: 503 }));
+  it.each<[string, HttpErrorInit]>([
+    ['a 503 answer', { kind: 'http', status: 503 }],
+    ['an answer it cannot read', { kind: 'parse' }],
+  ])('%s at boot also counts as the first answer', async (_name, init) => {
+    ensureSession.mockRejectedValueOnce(httpError(init));
     await thrown(() => guard.requireSessionLoader(args('/admin/orders')));
 
     const failure = httpError({ kind: 'network' });
     ensureSession.mockRejectedValueOnce(failure);
     expect(await thrown(() => guard.requireSessionLoader(args('/admin/orders')))).toBe(failure);
+  });
+
+  it.each<[string, HttpErrorInit | null]>([
+    ['a timeout', { kind: 'timeout' }],
+    ['a cancelled request', { kind: 'aborted' }],
+    ['a failure that is not an HttpError', null],
+  ])(
+    '%s at boot is not an answer, so a later check with no answer still shows the offline screen (14 D-112)',
+    async (_name, init) => {
+      const failure = init === null ? new Error('lock failed') : httpError(init);
+      ensureSession.mockRejectedValueOnce(failure);
+      expect(await thrown(() => guard.requireSessionLoader(args('/admin/orders')))).toBe(failure);
+
+      ensureSession.mockRejectedValueOnce(httpError({ kind: 'network' }));
+      expect(guard.isOfflineBoot(await thrown(() => guard.requireSessionLoader(args('/admin/orders'))))).toBe(true);
+    },
+  );
+
+  it('a timeout on the sign-in page opens the form, and a later check with no answer still shows the offline screen (14 D-112)', async () => {
+    ensureSession.mockRejectedValueOnce(httpError({ kind: 'timeout' }));
+    await expect(guard.redirectIfSignedInLoader(args('/admin/login'))).resolves.toBeNull();
+
+    ensureSession.mockRejectedValueOnce(httpError({ kind: 'network' }));
+    expect(guard.isOfflineBoot(await thrown(() => guard.offlineBootLoader()))).toBe(true);
   });
 
   it('redirectIfSignedInLoader shows the offline screen when the device is offline', async () => {

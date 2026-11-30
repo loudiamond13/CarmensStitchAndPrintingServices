@@ -10,7 +10,10 @@ export { isOfflineBoot, OfflineBootError };
 const ADMIN_HOME = '/admin';
 const LOGIN_PATH = '/admin/login';
 
-/** Set once the document's first session check gets any answer. After that, no signal never shows the offline screen (14 D-29). */
+/**
+ * Set once the document's first session check gets a server answer. After that, no signal never shows the offline screen
+ * (14 D-29). A timeout, a cancel or any other failure is not an answer (14 D-112).
+ */
 let bootAnswered = false;
 
 function deviceIsOnline(): boolean {
@@ -36,7 +39,9 @@ async function checkSession(): Promise<SessionUser | null> {
     if (isHttpError(error) && error.kind === 'network') {
       throw new OfflineBootError();
     }
-    bootAnswered = true;
+    if (isHttpError(error) && (error.kind === 'http' || error.kind === 'parse')) {
+      bootAnswered = true;
+    }
     throw error;
   }
 }
