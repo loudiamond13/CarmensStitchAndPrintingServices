@@ -1,6 +1,6 @@
 # Security review: CWE Top 25 (2025) and ATT&CK
 
-*Created: 2026-11-27T18:58:00-06:00 · Updated: 2026-11-28T02:15:02-06:00*
+*Created: 2026-11-27T18:58:00-06:00 · Updated: 2026-11-30T10:55:05-06:00*
 
 This is the pre-release security review for CSPS (SEC-05). It lists every weakness on the MITRE CWE Top 25 list for 2025 and the ATT&CK attacker techniques that matter to this app. Each row says how CSPS defends against it and names the test files that prove it. A test in the architecture suite (`SecurityReviewDocTests.cs`) fails if a row is missing, out of order, has no status, or names a test file that does not exist.
 
@@ -9,7 +9,8 @@ This is the pre-release security review for CSPS (SEC-05). It lists every weakne
 - **Status** is `Mitigated` (a control exists and a test proves it) or `Not applicable` (the weakness cannot happen in this stack, and a test proves why).
 - **Tests** names test files, not single tests. Look the file up by name in the repository.
 - The memory-safety rows are `Not applicable`. CSPS runs on .NET and JavaScript, which are memory-safe runtimes. `NoUnsafeCodeTests.cs` fails the build if any C# file under `src/` or `tools/` uses the `unsafe` keyword, or if any project turns on `AllowUnsafeBlocks`.
-- Phase 14's own work (the ZAP scan, the offline worker cache, the header changes) is added to this review by plan 14-25, once its tests exist.
+- Phase 14's own controls (the header change, the deploy certificate check, the offline worker cache, the test cookie, the ZAP scans and the CI mailbox tool) are under "Phase 14 additions".
+- The five risks Phase 9 accepted are under "Accepted risks (Phase 9)". The owner reads and signs them with the pre-release checklist (`security-checklist.md`).
 - Each earlier phase kept its own threat register. They are linked under "Per-phase records" and are the detailed evidence behind the rows below.
 
 ## CWE Top 25 (2025)
@@ -66,6 +67,33 @@ This is the pre-release security review for CSPS (SEC-05). It lists every weakne
 | T1070 | Indicator Removal | Mitigated | The audit log is append only, enforced by one database guard (`TR_AuditLog_AppendOnly`). No other trigger is allowed, and a test lists every trigger. | `AuditLogAppendOnlyTests.cs`, `TriggerInventoryTests.cs` |
 | T1505.003 | Server Software Component: Web Shell | Mitigated | Uploads are never written to the web root or to disk. Only image types pass the byte check. The publish output is checked for forbidden file types. | `UploadNoDiskTests.cs`, `ImageSnifferTests.cs`, `PublishOutputTests.cs`, `HiddenSegmentFileProviderTests.cs` |
 | T1530 | Data from Cloud Storage | Mitigated | Order and quote photos are private in Cloudinary and are served only at fixed named sizes. The Cloudinary secret never reaches a response or a log. | `CloudinaryImageDeliveryTests.cs`, `CloudinaryImageStorageTests.cs`, `ImageSecretExposureTests.cs` |
+
+## Phase 14 additions
+
+These are the controls Phase 14 added. The four CWE entries are not on the Top 25 list, so they are listed here. The first real runs of the scans are tracked in the pre-release checklist, not here.
+
+| Control | Name | Status | Mitigation | Tests |
+|---------|------|--------|------------|-------|
+| CWE-1021 | Improper restriction of rendered UI layers (clickjacking) | Mitigated | IIS sends one `X-Frame-Options: DENY` header from web.config, and the app never adds a second one. The page policy also says `frame-ancestors 'none'`. The live audit checks the live site sends the header once. | `WebConfigTests.cs`, `SecurityHeadersTests.cs`, `live-checks.test.ts` |
+| CWE-295 | Improper certificate validation | Mitigated | The deploy script keeps normal certificate validation on and checks the pinned certificate fingerprint in its own identity check. msdeploy checks the host certificate too, unless a named switch turns that off for one deploy (14 D-39, D-107). | `deploy.test.ts` |
+| CWE-524 | Use of a cache that holds sensitive information | Mitigated | The staff app's service worker stores only scripts, styles, fonts, icons and the app shell. It never stores an /api answer, and pages under /admin always come from the network. | `pwa-build.test.ts`, `pwa-config.test.ts`, `pwa.spec.ts` |
+| CWE-614 | Sensitive cookie without the Secure attribute | Mitigated | The test-only idempotency probe cookie is now Secure and HttpOnly. The refresh cookie and the staff marker cookie were already Secure. | `IdempotencyTests.cs`, `RefreshEndpointTests.cs`, `StaffMarkerCookieTests.cs` |
+| Scanner traffic | ZAP and Lighthouse visits are not counted | Mitigated | Visits whose user agent names ZAP or Lighthouse are treated as bots, so the scans never add to the visitor counts (14 D-06). | `AnalyticsBotsTests.cs` |
+| CI ZAP scan | Passive scan in CI, signed out and signed in | Mitigated | Each scan runs the pinned ZAP image against the built app in CI. Every alert needs an outcome in the rules file. A deploy refuses a commit that has no passing scan (14 D-38). The scan sends only GET requests. | `ZapWorkflowTests.cs`, `zap-triage.test.ts`, `zap-requests.test.ts`, `deploy.test.ts` |
+| Live audit | Owner-started scan of the live site | Mitigated | After a release deploy, the owner starts a passive, signed-out ZAP scan plus checks that the API description answers 404, that one X-Frame-Options header is sent and that the page policy is strict. It runs from main only and has read-only rights. | `LiveAuditWorkflowTests.cs`, `live-checks.test.ts`, `lighthouse-live.test.ts` |
+| CI mailbox | The CI-only sign-in helper cannot reach real data | Mitigated | The tool that reads invite and sign-in emails from the outbox runs only inside GitHub Actions and only against the loopback scan database. The Manager setup for the scan accepts that database only on a loopback server with a port (14 D-36, D-102). | `CiMailboxTargetGuardTests.cs`, `OutboxReaderTests.cs`, `BootstrapManagerTests.cs`, `zap-signin.test.ts` |
+
+## Accepted risks (Phase 9)
+
+The Phase 9 security audit accepted these five risks. The owner reads and signs them at the checklist signing (14 D-83). Each one also has a row in `security-checklist.md`.
+
+| Risk | Threat | What is accepted | Sign-off |
+|------|--------|------------------|----------|
+| AR-09-01 | T-09-08 | Photo addresses carry only a random id and the order folder, and appear only in Staff answers. | At the checklist signing, plan 14-29 (14 D-83) |
+| AR-09-02 | T-09-20 | The anonymous maintenance call is a keyed machine action with server logs and run history. It changes no business data. | At the checklist signing, plan 14-29 (14 D-83) |
+| AR-09-03 | T-09-38 | Cover photo addresses on the Staff-only list cannot be guessed. | At the checklist signing, plan 14-29 (14 D-83) |
+| AR-09-04 | T-09-93 | The photo viewer layout change adds no input path and no inline style. | At the checklist signing, plan 14-29 (14 D-83) |
+| AR-09-05 | T-09-90 | Backup files at rest are not encrypted. This does not matter while backups are manual (D-51). | At the checklist signing, plan 14-29 (14 D-83) |
 
 ## Per-phase records
 
