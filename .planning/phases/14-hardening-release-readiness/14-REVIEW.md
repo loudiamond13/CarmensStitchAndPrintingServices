@@ -1,164 +1,184 @@
 ---
 phase: 14-hardening-release-readiness
-created: 2026-11-29T17:10:00-06:00
-updated: 2026-11-29T17:10:00-06:00
-reviewed: 2026-11-29T17:10:00-06:00
+created: 2026-11-30T00:08:00-06:00
+updated: 2026-11-30T00:08:00-06:00
+reviewed: 2026-11-30T00:08:00-06:00
 depth: standard
-scope: wave 4 (plans 14-23, 14-18), diff 818ab9fe..HEAD
-files_reviewed: 29
+scope: wave 5 (plan 14-24), diff 3e0a417c..HEAD
+files_reviewed: 13
 files_reviewed_list:
   - docs/web/e2e.md
-  - web/e2e/a11y-rulings.spec.ts
-  - web/e2e/auth-overflow.spec.ts
-  - web/e2e/expenses-sweep.spec.ts
-  - web/e2e/fixture-selftest.spec.ts
-  - web/e2e/fixtures.ts
-  - web/e2e/focus.ts
   - web/e2e/pwa.spec.ts
-  - web/e2e/shell.spec.ts
-  - web/e2e/showcase.spec.ts
-  - web/e2e/target-size.spec.ts
-  - web/src/layouts/AdminLayout.test.tsx
-  - web/src/layouts/AdminLayout.tsx
-  - web/src/layouts/AuthLayout.test.tsx
-  - web/src/layouts/AuthLayout.tsx
-  - web/src/modules/admin/components/UpdateBanner.test.tsx
-  - web/src/modules/admin/components/UpdateBanner.tsx
+  - web/src/modules/admin/authCopy.ts
+  - web/src/modules/admin/components/OfflineCard.test.tsx
+  - web/src/modules/admin/components/OfflineCard.tsx
   - web/src/modules/admin/components/pwa.recipe.ts
   - web/src/modules/admin/components/showcase/Phase14Demos.test.tsx
   - web/src/modules/admin/components/showcase/Phase14Demos.tsx
-  - web/src/modules/admin/components/showcase/ShowcaseDemos.tsx
-  - web/src/modules/admin/components/showcase/showcase.recipe.ts
-  - web/src/modules/admin/copy.ts
-  - web/src/modules/admin/hooks/useAppUpdate.test.ts
-  - web/src/modules/admin/hooks/useAppUpdate.ts
-  - web/src/modules/public/components/QuoteForm.test.tsx
-  - web/src/modules/public/components/QuoteForm.tsx
-  - web/src/modules/public/components/SiteFooter.tsx
-  - web/src/test/pwaRegisterStub.ts
+  - web/src/modules/admin/guard.test.ts
+  - web/src/modules/admin/guard.ts
+  - web/src/modules/admin/offlineBoot.test.tsx
+  - web/src/modules/admin/offlineBoot.ts
+  - web/src/modules/admin/routes.tsx
 findings:
   critical: 0
-  warning: 2
+  warning: 6
   info: 4
-  total: 6
+  total: 10
 status: issues_found
 ---
 
-# Phase 14: Code Review Report (wave 4)
+# Phase 14: Code Review Report (wave 5)
 
-*Created: 2026-11-29T17:10:00-06:00 · Updated: 2026-11-29T17:10:00-06:00*
+*Created: 2026-11-30T00:08:00-06:00 · Updated: 2026-11-30T00:08:00-06:00*
 
-**Reviewed:** 2026-11-29
+**Reviewed:** 2026-11-30
 **Depth:** standard
-**Files Reviewed:** 29
+**Scope:** plan 14-24, the offline screen (diff `3e0a417c..HEAD`)
+**Files Reviewed:** 13
 **Status:** issues_found
 
 ## Summary
 
-Wave 4 added the staff "new version" banner (14-23) and the Firefox, WebKit and showcase fixes for the full e2e suite (14-18). Nothing here is a blocker. The two warnings are a test that can pass without checking all of its stops, and a Reload that can be dropped on a slow device.
+I read all 13 files and the code they call: `session.ts`, `httpClient.ts`, `Button.tsx`, `AuthFrame.tsx`, `AuthLayout.tsx`, `ErrorBoundary.tsx` and `router.tsx`. I did not run any test, build or browser, as asked.
 
-The focus items hold up:
+The core design holds up:
 
-- **Firefox font ignore (`fixtures.ts` 95-99, 158-167, 208-210).** The ignore is tight enough.
-  - The regex is anchored on the whole message, so a prefix, a suffix or a missing `[JavaScript Error: ...]` wrapper is still a finding.
-  - It needs Firefox, console type `error` and status 2152398850.
-  - The source is checked as a parsed URL against the app's own origin. `https://<host>.example.invalid/...` and `https://example.invalid/...` fail the origin check.
-  - A `/assets/../x.woff2` source is folded to `/x.woff2` by the URL parser, so the `/assets/` rule fails. The pathname must match `^/assets/[\w.-]+\.woff2$`.
-  - The self-tests cover host, lookalike host, `/fonts/`, dot-dot, `.woff`, a `.js` file, another status, extra trailing text, a prefix and a missing wrapper, and they prove the real Firefox line is ignored. Only small gaps remain (IN-01).
-- **sw.js lock and restore (`pwa.spec.ts` 215-250).** Safe on failure.
-  - The built file is read inside the lock, after any leftover `// e2e new version` line is stripped.
-  - The restore runs in `finally`.
-  - A killed run leaves the line in place, and the next update test strips it under the lock.
-  - A waiter that times out throws before it touches the file.
-  - The heartbeat keeps a long holder from being taken over.
-  - `web/.locks/` and `web/.e2e-dist/` are git-ignored.
-- **Two-tab rule (`useAppUpdate.ts`).** I checked the plugin's own register code in `node_modules/vite-plugin-pwa/dist/client/build/register.js`. `onNeedReload` runs on `controlling` in every tab that saw `waiting`, and `updateServiceWorker` only sends skip-waiting. So the `reloadAsked` flag is what keeps tab B from reloading, and it works. A plain reload when nothing waits is right.
-- **Banner a11y.** The polite region is always mounted and empty until a version waits, and it has no role. The section is a named region. The banner never takes focus. It has no close button. The Reload target is 44 px (checked in the e2e 320 px case), and motion is off under `prefers-reduced-motion`. Axe runs in both themes in jsdom, and the showcase cases run in both themes in the browser. It sits after the Topbar and before `main`, and after the skip link on the sign-in screens, so the skip link stays the first stop.
-- **OR-4.** No em dash, en dash or similar character in any added line under `web/`. No `console.log`, `debugger`, `.only`, `.skip` or TODO added.
-- **Test weakening.** None found.
-  - The 30 s waits only grow, as D-70 allows. The shell sweep also gained an h1 check for the showcase.
-  - The D-05 split walk is stricter than before for parts 1 to 7: each must reach the next part's first section.
-  - The old single walk ended at the first native date field in Chromium and Firefox. The new one counts repeated Tab presses on one element as one stop.
-  - Part 8 is the one soft spot (WR-01).
+- A server answer (a 503 included) is not read as offline. Only `HttpError.kind === 'network'` or `navigator.onLine === false` is.
+- The check stops once `bootAnswered` is set.
+- No storage, timer or `online` listener exists.
+- Parallel loaders cannot show the wrong boundary. When both the boot route and the sign-in route throw, the outermost error renders, which is the root boundary.
+- The public entry does not import `OfflineCard`, `offlineBoot` or `guard`. Only `routes.tsx` does, and that file loads lazily.
+- There is no em dash or en dash in the diff.
+- `fetch` is only touched in `core/api/http`.
+
+There are no blockers. The warnings are:
+
+- the first-answer flag is set on non-answers;
+- Try Again trusts `navigator.onLine`;
+- a "Checking" state that can stick;
+- two e2e/unit tests that can flake or false-pass;
+- the email-link pages not covered by the boot check.
+
+## Critical Issues
+
+None.
 
 ## Warnings
 
-### WR-01: The last D-05 showcase part accepts "revisit" as proof that the walk went round
+### WR-01: `bootAnswered` is set on failures that are not answers (timeout, cancel, any other throw)
 
-**File:** `web/e2e/a11y-rulings.spec.ts:144-153, 238-243`
-**Issue:** Parts 1 to 7 must end with `after`, which proves they reached the next part's first section. Part 8 accepts `before` or `revisit`.
-- `revisit` is also what the walk reports when the same element holds focus for more than 4 presses (line 148).
-- Firefox does this at the real end of the page, so the case is needed. But a keyboard trap or a stuck control anywhere in part 8's range gives the same result.
-- That would end the walk early, report 'revisit', and pass with the rest of the part unchecked. `hidden` is only filled for stops that were reached.
+**File:** `web/src/modules/admin/guard.ts:13-14, 35-41`
+**Issue:** The flag's comment says it is "set once the document's first session check gets any answer". The `catch` sets it for every error that is not `kind === 'network'`. A `timeout`, an `aborted` check and a non-`HttpError` throw (for example a Web Locks failure in `refreshSession`) are not server answers. After one of them, `checkSession` never asks the offline question again for the rest of the document.
 
-**Fix:** For the last part, record the last stop's key and compare it with the last tabbable element of the page (the same filter as `COUNT_TABBABLE`, in document order). Accept 'revisit' only when the walk stopped on that element. Chromium and WebKit would still be expected to end on `before`.
+The common real-world "no signal" case, bars showing but no data, is a hung request. That case ends in a `timeout` after 30 s (`defaultTimeoutMs`), not a `network` error. It then gets the generic error screen. On `/admin/login`, `redirectIfSignedInLoader` swallows it and opens the sign-in form. The flag is then true, so a later offline load of the same document is never shown the offline screen.
 
+The SUMMARY records "timeout is not offline" as an owner item, but the flag mismatch is a separate defect. No unit test covers the timeout case and the flag together. Only the 503 case is checked ("a server answer at boot also counts").
+
+**Fix:** Set the flag only when a real answer came back. That means success, or an `HttpError` with `kind` `http` or `parse`:
 ```ts
-// in tabThrough, when the walk ends by repeats > 4
-const lastTabbable = await page.evaluate<string | null>(LAST_TABBABLE_KEY); // sets data-e2e-focus the same way READ_FOCUS does
-expect(last).toBe(lastTabbable);
+const gotAnswer = isHttpError(error) && (error.kind === 'http' || error.kind === 'parse');
+if (isHttpError(error) && error.kind === 'network') throw new OfflineBootError();
+if (gotAnswer) bootAnswered = true;
+throw error;
 ```
+Add a guard test: after a `timeout` at boot, a later `network` failure still shows the offline screen. Ask the owner whether a `timeout` should itself count as offline (UI-SPEC W3 says "no answer at all"), and record the ruling.
 
-### WR-02: A Reload can be dropped when the new worker takes over after 5 seconds
+### WR-02: Try Again never asks the server while `navigator.onLine` reads false
 
-**File:** `web/src/modules/admin/hooks/useAppUpdate.ts:131-143`
-**Issue:** The press sets `reloadAsked = true` and starts a 5 second timer. That timer clears `reloadAsked` as well as the pending look of the button. The reload itself only happens later, when the plugin reports `controlling` (the `onNeedReload` callback).
-- On a slow phone or a busy worker, activation can take longer than 5 seconds.
-- Then the new worker takes over the tab, `onNeedReload` runs with `reloadAsked === false`, and the tab never reloads.
-- The button has already gone back to "Reload". The person sees nothing happen. The tab now runs old scripts under the new worker (the case D-14 wants to avoid).
-- The next press recovers, because nothing waits any more and it does a plain reload. But the first press looks broken.
+**File:** `web/src/modules/admin/guard.ts:28-30`
+**Issue:** `checkSession` throws `OfflineBootError` before any request when `navigator.onLine` is false. The retry button runs the same code. On some phones and browsers `onLine` stays false for a short while after the network returns, or stays stale after a Wi-Fi to mobile data switch. During that time Try Again does nothing, and reloading the page does nothing either. The person sees "Still no signal" while the signal is back. The boot shortcut is in the spec. A press by the person is a clear request to ask for real, and it should not use the shortcut. The unit test "still offline ... probe.count toBe(0)" locks in the shortcut for a retry as well.
 
-**Fix:** Keep the 5 second timer for the button only. Leave `reloadAsked` set until the next press resets it, or until `onNeedReload` consumes it. This is safe because `controlling` fires once per takeover, and a cancelled leave prompt cannot trigger a second one.
-
+**Fix:** Let a retry skip the `onLine` check. Add an options flag, or a module flag that the boundary sets:
 ```ts
-window.setTimeout(() => {
-  publish({ ...snapshot, pending: false });
-}, PENDING_RESET_MS);
+export function markUserRetry(): void { skipOnlineHint = true; }
+// in checkSession: if (!skipOnlineHint && !deviceIsOnline()) throw new OfflineBootError();
+// reset skipOnlineHint after one check
 ```
+Keep the boot shortcut. Update the unit and e2e cases to match.
 
-Update the "5 seconds" unit test to also check that an `onNeedReload` after the timer still reloads the tab that asked.
+### WR-03: "Checking" can stick, because `pending` is read from error identity
+
+**File:** `web/src/modules/admin/components/OfflineCard.tsx:66-75`
+**Issue:** `pending = pressedOn !== undefined && error === pressedOn`. The screen is pending whenever the route error is still the one that was on screen at the press. The screen does not read `revalidator.state`. If a revalidation ends without a new `OfflineBootError` instance, `pending` stays true. Then `Button` ignores every press (`aria-disabled`), and the only exit is a manual reload. Cases where this can happen:
+
+- the revalidation is interrupted by another navigation (browser back or forward);
+- a loader throws a cached error object;
+- a future loader change reuses one error instance.
+
+Today each failed check builds a new `OfflineBootError`, so it works. It depends on that detail with no guard, and no test covers the stuck case.
+
+**Fix:** Make pending depend on the real revalidation state too:
+```ts
+const checking = revalidator.state !== 'idle';
+const pending = pressedOn !== undefined && (checking || error === pressedOn && checking);
+const failed = pressedOn !== undefined && !checking && error !== pressedOn;
+```
+Or reset `pressedOn` to `undefined` when `revalidator.state` returns to `idle` with the same error. Add a test where the loader rejects with the same error object.
+
+### WR-04: e2e race after `setOffline(false)` can make "Try Again with the signal back" flaky
+
+**File:** `web/e2e/pwa.spec.ts:477-486, 530-538` (`withNoSignal` and the two "signal back" tests)
+**Issue:** `withNoSignal` ends with `context.setOffline(false)`. The next line clicks Try Again right away. The guard reads `navigator.onLine`, which the renderer updates asynchronously after the context change. If the click lands before `onLine` flips, the check throws the offline error again without a request. The test then waits for "Sign In" or the Admin navigation, which never comes. A click is not retried. This is the same root cause as WR-02, and it will show up under load or `--repeat-each`.
+
+**Fix:** Wait for the signal before the click:
+```ts
+await page.waitForFunction(() => navigator.onLine);
+await page.getByRole('button', { name: 'Try Again' }).click();
+```
+Put this in `withNoSignal` after `setOffline(false)`. If WR-02 is fixed, the race goes away for the app too, but the wait is still cheap protection.
+
+### WR-05: The "never checks again by itself" unit test can pass for the wrong reason
+
+**File:** `web/src/modules/admin/components/OfflineCard.test.tsx:172-188`
+**Issue:** The test fires `online` and `visibilitychange`, advances fake timers by 5 minutes inside a synchronous `act`, then immediately asserts `loader` was called once. A retry through `revalidate()` calls the loader asynchronously (the router starts its navigation in a microtask, after the lazy chain). The assertion runs before that can happen, so the test would pass even if a listener did start a retry. The test proves very little about D-33.
+
+**Fix:** Use an async act and let pending work flush before asserting:
+```ts
+await act(async () => {
+  window.dispatchEvent(new Event('online'));
+  document.dispatchEvent(new Event('visibilitychange'));
+  await vi.advanceTimersByTimeAsync(5 * 60_000);
+});
+expect(loader).toHaveBeenCalledTimes(1);
+```
+To prove the test can fail, run it once against a temporary `online` listener and watch it go red.
+
+### WR-06: The email-link pages (reset password, accept invite, confirm email) are outside the boot check
+
+**File:** `web/src/modules/admin/routes.tsx:251-260`
+**Issue:** The UI-SPEC W3 rule and its Layout Contract say any `/admin/*` document opened with no connection shows the offline screen, "before any guard decision". The three pages kept in the second pathless branch have no boot check. With no signal, the app shell opens to their forms, and the person finds out only when the submit fails. The SUMMARY lists this as a deliberate choice for the owner, so it is a recorded spec deviation, not a hidden one. It is still a place where the shipped behavior differs from the signed-off UI-SPEC. A related edge: `/admin/reset-password` opened offline and then a client-side move to `/admin/login` shows the offline screen, because `bootAnswered` is still false. That is acceptable, but nothing documents it.
+
+**Fix:** Either put the three routes under the `offlineBoot` pathless route (one added loader, no new check code), or get the owner's written ruling at `/gsd-ui-review 14` and record it as a D-number so the UI-SPEC and the code agree.
 
 ## Info
 
-### IN-01: The Firefox font ignore is a little wider than its doc says, and two negative cases are not tested
+### IN-01: Same-folder imports use `@/` instead of `./`
 
-**File:** `web/e2e/fixtures.ts:99, 158-167`; `docs/web/e2e.md` (the "What the guard ignores" table)
-**Issue:** The doc says each line is matched "word for word". Three details are looser:
-- Any font family name is accepted (`"[^"]+"`), not only Archivo Variable.
-- A source with a query or fragment passes (`.../a.woff2?x=1`), because only the pathname is checked.
-- No self-test proves that the same words with console type `warning` stay a finding in Firefox, or that a query string does.
+**File:** `web/src/modules/admin/components/OfflineCard.tsx:12-15`
+**Issue:** The project rule is `@/` across folders and `./` within one. `AuthFrame` and `AuthHeader` sit in the same folder as `OfflineCard.tsx` and are imported with `@/modules/admin/components/...`, while `./pwa.recipe` on line 16 uses the relative form. `Phase14Demos.tsx` imports from a sibling folder and is correct.
+**Fix:** `import { AuthFrame } from './AuthFrame'; import { AuthHeader } from './AuthHeader';`
 
-No lookalike host or path gets through. This is wording and coverage only.
+### IN-02: `guard.ts` re-exports names that only tests use, and the routes header comment is stale
 
-**Fix:** In `isAbortedSelfHostedFontLine`, also require `url.search === '' && url.hash === ''`, or say in the doc that the family name and query are not pinned. Add the two negative lines to the "still a finding" self-test.
+**File:** `web/src/modules/admin/guard.ts:5-8`, `web/src/modules/admin/routes.tsx:11-13`
+**Issue:** `export { isOfflineBoot, OfflineBootError }` is used only by `guard.test.ts`. The app code imports from `./offlineBoot` directly. The header of `routes.tsx` still describes the sign-in screens as a plain pathless `AuthLayout` branch and does not mention the new boot-check route, although a later bullet says what the loader does.
+**Fix:** Drop the re-export and import from `./offlineBoot` in the tests. Add one line to the header: "the four sign-in routes sit under a pathless route whose loader is the offline boot check (W3)".
 
-### IN-02: The sign-in page scrolls by the banner's height when the banner shows
+### IN-03: A down server, a bad TLS certificate or a blocked request also reads as "no signal"
 
-**File:** `web/src/layouts/AuthLayout.tsx:34-36`; `web/src/components/layout/layout.recipe.ts:44-49`
-**Issue:** The banner sits above `AuthFrame`, and the frame is `min-h-dvh`. With the banner shown, the page is one banner taller than the window. S1 and the other sign-in screens get a small vertical scroll that is not there otherwise. D-33 asks for the banner on the sign-in screens, and no test measures this.
+**File:** `web/src/modules/admin/guard.ts:36-38`
+**Issue:** `HttpError.kind === 'network'` means "no response (offline, DNS, CORS)" (`HttpError.ts:7`). A stopped API host, a refused connection or an expired certificate gives the same kind. Staff on a good connection would then read "Orders and payments need a connection... Try again when you have signal." and the status line "Check your mobile data or Wi-Fi", which sends them to the wrong fix. The UI-SPEC asks for exactly this rule, so it is not a code defect. It is worth a line in the owner's UI review.
+**Fix:** No code change needed now. Add this to the D-33 list for `/gsd-ui-review 14`, or make the failed-retry line neutral ("Still no connection to the server...").
 
-**Fix:** Either accept it and note it for the `/gsd-ui-review 14` pass, or take the banner's height off the frame, for example `AuthFrame` as `min-h-[calc(100dvh-var(--update-banner-h,0px))]`. This is for the owner to decide.
+### IN-04: The 14-24 e2e sweep selector depends on markup shape
 
-### IN-03: The Staff Login tap area covers 6 px of the Legal links next to it
-
-**File:** `web/src/modules/public/components/SiteFooter.tsx:124`, `web/src/components/actions/button.recipe.ts:105-107`
-**Issue:** `hitAreaClasses` adds a 44 px `::before` to a 16 px link. That reaches 14 px past each edge. It is positioned, so it paints above the non-positioned Legal links.
-- Full footer: the Legal row is 8 px above the Staff row. The overlap is 6 px of each Legal link's bottom edge wherever the two overlap sideways. This happens on a phone, where the Staff link wraps to the left under the Legal links.
-- Base footer: the Legal row is 8 px below the Staff row. The same 6 px overlap applies.
-
-This comes from the code and was not measured. The new e2e case only checks that the 44 px square around the link hits the link, not that it steals from its neighbours. The Legal links keep about 38 px of their own area, so this is minor.
-
-**Fix:** Either raise the gap between the two rows to 14 px or more (`mb-4` or `mt-4`), or add a second assertion to the target-size case that the points 1 px inside each Legal link still hit that link.
-
-### IN-04: The showcase now holds five regions with the same name
-
-**File:** `web/src/modules/admin/components/showcase/Phase14Demos.tsx:35-52`
-**Issue:** The five demo banners are each a `region` named "A new version is available.". On `/admin/components` the real banner can add a sixth. Axe's `landmark-unique` rule would flag this, but it is a best-practice rule and not in the WCAG A/AA tag set the project runs, so no test fails. It is only a showcase page.
-
-**Fix:** None needed for WCAG. If the showcase is ever run with best-practice rules, give the demo store an optional label and name each region by its case.
+**File:** `web/e2e/pwa.spec.ts:~596-606` (`OFFLINE_CARD_FIT`)
+**Issue:** `document.querySelector('main#main > div')` assumes the card is the first direct `div` child of `main`. If `AuthFrame` ever adds a wrapper, `card.querySelector('button')` is null and the evaluate throws a TypeError, not a clear assertion. The width check `scrollWidth <= clientWidth` on every `h1, p` can also fail by a sub-pixel under browser zoom or font fallback.
+**Fix:** Give the card a stable hook, for example `data-ui="offline-card"` on the root `div` in `OfflineCard.tsx`, and query that. Guard against null with a clear message.
 
 ---
 
-_Reviewed: 2026-11-29T17:10:00-06:00_
+_Reviewed: 2026-11-30T00:08:00-06:00_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
