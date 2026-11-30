@@ -4,7 +4,7 @@
 // in Blush, the h1 "You're offline", one Try Again button and a polite status line. No icon, no picture, no data, and
 // nothing is stored on the device. It sits outside the admin layouts, so the update banner never shows on it.
 import clsx from 'clsx';
-import { useEffect, useRef, useState } from 'react';
+import { startTransition, useEffect, useRef, useState } from 'react';
 import { useRevalidator, useRouteError } from 'react-router';
 import { Button } from '@/components/actions/Button';
 import { authPageRootClasses, loginCardClasses } from '@/components/layout/layout.recipe';
@@ -56,24 +56,32 @@ export function OfflineCard({
 
 /**
  * The whole offline page: the auth frame in Blush with the card in `main#main`, titled "You're offline · CSPS Admin".
- * Try Again runs the route's loaders again. Each failed check throws a new error, so a new error after a press means the
- * check failed; an answer replaces this screen with the asked route. Nothing runs until Try Again is pressed (14 D-33).
+ * Try Again runs the route's loaders again. It is pending while the router revalidates; when that ends on this screen the
+ * check failed, and an answer replaces this screen with the asked route. Nothing runs until Try Again is pressed (14 D-33).
  */
 export function OfflineScreen() {
-  const error = useRouteError();
   const revalidator = useRevalidator();
-  // The error on screen when Try Again was pressed; undefined before the first press.
-  const [pressedOn, setPressedOn] = useState<unknown>(undefined);
-  const pending = pressedOn !== undefined && error === pressedOn;
-  const failed = pressedOn !== undefined && error !== pressedOn;
+  const checking = revalidator.state !== 'idle';
+  const [presses, setPresses] = useState(0);
+  // The press count when Try Again was last pressed, so a second press before the first one shows is ignored.
+  const pressedAt = useRef(-1);
   useEffect(() => {
     document.title = AUTH_COPY.offline.documentTitle;
   }, []);
   const tryAgain = (): void => {
-    setPressedOn(error);
+    if (checking || pressedAt.current === presses) {
+      return;
+    }
+    pressedAt.current = presses;
     markRetry();
+    // The same transition as the router's "loading" state, so the press never shows as failed before the check starts.
+    startTransition(() => {
+      setPresses(presses + 1);
+    });
     void revalidator.revalidate();
   };
+  const pending = checking;
+  const failed = presses > 0 && !checking;
   return (
     <div data-theme="light" className={clsx(authPageRootClasses, offlineScreenClasses)}>
       <AuthFrame fill>

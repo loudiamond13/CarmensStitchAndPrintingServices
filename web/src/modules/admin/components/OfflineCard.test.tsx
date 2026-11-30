@@ -130,6 +130,44 @@ describe('the offline screen with Try Again', () => {
     await expectNoAxeViolations(document.body);
   });
 
+  it('a check that fails with the same error object still ends, so Checking never sticks (WR-03)', async () => {
+    const { loader } = setup();
+    const user = userEvent.setup();
+    await screen.findByRole('heading', { level: 1, name: "You're offline" });
+    const cached = new OfflineBootError();
+    loader.mockImplementation(() => {
+      throw cached;
+    });
+
+    for (const calls of [2, 3]) {
+      await user.click(screen.getByRole('button', { name: 'Try Again' }));
+      await waitFor(() => {
+        expect(screen.getByRole('status')).toHaveTextContent(STILL_OFFLINE);
+      });
+      const button = screen.getByRole('button', { name: 'Try Again' });
+      expect(button).not.toHaveAttribute('aria-busy');
+      expect(button).toHaveFocus();
+      expect(loader).toHaveBeenCalledTimes(calls);
+    }
+  });
+
+  it('a double press checks once (WR-03)', async () => {
+    const { loader } = setup();
+    await screen.findByRole('heading', { level: 1, name: "You're offline" });
+    const button = screen.getByRole('button', { name: 'Try Again' });
+
+    await act(async () => {
+      button.click();
+      button.click();
+      await Promise.resolve();
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(STILL_OFFLINE);
+    });
+    expect(loader).toHaveBeenCalledTimes(2);
+  });
+
   it('with the signal back, Try Again opens the asked route', async () => {
     const { signal, router } = setup();
     const user = userEvent.setup();
