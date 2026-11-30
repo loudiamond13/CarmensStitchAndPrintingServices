@@ -54,21 +54,24 @@ describe('Phase14Demos', () => {
     expect(ids).toEqual([...CASES.map(([id]) => id), ...OFFLINE_CASES.map(([id]) => id)]);
   });
 
-  it.each(OFFLINE_CASES)('%s shows the offline card in Blush with "%s" and the status line "%s"', (id, label, status) => {
-    render(<Phase14Demos />);
-    const frame = caseFrame(id);
+  it.each(OFFLINE_CASES)(
+    '%s shows the offline card in Blush with "%s" and the status line "%s"',
+    (id, label, status) => {
+      render(<Phase14Demos />);
+      const frame = caseFrame(id);
 
-    expect(frame.querySelector('[data-theme="light"]')).not.toBeNull();
-    // The showcase page has its own h1, so each card's title is an h2 here, and no demo takes focus.
-    const heading = within(frame).getByRole('heading', { level: 2, name: "You're offline" });
-    expect(heading).not.toHaveFocus();
-    expect(within(frame).queryByRole('heading', { level: 1 })).toBeNull();
-    expect(
-      within(frame).getByText('Orders and payments need a connection. Try again when you have signal.'),
-    ).toBeInTheDocument();
-    expect(within(frame).getByRole('button', { name: label })).toBeInTheDocument();
-    expect(within(frame).getByRole('status').textContent).toBe(status);
-  });
+      expect(frame.querySelector('[data-theme="light"]')).not.toBeNull();
+      // The showcase page has its own h1, so each card's title is an h2 here, and no demo takes focus.
+      const heading = within(frame).getByRole('heading', { level: 2, name: "You're offline" });
+      expect(heading).not.toHaveFocus();
+      expect(within(frame).queryByRole('heading', { level: 1 })).toBeNull();
+      expect(
+        within(frame).getByText('Orders and payments need a connection. Try again when you have signal.'),
+      ).toBeInTheDocument();
+      expect(within(frame).getByRole('button', { name: label })).toBeInTheDocument();
+      expect(within(frame).getByRole('status').textContent).toBe(status);
+    },
+  );
 
   it('a press on the offline card at rest only shows its pending state, and sends nothing', async () => {
     render(<Phase14Demos />);
@@ -80,7 +83,9 @@ describe('Phase14Demos', () => {
       'aria-busy',
       'true',
     );
-    expect(within(caseFrame('offline-card-retry-failed')).getByRole('button', { name: 'Try Again' })).toBeInTheDocument();
+    expect(
+      within(caseFrame('offline-card-retry-failed')).getByRole('button', { name: 'Try Again' }),
+    ).toBeInTheDocument();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 

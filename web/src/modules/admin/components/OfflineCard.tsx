@@ -28,7 +28,12 @@ export interface OfflineCardProps {
 }
 
 /** The W3 card: the header, Try Again and the status line. */
-export function OfflineCard({ pending = false, failed = false, onTryAgain = noop, focusHeading = true }: OfflineCardProps) {
+export function OfflineCard({
+  pending = false,
+  failed = false,
+  onTryAgain = noop,
+  focusHeading = true,
+}: OfflineCardProps) {
   const copy = AUTH_COPY.offline;
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {

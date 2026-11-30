@@ -28,4 +28,4 @@ export const updateBannerButtonClasses = tw('ml-1 shrink-0');
 export const offlineScreenClasses = tw('flex flex-col');
 
 /** The W3 status line: Small 14/20 400 in `--ink-muted`, empty until a retry fails. */
-export const offlineStatusClasses = tw('m-0 text-[14px] leading-5 text-ink-muted wrap-anywhere');
+export const offlineStatusClasses = tw('m-0 text-[14px] leading-5 wrap-anywhere text-ink-muted');
