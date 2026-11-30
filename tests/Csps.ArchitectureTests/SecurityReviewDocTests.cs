@@ -300,16 +300,10 @@ public sealed partial class SecurityReviewDocTests
         HasTimestampLine(text.ReplaceLineEndings("\r\n")).ShouldBeTrue("CRLF text");
     }
 
+    // The detectors and their samples are in MarkdownDocTests.
     [Fact]
-    public void ItHoldsNoPersonalOrMachineDetails()
-    {
-        foreach (var (pattern, sample) in PrivateDetails)
-        {
-            pattern.IsMatch(sample).ShouldBeTrue($"Detector {pattern} must catch: {sample}");
-        }
-
-        PrivateDetailsIn(ReadReview()).ShouldBeEmpty("The review names controls and test files only: no email, local path, server or database name.");
-    }
+    public void ItHoldsNoPersonalOrMachineDetails() =>
+        PrivateDetailsIn(ReadReview()).ShouldBeEmpty("The review names controls and test files only: no email, local path, IP address, host, URL, server or database name.");
 
     private static List<string> StatusProblems(List<List<string>> rows, int idColumn, int statusColumn)
     {

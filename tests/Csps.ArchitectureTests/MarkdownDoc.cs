@@ -8,15 +8,27 @@ namespace Csps.ArchitectureTests;
 /// </summary>
 internal static partial class MarkdownDoc
 {
-    // Each detector paired with a sample it must catch, so a broken pattern cannot pass silently.
-    public static readonly (Regex Pattern, string Sample)[] PrivateDetails =
+    /// <summary>
+    /// The only hosts a public doc may name: the reference sites it cites, the reserved example domain and the local
+    /// machine. A "www." prefix is allowed too. Any other host or URL fails, so a real server or site name is not published.
+    /// </summary>
+    public static readonly string[] AllowedHosts =
     [
-        (EmailAddress(), "owner@example.invalid"),
-        (UserProfilePath(), "C:/Users/someone/project"),
-        (UserProfilePath(), "C:\\Users\\someone\\project"),
-        (ConnectionString(), "Server=db1;Database=x"),
-        (ConnectionString(), "Data Source=db1"),
-        (LocalDbName(), "(localdb)\\MSSQLLocalDB"),
+        "github.com", "learn.microsoft.com", "owasp.org", "cwe.mitre.org", "capec.mitre.org", "attack.mitre.org", "example.com", "localhost",
+    ];
+
+    // Each detector's samples are in MarkdownDocTests: one it must catch and one look-alike it must leave alone.
+    private static readonly (string Name, Regex Pattern)[] PrivateDetectors =
+    [
+        ("email", EmailAddress()),
+        ("user profile path", UserProfilePath()),
+        ("work path", WorkPath()),
+        ("home path", HomePath()),
+        ("connection string", ConnectionString()),
+        ("LocalDB name", LocalDbName()),
+        ("IPv4 address", Ipv4Address()),
+        ("URL host", UrlHost()),
+        ("host name", HostName()),
     ];
 
     /// <summary>Reads a doc by its repository path, with LF line ends whatever the checkout wrote.</summary>
@@ -170,11 +182,23 @@ internal static partial class MarkdownDoc
     /// <summary>Whether the doc has the <c>*Created: ... · Updated: ...*</c> line.</summary>
     public static bool HasTimestampLine(string text) => TimestampLine().IsMatch(text.ReplaceLineEndings("\n"));
 
-    /// <summary>Every email, local path, connection string or database name the detectors find in the text.</summary>
+    /// <summary>
+    /// Every email, local path, connection string, database name, IP address, URL or host name the detectors find in the
+    /// text, as "detector: value". Hosts on <see cref="AllowedHosts"/> are skipped.
+    /// </summary>
     public static List<string> PrivateDetailsIn(string text) =>
-        PrivateDetails.Select(detector => detector.Pattern).Distinct()
-            .SelectMany(pattern => pattern.Matches(text).Select(match => match.Value))
+        PrivateDetectors
+            .SelectMany(detector => detector.Pattern.Matches(text)
+                .Where(match => !match.Groups["host"].Success || !IsAllowedHost(match.Groups["host"].Value))
+                .Select(match => $"{detector.Name}: {match.Value}"))
             .ToList();
+
+    private static bool IsAllowedHost(string host)
+    {
+        var name = host.ToLowerInvariant();
+        name = name.StartsWith("www.", StringComparison.Ordinal) ? name[4..] : name;
+        return AllowedHosts.Contains(name, StringComparer.Ordinal);
+    }
 
     [GeneratedRegex(@"`(?<name>[^`]+)`", RegexOptions.CultureInvariant)]
     public static partial Regex BackTicked();
@@ -185,11 +209,30 @@ internal static partial class MarkdownDoc
     [GeneratedRegex(@"^\*Created: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2} · Updated: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}\*$", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
     private static partial Regex TimestampLine();
 
-    [GeneratedRegex(@"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z0-9.-]+", RegexOptions.CultureInvariant)]
+    // The domain must end in two or more letters, so an action or package ref such as checkout@v7.0.1 is not an email.
+    [GeneratedRegex(@"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b", RegexOptions.CultureInvariant)]
     private static partial Regex EmailAddress();
 
     [GeneratedRegex(@"[A-Za-z]:[\\/]+Users[\\/]", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex UserProfilePath();
+
+    [GeneratedRegex(@"[A-Za-z]:[\\/]+Work[\\/]", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex WorkPath();
+
+    // An absolute /home/<name> or /Users/<name> path, not a home or Users folder inside a repository path.
+    [GeneratedRegex(@"(?<![\w.~/-])/(?:home|Users)/[^/\s`)]+", RegexOptions.CultureInvariant)]
+    private static partial Regex HomePath();
+
+    // Four dotted numbers, not part of a longer dotted number such as a version.
+    [GeneratedRegex(@"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?!\d)(?!\.\d)", RegexOptions.CultureInvariant)]
+    private static partial Regex Ipv4Address();
+
+    [GeneratedRegex(@"\b[A-Za-z][A-Za-z0-9+.-]*://(?<host>[^/\s:?#)>\]`'""]+)", RegexOptions.CultureInvariant)]
+    private static partial Regex UrlHost();
+
+    // A lower-case dotted name that ends in a common top-level domain. File names such as deploy.test.ts or web.config do not.
+    [GeneratedRegex(@"(?<![\w@./:-])(?<host>(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:com|net|org|io|ph|dev|app|co|info|biz|me|us|xyz|site|online|cloud|host|tech|internal|corp|lan))(?![\w-])", RegexOptions.CultureInvariant)]
+    private static partial Regex HostName();
 
     [GeneratedRegex(@"\b(Server|Data Source|Initial Catalog|Database)\s*=", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex ConnectionString();

@@ -470,16 +470,10 @@ public sealed partial class SecurityChecklistDocTests
         HasTimestampLine(text.ReplaceLineEndings("\r\n")).ShouldBeTrue("CRLF text");
     }
 
+    // The detectors and their samples are in MarkdownDocTests.
     [Fact]
-    public void ItHoldsNoPersonalOrMachineDetails()
-    {
-        foreach (var (pattern, sample) in PrivateDetails)
-        {
-            pattern.IsMatch(sample).ShouldBeTrue($"Detector {pattern} must catch: {sample}");
-        }
-
-        PrivateDetailsIn(ReadChecklist()).ShouldBeEmpty("The checklist is public: no email, local path, server or database name.");
-    }
+    public void ItHoldsNoPersonalOrMachineDetails() =>
+        PrivateDetailsIn(ReadChecklist()).ShouldBeEmpty("The checklist is public: no email, local path, IP address, host, URL, server or database name.");
 
     [Fact]
     public void ItUsesNoLongDash() =>
