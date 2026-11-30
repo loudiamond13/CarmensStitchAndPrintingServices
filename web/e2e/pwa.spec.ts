@@ -368,6 +368,35 @@ test('@pwa the banner at 320 px keeps Reload beside the text, scrolls nothing si
   await expectNoAxeViolations(page);
 });
 
+// IN-02 (wave 4 review): the sign-in page fits the window without the banner, and the banner must not make it scroll.
+test('@pwa the banner on the sign-in page adds no vertical scroll, and the page still fills the window', async ({
+  page,
+  guard,
+}) => {
+  // Opening a sign-in page asks the refresh cookie for a session first; with none that answer is a 401.
+  guard.expectStatus('/api/v1/auth/refresh', 401);
+  const banner = page.getByRole('region', BANNER);
+  const pageSize = `({ scrollHeight: document.documentElement.scrollHeight, innerHeight: window.innerHeight,
+    frameBottom: Math.round(document.querySelector('main#main').parentElement.getBoundingClientRect().bottom) })`;
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await withWorkerScript(async (serveNewVersion) => {
+    await page.goto('/admin/login');
+    await activeScope(page);
+    const before = await page.evaluate<{ scrollHeight: number; innerHeight: number; frameBottom: number }>(pageSize);
+    expect(before.scrollHeight, 'the sign-in page fits the window before the banner').toBe(before.innerHeight);
+
+    serveNewVersion();
+    await checkForUpdate(page);
+    await expect(banner).toBeVisible({ timeout: 30_000 });
+  });
+
+  const box = await banner.boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThan(0);
+  const after = await page.evaluate<{ scrollHeight: number; innerHeight: number; frameBottom: number }>(pageSize);
+  expect(after.scrollHeight, 'the banner adds no vertical scroll').toBe(after.innerHeight);
+  expect(after.frameBottom, 'the sign-in frame still reaches the bottom of the window').toBe(after.innerHeight);
+});
+
 /** The four staff app tags, each exactly once (`1`) or all gone (`0`). */
 async function expectStaffTags(page: Page, count: 0 | 1): Promise<void> {
   await expect(page.locator('link[rel="manifest"][href="/manifest.webmanifest"]')).toHaveCount(count);
