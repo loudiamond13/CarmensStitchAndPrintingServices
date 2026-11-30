@@ -19,12 +19,12 @@ internal static partial class MarkdownDoc
         (LocalDbName(), "(localdb)\\MSSQLLocalDB"),
     ];
 
-    /// <summary>Reads a doc by its repository path.</summary>
+    /// <summary>Reads a doc by its repository path, with LF line ends whatever the checkout wrote.</summary>
     public static string Read(string relativePath)
     {
         var path = RepoRoot.PathOf(relativePath);
         File.Exists(path).ShouldBeTrue($"{relativePath} is missing.");
-        return File.ReadAllText(path);
+        return File.ReadAllText(path).ReplaceLineEndings("\n");
     }
 
     /// <summary>The lines under a <c>## </c> heading, up to the next <c>## </c> heading.</summary>
@@ -66,7 +66,7 @@ internal static partial class MarkdownDoc
     }
 
     /// <summary>Whether the doc has the <c>*Created: ... · Updated: ...*</c> line.</summary>
-    public static bool HasTimestampLine(string text) => TimestampLine().IsMatch(text);
+    public static bool HasTimestampLine(string text) => TimestampLine().IsMatch(text.ReplaceLineEndings("\n"));
 
     /// <summary>Every email, local path, connection string or database name the detectors find in the text.</summary>
     public static List<string> PrivateDetailsIn(string text) =>

@@ -230,6 +230,15 @@ public sealed partial class SecurityChecklistDocTests
     public void ItCarriesCreatedAndUpdatedTimestamps() =>
         HasTimestampLine(ReadChecklist()).ShouldBeTrue("Under the title: *Created: <ISO 8601 with offset> · Updated: <ISO 8601 with offset>*.");
 
+    // A Windows clone with core.autocrlf checks the doc out with CRLF line ends.
+    [Fact]
+    public void TheTimestampCheckReadsLfAndCrlfText()
+    {
+        var text = ReadChecklist();
+        HasTimestampLine(text.ReplaceLineEndings("\n")).ShouldBeTrue("LF text");
+        HasTimestampLine(text.ReplaceLineEndings("\r\n")).ShouldBeTrue("CRLF text");
+    }
+
     [Fact]
     public void ItHoldsNoPersonalOrMachineDetails()
     {
