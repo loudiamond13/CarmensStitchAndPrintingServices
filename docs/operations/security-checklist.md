@@ -1,13 +1,13 @@
 # Pre-release security checklist
 
-*Created: 2026-11-30T10:46:00-06:00 · Updated: 2026-11-30T12:05:16-06:00*
+*Created: 2026-11-30T10:46:00-06:00 · Updated: 2026-11-30T12:06:02-06:00*
 
 This is the security checklist the owner signs before the first release (SEC-05, PRD section 11.5). Each row is one check. It names its evidence and says whether the check is finished. A test in the architecture suite (`SecurityChecklistDocTests.cs`) keeps it honest. It fails if a required check has no row, if a status is not valid, if an evidence path does not exist, or if the checklist is signed while a row is still Pending.
 
 ## How to read this
 
 - **Status** is `Done`, `Pending` or `N/A`.
-  - `Done` means the evidence exists and passed on the date shown. A Done row always names a test file or a workflow.
+  - `Done` means the cited tests passed when they last ran, and the date is the day of that run. A Done row always names a test file or a workflow. If a cited file changes after that run, the row goes back to Pending until the tests run again.
   - `Pending` means the check needs something that has not happened yet: a run on GitHub, a run on the live site, or the owner. The Evidence cell says which plan finishes it and why. Its date reads "Not yet".
   - `N/A` means the check does not apply. The Evidence cell gives the reason as `N/A: reason`. A check the test requires is never N/A.
   - Any other status, even a typo, fails the test and blocks the signing.
@@ -43,7 +43,7 @@ This is the security checklist the owner signs before the first release (SEC-05,
 | The live site sends one X-Frame-Options DENY and the strict page policy | `.github/workflows/live-audit.yml#live-audit`, `web/scripts/live-checks.test.ts`. Plan 14-27: the live checks run after the release deploy. | Pending | Not yet |
 | OpenAPI and Scalar answer 404 in Production (14 D-23) | `tests/Csps.Server.IntegrationTests/Http/OpenApiExposureTests.cs`, `.github/workflows/live-audit.yml#live-audit`. Plan 14-27: the test passes today; the live check in the live audit confirms it on the live site. | Pending | Not yet |
 | Data Protection keys are encrypted with the host certificate (14 D-24) | `tests/Csps.Server.IntegrationTests/Security/DataProtectionTests.cs`, `docs/operations/data-protection-rotation.md`. Plan 14-27: the test passes today; the owner checks the live logs show no "No XML encryptor configured" warning. | Pending | Not yet |
-| Service worker cache rule: the staff app's worker stores only scripts, styles, fonts, icons and the app shell, never an /api answer (CWE-524) | `web/scripts/pwa-build.test.ts`, `web/e2e/pwa.spec.ts` | Done | 2026-11-30 |
+| Service worker cache rule: the staff app's worker stores only scripts, styles, fonts, icons and the app shell, never an /api answer (CWE-524) | `web/scripts/pwa-build.test.ts`, `web/e2e/pwa.spec.ts`. Plan 14-27: re-run @pwa after the wave 5 changes. The unit test passed on 2026-11-30. | Pending | Not yet |
 | Scanner traffic: ZAP and Lighthouse visits are not counted as visitors (14 D-06) | `tests/Csps.Domain.UnitTests/Analytics/AnalyticsBotsTests.cs` | Done | 2026-11-30 |
 | Restore drill: a production backup restores into a separate copy and checks clean (14 D-07, D-40, D-96) | `tools/scripts/Restore-BackupDrill.ps1`, `tests/Csps.ArchitectureTests/RestoreDrillScriptTests.cs`, `docs/operations/backup-restore.md`. Plan 14-17: waits on the owner's backup; the result is written here as Pass or Fail. | Pending | Not yet |
 | LEGAL-06 runbooks: data requests, breach response, break-glass mail and lockout pages exist and keep to the rulings | `docs/operations/data-requests.md`, `docs/operations/breach-response.md`, `docs/operations/break-glass-mail.md`, `docs/operations/lockout.md`, `tests/Csps.ArchitectureTests/OperationsRunbookTests.cs` | Done | 2026-11-30 |
