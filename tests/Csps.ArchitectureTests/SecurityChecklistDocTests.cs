@@ -48,7 +48,9 @@ public sealed partial class SecurityChecklistDocTests
         "Per-phase security reviews",
         "CodeQL has zero open alerts",
         "Secret scanning has zero open alerts",
-        "Dependency and license gates",
+        "Dependency gate",
+        "License gate",
+        "Dependency review",
         "CI ZAP scan, signed out",
         "CI ZAP scan, signed in",
         "Live ZAP scan",
@@ -184,7 +186,7 @@ public sealed partial class SecurityChecklistDocTests
     [Fact]
     public void TheDependencyRowNamesEachAuditExceptionAndItsReviewDate()
     {
-        var row = TableAfter(ReadChecklist(), ChecksHeading).Rows.Single(candidate => ContainsId(candidate[0], "Dependency and license gates"));
+        var row = TableAfter(ReadChecklist(), ChecksHeading).Rows.Single(candidate => ContainsId(candidate[0], "Dependency gate"));
         var text = row[0] + " " + row[1];
 
         using var exceptions = JsonDocument.Parse(File.ReadAllText(RepoRoot.PathOf(AuditExceptionsPath)));
