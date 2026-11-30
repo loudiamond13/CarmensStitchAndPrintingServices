@@ -3,19 +3,19 @@ gsd_state_version: "1.0"
 current_phase: 14
 current_phase_name: Hardening & Release Readiness
 status: executing
-stopped_at: Completed 14-24-PLAN.md
-last_updated: "2026-11-30T05:59:29.243Z"
+stopped_at: Completed 14-25-PLAN.md
+last_updated: "2026-11-30T17:00:05.508Z"
 last_activity: 2026-11-27
 last_activity_desc: Phase 14 execution started
-state_head: fa994dfc80d102f9b543af104f74cdfa20456723
+state_head: 6268e78502616be9ed102da556c502a9862565a6
 progress:
   total_phases: 19
   completed_phases: 10
   total_plans: 447
-  completed_plans: 441
+  completed_plans: 442
   percent: 53
 created: "2026-10-07T00:08:54-05:00"
-updated: "2026-11-29T11:06:31-06:00"
+updated: "2026-11-30T11:00:19-06:00"
 ---
 
 # Project State
@@ -345,6 +345,7 @@ Progress: [█████░░░░░] 53%
 | Phase 14 P23 | 65 min | 3 tasks | 17 files |
 | Phase 14 P18 | 5h 48m | 6 tasks | 13 files |
 | Phase 14 P24 | 60min | 3 tasks | 13 files |
+| Phase 14 P25 | 16min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -973,6 +974,7 @@ Decisions are logged in the PROJECT.md Key Decisions table. Recent decisions tha
 - [Phase 14]: 14-24: only a network failure or navigator.onLine false at the document's first session check shows the offline screen; a timeout, a cancel and every server answer keep today's behavior (for the owner's UI review)
 - [Phase 14]: 14-24: the offline check runs only until the first session answer, so a lost signal later never replaces a page (14 D-29)
 - [Phase 14]: 14-24: the offline-aware root boundary lives in admin code (OfflineCard.tsx) and the four sign-in routes sit under a pathless boot-check route, so no public JS grows and the update banner never shows on the offline screen
+- [Phase 14]: 14-25: the security checklist (docs/operations/security-checklist.md) is ready for the owner; Pending rows name the plan that finishes them (14-17, 14-27, 14-29); the Sign-off section stays empty until the owner replies signed (14 D-22)
 
 ### Pending Todos
 
@@ -1247,8 +1249,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-30T05:59:22.398Z
-Stopped at: Completed 14-24-PLAN.md
+Last session: 2026-11-30T16:59:59.518Z
+Stopped at: Completed 14-25-PLAN.md
 Resume file: None
 
 Handoff for the next `/gsd-execute-phase 9` run (2026-11-04):
