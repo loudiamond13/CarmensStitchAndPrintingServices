@@ -346,8 +346,8 @@ test('@fixture the WebKit cancelled-request wording is still a finding for anoth
 
 // Firefox's console line for a font download cut off by a navigation, word for word as Firefox writes it (14 D-69, R-21).
 const FIREFOX_FONT_ABORT = 'downloadable font: download failed';
-const abortedFontLine = (source: string, status = '2152398850'): string =>
-  `[JavaScript Error: "${FIREFOX_FONT_ABORT} (font-family: "Archivo Variable" style:normal weight:100..900 width:100 src index:0): status=${status} source: ${source}"]`;
+const abortedFontLine = (source: string, status = '2152398850', family = 'Archivo Variable'): string =>
+  `[JavaScript Error: "${FIREFOX_FONT_ABORT} (font-family: "${family}" style:normal weight:100..900 width:100 src index:0): status=${status} source: ${source}"]`;
 
 /** Writes each line with console.error in the page, then a sentinel line, and waits until the guard has the sentinel. */
 async function logInOrder(page: Page, guard: Guard, lines: readonly string[]): Promise<void> {
@@ -381,7 +381,54 @@ test("@fixture Firefox's aborted font line for the app's own /assets/ woff2 is i
   }
 });
 
-test('@fixture the Firefox font wording is still a finding for another host, path, file type, status or extra text, in every engine', async ({
+test("@fixture the Firefox font line for the app's other font, Barlow Condensed, is ignored in Firefox only", async ({
+  page,
+  guard,
+  baseURL,
+  browserName,
+}) => {
+  await page.goto('/');
+  const line = abortedFontLine(
+    `${String(baseURL)}/assets/barlow-condensed-latin-700-normal-C4zznr8T.woff2`,
+    '2152398850',
+    'Barlow Condensed',
+  );
+
+  await logInOrder(page, guard, [line]);
+  const record = await guard.take();
+
+  if (browserName === 'firefox') {
+    expect(record.console).toEqual([expect.stringContaining(DELIBERATE)]);
+  } else {
+    expect(record.console).toEqual([expect.stringContaining(line), expect.stringContaining(DELIBERATE)]);
+  }
+});
+
+test('@fixture the Firefox font line is still a finding as a console warning, in every engine', async ({
+  page,
+  guard,
+  baseURL,
+}) => {
+  await page.goto('/');
+  const line = abortedFontLine(`${String(baseURL)}/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2`);
+
+  await page.evaluate(
+    ([warning, sentinel]) => {
+      console.warn(warning);
+      console.error(sentinel);
+    },
+    [line, DELIBERATE],
+  );
+  await expect.poll(async () => (await guard.peek()).console.some((entry) => entry.includes(DELIBERATE))).toBe(true);
+  const record = await guard.take();
+
+  expect(record.console).toEqual([
+    expect.stringContaining(`console.warning: ${line}`),
+    expect.stringContaining(DELIBERATE),
+  ]);
+});
+
+test('@fixture the Firefox font wording is still a finding for another host, path, file type, status, family, query, fragment or extra text, in every engine', async ({
   page,
   guard,
   baseURL,
@@ -397,6 +444,10 @@ test('@fixture the Firefox font wording is still a finding for another host, pat
     abortedFontLine(`${own}/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff`),
     abortedFontLine(`${own}/assets/index-C4zznr8T.js`),
     abortedFontLine(`${own}/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2`, '2147746065'),
+    abortedFontLine(`${own}/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2`, '2152398850', 'Comic Sans MS'),
+    abortedFontLine(`${own}/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2?x=1`),
+    abortedFontLine(`${own}/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2#x`),
+    abortedFontLine(`${own}/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2?`),
     `${abortedFontLine(`${own}/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2`)} Extra.`,
     `Note: ${abortedFontLine(`${own}/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2`)}`,
     `${FIREFOX_FONT_ABORT} (font-family: "Archivo Variable"): status=2152398850 source: ${own}/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2`,

@@ -93,11 +93,11 @@ const WORKER_BLOCKED_NOTE = /^Service Worker registration blocked by Playwright$
 // under /api/ (checked in the listener); any other page error stays a finding (D-111).
 const CANCELLED_FETCH = /^\/([^\s/]+)(\/api\/\S*) due to access control checks\.$/;
 // Firefox's console error for a font download that a navigation cut off (status 2152398850 is NS_BINDING_ABORTED). The page
-// already moved on, so it is not a failure of the app. It is matched exactly (the whole message), and only counts for Firefox
-// and for a woff2 under /assets/ on the app's own origin (checked in the listener); any other console error stays a finding
-// (14 D-69, review pack R-21, with the limits of D-111).
+// already moved on, so it is not a failure of the app. It is matched exactly (the whole message), only for the app's two font
+// families, and only counts for Firefox and for a woff2 under /assets/ on the app's own origin with no query or fragment
+// (checked in the listener); any other console error stays a finding (14 D-69, review pack R-21, with the limits of D-111).
 const ABORTED_FONT =
-  /^\[JavaScript Error: "downloadable font: download failed \(font-family: "[^"]+"[^()"]*\): status=2152398850 source: (\S+)"\]$/;
+  /^\[JavaScript Error: "downloadable font: download failed \(font-family: "(?:Archivo Variable|Barlow Condensed)"[^()"]*\): status=2152398850 source: (\S+)"\]$/;
 // How each engine names a cancelled request: Chromium net::ERR_ABORTED, Firefox NS_BINDING_ABORTED, WebKit cancelled.
 const CANCELLED = /ERR_ABORTED|NS_BINDING_ABORTED|cancel/i;
 
@@ -163,7 +163,8 @@ export async function guardContext(context: BrowserContext, baseURL: string | un
     if (browserName !== 'firefox' || type !== 'error' || source === undefined || !isSameOrigin(source)) {
       return false;
     }
-    return /^\/assets\/[\w.-]+\.woff2$/.test(new URL(source).pathname);
+    // No query or fragment, not even an empty one ("?" or "#" alone).
+    return !/[?#]/.test(source) && /^\/assets\/[\w.-]+\.woff2$/.test(new URL(source).pathname);
   };
   // WebKit's cancelled-request page error for one of the app's own /api/ requests (D-111); nothing else matches.
   const isCancelledApiFetch = (message: string): boolean => {
