@@ -159,11 +159,12 @@ describe('opening the staff app with no signal (W3)', () => {
 
 describe('Try Again on the real routes (W3)', () => {
   it('still offline keeps the screen and says so; with the signal back the sign-in form opens', async () => {
-    const probe = answerRefresh(noSession);
-    const offline = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    let reachable = false;
+    const probe = answerRefresh(() => (reachable ? noSession() : HttpResponse.error()));
     const user = userEvent.setup();
     await open('/admin/login');
     await expectOfflineScreen();
+    expect(probe.count).toBe(1);
 
     await user.click(screen.getByRole('button', { name: 'Try Again' }));
     await waitFor(() => {
@@ -172,13 +173,37 @@ describe('Try Again on the real routes (W3)', () => {
       );
     });
     expect(screen.getByRole('button', { name: 'Try Again' })).toHaveFocus();
-    expect(probe.count).toBe(0);
+    expect(probe.count).toBe(2);
 
-    offline.mockReturnValue(true);
+    reachable = true;
     await user.click(screen.getByRole('button', { name: 'Try Again' }));
 
     expect(await screen.findByRole('button', { name: 'Sign In' }, { timeout: 10_000 })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: "You're offline" })).toBeNull();
+    expect(probe.count).toBe(3);
+  });
+
+  it('asks the server even while the device still reports offline, so a stale reading cannot keep anyone out (WR-02)', async () => {
+    let reachable = false;
+    const probe = answerRefresh(() => (reachable ? noSession() : HttpResponse.error()));
+    goOffline();
+    const user = userEvent.setup();
+    await open('/admin/login');
+    await expectOfflineScreen();
+    expect(probe.count).toBe(0);
+
+    await user.click(screen.getByRole('button', { name: 'Try Again' }));
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Still no signal. Check your mobile data or Wi-Fi, then try again.',
+      );
+    });
     expect(probe.count).toBe(1);
+
+    reachable = true;
+    await user.click(screen.getByRole('button', { name: 'Try Again' }));
+
+    expect(await screen.findByRole('button', { name: 'Sign In' }, { timeout: 10_000 })).toBeInTheDocument();
+    expect(probe.count).toBe(2);
   });
 });

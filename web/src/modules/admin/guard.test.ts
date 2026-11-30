@@ -193,6 +193,7 @@ describe('requireManagerLoader (USER-08)', () => {
 // W3, 14 D-15, D-29: only the document's first session check can show the offline screen, so each test loads a fresh guard.
 describe('the offline boot check (W3)', () => {
   let guard: typeof import('./guard');
+  let boot: typeof import('./offlineBoot');
   let errors: typeof import('@/core/api/errors');
 
   function goOffline(): void {
@@ -207,6 +208,7 @@ describe('the offline boot check (W3)', () => {
   beforeEach(async () => {
     vi.resetModules();
     guard = await import('./guard');
+    boot = await import('./offlineBoot');
     errors = await import('@/core/api/errors');
   });
 
@@ -222,6 +224,19 @@ describe('the offline boot check (W3)', () => {
     expect(error).toBeInstanceOf(guard.OfflineBootError);
     expect(guard.isOfflineBoot(error)).toBe(true);
     expect(ensureSession).not.toHaveBeenCalled();
+  });
+
+  it('after Try Again the check asks the server even when the device still reports offline (WR-02)', async () => {
+    goOffline();
+    expect(guard.isOfflineBoot(await thrown(() => guard.requireSessionLoader(args('/admin/orders'))))).toBe(true);
+    expect(ensureSession).not.toHaveBeenCalled();
+
+    boot.markRetry();
+    ensureSession.mockRejectedValueOnce(httpError({ kind: 'network' }));
+    expect(guard.isOfflineBoot(await thrown(() => guard.requireSessionLoader(args('/admin/orders'))))).toBe(true);
+    ensureSession.mockResolvedValueOnce(user);
+    await expect(guard.requireSessionLoader(args('/admin/orders'))).resolves.toBe(user);
+    expect(ensureSession).toHaveBeenCalledTimes(2);
   });
 
   it('requireSessionLoader shows the offline screen when the first check gets no answer at all', async () => {

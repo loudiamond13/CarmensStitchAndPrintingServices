@@ -12,7 +12,7 @@ import { AdminRootErrorBoundary } from '@/core/routes/ErrorBoundary';
 import { AUTH_COPY } from '@/modules/admin/authCopy';
 import { AuthFrame } from '@/modules/admin/components/AuthFrame';
 import { AuthHeader } from '@/modules/admin/components/AuthHeader';
-import { isOfflineBoot } from '@/modules/admin/offlineBoot';
+import { isOfflineBoot, markRetry } from '@/modules/admin/offlineBoot';
 import { offlineScreenClasses, offlineStatusClasses } from './pwa.recipe';
 
 const noop = (): undefined => undefined;
@@ -71,6 +71,7 @@ export function OfflineScreen() {
   }, []);
   const tryAgain = (): void => {
     setPressedOn(error);
+    markRetry();
     void revalidator.revalidate();
   };
   return (

@@ -2,7 +2,7 @@
 // from a <Navigate> element (nuqs #1245).
 import { redirect, replace, type LoaderFunctionArgs } from 'react-router';
 import { isHttpError } from '@/core/api/errors';
-import { isOfflineBoot, OfflineBootError } from './offlineBoot';
+import { isOfflineBoot, OfflineBootError, retryWasPressed } from './offlineBoot';
 import { ensureSession, type SessionUser } from './services/session';
 
 export { isOfflineBoot, OfflineBootError };
@@ -28,7 +28,8 @@ async function checkSession(): Promise<SessionUser | null> {
   if (bootAnswered) {
     return ensureSession();
   }
-  if (!deviceIsOnline()) {
+  // After Try Again a stale navigator.onLine must not keep anyone out, so only the first open trusts it.
+  if (!retryWasPressed() && !deviceIsOnline()) {
     throw new OfflineBootError();
   }
   try {

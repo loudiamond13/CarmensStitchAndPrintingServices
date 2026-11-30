@@ -539,7 +539,9 @@ test('@pwa Try Again with no signal says so; with the signal back it opens the s
   guard,
 }) => {
   // Each open of the sign-in page with a signal asks the refresh cookie for a session; with none that answer is a 401.
+  // Try Again asks the server even with no signal (WR-02), so that request fails.
   guard.expectStatus('/api/v1/auth/refresh', 401);
+  guard.expectFailure('/api/v1/auth/refresh');
   await page.goto('/admin/login');
   await expect(page.getByRole('button', { name: 'Sign In' })).toBeVisible();
   await activeScope(page);
@@ -562,6 +564,8 @@ test('@pwa with the signal back, Try Again opens the asked page with the live se
   request,
   guard,
 }) => {
+  // Try Again asks the server even with no signal (WR-02), so that request fails.
+  guard.expectFailure('/api/v1/auth/refresh');
   await signInFreshStaff(page, request, guard);
   await activeScope(page);
   await page.goto('/admin/orders');

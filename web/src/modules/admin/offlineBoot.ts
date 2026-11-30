@@ -13,3 +13,14 @@ export class OfflineBootError extends Error {
 export function isOfflineBoot(error: unknown): boolean {
   return error instanceof OfflineBootError;
 }
+
+let retryPressed = false;
+
+/** Try Again was pressed: from then on the boot check asks the server even when navigator.onLine reads false (WR-02). */
+export function markRetry(): void {
+  retryPressed = true;
+}
+
+export function retryWasPressed(): boolean {
+  return retryPressed;
+}
