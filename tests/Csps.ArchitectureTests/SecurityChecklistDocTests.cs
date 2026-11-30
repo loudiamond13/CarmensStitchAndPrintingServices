@@ -41,38 +41,46 @@ public sealed partial class SecurityChecklistDocTests
     // The 11 open code-scanning alerts plan 14-03 gave an outcome.
     private static readonly string[] CodeqlAlerts = ["3", "4", "5", "13", "14", "15", "16", "17", "18", "19", "23"];
 
-    // Each must appear in the Check column of exactly one row. An id is not matched inside a longer id (CAPEC-1 vs CAPEC-112).
-    private static readonly string[] RequiredChecks =
+    // Each id must appear in the Check column of exactly one row, and that row must cite each listed evidence (a file name,
+    // with #job for a workflow job). An id is not matched inside a longer id (CAPEC-1 vs CAPEC-112).
+    private static readonly RequiredCheck[] RequiredChecks =
     [
-        "CWE Top 25 and ATT&CK review",
-        "Per-phase security reviews",
-        "CodeQL has zero open alerts",
-        "Secret scanning has zero open alerts",
-        "Dependency gate",
-        "License gate",
-        "Dependency review",
-        "CI ZAP scan, signed out",
-        "CI ZAP scan, signed in",
-        "Live ZAP scan",
-        "CAPEC-66",
-        "CAPEC-63",
-        "CAPEC-62",
-        "CAPEC-112",
-        "CAPEC-593",
-        "CAPEC-1",
-        "Authorization matrix",
-        "Security headers",
-        "Service worker cache rule",
-        "Scanner traffic",
-        "Restore drill",
-        "LEGAL-06 runbooks",
-        "OpenAPI and Scalar answer 404 in Production",
-        "Data Protection keys are encrypted with the host certificate",
-        "AR-09-01",
-        "AR-09-02",
-        "AR-09-03",
-        "AR-09-04",
-        "AR-09-05",
+        new("CWE Top 25 and ATT&CK review", ["security-review.md", "SecurityReviewDocTests.cs"]),
+        new("Per-phase security reviews", ["security-review.md", "SecurityReviewDocTests.cs"]),
+        new("The owner reads the review sentences", ["security-review.md"], OwnerAcceptance: true),
+        new("CodeQL runs on every pull request", ["codeql.yml#analyze", "SecurityWorkflowTests.cs"]),
+        new("CodeQL has zero open alerts", ["codeql.yml#analyze"]),
+        new("Gitleaks scans for secrets", ["hygiene.yml#secrets", "ci.yml#gate", "HygieneWorkflowTests.cs"]),
+        new("Secret scanning has zero open alerts", ["hygiene.yml#secrets"]),
+        new("Dependency gate", ["ci.yml#gate", "audit-exceptions.json", "audit-policy.test.ts", "BuildConfigTests.cs"]),
+        new("License gate", ["ci.yml#gate", "license-exceptions.json", "license-policy.test.ts"]),
+        new("Dependency review", ["hygiene.yml#dependency-review", "SecurityWorkflowTests.cs"]),
+        new("New packages need a recorded approval", ["DependencyRegistryTests.cs", "package-check.test.ts"]),
+        new("CI ZAP scan, signed out", ["zap.yml#zap-ci", "ZapWorkflowTests.cs", "zap-triage.test.ts"]),
+        new("CI ZAP scan, signed in", ["zap.yml#zap-ci", "zap-signin.test.ts", "CiMailboxTargetGuardTests.cs"]),
+        new("A deploy needs a passing ZAP scan", ["deploy.test.ts"]),
+        new("The deploy keeps certificate checks on", ["deploy.test.ts"]),
+        new("Live ZAP scan", ["live-audit.yml#live-audit", "LiveAuditWorkflowTests.cs"]),
+        new("CAPEC-66", ["NoInlineSqlTests.cs"]),
+        new("CAPEC-63", ["lint-rules.node.test.ts", "SecurityHeadersTests.cs", "ShellHeadTests.cs"]),
+        new("CAPEC-62", ["CsrfHeaderTests.cs", "VerifyCodeEndpointTests.cs"]),
+        new("CAPEC-112", ["LockoutTests.cs", "RateLimitTests.cs", "CrossTicketCapTests.cs"]),
+        new("CAPEC-593", ["RefreshRotationTests.cs", "SessionRevocationTests.cs", "RefreshEndpointTests.cs"]),
+        new("CAPEC-1", ["AuthorizationCoverageTests.cs"]),
+        new("Authorization matrix", ["AuthorizationMatrixTests.cs"]),
+        new("Security headers", ["SecurityHeadersTests.cs", "WebConfigTests.cs"]),
+        new("The live site sends one X-Frame-Options DENY", ["live-audit.yml#live-audit", "live-checks.test.ts"]),
+        new("OpenAPI and Scalar answer 404 in Production", ["OpenApiExposureTests.cs", "live-audit.yml#live-audit"]),
+        new("Data Protection keys are encrypted with the host certificate", ["DataProtectionTests.cs"]),
+        new("Service worker cache rule", ["pwa-build.test.ts", "pwa.spec.ts"]),
+        new("Scanner traffic", ["AnalyticsBotsTests.cs"]),
+        new("Restore drill", ["Restore-BackupDrill.ps1", "RestoreDrillScriptTests.cs"]),
+        new("LEGAL-06 runbooks", ["OperationsRunbookTests.cs"]),
+        new("AR-09-01", ["09-SECURITY.md"], OwnerAcceptance: true),
+        new("AR-09-02", ["09-SECURITY.md"], OwnerAcceptance: true),
+        new("AR-09-03", ["09-SECURITY.md"], OwnerAcceptance: true),
+        new("AR-09-04", ["09-SECURITY.md"], OwnerAcceptance: true),
+        new("AR-09-05", ["09-SECURITY.md"], OwnerAcceptance: true),
     ];
 
     [Fact]
@@ -81,26 +89,67 @@ public sealed partial class SecurityChecklistDocTests
             .ShouldBe(string.Join(" | ", ExpectedColumns), "The Checks table columns must be: Check | Evidence | Status | Date.");
 
     [Fact]
-    public void EveryRequiredCheckHasExactlyOneRow()
+    public void EveryRequiredCheckHasExactlyOneRow() =>
+        RequiredRowProblems(TableAfter(ReadChecklist(), ChecksHeading).Rows, RequiredChecks)
+            .ShouldBeEmpty("PRD 11.5 and 14 D-22 to D-24, D-38, D-39, D-83, D-86, D-107: every pre-release check has its own row and evidence.");
+
+    [Fact]
+    public void ARequiredRowThatDropsItsEvidenceOrNamesTwoChecksIsCaught()
     {
-        var checks = TableAfter(ReadChecklist(), ChecksHeading).Rows.Select(row => row[0]).ToList();
-        var problems = new List<string>();
+        RequiredCheck[] required = [new("OpenAPI and Scalar answer 404", ["OpenApiExposureTests.cs", "live-audit.yml#live-audit"]), new("AR-09-01", ["09-SECURITY.md"]), new("AR-09-02", ["09-SECURITY.md"])];
+        const string openApi = "OpenAPI and Scalar answer 404 in Production";
+        const string both = "`tests/Csps.Server.IntegrationTests/Http/OpenApiExposureTests.cs`, `.github/workflows/live-audit.yml#live-audit`";
+        const string phase9 = "`.planning/phases/09-order-images-maintenance-jobs/09-SECURITY.md`";
 
-        foreach (var required in RequiredChecks)
-        {
-            var count = checks.Count(check => ContainsId(check, required));
-            if (count != 1)
-            {
-                problems.Add($"'{required}' must be in exactly one Check cell (found {count}).");
-            }
-        }
+        RequiredRowProblems([[openApi, both, Pending, NotYet], ["AR-09-01", phase9, Pending, NotYet], ["AR-09-02", phase9, Pending, NotYet]], required).ShouldBeEmpty();
 
-        problems.ShouldBeEmpty("PRD 11.5 and 14 D-22 to D-24, D-83: every pre-release check has its own row.");
+        RequiredRowProblems([[openApi, "`tests/Csps.Server.IntegrationTests/Http/OpenApiExposureTests.cs`", Pending, NotYet], ["AR-09-01", phase9, Pending, NotYet], ["AR-09-02", phase9, Pending, NotYet]], required)
+            .ShouldHaveSingleItem().ShouldContain("live-audit.yml#live-audit");
+        RequiredRowProblems([[openApi, "`.github/workflows/live-audit.yml#zap`, OpenApiExposureTests.cs", Pending, NotYet], ["AR-09-01", phase9, Pending, NotYet], ["AR-09-02", phase9, Pending, NotYet]], required)
+            .Count.ShouldBe(2, "A file named outside back-ticks or under another job does not count.");
+        RequiredRowProblems([[openApi, both, Pending, NotYet], ["AR-09-01 and AR-09-02", phase9, Pending, NotYet]], required)
+            .ShouldHaveSingleItem().ShouldContain("more than one required check");
+        RequiredRowProblems([["AR-09-01", phase9, Pending, NotYet], ["AR-09-02", phase9, Pending, NotYet]], required)
+            .ShouldHaveSingleItem().ShouldContain("found 0");
     }
 
     [Fact]
     public void EveryRowHasAValidStatus() =>
-        StatusProblems(TableAfter(ReadChecklist(), ChecksHeading).Rows, RequiredChecks, RequiredMayBeNotApplicable).ShouldBeEmpty();
+        StatusProblems(TableAfter(ReadChecklist(), ChecksHeading).Rows, RequiredChecks.Select(check => check.Id), RequiredMayBeNotApplicable).ShouldBeEmpty();
+
+    // A required check, the evidence its row must cite, and whether only an owner ruling can finish it.
+    private sealed record RequiredCheck(string Id, string[] Evidence, bool OwnerAcceptance = false);
+
+    private static List<string> RequiredRowProblems(List<List<string>> rows, IReadOnlyCollection<RequiredCheck> required)
+    {
+        var problems = new List<string>();
+        foreach (var check in required)
+        {
+            var matching = rows.Where(row => ContainsId(row[0], check.Id)).ToList();
+            if (matching.Count != 1)
+            {
+                problems.Add($"'{check.Id}' must be in exactly one Check cell (found {matching.Count}).");
+                continue;
+            }
+
+            var tokens = BackTicked().Matches(matching[0][1]).Select(match => match.Groups["name"].Value).ToList();
+            foreach (var evidence in check.Evidence.Where(evidence => !tokens.Any(token => token == evidence || token.EndsWith("/" + evidence, StringComparison.Ordinal))))
+            {
+                problems.Add($"'{check.Id}' must cite `{evidence}` in its Evidence cell.");
+            }
+        }
+
+        foreach (var row in rows)
+        {
+            var ids = required.Where(check => ContainsId(row[0], check.Id)).Select(check => check.Id).ToList();
+            if (ids.Count > 1)
+            {
+                problems.Add($"'{row[0]}' matches more than one required check ({string.Join(", ", ids)}); give each its own row.");
+            }
+        }
+
+        return problems;
+    }
 
     [Fact]
     public void EveryEvidencePathExistsFromTheRepositoryRoot()
@@ -399,7 +448,7 @@ public sealed partial class SecurityChecklistDocTests
         var problems = StrayTableLines(text, TableHeadings(text))
             .Select(line => $"'{line}' is a table line outside the Checks and CodeQL alerts tables, so no rule reads it.")
             .ToList();
-        problems.AddRange(StatusProblems(rows, RequiredChecks, RequiredMayBeNotApplicable));
+        problems.AddRange(StatusProblems(rows, RequiredChecks.Select(check => check.Id), RequiredMayBeNotApplicable));
         problems.AddRange(DateProblems(rows, latest));
 
         // Anywhere else, even in a comment, a code block or a quote, a Signed line fails. The how-to may quote the form in back-ticks.
