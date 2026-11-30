@@ -1,7 +1,7 @@
 ---
 phase: "14"
 created: "2026-11-28T03:01:45-06:00"
-updated: "2026-11-29T23:10:00-06:00"
+updated: "2026-11-30T03:12:00-06:00"
 ---
 
 # Phase 14: Wave gate results
@@ -66,10 +66,29 @@ The end-of-wave gate runs `dotnet test --solution Csps.slnx` (CSPS_TEST_SQL=loca
 - Wave-post gates: schema drift none (no migration, DbContext or configuration file changed), codebase drift skipped (no structure doc).
 - Playwright, not part of the gate: plan 14-18 ran the full Firefox, WebKit and iPhone projects (`retries` 0). Firefox had 560 passed and 5 failed, WebKit 565 passed and 0 failed, iPhone 538 passed and 5 failed. All 10 failures were re-run alone: 9 were load flakes that passed alone, and 1 was a real test-helper fault, fixed in 3dfa5449. The fixer ran its touched Playwright cases on Chromium, Firefox and WebKit, all passing.
 
+## Wave 5 (plan 14-24)
+
+**First run (HEAD e3635d5f):** .NET green (11,159 total, 11,157 passed, 0 failed, 2 skipped). Web verify failed on 1 test: `OrderFormPage.test.tsx` "has no axe violations with the card in each state" (New Order card) timed out at 5 s. Re-run alone 3 times: 113 of 113 passed each time. Not touched by wave 5.
+
+**Code review:** `14-REVIEW.md` (wave 5), 0 critical, 6 warnings, 4 info. Owner rulings: D-112 (a boot timeout or cancel keeps the error screen, and must not switch the offline check off) and D-113 (the three email-link pages keep their own failure). 8 fixed, WR-06 accepted by the owner (D-113), IN-03 left as UI-SPEC W3 defines it and noted for the owner's UI review (`14-REVIEW-FIX.md`, commits ec5d9dc1 to 5302c807).
+
+**Second run after the fixes (HEAD 36cf8feb):** .NET green (11,157 passed, 0 failed, 2 skipped; the wave 1 flake did not appear). Web verify failed on the same New Order axe test (second sighting; 2.6 s of 5 s alone). Fixed as **G-04**: a 20 s time limit for that one test, assertions unchanged (7f62beb2).
+
+**Third run (HEAD 7f62beb2, web only):** all 12,692 tests passed, then `build` failed. The real cause was the production budget: public JS Privacy **150.02 KB, over 150.00** (the error shown was vite-plugin-pwa's missing `index.html`, which only follows the budget error). The budget-mode build said 149.81, so plan 14-24 and the fixer did not see it. Cause, found by building 3e0a417c for comparison: plan 14-24 made the admin route file load five more small chunks at start, and the public entry lists each of their file names for preloading (+140 B gzip). Fixed as **G-05**: one Rolldown code-splitting group for the admin boot check (a454c97a), and the D-42 config test updated to pin it (8d665467). Playwright `@pwa` on Chromium after G-05: 17 of 17.
+
+**Final run (HEAD 8d665467, web only; no .NET file changed after 36cf8feb):** green.
+
+- Web verify: exit 0. 475 test files, 12,695 tests passed. Production build: public JS Privacy 149.77 of 150.00 KB, admin JS 230.46 of 250.00, Quote form 43.91 of 45.00, CSS 20.58 of 35.00. Budget build: Privacy 149.76, admin 231.40, Quote form 44.46. License gate passed, notices up to date (33 packages).
+- Wave-post gates: schema drift none (no migration, DbContext or configuration file changed), codebase drift skipped (no structure doc).
+- Playwright, not part of the gate: plan 14-24 ran `@pwa` (Chromium and iPhone projects) and `@showcase` on Chromium, all passing. The fixer and G-05 each re-ran `@pwa` on Chromium: 17 of 17.
+- Process note: the executor left a hung `python -I -` (reads stdin) that the permission system would not let it stop; it touches no file, port or database and was reported to the owner.
+
 ## Flake log
 
 | Test | Seen | Alone | Outcome |
 |------|------|-------|---------|
-| `AuthorizationMatrixTests.ParallelCallersEachGetTheirOwnStatus` | wave 1 gate, full suite | 3 of 3 pass | Load flake, recorded; watch in later gates. If it repeats, give it to plan 14-18 or a gap plan (owner ruling 14 D-68, R-20). Not seen in the wave 2, wave 3 or wave 4 gates |
+| `AuthorizationMatrixTests.ParallelCallersEachGetTheirOwnStatus` | wave 1 gate, full suite | 3 of 3 pass | Load flake, recorded; watch in later gates. If it repeats, give it to plan 14-18 or a gap plan (owner ruling 14 D-68, R-20). Not seen in the wave 2, wave 3, wave 4 or wave 5 gates |
 | Playwright showcase and sweep cases near their time limit (expenses-sweep Phase 6 showcase at 1440 px, dashboard showcase at 1440 px Blush, orders-sweep UIC-70, and others; see `14-18-SUMMARY.md`) | 14-18 full Firefox and iPhone runs, under load | each passed alone | Load flakes, recorded. The expenses-sweep case takes 2.3 to 3.0 of its 4 minutes alone. Follow-up: a longer time limit or a split, in a later plan |
+| `OrderFormPage.test.tsx` "has no axe violations with the card in each state" (New Order card) | wave 5 gate first and second runs, full suite | 3 of 3 pass (2.6 s of 5 s) | Fixed as G-04 (20 s time limit, same assertions, 7f62beb2); passed in the final wave 5 run |
+| `AdminLayout.test.tsx` "adds the staff app tags to the head while it shows..." | plan 14-24 full unit run | 81 of 81 pass | Load flake, recorded in `deferred-items.md` by plan 14-24; not seen in the wave 5 gate runs |
 | `ComponentShowcasePage.lazy.test.tsx` Phase 13 demos case | 14-16 full unit run; wave 2 gate first run | 3 of 3 pass | Fixed as G-01 (longer wait for the lazy chunk, same assertion); passed in the wave 2 re-run |
