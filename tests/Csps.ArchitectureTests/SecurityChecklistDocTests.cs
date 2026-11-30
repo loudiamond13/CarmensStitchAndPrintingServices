@@ -200,6 +200,7 @@ public sealed partial class SecurityChecklistDocTests
         }
 
         text.ShouldContain("14 D-47");
+        text.ShouldContain("Dependabot alert 6", Case.Sensitive, "14 D-47 also dismissed Dependabot alert 6 (minimatch) with the owner's yes.");
     }
 
     [Fact]
