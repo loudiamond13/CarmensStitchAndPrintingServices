@@ -1,6 +1,6 @@
 # Pre-release security checklist
 
-*Created: 2026-11-30T10:46:00-06:00 · Updated: 2026-11-30T10:46:00-06:00*
+*Created: 2026-11-30T10:46:00-06:00 · Updated: 2026-11-30T12:01:22-06:00*
 
 This is the security checklist the owner signs before the first release (SEC-05, PRD section 11.5). Each row is one check. It names its evidence and says whether the check is finished. A test in the architecture suite (`SecurityChecklistDocTests.cs`) keeps it honest. It fails if a required check has no row, if a status is not valid, if an evidence path does not exist, or if the checklist is signed while a row is still Pending.
 
@@ -9,7 +9,8 @@ This is the security checklist the owner signs before the first release (SEC-05,
 - **Status** is `Done`, `Pending` or `N/A`.
   - `Done` means the evidence exists and passed on the date shown. A Done row always names a test file or a workflow.
   - `Pending` means the check needs something that has not happened yet: a run on GitHub, a run on the live site, or the owner. The Evidence cell says which plan finishes it and why. Its date reads "Not yet".
-  - `N/A` means the check does not apply, with the reason in the row.
+  - `N/A` means the check does not apply. The Evidence cell gives the reason as `N/A: reason`. A check the test requires is never N/A.
+  - Any other status, even a typo, fails the test and blocks the signing.
 - **Evidence** names files by their path from the top of the repository. A workflow job is written as the workflow file, then `#`, then the job name (for example `.github/workflows/zap.yml#zap-ci`).
 - The full CWE and ATT&CK review, with a test file for every control, is in `security-review.md`. This checklist does not repeat it. It lists the checks that must hold on release day.
 

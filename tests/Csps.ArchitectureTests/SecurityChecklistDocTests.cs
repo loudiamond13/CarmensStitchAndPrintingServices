@@ -24,13 +24,17 @@ public sealed partial class SecurityChecklistDocTests
     private const string Done = "Done";
     private const string Pending = "Pending";
     private const string SignedTemplate = "`Signed: owner, YYYY-MM-DD`";
-    private const string TestEvidence ="`tests/Csps.ArchitectureTests/SecurityChecklistDocTests.cs`";
+    private const string NotApplicable = "N/A";
+    private const string TestEvidence = "`tests/Csps.ArchitectureTests/SecurityChecklistDocTests.cs`";
 
     private static readonly string[] ExpectedColumns = ["Check", "Evidence", "Status", "Date"];
 
     private static readonly string[] ExpectedAlertColumns = ["Alert", "Rule", "Location", "Outcome"];
 
-    private static readonly string[] ValidStatuses = [Done, Pending, "N/A"];
+    private static readonly string[] ValidStatuses = [Done, Pending, NotApplicable];
+
+    // Required checks that may be N/A. None today: adding one needs the owner's ruling.
+    private static readonly string[] RequiredMayBeNotApplicable = [];
 
     // The 11 open code-scanning alerts plan 14-03 gave an outcome.
     private static readonly string[] CodeqlAlerts = ["3", "4", "5", "13", "14", "15", "16", "17", "18", "19", "23"];
@@ -91,15 +95,8 @@ public sealed partial class SecurityChecklistDocTests
     }
 
     [Fact]
-    public void EveryRowHasAValidStatus()
-    {
-        var problems = TableAfter(ReadChecklist(), ChecksHeading).Rows
-            .Where(row => !ValidStatuses.Contains(row[2], StringComparer.Ordinal))
-            .Select(row => $"'{row[0]}' has status '{row[2]}'; use Done, Pending or N/A.")
-            .ToList();
-
-        problems.ShouldBeEmpty();
-    }
+    public void EveryRowHasAValidStatus() =>
+        StatusProblems(TableAfter(ReadChecklist(), ChecksHeading).Rows, RequiredChecks, RequiredMayBeNotApplicable).ShouldBeEmpty();
 
     [Fact]
     public void EveryEvidencePathExistsFromTheRepositoryRoot()
@@ -298,6 +295,37 @@ public sealed partial class SecurityChecklistDocTests
     }
 
     [Fact]
+    public void AStatusThatIsNotExactlyDonePendingOrNotApplicableStopsTheSigning()
+    {
+        foreach (var status in new[] { "Pendng", "done", "DONE", "N/a", "Done.", "Pending?", "" })
+        {
+            SignOffProblems(Fixture(status, "Signed: owner, 2026-12-01"))
+                .ShouldContain(problem => problem.Contains("not Done or N/A", StringComparison.Ordinal), $"Status '{status}'.");
+        }
+    }
+
+    [Fact]
+    public void ANotApplicableRowNeedsAReasonAndARequiredRowMayNotBeNotApplicable()
+    {
+        const string signed = "Signed: owner, 2026-12-01";
+        const string reason = "N/A: this check covers a feature the app does not have.";
+
+        SignOffProblems(Fixture([Row("A check", $"{reason} {TestEvidence}", "N/A", "2026-11-30")], signed)).ShouldBeEmpty();
+
+        SignOffProblems(Fixture([Row("A check", TestEvidence, "N/A", "2026-11-30")], signed))
+            .ShouldHaveSingleItem().ShouldContain("no reason");
+        SignOffProblems(Fixture([Row("A check", $"N/A: none. {TestEvidence}", "N/A", "2026-11-30")], signed))
+            .ShouldHaveSingleItem().ShouldContain("no reason");
+        SignOffProblems(Fixture([Row("CAPEC-66 SQL injection", $"{reason} {TestEvidence}", "N/A", "2026-11-30")], signed))
+            .ShouldHaveSingleItem().ShouldContain("may not be N/A");
+
+        // A required check the test lists as allowed may be N/A with its reason.
+        List<List<string>> rows = [["CAPEC-66 SQL injection", reason, "N/A", "2026-11-30"]];
+        StatusProblems(rows, ["CAPEC-66"], ["CAPEC-66"]).ShouldBeEmpty();
+        StatusProblems(rows, ["CAPEC-66"], []).ShouldHaveSingleItem().ShouldContain("may not be N/A");
+    }
+
+    [Fact]
     public void ASignedLineWhileAnyRowIsPendingFails()
     {
         SignOffProblems(Fixture(Pending, "")).ShouldBeEmpty();
@@ -334,13 +362,15 @@ public sealed partial class SecurityChecklistDocTests
 
     private static List<string> SignOffProblems(string text)
     {
-        var anyPending = TableAfter(text, ChecksHeading).Rows.Any(row => row[2] == Pending);
+        var rows = TableAfter(text, ChecksHeading).Rows;
+        var notReady = rows.Any(row => row[2] is not (Done or NotApplicable));
         var all = Lines(text);
         var (start, end) = SectionRange(all, SignOffHeading);
         var lines = all[start..end].Select(line => line.TrimEnd()).Where(line => line.Length > 0).ToList();
         var problems = StrayTableLines(text, TableHeadings(text))
             .Select(line => $"'{line}' is a table line outside the Checks and CodeQL alerts tables, so no rule reads it.")
             .ToList();
+        problems.AddRange(StatusProblems(rows, RequiredChecks, RequiredMayBeNotApplicable));
 
         // Anywhere else, even in a comment, a code block or a quote, a Signed line fails. The how-to may quote the form in back-ticks.
         for (var index = 0; index < all.Length; index++)
@@ -373,9 +403,38 @@ public sealed partial class SecurityChecklistDocTests
             problems.Add($"The Sign-off section holds one Signed line at most (found {lines.Count} lines).");
         }
 
-        if (lines.Count > 0 && anyPending)
+        if (lines.Count > 0 && notReady)
         {
-            problems.Add("The checklist is signed while a row is still Pending.");
+            problems.Add("The checklist is signed while a row is not Done or N/A (still Pending, or a status that is not valid).");
+        }
+
+        return problems;
+    }
+
+    // The status is exactly Done, Pending or N/A. An N/A row gives its reason, and a required check may be N/A only if listed.
+    private static List<string> StatusProblems(List<List<string>> rows, IEnumerable<string> requiredIds, IReadOnlyCollection<string> mayBeNotApplicable)
+    {
+        var problems = new List<string>();
+        foreach (var row in rows)
+        {
+            if (!ValidStatuses.Contains(row[2], StringComparer.Ordinal))
+            {
+                problems.Add($"'{row[0]}' has status '{row[2]}'; use exactly Done, Pending or N/A.");
+            }
+            else if (row[2] == NotApplicable)
+            {
+                var reason = NotApplicableReason().Match(row[1]);
+                if (!reason.Success || reason.Groups["reason"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length < 3)
+                {
+                    problems.Add($"'{row[0]}' is N/A but gives no reason: write 'N/A: <reason of three words or more>' in the Evidence cell.");
+                }
+
+                var required = requiredIds.FirstOrDefault(id => ContainsId(row[0], id));
+                if (required is not null && !mayBeNotApplicable.Contains(required, StringComparer.Ordinal))
+                {
+                    problems.Add($"'{row[0]}' is the required check '{required}', which may not be N/A.");
+                }
+            }
         }
 
         return problems;
@@ -526,6 +585,9 @@ public sealed partial class SecurityChecklistDocTests
 
     [GeneratedRegex(@"^Signed: owner, (?<date>\d{4}-\d{2}-\d{2})$", RegexOptions.CultureInvariant)]
     private static partial Regex SignedLine();
+
+    [GeneratedRegex(@"\bN/A: (?<reason>[^`]+)", RegexOptions.CultureInvariant)]
+    private static partial Regex NotApplicableReason();
 
     [GeneratedRegex(@"\bsigned\s*:", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex SignedWord();
