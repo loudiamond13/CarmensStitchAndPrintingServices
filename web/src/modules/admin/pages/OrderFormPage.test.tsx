@@ -503,7 +503,8 @@ describe('the Public website card on the New Order form (UI-SPEC F1; D-11, D-16;
 
     await user.click(screen.getByRole('checkbox', { name: 'Show on the website' }));
     await expectNoAxeViolations(container);
-  });
+    // Three axe runs on the full form: 2.6 s alone, over 5 s under full-suite load.
+  }, 20_000);
 });
 
 describe('the summary aside and the item grid on the page (UIC-51)', () => {
