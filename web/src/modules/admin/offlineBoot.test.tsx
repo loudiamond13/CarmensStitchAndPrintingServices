@@ -2,6 +2,7 @@
 // The offline boot over the app's real routes (W3; 14 D-15, D-29, D-32, D-33; plan 14-24), with MSW answering the API.
 // Only a document's first session check can show the offline screen, so each test loads a fresh module graph.
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations } from '@/test/axe';
@@ -152,6 +153,32 @@ describe('opening the staff app with no signal (W3)', () => {
     await open('/admin/login');
 
     expect(await screen.findByRole('button', { name: 'Sign In' }, { timeout: 10_000 })).toBeInTheDocument();
+    expect(probe.count).toBe(1);
+  });
+});
+
+describe('Try Again on the real routes (W3)', () => {
+  it('still offline keeps the screen and says so; with the signal back the sign-in form opens', async () => {
+    const probe = answerRefresh(noSession);
+    const offline = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const user = userEvent.setup();
+    await open('/admin/login');
+    await expectOfflineScreen();
+
+    await user.click(screen.getByRole('button', { name: 'Try Again' }));
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Still no signal. Check your mobile data or Wi-Fi, then try again.',
+      );
+    });
+    expect(screen.getByRole('button', { name: 'Try Again' })).toHaveFocus();
+    expect(probe.count).toBe(0);
+
+    offline.mockReturnValue(true);
+    await user.click(screen.getByRole('button', { name: 'Try Again' }));
+
+    expect(await screen.findByRole('button', { name: 'Sign In' }, { timeout: 10_000 })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: "You're offline" })).toBeNull();
     expect(probe.count).toBe(1);
   });
 });

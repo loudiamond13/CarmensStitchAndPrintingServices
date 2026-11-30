@@ -4,8 +4,8 @@
 // in Blush, the h1 "You're offline", one Try Again button and a polite status line. No icon, no picture, no data, and
 // nothing is stored on the device. It sits outside the admin layouts, so the update banner never shows on it.
 import clsx from 'clsx';
-import { useEffect, useRef } from 'react';
-import { useRouteError } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { useRevalidator, useRouteError } from 'react-router';
 import { Button } from '@/components/actions/Button';
 import { authPageRootClasses, loginCardClasses } from '@/components/layout/layout.recipe';
 import { AdminRootErrorBoundary } from '@/core/routes/ErrorBoundary';
@@ -15,13 +15,20 @@ import { AuthHeader } from '@/modules/admin/components/AuthHeader';
 import { isOfflineBoot } from '@/modules/admin/offlineBoot';
 import { offlineScreenClasses, offlineStatusClasses } from './pwa.recipe';
 
+const noop = (): undefined => undefined;
+
 export interface OfflineCardProps {
+  /** The check is running: the button reads "Checking" and ignores presses. */
+  pending?: boolean;
+  /** The last check got no answer: the status line says so. */
+  failed?: boolean;
+  onTryAgain?: () => void;
   /** Moves focus to the h1 on show; the showcase demos pass false. */
   focusHeading?: boolean;
 }
 
 /** The W3 card: the header, Try Again and the status line. */
-export function OfflineCard({ focusHeading = true }: OfflineCardProps) {
+export function OfflineCard({ pending = false, failed = false, onTryAgain = noop, focusHeading = true }: OfflineCardProps) {
   const copy = AUTH_COPY.offline;
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -32,23 +39,39 @@ export function OfflineCard({ focusHeading = true }: OfflineCardProps) {
   return (
     <div className={loginCardClasses}>
       <AuthHeader title={copy.title} subline={copy.subline} headingRef={headingRef} />
-      <Button variant="primary" size="lg" block>
-        {copy.tryAgain}
+      <Button variant="primary" size="lg" block pending={pending} onClick={onTryAgain}>
+        {pending ? copy.checking : copy.tryAgain}
       </Button>
-      <p role="status" className={offlineStatusClasses} />
+      <p role="status" className={offlineStatusClasses}>
+        {failed && !pending ? copy.stillOffline : null}
+      </p>
     </div>
   );
 }
 
-/** The whole offline page: the auth frame in Blush with the card in `main#main`, titled "You're offline · CSPS Admin". */
+/**
+ * The whole offline page: the auth frame in Blush with the card in `main#main`, titled "You're offline · CSPS Admin".
+ * Try Again runs the route's loaders again. Each failed check throws a new error, so a new error after a press means the
+ * check failed; an answer replaces this screen with the asked route. Nothing runs until Try Again is pressed (14 D-33).
+ */
 export function OfflineScreen() {
+  const error = useRouteError();
+  const revalidator = useRevalidator();
+  // The error on screen when Try Again was pressed; undefined before the first press.
+  const [pressedOn, setPressedOn] = useState<unknown>(undefined);
+  const pending = pressedOn !== undefined && error === pressedOn;
+  const failed = pressedOn !== undefined && error !== pressedOn;
   useEffect(() => {
     document.title = AUTH_COPY.offline.documentTitle;
   }, []);
+  const tryAgain = (): void => {
+    setPressedOn(error);
+    void revalidator.revalidate();
+  };
   return (
     <div data-theme="light" className={clsx(authPageRootClasses, offlineScreenClasses)}>
       <AuthFrame fill>
-        <OfflineCard />
+        <OfflineCard pending={pending} failed={failed} onTryAgain={tryAgain} />
       </AuthFrame>
     </div>
   );

@@ -522,3 +522,59 @@ test('@pwa a 503 answer to the session check at boot shows the admin error scree
   await expect(page.getByRole('button', { name: 'Reload Page' })).toBeVisible();
   await expect(page.getByRole('heading', OFFLINE_HEADING)).toHaveCount(0);
 });
+
+const STILL_OFFLINE = 'Still no signal. Check your mobile data or Wi-Fi, then try again.';
+
+/** Presses Try Again with no signal: the button keeps focus and the status line says there is still no signal. */
+async function tryAgainStillOffline(page: Page): Promise<void> {
+  const tryAgain = page.getByRole('button', { name: 'Try Again' });
+  await tryAgain.click();
+  await expect(page.locator('main#main').getByRole('status')).toHaveText(STILL_OFFLINE);
+  await expect(tryAgain).toBeFocused();
+  await expect(page.getByRole('heading', OFFLINE_HEADING)).toBeVisible();
+}
+
+test('@pwa Try Again with no signal says so; with the signal back it opens the sign-in page', async ({
+  page,
+  guard,
+}) => {
+  // Each open of the sign-in page with a signal asks the refresh cookie for a session; with none that answer is a 401.
+  guard.expectStatus('/api/v1/auth/refresh', 401);
+  await page.goto('/admin/login');
+  await expect(page.getByRole('button', { name: 'Sign In' })).toBeVisible();
+  await activeScope(page);
+
+  await withNoSignal(page, async () => {
+    await page.reload();
+    await expectOfflineScreen(page, '/admin/login');
+    await tryAgainStillOffline(page);
+    await expectNoAxeViolations(page);
+  });
+
+  await page.getByRole('button', { name: 'Try Again' }).click();
+  await expect(page.getByRole('button', { name: 'Sign In' })).toBeVisible();
+  await expect(page.getByRole('heading', OFFLINE_HEADING)).toHaveCount(0);
+  expect(new URL(page.url()).pathname).toBe('/admin/login');
+});
+
+test('@pwa with the signal back, Try Again opens the asked page with the live session', async ({
+  page,
+  request,
+  guard,
+}) => {
+  await signInFreshStaff(page, request, guard);
+  await activeScope(page);
+  await page.goto('/admin/orders');
+  await expect(page.getByRole('navigation', { name: 'Admin' })).toBeVisible();
+
+  await withNoSignal(page, async () => {
+    await page.reload();
+    await expectOfflineScreen(page, '/admin/orders');
+    await tryAgainStillOffline(page);
+  });
+
+  await page.getByRole('button', { name: 'Try Again' }).click();
+  await expect(page.getByRole('navigation', { name: 'Admin' })).toBeVisible();
+  await expect(page.getByRole('heading', OFFLINE_HEADING)).toHaveCount(0);
+  expect(new URL(page.url()).pathname).toBe('/admin/orders');
+});
