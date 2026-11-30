@@ -1,6 +1,6 @@
 # Pre-release security checklist
 
-*Created: 2026-11-30T10:46:00-06:00 · Updated: 2026-11-30T12:01:22-06:00*
+*Created: 2026-11-30T10:46:00-06:00 · Updated: 2026-11-30T12:05:16-06:00*
 
 This is the security checklist the owner signs before the first release (SEC-05, PRD section 11.5). Each row is one check. It names its evidence and says whether the check is finished. A test in the architecture suite (`SecurityChecklistDocTests.cs`) keeps it honest. It fails if a required check has no row, if a status is not valid, if an evidence path does not exist, or if the checklist is signed while a row is still Pending.
 
@@ -34,7 +34,7 @@ This is the security checklist the owner signs before the first release (SEC-05,
 | Live ZAP scan: a passive, signed-out scan of the live site after the release deploy | `.github/workflows/live-audit.yml#live-audit`, `tests/Csps.ArchitectureTests/LiveAuditWorkflowTests.cs`. Plan 14-27: the owner starts it after the release deploy. | Pending | Not yet |
 | CAPEC-66 SQL injection: all data access goes through EF Core with parameters, and no hand-written SQL exists in app code | `tests/Csps.ArchitectureTests/NoInlineSqlTests.cs` | Done | 2026-11-30 |
 | CAPEC-63 cross-site scripting: raw HTML sinks are lint errors, the page policy allows no inline or eval scripts, and server-written head values are encoded | `web/src/test/lint-rules.node.test.ts`, `tests/Csps.Server.IntegrationTests/Http/SecurityHeadersTests.cs`, `tests/Csps.Server.IntegrationTests/Http/ShellHeadTests.cs` | Done | 2026-11-30 |
-| CAPEC-62 cross-site request forgery: the refresh cookie is SameSite Strict and needs a custom header | `tests/Csps.Server.IntegrationTests/Auth/CsrfHeaderTests.cs`, `tests/Csps.Server.IntegrationTests/Auth/StaffMarkerCookieTests.cs` | Done | 2026-11-30 |
+| CAPEC-62 cross-site request forgery: the refresh cookie is SameSite Strict and needs a custom header | `tests/Csps.Server.IntegrationTests/Auth/CsrfHeaderTests.cs`, `tests/Csps.Server.IntegrationTests/Auth/VerifyCodeEndpointTests.cs`, `tests/Csps.Server.IntegrationTests/Auth/StaffMarkerCookieTests.cs` | Done | 2026-11-30 |
 | CAPEC-112 brute force: lockout, rate limits and the cross-ticket code cap | `tests/Csps.Server.IntegrationTests/Auth/LockoutTests.cs`, `tests/Csps.Server.IntegrationTests/RateLimiting/RateLimitTests.cs`, `tests/Csps.Server.IntegrationTests/Auth/CrossTicketCapTests.cs` | Done | 2026-11-30 |
 | CAPEC-593 session hijacking: the refresh cookie is HttpOnly and Secure and rotates on each use, a reused one ends the session, and sessions can be revoked | `tests/Csps.Server.IntegrationTests/Auth/RefreshRotationTests.cs`, `tests/Csps.Server.IntegrationTests/Auth/SessionRevocationTests.cs`, `tests/Csps.Server.IntegrationTests/Auth/RefreshEndpointTests.cs`, `tests/Csps.Server.IntegrationTests/Auth/AccessTokenTests.cs` | Done | 2026-11-30 |
 | CAPEC-1 authorization bypass: default deny, and every action declares its policy or that it is anonymous on purpose | `tests/Csps.Server.IntegrationTests/Authorization/AuthorizationCoverageTests.cs`, `tests/Csps.Server.IntegrationTests/Authorization/AuthorizationFailureTests.cs` | Done | 2026-11-30 |
