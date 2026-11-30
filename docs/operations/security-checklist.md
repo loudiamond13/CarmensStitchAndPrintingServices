@@ -1,17 +1,18 @@
 # Pre-release security checklist
 
-*Created: 2026-11-30T10:46:00-06:00 · Updated: 2026-11-30T12:10:13-06:00*
+*Created: 2026-11-30T10:46:00-06:00 · Updated: 2026-11-30T12:15:24-06:00*
 
 This is the security checklist the owner signs before the first release (SEC-05, PRD section 11.5). Each row is one check. It names its evidence and says whether the check is finished. A test in the architecture suite (`SecurityChecklistDocTests.cs`) keeps it honest. It fails if a required check has no row, if a status is not valid, if an evidence path does not exist, or if the checklist is signed while a row is still Pending.
 
 ## How to read this
 
 - **Status** is `Done`, `Pending` or `N/A`.
-  - `Done` means the cited tests passed when they last ran, and the date is the day of that run. A Done row always names a test file or a workflow. If a cited file changes after that run, the row goes back to Pending until the tests run again.
+  - `Done` means the cited tests passed when they last ran, and the date is the day of that run. A Done row always names a test file or a workflow, except an owner acceptance row (see below). If a cited file changes after that run, the row goes back to Pending until the tests run again.
   - `Pending` means the check needs something that has not happened yet: a run on GitHub, a run on the live site, or the owner. The Evidence cell says which plan finishes it and why. Its date reads "Not yet".
   - `N/A` means the check does not apply. The Evidence cell gives the reason as `N/A: reason`. A check the test requires is never N/A.
   - Any other status, even a typo, fails the test and blocks the signing.
 - **Evidence** names files by their path from the top of the repository. A workflow job is written as the workflow file, then `#`, then the job id (for example `.github/workflows/zap.yml#zap-ci`). The job id is the key under `jobs:` in the file, which is not always the name GitHub shows on the Actions page.
+- **Owner acceptance rows** (the D-86 row and the five AR-09 rows) are things only the owner can accept, so no test can prove them. Such a row turns Done only when its Evidence cites the owner's dated ruling, written as the path of `14-CONTEXT.md`, then `#`, then the ruling id (for example `.planning/phases/14-hardening-release-readiness/14-CONTEXT.md#D-NNN`). The test checks that the ruling is in that file and is marked "(owner, YYYY-MM-DD)".
 - The full CWE and ATT&CK review, with a test file for every control, is in `security-review.md`. This checklist does not repeat it. It lists the checks that must hold on release day.
 
 ## Checks

@@ -19,6 +19,7 @@ public sealed partial class SecurityChecklistDocTests
     private const string HowToSignHeading = "## How to sign";
     private const string SignOffHeading = "## Sign-off";
     private const string AuditExceptionsPath = "docs/audit-exceptions.json";
+    private const string ContextPath = ".planning/phases/14-hardening-release-readiness/14-CONTEXT.md";
     private const string WorkflowFolder = ".github/workflows/";
     private const string NotYet = "Not yet";
     private const string Done = "Done";
@@ -37,6 +38,8 @@ public sealed partial class SecurityChecklistDocTests
     private static readonly string[] RequiredMayBeNotApplicable = [];
 
     private static readonly DateOnly FixtureLatestDate = new(2026, 12, 31);
+
+    private static readonly Lazy<Dictionary<string, List<string>>> ContextRulings = new(() => OwnerRulings(Read(ContextPath)));
 
     // The 11 open code-scanning alerts plan 14-03 gave an outcome.
     private static readonly string[] CodeqlAlerts = ["3", "4", "5", "13", "14", "15", "16", "17", "18", "19", "23"];
@@ -203,13 +206,48 @@ public sealed partial class SecurityChecklistDocTests
     public void ADoneRowCitesATestOrAWorkflowAndARealDate()
     {
         var rows = TableAfter(ReadChecklist(), ChecksHeading).Rows;
-        var problems = rows
-            .Where(row => row[2] == Done && !EvidencePaths(row[1]).Any(IsTestOrWorkflow))
-            .Select(row => $"'{row[0]}' is Done but cites no test file or workflow.")
-            .ToList();
+        var problems = DoneEvidenceProblems(rows, RequiredChecks);
         problems.AddRange(DateProblems(rows, LatestAllowedToday()));
 
         problems.ShouldBeEmpty("14 D-22: a check is Done only with its evidence.");
+    }
+
+    // An owner acceptance (D-86, AR-09-01 to AR-09-05) is proven only by the owner's dated ruling in 14-CONTEXT.md.
+    [Fact]
+    public void AnOwnerAcceptanceRowIsDoneOnlyWithAnOwnerRuling()
+    {
+        RequiredCheck[] required = [new("AR-09-01", ["09-SECURITY.md"], OwnerAcceptance: true), new("CAPEC-66", ["NoInlineSqlTests.cs"])];
+        const string phase9 = "`.planning/phases/09-order-images-maintenance-jobs/09-SECURITY.md`";
+        const string ruling = "`.planning/phases/14-hardening-release-readiness/14-CONTEXT.md#D-68`";
+        const string test = "`tests/Csps.ArchitectureTests/NoInlineSqlTests.cs`";
+
+        DoneEvidenceProblems([["AR-09-01 photo addresses", $"{phase9}, {ruling}", Done, "2026-11-30"]], required).ShouldBeEmpty();
+        DoneEvidenceProblems([["CAPEC-66 SQL injection", test, Done, "2026-11-30"]], required).ShouldBeEmpty();
+
+        DoneEvidenceProblems([["AR-09-01 photo addresses", phase9, Done, "2026-11-30"]], required).ShouldHaveSingleItem().ShouldContain("owner ruling");
+        DoneEvidenceProblems([["AR-09-01 photo addresses", $"{phase9}, {test}", Done, "2026-11-30"]], required).ShouldHaveSingleItem().ShouldContain("owner ruling");
+        DoneEvidenceProblems([["CAPEC-66 SQL injection", ruling, Done, "2026-11-30"]], required).ShouldHaveSingleItem().ShouldContain("test file or workflow");
+    }
+
+    [Fact]
+    public void ARulingCitedAsEvidenceMustExistAndBeMarkedAsTheOwners()
+    {
+        var rulings = OwnerRulings(string.Join('\n',
+            "- **D-114 (a fixture):** the owner accepts it. (owner, 2026-12-01)",
+            "- **D-115:** **Not an owner ruling:**",
+            "- **D-116 (a fixture):** a bad date. (owner, 2026-13-45)"));
+        const string context = "`.planning/phases/14-hardening-release-readiness/14-CONTEXT.md";
+
+        EvidenceProblems($"{context}#D-114`", rulings).ShouldBeEmpty();
+
+        EvidenceProblems($"{context}#D-999`", rulings).ShouldHaveSingleItem().ShouldContain("no ruling D-999");
+        EvidenceProblems($"{context}#D-115`", rulings).ShouldHaveSingleItem().ShouldContain("(owner, YYYY-MM-DD)");
+        EvidenceProblems($"{context}#D-116`", rulings).ShouldHaveSingleItem().ShouldContain("(owner, YYYY-MM-DD)");
+        EvidenceProblems("`docs/operations/security-review.md#D-114`", rulings).ShouldHaveSingleItem().ShouldContain("14-CONTEXT.md");
+
+        // The real 14-CONTEXT.md: D-68 is an owner ruling, D-22 is a discuss-phase decision with no owner mark.
+        EvidenceProblems($"{context}#D-68`").ShouldBeEmpty();
+        EvidenceProblems($"{context}#D-22`").ShouldHaveSingleItem().ShouldContain("(owner, YYYY-MM-DD)");
     }
 
     [Fact]
@@ -450,6 +488,7 @@ public sealed partial class SecurityChecklistDocTests
             .ToList();
         problems.AddRange(StatusProblems(rows, RequiredChecks.Select(check => check.Id), RequiredMayBeNotApplicable));
         problems.AddRange(DateProblems(rows, latest));
+        problems.AddRange(DoneEvidenceProblems(rows, RequiredChecks));
 
         // Anywhere else, even in a comment, a code block or a quote, a Signed line fails. The how-to may quote the form in back-ticks.
         for (var index = 0; index < all.Length; index++)
@@ -524,7 +563,36 @@ public sealed partial class SecurityChecklistDocTests
     }
 
     // An Evidence cell holds back-ticked repository paths; a workflow path may add #job. Prose outside the back-ticks is free.
-    private static List<string> EvidenceProblems(string cell)
+    // A Done row cites a test or a workflow. An owner acceptance row cites the owner's ruling instead, since no test can prove it.
+    private static List<string> DoneEvidenceProblems(List<List<string>> rows, IReadOnlyCollection<RequiredCheck> required)
+    {
+        var problems = new List<string>();
+        foreach (var row in rows.Where(row => row[2] == Done))
+        {
+            var acceptance = required.Any(check => check.OwnerAcceptance && ContainsId(row[0], check.Id));
+            var tokens = BackTicked().Matches(row[1]).Select(match => match.Groups["name"].Value).ToList();
+            if (acceptance && !tokens.Any(token => RulingToken().IsMatch(token)))
+            {
+                problems.Add($"'{row[0]}' is an owner acceptance, so it is Done only with the owner ruling as evidence: `{ContextPath}#D-NNN`.");
+            }
+            else if (!acceptance && !EvidencePaths(row[1]).Any(IsTestOrWorkflow))
+            {
+                problems.Add($"'{row[0]}' is Done but cites no test file or workflow.");
+            }
+        }
+
+        return problems;
+    }
+
+    // Each ruling bullet in 14-CONTEXT.md by its id (D-NNN), as the lines that start it.
+    private static Dictionary<string, List<string>> OwnerRulings(string contextText) =>
+        Lines(contextText).Select(line => (Line: line, Match: RulingBullet().Match(line))).Where(entry => entry.Match.Success)
+            .GroupBy(entry => entry.Match.Groups["id"].Value, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Select(entry => entry.Line).ToList(), StringComparer.Ordinal);
+
+    private static List<string> EvidenceProblems(string cell) => EvidenceProblems(cell, ContextRulings.Value);
+
+    private static List<string> EvidenceProblems(string cell, Dictionary<string, List<string>> rulings)
     {
         var tokens = BackTicked().Matches(cell).Select(match => match.Groups["name"].Value).ToList();
         if (tokens.Count == 0)
@@ -548,9 +616,13 @@ public sealed partial class SecurityChecklistDocTests
             {
                 problems.Add($"'{path}' does not exist in the repository (the letter case must match too)");
             }
+            else if (job is not null && path == ContextPath)
+            {
+                problems.AddRange(RulingProblems(job, rulings));
+            }
             else if (job is not null && !path.StartsWith(WorkflowFolder, StringComparison.Ordinal))
             {
-                problems.Add($"'{token}': a #job may follow only a workflow file");
+                problems.Add($"'{token}': a #job may follow only a workflow file, and a #D-NNN ruling only {ContextPath}");
             }
             else if (job is not null && !WorkflowJobs(path).Contains(job, StringComparer.Ordinal))
             {
@@ -559,6 +631,25 @@ public sealed partial class SecurityChecklistDocTests
         }
 
         return problems;
+    }
+
+    // The ruling exists once in 14-CONTEXT.md and its line is marked "(owner, YYYY-MM-DD)" with a real date.
+    private static List<string> RulingProblems(string id, Dictionary<string, List<string>> rulings)
+    {
+        if (!RulingId().IsMatch(id) || !rulings.TryGetValue(id, out var lines))
+        {
+            return [$"{ContextPath} has no ruling {id}"];
+        }
+
+        if (lines.Count != 1)
+        {
+            return [$"{ContextPath} has {lines.Count} rulings numbered {id}"];
+        }
+
+        var mark = OwnerMark().Match(lines[0]);
+        return mark.Success && IsRealDate(mark.Groups["date"].Value)
+            ? []
+            : [$"Ruling {id} is not marked as the owner's with a real date, written (owner, YYYY-MM-DD)"];
     }
 
     private static bool IsRepositoryPath(string path, string root)
@@ -692,6 +783,18 @@ public sealed partial class SecurityChecklistDocTests
 
     [GeneratedRegex(@"^Signed: owner, (?<date>\d{4}-\d{2}-\d{2})$", RegexOptions.CultureInvariant)]
     private static partial Regex SignedLine();
+
+    [GeneratedRegex(@"^- \*\*(?<id>D-\d+)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex RulingBullet();
+
+    [GeneratedRegex(@"^D-\d+$", RegexOptions.CultureInvariant)]
+    private static partial Regex RulingId();
+
+    [GeneratedRegex(@"^\.planning/phases/14-hardening-release-readiness/14-CONTEXT\.md#D-\d+$", RegexOptions.CultureInvariant)]
+    private static partial Regex RulingToken();
+
+    [GeneratedRegex(@"\(owner, (?<date>\d{4}-\d{2}-\d{2})\)", RegexOptions.CultureInvariant)]
+    private static partial Regex OwnerMark();
 
     [GeneratedRegex(@"\bN/A: (?<reason>[^`]+)", RegexOptions.CultureInvariant)]
     private static partial Regex NotApplicableReason();
