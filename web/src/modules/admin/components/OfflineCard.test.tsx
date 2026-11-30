@@ -186,16 +186,25 @@ describe('the offline screen with Try Again', () => {
     try {
       const { signal, loader } = setup();
       await screen.findByRole('heading', { level: 1, name: "You're offline" });
+      // The screen's effects have run (the title is set in one), so a listener would be in place by now.
+      await waitFor(() => {
+        expect(document.title).toBe("You're offline · CSPS Admin");
+      });
 
       signal.online = true;
-      act(() => {
+      // Lets every timer, microtask and router update that an event could start run to the end before the check.
+      await act(async () => {
         window.dispatchEvent(new Event('online'));
         document.dispatchEvent(new Event('visibilitychange'));
-        vi.advanceTimersByTime(5 * 60_000);
+        await vi.advanceTimersByTimeAsync(30 * 60_000);
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1_000);
       });
 
       expect(loader).toHaveBeenCalledTimes(1);
       expect(screen.getByRole('heading', { level: 1, name: "You're offline" })).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Sign in' })).toBeNull();
     } finally {
       vi.useRealTimers();
     }
