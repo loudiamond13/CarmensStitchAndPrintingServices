@@ -36,6 +36,8 @@ public sealed partial class SecurityChecklistDocTests
     // Required checks that may be N/A. None today: adding one needs the owner's ruling.
     private static readonly string[] RequiredMayBeNotApplicable = [];
 
+    private static readonly DateOnly FixtureLatestDate = new(2026, 12, 31);
+
     // The 11 open code-scanning alerts plan 14-03 gave an outcome.
     private static readonly string[] CodeqlAlerts = ["3", "4", "5", "13", "14", "15", "16", "17", "18", "19", "23"];
 
@@ -149,19 +151,12 @@ public sealed partial class SecurityChecklistDocTests
     [Fact]
     public void ADoneRowCitesATestOrAWorkflowAndARealDate()
     {
-        var problems = new List<string>();
-        foreach (var row in TableAfter(ReadChecklist(), ChecksHeading).Rows.Where(row => row[2] is Done or "N/A"))
-        {
-            if (row[2] == Done && !EvidencePaths(row[1]).Any(IsTestOrWorkflow))
-            {
-                problems.Add($"'{row[0]}' is Done but cites no test file or workflow.");
-            }
-
-            if (!IsRealDate(row[3]))
-            {
-                problems.Add($"'{row[0]}' is {row[2]} but its date '{row[3]}' is not a real yyyy-MM-dd date.");
-            }
-        }
+        var rows = TableAfter(ReadChecklist(), ChecksHeading).Rows;
+        var problems = rows
+            .Where(row => row[2] == Done && !EvidencePaths(row[1]).Any(IsTestOrWorkflow))
+            .Select(row => $"'{row[0]}' is Done but cites no test file or workflow.")
+            .ToList();
+        problems.AddRange(DateProblems(rows, LatestAllowedToday()));
 
         problems.ShouldBeEmpty("14 D-22: a check is Done only with its evidence.");
     }
@@ -228,7 +223,7 @@ public sealed partial class SecurityChecklistDocTests
 
     [Fact]
     public void TheSignOffSectionFollowsTheRule() =>
-        SignOffProblems(ReadChecklist()).ShouldBeEmpty("Only 'Signed: owner, YYYY-MM-DD', and only when no row is Pending (14 D-22).");
+        SignOffProblems(ReadChecklist(), LatestAllowedToday()).ShouldBeEmpty("Only 'Signed: owner, YYYY-MM-DD', and only when no row is Pending (14 D-22).");
 
     [Fact]
     public void ASignedLineMustReadSignedOwnerAndARealDate()
@@ -325,6 +320,18 @@ public sealed partial class SecurityChecklistDocTests
         StatusProblems(rows, ["CAPEC-66"], []).ShouldHaveSingleItem().ShouldContain("may not be N/A");
     }
 
+    // The fixtures run on a fixed clock: the latest allowed date is 2026-12-31.
+    [Fact]
+    public void ADoneDateOrASignedDateInTheFutureFails()
+    {
+        SignOffProblems(Fixture([Row("A check", TestEvidence, Done, "2026-12-31")], "Signed: owner, 2026-12-31")).ShouldBeEmpty();
+
+        SignOffProblems(Fixture([Row("A check", TestEvidence, Done, "2027-01-01")], "")).ShouldHaveSingleItem().ShouldContain("future");
+        SignOffProblems(Fixture([Row("A check", $"N/A: the feature is not built. {TestEvidence}", NotApplicable, "2099-01-01")], ""))
+            .ShouldHaveSingleItem().ShouldContain("future");
+        SignOffProblems(Fixture(Done, "Signed: owner, 2027-01-01")).ShouldHaveSingleItem().ShouldContain("future");
+    }
+
     [Fact]
     public void ASignedLineWhileAnyRowIsPendingFails()
     {
@@ -360,8 +367,10 @@ public sealed partial class SecurityChecklistDocTests
     public void ItUsesNoLongDash() =>
         ReadChecklist().Where(character => character is '\u2014' or '\u2013').ShouldBeEmpty("Plain punctuation only: no em dash or en dash.");
 
-    private static List<string> SignOffProblems(string text)
+    // In-memory fixtures use the fixed clock; the real-doc test passes the latest date allowed today.
+    private static List<string> SignOffProblems(string text, DateOnly? latestAllowed = null)
     {
+        var latest = latestAllowed ?? FixtureLatestDate;
         var rows = TableAfter(text, ChecksHeading).Rows;
         var notReady = rows.Any(row => row[2] is not (Done or NotApplicable));
         var all = Lines(text);
@@ -371,6 +380,7 @@ public sealed partial class SecurityChecklistDocTests
             .Select(line => $"'{line}' is a table line outside the Checks and CodeQL alerts tables, so no rule reads it.")
             .ToList();
         problems.AddRange(StatusProblems(rows, RequiredChecks, RequiredMayBeNotApplicable));
+        problems.AddRange(DateProblems(rows, latest));
 
         // Anywhere else, even in a comment, a code block or a quote, a Signed line fails. The how-to may quote the form in back-ticks.
         for (var index = 0; index < all.Length; index++)
@@ -395,6 +405,10 @@ public sealed partial class SecurityChecklistDocTests
             else if (!IsRealDate(match.Groups["date"].Value))
             {
                 problems.Add($"'{line}' does not give a real date.");
+            }
+            else if (ParseDate(match.Groups["date"].Value) > latest)
+            {
+                problems.Add($"'{line}' is dated in the future (after {latest:yyyy-MM-dd}).");
             }
         }
 
@@ -560,6 +574,30 @@ public sealed partial class SecurityChecklistDocTests
 
     private static bool IsRealDate(string value) =>
         DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
+
+    private static DateOnly ParseDate(string value) => DateOnly.ParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    // One day past today in UTC, so a date written in any time zone today is allowed.
+    private static DateOnly LatestAllowedToday() => DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime).AddDays(1);
+
+    // A Done or N/A row has a real date that is not in the future.
+    private static List<string> DateProblems(List<List<string>> rows, DateOnly latest)
+    {
+        var problems = new List<string>();
+        foreach (var row in rows.Where(row => row[2] is Done or NotApplicable))
+        {
+            if (!IsRealDate(row[3]))
+            {
+                problems.Add($"'{row[0]}' is {row[2]} but its date '{row[3]}' is not a real yyyy-MM-dd date.");
+            }
+            else if (ParseDate(row[3]) > latest)
+            {
+                problems.Add($"'{row[0]}' is {row[2]} but its date '{row[3]}' is in the future (after {latest:yyyy-MM-dd}).");
+            }
+        }
+
+        return problems;
+    }
 
     private static string Fixture(string status, string signOff) =>
         Fixture([Row("A check", TestEvidence, status, "2026-11-30")], signOff);
