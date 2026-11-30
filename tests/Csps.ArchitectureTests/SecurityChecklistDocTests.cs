@@ -118,9 +118,33 @@ public sealed partial class SecurityChecklistDocTests
         EvidenceProblems("`tests/Csps.ArchitectureTests/NoSuchChecklistTests.cs`").ShouldHaveSingleItem().ShouldContain("does not exist");
         EvidenceProblems("`.github/workflows/zap.yml#no-such-job`").ShouldHaveSingleItem().ShouldContain("has no job");
         EvidenceProblems("`tests/Csps.ArchitectureTests/RepoRoot.cs#a-job`").ShouldHaveSingleItem().ShouldContain("only a workflow");
-        EvidenceProblems("`SecurityChecklistDocTests.cs`").ShouldHaveSingleItem().ShouldContain("repository path");
+        EvidenceProblems("`SecurityChecklistDocTests.cs`").ShouldHaveSingleItem().ShouldContain("does not exist");
         EvidenceProblems("`../outside/file.cs`").ShouldHaveSingleItem().ShouldContain("repository path");
+        EvidenceProblems("`C:/outside/file.cs`").ShouldHaveSingleItem().ShouldContain("repository path");
         EvidenceProblems("Plan 14-27 only").ShouldHaveSingleItem().ShouldContain("no evidence");
+    }
+
+    // Windows ignores letter case and a trailing space, Linux CI does not, so a path must match the name on disk exactly.
+    [Fact]
+    public void AnEvidencePathMayBeARootFileAndMustMatchTheLetterCase()
+    {
+        EvidenceProblems("`Directory.Packages.props`").ShouldBeEmpty();
+
+        EvidenceProblems("`directory.packages.props`").ShouldHaveSingleItem().ShouldContain("does not exist");
+        EvidenceProblems("`tests/csps.ArchitectureTests/RepoRoot.cs`").ShouldHaveSingleItem().ShouldContain("does not exist");
+        EvidenceProblems("`tests/Csps.ArchitectureTests/reporoot.cs`").ShouldHaveSingleItem().ShouldContain("does not exist");
+        EvidenceProblems("`tests/Csps.ArchitectureTests/RepoRoot.cs `").ShouldHaveSingleItem().ShouldContain("does not exist");
+    }
+
+    [Fact]
+    public void ALonePipeLineIsReportedAsAShortRowNotACrash()
+    {
+        Cells("|").ShouldBeEmpty();
+        Cells("  |  ").ShouldBeEmpty();
+        Cells("| a | b |").ShouldBe(["a", "b"]);
+
+        var text = string.Join('\n', ChecksHeading, "", "| Check | Evidence | Status | Date |", "|---|---|---|---|", "|", "");
+        Should.Throw<ShouldAssertException>(() => TableAfter(text, ChecksHeading)).Message.ShouldContain("0 cells instead of 4");
     }
 
     [Fact]
@@ -307,9 +331,9 @@ public sealed partial class SecurityChecklistDocTests
             {
                 problems.Add($"'{token}' must be a repository path such as tests/... or .github/workflows/...");
             }
-            else if (!File.Exists(RepoRoot.PathOf(path)))
+            else if (!ExistsWithExactName(path))
             {
-                problems.Add($"'{path}' does not exist in the repository");
+                problems.Add($"'{path}' does not exist in the repository (the letter case must match too)");
             }
             else if (job is not null && !path.StartsWith(WorkflowFolder, StringComparison.Ordinal))
             {
@@ -326,7 +350,7 @@ public sealed partial class SecurityChecklistDocTests
 
     private static bool IsRepositoryPath(string path, string root)
     {
-        if (!path.Contains('/', StringComparison.Ordinal) || path.Contains('\\', StringComparison.Ordinal)
+        if (path.Length == 0 || path.Contains('\\', StringComparison.Ordinal)
             || path.StartsWith('/') || path.Contains(':', StringComparison.Ordinal))
         {
             return false;
@@ -334,6 +358,30 @@ public sealed partial class SecurityChecklistDocTests
 
         var full = RepoRoot.PathOf(path);
         return full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // Walks the path one name at a time and compares each name to the one on disk with an ordinal match.
+    private static bool ExistsWithExactName(string path)
+    {
+        var current = RepoRoot.Find();
+        foreach (var name in path.Split('/'))
+        {
+            if (!Directory.Exists(current))
+            {
+                return false;
+            }
+
+            var entry = Directory.EnumerateFileSystemEntries(current)
+                .FirstOrDefault(candidate => string.Equals(Path.GetFileName(candidate), name, StringComparison.Ordinal));
+            if (entry is null)
+            {
+                return false;
+            }
+
+            current = entry;
+        }
+
+        return File.Exists(current);
     }
 
     private static List<string> EvidencePaths(string cell) =>

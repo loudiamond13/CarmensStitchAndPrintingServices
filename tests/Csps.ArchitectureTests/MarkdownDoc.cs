@@ -48,19 +48,26 @@ internal static partial class MarkdownDoc
         TableSeparator().IsMatch(tableLines[1]).ShouldBeTrue($"The '{heading}' table's second line must be its |---| separator.");
 
         var header = Cells(tableLines[0]);
-        var rows = tableLines.Skip(2).Select(Cells).ToList();
-        foreach (var row in rows)
+        var rows = new List<List<string>>();
+        foreach (var line in tableLines.Skip(2))
         {
-            row.Count.ShouldBe(header.Count, $"A row in '{heading}' has {row.Count} cells instead of {header.Count}: {row[0]}");
+            var row = Cells(line);
+            row.Count.ShouldBe(header.Count, $"A row in '{heading}' has {row.Count} cells instead of {header.Count}: {line.Trim()}");
+            rows.Add(row);
         }
 
         return (header, rows);
     }
 
-    /// <summary>The trimmed cells of one table line. An escaped pipe stays inside its cell.</summary>
+    /// <summary>The trimmed cells of one table line. An escaped pipe stays inside its cell. A lone pipe has no cells.</summary>
     public static List<string> Cells(string line)
     {
         var trimmed = line.Trim();
+        if (trimmed.Length < 2)
+        {
+            return [];
+        }
+
         var inner = trimmed.Substring(1, trimmed.EndsWith('|') ? trimmed.Length - 2 : trimmed.Length - 1);
         return UnescapedPipe().Split(inner).Select(cell => cell.Trim()).ToList();
     }
