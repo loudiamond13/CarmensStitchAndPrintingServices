@@ -1,7 +1,8 @@
 // The staff worker in a real browser (PERF-06; 14 D-12, D-13, D-33, D-41, plan 14-22), Chromium only. The worker is
 // registered by the admin layouts and nothing else: it controls /admin and the pages under it, keeps no /api answer and
 // no signed-in page on the device, and a public page neither registers it nor keeps the staff app's head tags. A new
-// version shows the update banner, and Reload reloads only the tab where it was pressed (plan 14-23). The other specs
+// version shows the update banner, and Reload reloads only the tab where it was pressed (plan 14-23). With no signal the
+// app shell opens to the offline screen, and Try Again checks again (plan 14-24). The other specs
 // may run with the worker blocked (see playwright.config.ts); this one always lets it run.
 import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -429,4 +430,95 @@ test('@pwa a direct load keeps the server tags once, and the move back to a publ
   await expect(page.getByRole('button', { name: 'Sign In' })).toBeVisible();
   expect(await page.evaluate(`window.cspsSameDocument === true`), 'the move in was client-side').toBe(true);
   await expectStaffTags(page, 1);
+});
+
+// W3 the offline screen (14 D-15, D-29, D-32, D-33; plan 14-24). With no signal, the worker's app shell opens and the
+// offline screen shows in place of the asked page, with the address unchanged and no update banner.
+
+const OFFLINE_HEADING = { level: 1, name: "You're offline" } as const;
+
+/** The offline screen is up at `path`: title, focused h1, one h1, no banner, no axe finding. */
+async function expectOfflineScreen(page: Page, path: string): Promise<void> {
+  const heading = page.getByRole('heading', OFFLINE_HEADING);
+  await expect(heading).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe(path);
+  await expect(heading).toBeFocused();
+  await expect(page).toHaveTitle("You're offline · CSPS Admin");
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Try Again' })).toBeVisible();
+  await expect(page.locator('[data-ui="update-banner"]')).toHaveCount(0);
+  await expectNoAxeViolations(page);
+}
+
+/** Runs `work` with the browser context offline, and puts the signal back whatever happens. */
+async function withNoSignal(page: Page, work: () => Promise<void>): Promise<void> {
+  await page.context().setOffline(true);
+  try {
+    await work();
+  } finally {
+    await page.context().setOffline(false);
+  }
+}
+
+test('@pwa reloading /admin/orders with no signal shows the offline screen from the app shell', async ({
+  page,
+  request,
+  guard,
+}) => {
+  await signInFreshStaff(page, request, guard);
+  await activeScope(page);
+  await page.goto('/admin/orders');
+  await expect(page.getByRole('navigation', { name: 'Admin' })).toBeVisible();
+
+  await withNoSignal(page, async () => {
+    await page.reload();
+    await expectOfflineScreen(page, '/admin/orders');
+    await expect(page.getByRole('navigation', { name: 'Admin' })).toHaveCount(0);
+  });
+});
+
+test('@pwa opening /admin/login with no signal shows the offline screen, not the sign-in form', async ({
+  page,
+  guard,
+}) => {
+  // The first open asks the refresh cookie for a session; with none that answer is a 401.
+  guard.expectStatus('/api/v1/auth/refresh', 401);
+  await page.goto('/admin/login');
+  await expect(page.getByRole('button', { name: 'Sign In' })).toBeVisible();
+  await activeScope(page);
+
+  await withNoSignal(page, async () => {
+    await page.reload();
+    await expectOfflineScreen(page, '/admin/login');
+    await expect(page.getByRole('button', { name: 'Sign In' })).toHaveCount(0);
+  });
+});
+
+test('@pwa a session check that gets no answer at all shows the offline screen', async ({ page, guard }) => {
+  guard.expectFailure('/api/v1/auth/refresh');
+  await page.route('**/api/v1/auth/refresh', (route) => route.abort('internetdisconnected'));
+
+  await page.goto('/admin/orders');
+
+  await expectOfflineScreen(page, '/admin/orders');
+});
+
+test('@pwa a 503 answer to the session check at boot shows the admin error screen, not the offline screen', async ({
+  page,
+  guard,
+}) => {
+  guard.expectStatus('/api/v1/auth/refresh', 503);
+  await page.route('**/api/v1/auth/refresh', (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: 'application/problem+json',
+      body: JSON.stringify({ title: 'Service unavailable', status: 503 }),
+    }),
+  );
+
+  await page.goto('/admin/orders');
+
+  await expect(page.getByText('Something went wrong')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reload Page' })).toBeVisible();
+  await expect(page.getByRole('heading', OFFLINE_HEADING)).toHaveCount(0);
 });

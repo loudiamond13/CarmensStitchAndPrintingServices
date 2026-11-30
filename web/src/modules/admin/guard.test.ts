@@ -1,6 +1,9 @@
 // The admin route guard and the return-path check (D-07, CWE-601, plan 04-25).
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { HttpError } from '@/core/api/errors';
 import { redirectIfSignedInLoader, requireManagerLoader, requireSessionLoader, safeReturnUrl } from './guard';
+
+type HttpErrorInit = ConstructorParameters<typeof HttpError>[0];
 
 const ensureSession = vi.fn();
 vi.mock('./services/session', () => ({ ensureSession: (): unknown => ensureSession() }));
@@ -184,5 +187,148 @@ describe('requireManagerLoader (USER-08)', () => {
     ensureSession.mockRejectedValue(new Error('server is down'));
 
     await expect(requireManagerLoader(args('/admin/users'))).rejects.toThrow('server is down');
+  });
+});
+
+// W3, 14 D-15, D-29: only the document's first session check can show the offline screen, so each test loads a fresh guard.
+describe('the offline boot check (W3)', () => {
+  let guard: typeof import('./guard');
+  let errors: typeof import('@/core/api/errors');
+
+  function goOffline(): void {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  }
+
+  /** An HttpError of the fresh module graph, so the fresh guard recognises it. */
+  function httpError(init: HttpErrorInit): Error {
+    return new errors.HttpError(init);
+  }
+
+  beforeEach(async () => {
+    vi.resetModules();
+    guard = await import('./guard');
+    errors = await import('@/core/api/errors');
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('requireSessionLoader shows the offline screen when the device is offline, and asks nothing', async () => {
+    goOffline();
+
+    const error = await thrown(() => guard.requireSessionLoader(args('/admin/orders')));
+
+    expect(error).toBeInstanceOf(guard.OfflineBootError);
+    expect(guard.isOfflineBoot(error)).toBe(true);
+    expect(ensureSession).not.toHaveBeenCalled();
+  });
+
+  it('requireSessionLoader shows the offline screen when the first check gets no answer at all', async () => {
+    ensureSession.mockRejectedValue(httpError({ kind: 'network' }));
+
+    const error = await thrown(() => guard.requireSessionLoader(args('/admin/orders')));
+
+    expect(guard.isOfflineBoot(error)).toBe(true);
+  });
+
+  it.each<[string, HttpErrorInit]>([
+    ['a 503 answer', { kind: 'http', status: 503 }],
+    ['a 500 answer', { kind: 'http', status: 500 }],
+    ['an answer it cannot read', { kind: 'parse' }],
+    ['a timeout', { kind: 'timeout' }],
+    ['a cancelled request', { kind: 'aborted' }],
+  ])('requireSessionLoader keeps the error screen for %s', async (_name, init) => {
+    const failure = httpError(init);
+    ensureSession.mockRejectedValue(failure);
+
+    const error = await thrown(() => guard.requireSessionLoader(args('/admin/orders')));
+
+    expect(error).toBe(failure);
+    expect(guard.isOfflineBoot(error)).toBe(false);
+  });
+
+  it('a check after an offline boot runs again, so Try Again opens the page once there is an answer', async () => {
+    ensureSession.mockRejectedValueOnce(httpError({ kind: 'network' })).mockResolvedValueOnce(user);
+
+    expect(guard.isOfflineBoot(await thrown(() => guard.requireSessionLoader(args('/admin/orders'))))).toBe(true);
+    await expect(guard.requireSessionLoader(args('/admin/orders'))).resolves.toBe(user);
+  });
+
+  it('after the first answer, a lost signal never shows the offline screen (14 D-29)', async () => {
+    ensureSession.mockResolvedValueOnce(user);
+    await guard.requireSessionLoader(args('/admin/orders'));
+
+    goOffline();
+    ensureSession.mockResolvedValueOnce(user);
+    await expect(guard.requireSessionLoader(args('/admin/users'))).resolves.toBe(user);
+
+    const failure = httpError({ kind: 'network' });
+    ensureSession.mockRejectedValueOnce(failure);
+    expect(await thrown(() => guard.requireSessionLoader(args('/admin/users')))).toBe(failure);
+  });
+
+  it('a server answer at boot also counts as the first answer', async () => {
+    ensureSession.mockRejectedValueOnce(httpError({ kind: 'http', status: 503 }));
+    await thrown(() => guard.requireSessionLoader(args('/admin/orders')));
+
+    const failure = httpError({ kind: 'network' });
+    ensureSession.mockRejectedValueOnce(failure);
+    expect(await thrown(() => guard.requireSessionLoader(args('/admin/orders')))).toBe(failure);
+  });
+
+  it('redirectIfSignedInLoader shows the offline screen when the device is offline', async () => {
+    goOffline();
+
+    expect(guard.isOfflineBoot(await thrown(() => guard.redirectIfSignedInLoader(args('/admin/login'))))).toBe(true);
+    expect(ensureSession).not.toHaveBeenCalled();
+  });
+
+  it('redirectIfSignedInLoader shows the offline screen when the first check gets no answer at all', async () => {
+    ensureSession.mockRejectedValue(httpError({ kind: 'network' }));
+
+    expect(guard.isOfflineBoot(await thrown(() => guard.redirectIfSignedInLoader(args('/admin/login'))))).toBe(true);
+  });
+
+  it.each<[string, HttpErrorInit | null]>([
+    ['a 503 answer', { kind: 'http', status: 503 }],
+    ['a timeout', { kind: 'timeout' }],
+    ['any other failure', null],
+  ])('redirectIfSignedInLoader still opens the sign-in page for %s', async (_name, init) => {
+    ensureSession.mockRejectedValue(init === null ? new Error('network') : httpError(init));
+
+    await expect(guard.redirectIfSignedInLoader(args('/admin/login'))).resolves.toBeNull();
+  });
+
+  it('redirectIfSignedInLoader never shows the offline screen after the first answer (14 D-29)', async () => {
+    ensureSession.mockResolvedValueOnce(null);
+    await guard.redirectIfSignedInLoader(args('/admin/login'));
+
+    goOffline();
+    ensureSession.mockRejectedValueOnce(httpError({ kind: 'network' }));
+    await expect(guard.redirectIfSignedInLoader(args('/admin/forgot-password'))).resolves.toBeNull();
+  });
+
+  it('offlineBootLoader shows the offline screen on the same two conditions and does nothing after the first answer', async () => {
+    goOffline();
+    expect(guard.isOfflineBoot(await thrown(() => guard.offlineBootLoader()))).toBe(true);
+
+    vi.restoreAllMocks();
+    ensureSession.mockRejectedValueOnce(httpError({ kind: 'network' }));
+    expect(guard.isOfflineBoot(await thrown(() => guard.offlineBootLoader()))).toBe(true);
+
+    ensureSession.mockRejectedValueOnce(httpError({ kind: 'http', status: 503 }));
+    await expect(guard.offlineBootLoader()).resolves.toBeNull();
+
+    goOffline();
+    await expect(guard.offlineBootLoader()).resolves.toBeNull();
+    expect(ensureSession).toHaveBeenCalledTimes(2);
+  });
+
+  it('isOfflineBoot is true only for the offline boot error', () => {
+    expect(guard.isOfflineBoot(new guard.OfflineBootError())).toBe(true);
+    expect(guard.isOfflineBoot(httpError({ kind: 'network' }))).toBe(false);
+    expect(guard.isOfflineBoot(new Error('offline'))).toBe(false);
+    expect(guard.isOfflineBoot(null)).toBe(false);
   });
 });

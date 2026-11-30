@@ -22,3 +22,10 @@ export const updateBannerHintClasses = tw('m-0 text-ink');
 
 /** Reload keeps its width at the end of the row, 16px after the text (the row's 12px gap plus 4px). */
 export const updateBannerButtonClasses = tw('ml-1 shrink-0');
+
+// SPEC-GAP: OfflineCard
+/** The W3 page root: Blush, the full window, a column the auth frame fills (the sign-in page's own look). */
+export const offlineScreenClasses = tw('flex flex-col');
+
+/** The W3 status line: Small 14/20 400 in `--ink-muted`, empty until a retry fails. */
+export const offlineStatusClasses = tw('m-0 text-[14px] leading-5 text-ink-muted wrap-anywhere');
