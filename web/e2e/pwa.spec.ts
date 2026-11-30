@@ -458,6 +458,8 @@ async function withNoSignal(page: Page, work: () => Promise<void>): Promise<void
   } finally {
     await page.context().setOffline(false);
   }
+  // The page sees the signal a moment after the context does (WR-04).
+  await page.waitForFunction('navigator.onLine');
 }
 
 test('@pwa reloading /admin/orders with no signal shows the offline screen from the app shell', async ({
