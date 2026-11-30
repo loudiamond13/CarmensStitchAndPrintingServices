@@ -223,6 +223,23 @@ public sealed partial class SecurityChecklistDocTests
     }
 
     [Fact]
+    public void TheHowToSignStepsNameEveryPlanThatFinishesAPendingRow()
+    {
+        var text = ReadChecklist();
+        var section = string.Join('\n', SectionAfter(text, HowToSignHeading));
+        var plans = TableAfter(text, ChecksHeading).Rows.Where(row => row[2] == Pending)
+            .SelectMany(row => PlanReference().Matches(row[1]).Select(match => match.Value["Plan ".Length..]))
+            .Distinct(StringComparer.Ordinal);
+
+        foreach (var plan in plans)
+        {
+            section.ShouldContain(plan, Case.Sensitive, $"A Pending row is finished by plan {plan}, so 'How to sign' names it.");
+        }
+
+        ReadChecklist().ShouldContain("job id", Case.Sensitive, "The part after # is the job id (the key under jobs:), not the name GitHub shows.");
+    }
+
+    [Fact]
     public void TheSignOffSectionFollowsTheRule() =>
         SignOffProblems(ReadChecklist(), LatestAllowedToday()).ShouldBeEmpty("Only 'Signed: owner, YYYY-MM-DD', and only when no row is Pending (14 D-22).");
 
