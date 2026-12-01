@@ -1,6 +1,6 @@
 # Roadmap: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-11-30T11:00:19-06:00*
+*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-01T09:40:00-06:00*
 
 ## Overview
 
@@ -1503,9 +1503,9 @@ Plans:
 
 **Research flag:** Standard patterns (checklist-driven).
 
-**Plans:** 25/30 plans executed in 10 waves (planned 2026-11-27, revised 2026-11-27; plan 14-15 was split into 14-15 and 14-30). The builds the owner chooses in the D-26 pack are planned with `/gsd-plan-phase 14 --gaps`, added to the `depends_on` of plan 14-26, and run before it; 14-26 checks this first and stops, naming the build, if one is missing. Waves 8 to 10 run after `/gsd-ship 14` opens the pull request; plan 14-27 stops with no SUMMARY if no pull request is open, and plans 14-28 and 14-29 stop unless the plan before them finished without a PARKED outcome.
+**Plans:** 25/41 plans executed in 13 waves (planned 2026-11-27, revised 2026-11-27; plan 14-15 was split into 14-15 and 14-30; gap plans 14-31 to 14-41 added 2026-12-01 for the builds the owner chose in the D-26 pack). The gap plans run in waves 7 to 9 and are in the `depends_on` of plan 14-26, which checks this first and stops, naming the build, if one is missing. Plan 14-40 waits for the first live restore drill (14-17). Waves 11 to 13 run after `/gsd-ship 14` opens the pull request; plan 14-27 stops with no SUMMARY if no pull request is open, and plans 14-28 and 14-29 stop unless the plan before them finished without a PARKED outcome.
 
-**Verification:** the `/gsd-verify-work 14` run that gates `/gsd-ship 14` (workflow step 4) covers waves 1 to 7. Phase 14 is not marked complete, and Phase 15 does not start, until plans 14-27, 14-28 and 14-29 each have a SUMMARY with no PARKED outcome. A second `/gsd-verify-work 14` after wave 10 checks the release evidence: CodeQL and ZAP on the pull request, the gated deploy, the live audit, the screen-reader passes and the owner's signatures.
+**Verification:** the `/gsd-verify-work 14` run that gates `/gsd-ship 14` (workflow step 4) covers waves 1 to 10. Phase 14 is not marked complete, and Phase 15 does not start, until plans 14-27, 14-28 and 14-29 each have a SUMMARY with no PARKED outcome. A second `/gsd-verify-work 14` after wave 13 checks the release evidence: CodeQL and ZAP on the pull request, the gated deploy, the live audit, the screen-reader passes and the owner's signatures.
 
 Plans:
 **Wave 1**
@@ -1540,13 +1540,27 @@ Plans:
 - [x] 14-24-PLAN.md: the offline screen with Try Again (D-15, D-29, D-31, D-32)
 **Wave 6**
 - [x] 14-25-PLAN.md: the security checklist ready to sign; the review covers Phase 14 (D-22 to D-24)
-**Wave 7**
-- [ ] 14-26-PLAN.md: phase gate: every build, test, budget, Lighthouse and e2e project green; the keyboard pass recorded
-**Wave 8** (after the pull request is open; 14-27 stops without it)
-- [ ] 14-27-PLAN.md: release evidence: CodeQL, ZAP, the gated deploy and the live audit
-**Wave 9** (after the release deploy)
-- [ ] 14-28-PLAN.md: the owner's NVDA, VoiceOver and device checks recorded
+**Wave 7** (gap plans from the D-26 pack)
+- [ ] 14-31-PLAN.md: a cancelled request logs as 499, the Release build is clean, the same-email race never answers 500 (R-17, R-24, R-18)
+- [ ] 14-32-PLAN.md: one Newtonsoft.Json version, 13.0.4, after the owner's package yes (R-27)
+- [ ] 14-33-PLAN.md: the phone tap zones read "Previous image" and "Next image"; a removed draft photo is announced as removed (R-34, R-12)
+- [ ] 14-34-PLAN.md: the look check keeps the real footer tested, verify sees new test files, the screenshot tool drops a stale section, Visitor Stats choices proven (R-02, R-25, R-30, R-07, R-08, R-09)
+- [ ] 14-35-PLAN.md: an `offline` Deploy action for the holding page; the staff-app kill switch ships through CI (R-45, K-01)
+- [ ] 14-36-PLAN.md: Lighthouse on seeded CSPS_E2E, the maintenance key limited to main, the lockout and Phase 12 spec fixes (R-06, R-31, R-46, R-04)
+- [ ] 14-40-PLAN.md: the restore drill names the real admin screens for its counts, after the first drill (R-49; waits for 14-17)
+**Wave 8** (gap plans that need wave 7)
+- [ ] 14-37-PLAN.md: the stuck photo removals are counted before they go; the runbook row and the 13-27 review follow-ups (R-36, D-115)
+- [ ] 14-39-PLAN.md: public pages load smaller fonts, after the owner's yes on the font tool (R-33, fonts)
+- [ ] 14-41-PLAN.md: /products and /contact stop shifting after first paint, no package (R-33, layout shift)
+**Wave 9** (after every gap plan whose files a checklist row cites)
+- [ ] 14-38-PLAN.md: the release checklist lists the live setup and device checks in order, and the signing waits for them (R-28)
 **Wave 10**
+- [ ] 14-26-PLAN.md: phase gate: every build, test, budget, Lighthouse and e2e project green; the keyboard pass recorded
+**Wave 11** (after the pull request is open; 14-27 stops without it)
+- [ ] 14-27-PLAN.md: release evidence: CodeQL, ZAP, the gated deploy and the live audit
+**Wave 12** (after the release deploy)
+- [ ] 14-28-PLAN.md: the owner's NVDA, VoiceOver and device checks recorded
+**Wave 13**
 - [ ] 14-29-PLAN.md: the owner signs the security checklist and the screen-reader record
 
 **UI hint**: yes
