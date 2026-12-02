@@ -2,8 +2,8 @@
 // https://reference.parity.test) and the converted components (the parity page of the dev-route build,
 // https://app.parity.test/parity.html) render the same scenario in the same browser, in the same run, under the
 // production StrictCsp. The comparison is exact:
-//   - computed styles and boxes (visual/compare.ts, after only the allowed normalizations; tag exceptions only from
-//     visual/intentional-differences.ts, each with a decision ID);
+//   - computed styles and boxes (visual/compare.ts, after only the allowed normalizations; tag exceptions and inserted
+//     elements only from visual/intentional-differences.ts, each with a decision ID);
 //   - pixels: the reference screenshot is written as the expected snapshot at run time, and the implementation must
 //     match it with maxDiffPixels 0 (unless the registry holds an owner-approved override) and threshold 0, so there are
 //     no stored baselines and no rasterization drift; icon drawings are masked on both sides (D-32);
@@ -17,12 +17,21 @@ import { fileURLToPath } from 'node:url';
 import type { Locator, Page, TestInfo } from '@playwright/test';
 import { expectNoAxeViolations } from '../e2e/fixtures.ts';
 import type { Scenario, ScenarioState } from '../src/dev/scenarios/types.ts';
-import { collectCase, diffCases, formatDifferences, normalizeRecord } from './compare.ts';
+import {
+  checkInserted,
+  collectCase,
+  diffCases,
+  formatDifferences,
+  normalizeRecord,
+  setAsideInPage,
+  setAsideInserted,
+} from './compare.ts';
 import { expect, expectCases, screenshotLocator, screenshotPage, test } from './guard.ts';
 import {
   assertRegistry,
   elementExceptionsFor,
   iconSelector,
+  insertedElementsFor,
   maskedIcon,
   maxDiffPixelsFor,
   type IconMarker,
@@ -171,6 +180,22 @@ function iconMasks(scope: Locator, marker: IconMarker | null): Locator[] {
   return marker === null ? [] : [scope.locator(iconSelector(marker))];
 }
 
+/**
+ * Sets aside (or puts back) the case's listed inserted elements on the implementation side (D-50). Before hiding, each
+ * must be at its path with its tag, so a stale entry fails the case. The reference side is never touched.
+ */
+async function setAside(impl: Page, scenario: Scenario, hidden: boolean): Promise<void> {
+  const inserted = insertedElementsFor(scenario.id);
+  if (inserted.length === 0) {
+    return;
+  }
+  const selector = caseSelector(scenario.id);
+  if (hidden) {
+    checkInserted(scenario.id, await collectCase(impl, selector, { icon: IMPL_ICON }), inserted);
+  }
+  await impl.evaluate(setAsideInPage, { selector, paths: inserted.map((entry) => entry.path), hidden });
+}
+
 /** Compares one case: computed styles and boxes, then pixels. Records soft failures, so every case is reported. */
 async function compareCase(
   reference: Page,
@@ -187,7 +212,10 @@ async function compareCase(
 
   const differences = diffCases(
     normalizeRecord(await collectCase(reference, selector, { icon: REFERENCE_ICON })),
-    normalizeRecord(await collectCase(impl, selector, { icon: IMPL_ICON })),
+    setAsideInserted(
+      normalizeRecord(await collectCase(impl, selector, { icon: IMPL_ICON })),
+      insertedElementsFor(scenario.id),
+    ),
     elementExceptionsFor(scenario.id),
   );
   expect.soft(formatDifferences(differences), `${scenario.id}: computed styles and boxes`).toEqual([]);
@@ -219,6 +247,7 @@ async function runRestRow(row: MatrixRow, reference: Page, impl: Page, testInfo:
   if (block.length > 0) {
     await openBoth(reference, impl, query({ group: row.group, theme: row.theme }));
     for (const scenario of block.filter((candidate) => candidate.parity)) {
+      await setAside(impl, scenario, true);
       // Scroll the case into view on both sides before FREEZE and REPAINT (plan 02-24). The screenshot used to do the
       // scrolling after the repaint, and the newly exposed raster then sometimes kept different anti-aliasing at a
       // rounded corner on the viewport's right edge (x 388–389 at 390 px), on either side and run to run: 4 of 5
@@ -227,13 +256,16 @@ async function runRestRow(row: MatrixRow, reference: Page, impl: Page, testInfo:
       await reference.locator(caseSelector(scenario.id)).scrollIntoViewIfNeeded();
       await impl.locator(caseSelector(scenario.id)).scrollIntoViewIfNeeded();
       await compareCase(reference, impl, scenario, `${scenario.id}-${row.slug}`, testInfo);
+      await setAside(impl, scenario, false);
     }
     await axeBoth(reference, impl);
   }
   for (const scenario of row.cases.filter((candidate) => candidate.frame === 'viewport')) {
     await openBoth(reference, impl, query({ case: scenario.id, theme: row.theme }));
     if (scenario.parity) {
+      await setAside(impl, scenario, true);
       await compareCase(reference, impl, scenario, `${scenario.id}-${row.slug}`, testInfo);
+      await setAside(impl, scenario, false);
     }
     await axeBoth(reference, impl);
   }
@@ -243,9 +275,11 @@ async function runRestRow(row: MatrixRow, reference: Page, impl: Page, testInfo:
 async function runStateRow(row: MatrixRow, reference: Page, impl: Page, testInfo: TestInfo): Promise<void> {
   for (const scenario of row.cases) {
     await openBoth(reference, impl, query({ case: scenario.id, theme: row.theme }));
+    await setAside(impl, scenario, true);
     await applyState(reference, scenario, row.state);
     await applyState(impl, scenario, row.state);
     await compareCase(reference, impl, scenario, `${scenario.id}-${row.slug}`, testInfo);
+    await setAside(impl, scenario, false);
     await axeBoth(reference, impl);
     if (row.state === 'active') {
       await reference.mouse.up();

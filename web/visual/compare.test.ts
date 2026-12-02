@@ -3,16 +3,26 @@
 // Everything that is not on the UI-SPEC list ("Look-Equality Proof" → the only normalizations allowed) must still be
 // reported. The registry of intentional differences is checked here too: every entry carries an owner decision.
 import { describe, expect, it } from 'vitest';
-import { BOX_TOLERANCE, diffCases, normalizeRecord, splitList, VISUAL_PROPERTIES } from './compare.ts';
+import {
+  BOX_TOLERANCE,
+  checkInserted,
+  diffCases,
+  normalizeRecord,
+  setAsideInserted,
+  splitList,
+  VISUAL_PROPERTIES,
+} from './compare.ts';
 import type { CaseRecord, Difference, ElementRecord } from './compare.ts';
 import {
   assertRegistry,
   elementExceptionsFor,
+  insertedElementsFor,
   maskedIcon,
   maxDiffPixelsFor,
   STRUCTURAL_EXCEPTIONS,
   TOLERANCE_OVERRIDES,
   type ElementException,
+  type InsertedElementException,
   type StructuralException,
   type ToleranceOverride,
 } from './intentional-differences.ts';
@@ -333,7 +343,7 @@ describe('the intentional-differences registry', () => {
   it('lists the D-27 Logout exception for the three sidebar and eight admin shell scenarios, the D-41 footer headings and the D-32 icon-drawing mask', () => {
     expect(
       STRUCTURAL_EXCEPTIONS.map((entry) =>
-        entry.kind === 'element' ? `${entry.scenario} ${entry.path} ${entry.decision}` : entry.decision,
+        entry.kind === 'icon-drawing' ? entry.decision : `${entry.scenario} ${entry.path} ${entry.decision}`,
       ),
     ).toEqual([
       'sidebar-dashboard-current 0/0/2/1 D-27',
@@ -350,6 +360,8 @@ describe('the intentional-differences registry', () => {
       'public-shell 0/2/0/0/1/0 D-41',
       'public-shell 0/2/0/0/2/0 D-41',
       'public-shell 0/2/0/0/3/0 D-41',
+      'public-shell 0/2/0/1/0 D-50',
+      'public-shell-base 0/2/0/1 D-50',
       'D-32',
     ]);
     // D-41 R2-17: the three public footer column titles are h2 where the approved footer has h4.
@@ -408,5 +420,118 @@ describe('the intentional-differences registry', () => {
     }).not.toThrow();
     expect(maxDiffPixelsFor('chart', [tolerance])).toBe(2);
     expect(maxDiffPixelsFor('button-primary-md', [tolerance])).toBe(0);
+  });
+});
+
+describe('inserted elements: an element only the implementation has is set aside only when the registry lists it (D-50)', () => {
+  const legal: InsertedElementException = {
+    kind: 'inserted-element',
+    scenario: 'footer',
+    path: '0/1',
+    tag: 'nav',
+    decision: 'D-50',
+    reason: 'The approved footer has no Legal row.',
+  };
+  // Reference: root > [logo, bottom row > [copyright, staff link]].
+  const reference = record(
+    element({ path: '0' }),
+    element({ path: '0/0', tag: 'span' }),
+    element({ path: '0/1', styles: { display: 'flex' } }),
+    element({ path: '0/1/0', tag: 'span' }),
+    element({ path: '0/1/1', tag: 'a' }),
+  );
+  // Implementation: the same with a Legal nav (and its list) inserted before the bottom row.
+  const impl = record(
+    element({ path: '0' }),
+    element({ path: '0/0', tag: 'span' }),
+    element({ path: '0/1', tag: 'nav' }),
+    element({ path: '0/1/0', tag: 'ul' }),
+    element({ path: '0/2', styles: { display: 'flex' } }),
+    element({ path: '0/2/0', tag: 'span' }),
+    element({ path: '0/2/1', tag: 'a' }),
+  );
+
+  it('lists the footer Legal row of both public shell scenarios as a nav with decision D-50', () => {
+    expect(insertedElementsFor('public-shell')).toEqual([
+      expect.objectContaining({ kind: 'inserted-element', path: '0/2/0/1/0', tag: 'nav', decision: 'D-50' }),
+    ]);
+    expect(insertedElementsFor('public-shell-base')).toEqual([
+      expect.objectContaining({ kind: 'inserted-element', path: '0/2/0/1', tag: 'nav', decision: 'D-50' }),
+    ]);
+    expect(insertedElementsFor('sidebar-collapsed')).toEqual([]);
+    expect(insertedElementsFor('footer', [legal])).toEqual([legal]);
+  });
+
+  it('takes the listed element and its subtree out and renumbers the later siblings, so the rest pairs with the reference', () => {
+    const setAside = setAsideInserted(impl, [legal]);
+    expect(setAside.elements.map((entry) => `${entry.path} ${entry.tag}`)).toEqual([
+      '0 div',
+      '0/0 span',
+      '0/1 div',
+      '0/1/0 span',
+      '0/1/1 a',
+    ]);
+    expect(compare(reference, setAside)).toEqual([]);
+  });
+
+  it('renumbers correctly when it is already hidden (display: none skipped it) and when two are listed', () => {
+    const hidden = record(...impl.elements.filter((entry) => !entry.path.startsWith('0/1')));
+    expect(compare(reference, setAsideInserted(hidden, [legal]))).toEqual([]);
+
+    const twice = record(
+      element({ path: '0' }),
+      element({ path: '0/0', tag: 'nav' }),
+      element({ path: '0/1', tag: 'span' }),
+      element({ path: '0/2', tag: 'nav' }),
+      element({ path: '0/3', tag: 'a' }),
+    );
+    const both = setAsideInserted(twice, [
+      { path: '0/0', tag: 'nav' },
+      { path: '0/2', tag: 'nav' },
+    ]);
+    expect(both.elements.map((entry) => `${entry.path} ${entry.tag}`)).toEqual(['0 div', '0/0 span', '0/1 a']);
+  });
+
+  it('still reports an extra element the registry does not list', () => {
+    expect(compare(reference, impl)).toContainEqual(expect.objectContaining({ kind: 'structure' }));
+    const extra = record(...impl.elements, element({ path: '0/3', tag: 'p' }));
+    expect(compare(reference, setAsideInserted(extra, [legal]))).toEqual([
+      expect.objectContaining({ kind: 'structure', property: 'element', reference: '(none)' }),
+    ]);
+  });
+
+  it('accepts a listed element that is there with its tag', () => {
+    expect(() => {
+      checkInserted('footer', impl, [legal]);
+    }).not.toThrow();
+  });
+
+  it.each<[string, CaseRecord, RegExp]>([
+    [
+      'missing',
+      record(element({ path: '0' }), element({ path: '0/0', tag: 'span' })),
+      /footer: the inserted element at 0\/1 \(nav\) is missing/,
+    ],
+    [
+      'another tag',
+      record(element({ path: '0' }), element({ path: '0/0', tag: 'span' }), element({ path: '0/1', tag: 'div' })),
+      /footer: the inserted element at 0\/1 should be a nav, not a div/,
+    ],
+  ])('fails when the listed element is %s (no stale exception)', (_name, candidate, message) => {
+    expect(() => {
+      checkInserted('footer', candidate, [legal]);
+    }).toThrow(message);
+  });
+
+  it.each<[string, readonly StructuralException[], RegExp]>([
+    ['no decision ID', [{ ...legal, decision: 'owner said so' }], /needs an owner decision ID/],
+    ['an empty reason', [{ ...legal, reason: ' ' }], /needs a reason/],
+    ['a duplicate scenario and path', [legal, { ...legal, tag: 'div' }], /more than once/],
+    ['no tag', [{ ...legal, tag: '' }], /needs the tag/],
+    ['the case root as its path', [{ ...legal, path: '0' }], /child-index path/],
+  ])('rejects an inserted element with %s', (_name, structural, message) => {
+    expect(() => {
+      assertRegistry(structural, []);
+    }).toThrow(message);
   });
 });
