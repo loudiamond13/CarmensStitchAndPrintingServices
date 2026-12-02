@@ -180,7 +180,7 @@ public sealed class StraySweepJob(IImageStorage storage, IImageDeletionQueue que
         return [.. candidates.Where(candidate => !known.Contains(candidate))];
     }
 
-    // What one run found so far, across both folders: the cap and the stop reasons belong to the run, not to a folder.
+    // What one run found so far, across the three folders: the cap and the stop reasons belong to the run, not to a folder.
     private sealed class SweepRun
     {
         public long Queued { get; set; }

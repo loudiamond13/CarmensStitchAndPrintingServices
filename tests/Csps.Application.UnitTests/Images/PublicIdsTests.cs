@@ -43,6 +43,16 @@ public sealed partial class PublicIdsTests
         PublicIds.QuotesPrefix("csps-dev").ShouldBe("csps-dev/quotes/");
     }
 
+    // Moved from CloudinarySettingsTests when its own OrdersPrefix went (13 review IN-03, 14 D-115).
+    [Theory]
+    [InlineData("csps", "csps/orders/")]
+    [InlineData("csps-dev", "csps-dev/orders/")]
+    public void TheOrdersPrefixEndsWithASlashSoCspsNeverMatchesCspsDev(string root, string expected)
+    {
+        PublicIds.OrdersPrefix(root).ShouldBe(expected);
+        PublicIds.IsInOwnFolder("csps", "csps-dev/orders/x").ShouldBeFalse();
+    }
+
     [Fact]
     public void AnIdMadeByAnyOfTheThreeMakersIsInsideTheOwnFolders()
     {

@@ -4,8 +4,9 @@ using System.Text;
 namespace Csps.Application.Images;
 
 /// <summary>
-/// Makes the ids order photos are stored under (IMG-03, D-01). With public delivery the address is the only key to a customer's photo,
-/// so an id is 128 random bits from the system generator, never built from the file name, a counter or a Guid.
+/// Makes the ids photos are stored under and tells whether an id is in this environment's own folders (IMG-03, D-01).
+/// With public delivery the address is the only key to a customer's photo, so an id is 128 random bits from the system
+/// generator, never built from the file name, a counter or a Guid.
 /// </summary>
 public static class PublicIds
 {
