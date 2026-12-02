@@ -1,7 +1,7 @@
 ---
 phase: 13-quote-inquiries
 created: 2026-11-25T01:44:00-06:00
-updated: 2026-11-25T01:58:00-06:00
+updated: 2026-12-02T09:07:00-06:00
 reviewed: 2026-11-25T01:44:00-06:00
 depth: standard
 wave: 12
@@ -101,13 +101,13 @@ The one warning is in the runbook: the "still failing" row tells the owner to pr
 
 | Finding | Outcome | Reason |
 |---|---|---|
-| WR-01 | deferred | Runbook wording is the owner's call; parked as P13-BL-36 and left for `/gsd-code-review 13 --fix` |
-| IN-01 | deferred | Test hardening; P13-BL-36, `/gsd-code-review 13 --fix` |
-| IN-02 | deferred | No live path; P13-BL-36, `/gsd-code-review 13 --fix` |
-| IN-03 | deferred | Unused code cleanup; P13-BL-36, `/gsd-code-review 13 --fix` |
-| IN-04 | deferred | Comment and doc wording; P13-BL-36, `/gsd-code-review 13 --fix` |
-| IN-05 | deferred | Test hardening, both orders safe; P13-BL-36, `/gsd-code-review 13 --fix` |
-| IN-06 | deferred | Owner decision; parked as P13-BL-35 |
+| WR-01 | done | built by plan 14-37 (14 D-84): the "still failing" row splits the action by code (8b3c44a4, 6ea56a3a) |
+| IN-01 | done | built by plan 14-37 (14 D-115): a removal job test ties the job to `OwnFolders` (c08c97f5) |
+| IN-02 | done | built by plan 14-37 (14 D-115): `IsInOwnFolder` refuses a bare folder and empty, `.` or `..` parts (c08c97f5, a6ee2d27) |
+| IN-03 | done | built by plan 14-37 (14 D-115): `CloudinarySettings.OrdersPrefix` removed, its cases moved to `PublicIdsTests` (17ae8f76) |
+| IN-04 | done | built by plan 14-37 (14 D-115): the wording names the three folders (17ae8f76) |
+| IN-05 | done | built by plan 14-37 (14 D-115): a test pins that a row a photo names is dropped before the folder check (c08c97f5) |
+| IN-06 | done | built by plan 14-37 (14 D-84): the read-only count step in `docs/operations/maintenance.md` (8b3c44a4, 6ea56a3a) |
 
 ---
 
