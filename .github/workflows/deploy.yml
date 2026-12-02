@@ -6,10 +6,11 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: deploy puts a CI-passed build live; online removes a stuck offline page; hostprobe is the one-time host check
+        description: deploy puts a CI-passed build live; offline puts the holding page up and leaves it; online takes it down; hostprobe is the one-time host check
         type: choice
         options:
           - deploy
+          - offline
           - online
           - hostprobe
         default: deploy

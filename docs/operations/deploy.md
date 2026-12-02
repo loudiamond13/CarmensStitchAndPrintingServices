@@ -1,6 +1,6 @@
 # Runbook: deploy the site to production
 
-*Created: 2026-10-16T01:38:00-05:00 · Updated: 2026-11-29T08:51:54-06:00*
+*Created: 2026-10-16T01:38:00-05:00 · Updated: 2026-12-01T21:30:22-06:00*
 
 CSPS goes live only when you press Run on the **Deploy** workflow (OPS-04, D-11). Pressing Run is the approval. A merge to `main` never deploys by itself, and the workflow refuses to run from any other branch.
 
@@ -122,6 +122,26 @@ gh workflow run deploy.yml --ref main -f action=online
 ```
 
 The **online** action needs no sha. It only deletes `app_offline.htm`. It does not copy files or run the smoke test, so check the site yourself afterwards. With **dry_run** on, it only asks Web Deploy what it would delete and changes nothing.
+
+## Put the holding page up with the offline action
+
+To keep visitors away on purpose, for example during a possible breach (see [breach-response.md](breach-response.md)), put the holding page up (14 D-93):
+
+```powershell
+gh workflow run deploy.yml --ref main -f action=offline
+```
+
+The **offline** action copies the branded "Updating, back in a minute" page (`app_offline.htm`) to the site. While that file is there, the site answers every visitor with that page, including the staff portal and the API. The action needs no sha. It deploys no package, makes no release, needs no ZAP scan and runs no smoke test.
+
+The page stays up until you take it down with the online action (see [Recover with the online action](#recover-with-the-online-action)):
+
+```powershell
+gh workflow run deploy.yml --ref main -f action=online
+```
+
+A successful offline run ends green, and its summary says the holding page is up. If the run fails, the summary names the failed step; check the site yourself, because a failed copy may or may not have reached it. With **dry_run** on, the offline action only asks Web Deploy what it would copy and changes nothing.
+
+Like every Deploy action, it runs only from `main`, never at the same time as another Deploy run, and with the same Web Deploy secrets and certificate check.
 
 ## The first deploy
 

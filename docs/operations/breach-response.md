@@ -1,6 +1,6 @@
 # Runbook: a possible data breach
 
-*Created: 2026-11-27T21:02:00-06:00 · Updated: 2026-11-27T21:02:00-06:00*
+*Created: 2026-11-27T21:02:00-06:00 · Updated: 2026-12-01T21:30:22-06:00*
 
 A breach is when someone who should not see or change our data does, or might have. Examples: a staff password in the wrong hands, a lost phone that is signed in to the admin area, a customer's details sent to the wrong person, or a secret that was posted somewhere public.
 
@@ -47,7 +47,19 @@ These stay with the owner. A Manager does not do them.
    | Web Deploy password (the GitHub secret `WEBDEPLOY_PASSWORD`) | host panel and GitHub | [ci.md](ci.md) and [deploy.md](deploy.md) |
    | Database user password (`ConnectionStrings__Csps`) | host panel and host settings | [cutover-runbook.md](cutover-runbook.md) |
 
-2. **The holding page.** To keep visitors away while the owner works, the site can show its "back in a minute" holding page. Today the Deploy workflow shows that page only while a deploy runs, and its `online` action takes it down (see [Recover with the online action](deploy.md#recover-with-the-online-action)). It has no action that puts the page up on its own. The owner decides how to take the site offline now, for example in the host's control panel. This gap is listed for the owner to rule on, and nothing is built for it here.
+2. **The holding page.** To keep visitors away while the owner works, put the site's "back in a minute" holding page up with the Deploy workflow's offline action (see [Put the holding page up with the offline action](deploy.md#put-the-holding-page-up-with-the-offline-action)):
+
+   ```powershell
+   gh workflow run deploy.yml --ref main -f action=offline
+   ```
+
+   The page stays up until you take it down. When it is safe, take it down with the online action, then check the site yourself:
+
+   ```powershell
+   gh workflow run deploy.yml --ref main -f action=online
+   ```
+
+   If the Web Deploy password may be exposed, change it first (step 1), because both actions sign in with it.
 3. **Any notice** to the National Privacy Commission (NPC) or to customers. The owner decides, with the NPC or an adviser. A Manager never sends one.
 
 ## The 72-hour clock

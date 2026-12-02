@@ -45,6 +45,7 @@ public sealed partial class DeployWorkflowTests
         "dry run",
         "roll back by hand",
         "online action",
+        "offline action",
         "first deploy",
         "legacy rollback kit",
         "secrets and variables",
@@ -96,6 +97,7 @@ public sealed partial class DeployWorkflowTests
 
         InputLines(inputs, "action").ShouldContain("type: choice");
         InputLines(inputs, "action").ShouldContain("- deploy");
+        InputLines(inputs, "action").ShouldContain("- offline");
         InputLines(inputs, "action").ShouldContain("- online");
         InputLines(inputs, "action").ShouldContain("- hostprobe");
         InputLines(inputs, "sha").ShouldContain("type: string");
