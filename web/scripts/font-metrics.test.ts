@@ -163,7 +163,7 @@ describe('committed PERF-05 fallback faces in base.css', () => {
     });
     expect(Object.fromEntries(barlow)).toEqual({
       'font-family': '"Barlow Condensed Fallback"',
-      src: 'local("Arial Narrow"), local("Arial"), local("Liberation Sans"), local("Arimo")',
+      src: 'local("Arial"), local("Liberation Sans"), local("Arimo")',
       'unicode-range': 'U+0000-20B0, U+20B2-10FFFF',
       'size-adjust': '68.92%',
       'ascent-override': '145.1%',

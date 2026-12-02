@@ -346,12 +346,13 @@
 }
 
 /* PERF-05 metric-matched fallback for Barlow Condensed (display text). Values from scripts/font-metrics.mjs (Barlow
-   Condensed 700 latin woff2 vs the recorded Windows Arial; Arial Narrow was not installed on the measuring machine).
+   Condensed 700 latin woff2 vs the recorded Windows Arial). The values fit Arial only, so Arial Narrow is not a source
+   here: it drew the headings too narrow and they moved when Barlow loaded (14 D-121).
    Barlow has no peso sign in any subset, so this face skips U+20B1: a peso in display text falls through to Archivo
    Variable, the next brand family, never to a system font (research Pitfall 17). */
 @font-face {
   font-family: "Barlow Condensed Fallback";
-  src: local("Arial Narrow"), local("Arial"), local("Liberation Sans"), local("Arimo");
+  src: local("Arial"), local("Liberation Sans"), local("Arimo");
   unicode-range: U+0000-20B0, U+20B2-10FFFF;
   size-adjust: 68.92%;
   ascent-override: 145.1%;
