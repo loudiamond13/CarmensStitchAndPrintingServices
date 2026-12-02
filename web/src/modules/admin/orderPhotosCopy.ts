@@ -7,6 +7,9 @@ const plural = (count: number, one: string, many: string): string => (count === 
 const failedLine = (failed: number, total: number): string =>
   `${String(failed)} of ${String(total)} ${plural(total, 'photo', 'photos')} didn't upload.`;
 
+const leftLine = (left: number): string =>
+  left === 0 ? 'No photos left.' : plural(left, '1 photo left.', `${String(left)} photos left.`);
+
 export const ORDER_PHOTOS_COPY = {
   /** The card title on F1, O1 and X2. */
   title: 'Images',
@@ -38,8 +41,10 @@ export const ORDER_PHOTOS_COPY = {
     moved: (position: number, total: number): string => `Moved to position ${String(position)} of ${String(total)}.`,
     movedCover: (total: number): string => `Moved to position 1 of ${String(total)}. It's now the cover.`,
     descriptionSaved: 'Description saved.',
-    deleted: (left: number): string =>
-      `Photo deleted. ${left === 0 ? 'No photos left.' : plural(left, '1 photo left.', `${String(left)} photos left.`)}`,
+    /** A saved photo was deleted. */
+    deleted: (left: number): string => `Photo deleted. ${leftLine(left)}`,
+    /** A draft that was never saved was taken off the form (14 D-60). */
+    removed: (left: number): string => `Photo removed. ${leftLine(left)}`,
     uploaded: (index: number, total: number): string => `Photo ${String(index)} of ${String(total)} uploaded.`,
     allUploaded: 'All photos uploaded.',
     someFailed: (failed: number, total: number): string => failedLine(failed, total),
