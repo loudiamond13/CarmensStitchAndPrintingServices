@@ -1,6 +1,6 @@
 ---
 created: 2026-11-03T20:30:00-06:00
-updated: 2026-12-01T22:05:00-06:00
+updated: 2026-12-01T22:02:00-06:00
 ---
 
 # Cloudinary setup: where the photo keys go
