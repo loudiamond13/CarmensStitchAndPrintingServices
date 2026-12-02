@@ -456,6 +456,22 @@ button.csp-nav {
   transform: translate(-50%, -50%);
 }
 
+/* 14 D-117 (owner, 2026-12-01; 14 D-51) the footer Staff Login link is drawn 16px tall, so the converted footer gives it an
+   invisible 44px-tall tap area. The reference draws the same box (nothing is painted); the link keeps its size, colour and
+   place. */
+.s-foot .s-staff {
+  position: relative;
+}
+
+/* 14 D-117 the tap area itself: as wide as the link, 44px tall, centred on it. */
+.s-foot .s-staff::before {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto 0;
+  height: 44px;
+  transform: translateY(-50%);
+}
+
 /* WR-20 (D-31 O-8 keeps the drawn size of the small icon buttons) the sidebar collapse toggle and the phone "Open
    navigation" button (36px) each get an invisible 44px square tap area centred on them, like the converted screen draws;
    nothing is painted and the buttons keep their size and look. */

@@ -246,8 +246,13 @@ async function runRestRow(row: MatrixRow, reference: Page, impl: Page, testInfo:
   const block = row.cases.filter((scenario) => scenario.frame !== 'viewport');
   if (block.length > 0) {
     await openBoth(reference, impl, query({ group: row.group, theme: row.theme }));
-    for (const scenario of block.filter((candidate) => candidate.parity)) {
+    const compared = block.filter((candidate) => candidate.parity);
+    // All listed inserted elements stay set aside until every case is compared, so each case sits at the same place on
+    // both pages (14-34: putting one back moved the next case 52px down on the implementation page only).
+    for (const scenario of compared) {
       await setAside(impl, scenario, true);
+    }
+    for (const scenario of compared) {
       // Scroll the case into view on both sides before FREEZE and REPAINT (plan 02-24). The screenshot used to do the
       // scrolling after the repaint, and the newly exposed raster then sometimes kept different anti-aliasing at a
       // rounded corner on the viewport's right edge (x 388–389 at 390 px), on either side and run to run: 4 of 5
@@ -256,6 +261,8 @@ async function runRestRow(row: MatrixRow, reference: Page, impl: Page, testInfo:
       await reference.locator(caseSelector(scenario.id)).scrollIntoViewIfNeeded();
       await impl.locator(caseSelector(scenario.id)).scrollIntoViewIfNeeded();
       await compareCase(reference, impl, scenario, `${scenario.id}-${row.slug}`, testInfo);
+    }
+    for (const scenario of compared) {
       await setAside(impl, scenario, false);
     }
     await axeBoth(reference, impl);

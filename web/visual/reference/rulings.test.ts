@@ -45,6 +45,7 @@ const RULING_IDS = [
   'D-63',
   'D-107',
   'D-131',
+  '14 D-117',
 ] as const;
 
 interface Group {
@@ -451,6 +452,16 @@ describe('rulings.css: each ruling restyles what the owner ruled on', () => {
       'gap: 8px;',
       'position: relative;',
       'content: ""; position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%);',
+    ]);
+  });
+
+  it('14 D-117: the footer Staff Login link gets the 14 D-51 invisible 44px-tall ::before tap area, nothing else', () => {
+    const groupsOfD117 = byRuling('14 D-117');
+
+    expect(groupsOfD117.map((group) => group.prelude)).toEqual(['.s-foot .s-staff', '.s-foot .s-staff::before']);
+    expect(groupsOfD117.map((group) => normalize(group.body))).toEqual([
+      'position: relative;',
+      'content: ""; position: absolute; inset: 50% 0 auto 0; height: 44px; transform: translateY(-50%);',
     ]);
   });
 
