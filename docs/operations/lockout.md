@@ -1,6 +1,6 @@
 # Runbook: a staff member cannot sign in (lockouts)
 
-*Created: 2026-11-27T21:08:00-06:00 · Updated: 2026-11-28T02:15:02-06:00*
+*Created: 2026-11-27T21:08:00-06:00 · Updated: 2026-12-01T22:10:00-06:00*
 
 This page covers the ways a staff account stops working, and how to get it back (14 D-20, D-21). If the problem is that the emailed code never arrives, read [break-glass-mail.md](break-glass-mail.md) instead.
 
@@ -50,7 +50,7 @@ If the only Manager is locked and there is no second Manager to press Unlock, no
 - It is **not built in advance**. Nothing sits ready to run, so nothing can be misused.
 - It changes the lock and nothing else. It does not bypass the password or the emailed code.
 
-[bootstrap-manager.md](bootstrap-manager.md) describes a separate command that creates a new Manager when no active Manager exists. Whether to use it or the one-off unlock is the owner's decision.
+[bootstrap-manager.md](bootstrap-manager.md) describes a separate command that creates a new Manager when no active Manager exists. Use the reviewed one-off unlock first, because it keeps the existing account and its history. The bootstrap-manager command is the last resort (14 D-94).
 
 To avoid the situation, keep a second Manager when you can. It is not required.
 
