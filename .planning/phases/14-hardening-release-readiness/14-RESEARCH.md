@@ -1,6 +1,6 @@
 # Phase 14: Hardening & Release Readiness - Research
 
-*Created: 2026-11-26T18:16:00-06:00 · Updated: 2026-11-26T18:16:00-06:00*
+*Created: 2026-11-26T18:16:00-06:00 · Updated: 2026-12-01T18:12:00-06:00*
 
 **Researched:** 2026-11-26
 **Domain:** release hardening: security review and scanning (CodeQL, OWASP ZAP), manual accessibility passes, staff PWA (vite-plugin-pwa / Workbox), View Transitions and reduced motion, operations runbooks, restore drill
@@ -288,6 +288,29 @@ Seam: `gsd-tools query package-legitimacy check --ecosystem npm` run this sessio
 **Packages removed due to [SLOP] verdict:** none
 **Packages flagged as suspicious [SUS]:** none
 **Owner checkpoints the planner must add (`checkpoint:human-verify`, never auto-approved):** (1) install vite-plugin-pwa@2.0.0; (2) widen BlueOak-1.0.0 to the `build` scope; (3) restate and, if needed, extend the two audit exceptions past 2026-12-14; (4) the ZAP image digest.
+
+### Gap plan 14-32: Newtonsoft.Json 13.0.4
+
+Checked on 2026-12-01 for 14 D-75 (R-27). All checks were read-only, against public sources. Nothing was pinned, restored or installed. The owner decides at the plan's Task 1.
+
+| Package | Registry | Age (exact version) | Downloads | Source Repo | Verdict | Disposition |
+|---------|----------|-----|-----------|-------------|---------|-------------|
+| Newtonsoft.Json@13.0.4 | NuGet | 441 days (2025-09-16) | 367M for 13.0.4 (10.0B all versions) | github.com/JamesNK/Newtonsoft.Json | [OK] | The live app already ships it. Central pin only after the **owner's yes** (D-75) |
+
+**Exact-version checks (owner rule):**
+- **Published:** 2025-09-16 on nuget.org (GitHub release 2025-09-17). That is 441 days ago, far past the 14-day wait. It is listed, and it is the newest stable version: the only later versions are test releases (13.0.5-beta1, 14.0.1-beta1, 14.0.1-beta2). `[VERIFIED: NuGet registration API]`
+- **Advisories:** the GitHub advisory database lists two for this package, and both cover only versions before 13.0.1: GHSA-5crp-9r3c-p9vr (CVE-2024-21907, high: very deep JSON could crash the process; fixed in 13.0.1) and GHSA-8rfx-6mr3-5jh3 (a withdrawn duplicate of it). Neither covers 13.0.4. NuGet's own vulnerability data for 13.0.4 is empty, and OSV has no entry for it. `dotnet list Csps.slnx package --vulnerable --include-transitive` found no vulnerable package in any of the 20 projects (today's restore, which already holds both 13.0.3 and 13.0.4). `[VERIFIED: GitHub advisory API, NuGet registration API, OSV API, dotnet CLI]`
+- **Open bugs and regressions:** 37 issues were opened on the repository since 13.0.4. The ones about 13.0.4 itself:
+  - #3080 (confirmed by the author; the fix is only in 13.0.5-beta1, not in a stable release): in rare cases, putting a JSON `null` into a property while reading behaves differently from 13.0.3 and can throw. Our own code only reads Cloudinary's replies as JToken values (`CloudinaryImageStorage`, `CloudinarySetupCommand`). The live app already runs 13.0.4. Today the tests run 13.0.3, so they could not catch this; after the pin they run the same version as the app.
+  - #3084 and #3095 (fix only in 13.0.5-beta1): an app built against 13.0.4 can fail when an older copy sits in the Windows global assembly cache. Only .NET Framework apps use that cache. Our app is .NET 10, so it is not affected.
+  - #3079 (open): publishing a trimmed single-file app crashes the trimming step. We publish self-contained, but neither trimmed nor single-file (`ci.yml`), so it does not apply.
+  - The rest, read by title, are feature requests or narrow edge cases (for example #3136 decimals on .NET 11, #3138 and #3139 error types on bad input, #3148 a buffer returned twice after a failed rent). None names a path we use. `[VERIFIED: GitHub issues API]`
+- **Deprecation:** not deprecated. `[VERIFIED: NuGet registration API]`
+- **License:** MIT (the package's license expression), which is allowed. `THIRD-PARTY-NOTICES.md` already lists it at 13.0.4. `[VERIFIED: nuspec]`
+- **Publisher:** James Newton-King. NuGet owners: dotnetfoundation, jamesnk, newtonsoft; the ID prefix is verified. `[VERIFIED: NuGet search API]`
+- **Its own dependencies:** none for .NET 6 and later, so the pin brings in nothing else. `[VERIFIED: nuspec]`
+- **Who asks for it today:** CloudinaryDotNet 1.29.3 (13.0.3 or later, in all 14 lock files that hold it), Microsoft.CodeAnalysis.Workspaces.MSBuild (13.0.3 or later), Microsoft.EntityFrameworkCore.Design (13.0.4 or later; Infrastructure and Server) and TngTech.ArchUnitNET (13.0.4 or later; ArchitectureTests). `[VERIFIED: lock files]`
+- **What the restore is expected to change:** only the Newtonsoft.Json entry. In 11 lock files it moves from 13.0.3 to 13.0.4 (version and content hash). In all 14 lock files that hold it, including the 3 already on 13.0.4 (`src/Csps.Infrastructure`, `src/Csps.Server`, `tests/Csps.ArchitectureTests`), its type changes from `Transitive` to `CentralTransitive`. The 6 lock files without it stay as they are. The live app's published files do not change, since it already ships 13.0.4. So 14 lock files change, not about 12 as the plan guessed; 3 of them change the type only. This is expected, not proven: the restore diff after the owner's yes is the proof, and any other package that moves stops the work. `[ASSUMED until the restore runs]`
 
 ## Architecture Patterns
 
