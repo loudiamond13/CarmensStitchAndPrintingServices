@@ -1,7 +1,7 @@
 ---
 phase: "14"
 created: "2026-11-28T03:01:45-06:00"
-updated: "2026-11-30T13:59:00-06:00"
+updated: "2026-12-02T00:46:00-06:00"
 ---
 
 # Phase 14: Wave gate results
@@ -98,6 +98,27 @@ The end-of-wave gate runs `dotnet test --solution Csps.slnx` (CSPS_TEST_SQL=loca
 - Wave-post gates: schema drift none (no migration, DbContext or configuration file changed; G-06 changes a test-only seeder's transaction only), codebase drift skipped (no structure doc).
 - Playwright, not part of the gate: `@pwa` on Chromium, 17 of 17, for the checklist's service worker row.
 
+## Wave 7 (gap plans 14-31 to 14-36; 14-40 waits for plan 14-17)
+
+Plans run one at a time in this worktree: 14-32 (Newtonsoft.Json 13.0.4, the owner's yes under D-75), 14-31, 14-33, 14-34 (owner rulings D-116 to D-118), 14-35 and 14-36. Plan 14-40 depends on the 14-17 restore drill, which waits on the owner's backup.
+
+**First run (HEAD c4f4915d):** green.
+
+- .NET: 11,237 total, 11,235 passed, 0 failed, 2 skipped.
+- Web verify: exit 0. 475 test files, 12,728 tests passed. Production build: Privacy 149.72 of 150.00 KB, admin 230.45, Quote form 43.91. License gate passed, notices up to date (33 packages).
+
+**Code review:** `14-REVIEW.md` (wave 7), 0 critical, 8 warnings, 5 info. Owner ruling D-119 (WR-06: no Release build step in CI; the local guard test is made sturdier). 12 fixed; IN-05 (the local /contact Lighthouse performance 0.93) is deferred to wave 8, where plans 14-39 and 14-41 work on /contact (`14-REVIEW-FIX.md`, commits 5febf374 to bd784c4f).
+
+**Second run after the fixes (HEAD bd354ff8):** .NET green (11,263 total, 11,261 passed, 0 failed, 2 skipped). Web verify failed on 1 test: `OrderFormPage.test.tsx` "cannot be left through the dialog while a save is pending, and lands on the order when the save ends" (the save had ended before the test checked the page had not moved). Re-run alone 3 times: 113 of 113 each. Its second sighting (Phase 12 had one). Fixed as **G-07** (89d67b64): the save answers only when the test releases it, right after that check; the assertions are unchanged.
+
+**Final run (HEAD 89d67b64, web only; no .NET file changed after bd354ff8):** green.
+
+- Web verify: exit 0. 475 test files, 12,738 tests passed. Production build: Privacy 149.72 of 150.00 KB, admin 230.45 of 250.00, Quote form 43.91 of 45.00. Budget build: Privacy 149.75, admin 231.38, Quote form 44.46. License gate passed, notices up to date (33 packages).
+- Wave-post gates: schema drift none (no migration, DbContext or configuration file changed), codebase drift skipped (no structure doc).
+- Playwright and parity, not part of the gate: 14-33 ran `@gallery-lightbox` on Chromium and iPhone (13 passed, 1 phone-only skip); 14-34 ran parity `@layouts-public` on all three engines (14 of 14).
+- Local Lighthouse on seeded CSPS_E2E (14-36): /contact performance 0.93 in both runs (target 0.95), /, /products and /gallery 0.94 to 0.97; CLS under 0.05 everywhere. Deferred to wave 8 (IN-05).
+- Left for later: the fixer's first, cut-off Server run left 8 `CSPS_Test_<guid>` databases on LocalDB; the project clean-up script removes them after 120 minutes.
+
 ## Flake log
 
 | Test | Seen | Alone | Outcome |
@@ -105,6 +126,7 @@ The end-of-wave gate runs `dotnet test --solution Csps.slnx` (CSPS_TEST_SQL=loca
 | `AuthorizationMatrixTests.ParallelCallersEachGetTheirOwnStatus` | wave 1 gate, full suite | 3 of 3 pass | Load flake, recorded; watch in later gates. If it repeats, give it to plan 14-18 or a gap plan (owner ruling 14 D-68, R-20). Not seen in the wave 2 to wave 5 gates. Seen again in the wave 6 gate (1 of 3 alone): fixed as G-06 (acb23cf2); 6 of 6 alone after, and passed in the wave 6 re-run |
 | Playwright showcase and sweep cases near their time limit (expenses-sweep Phase 6 showcase at 1440 px, dashboard showcase at 1440 px Blush, orders-sweep UIC-70, and others; see `14-18-SUMMARY.md`) | 14-18 full Firefox and iPhone runs, under load | each passed alone | Load flakes, recorded. The expenses-sweep case takes 2.3 to 3.0 of its 4 minutes alone. Follow-up: a longer time limit or a split, in a later plan |
 | `AuthorizationMatrixTests.ParallelCallersEachGetTheirOwnStatus`, a second cause: Admin `GET /api/v1/dashboard/summary` got 500, a SQL deadlock victim in `OrderReader.ListNewestAsync` | wave 6 fixer, one full Server run | passed alone right after | Load flake, recorded; not the seeder. Watch under D-68: fix only if it repeats, never loosen. Not seen in the wave 6 re-run |
+| `OrderFormPage.test.tsx` "cannot be left through the dialog while a save is pending" | Phase 12 wave 12 gate; wave 7 re-run gate, full suite | 3 of 3 pass | Fixed as G-07 (the save waits for the test, same assertions, 89d67b64); passed in the final wave 7 run |
 | `OrderFormPage.test.tsx` "has no axe violations with the card in each state" (New Order card) | wave 5 gate first and second runs, full suite | 3 of 3 pass (2.6 s of 5 s) | Fixed as G-04 (20 s time limit, same assertions, 7f62beb2); passed in the final wave 5 run |
 | `AdminLayout.test.tsx` "adds the staff app tags to the head while it shows..." | plan 14-24 full unit run | 81 of 81 pass | Load flake, recorded in `deferred-items.md` by plan 14-24; not seen in the wave 5 gate runs |
 | `ComponentShowcasePage.lazy.test.tsx` Phase 13 demos case | 14-16 full unit run; wave 2 gate first run | 3 of 3 pass | Fixed as G-01 (longer wait for the lazy chunk, same assertion); passed in the wave 2 re-run |
