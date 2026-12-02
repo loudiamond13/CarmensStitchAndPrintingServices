@@ -80,7 +80,7 @@ public sealed partial class ReleaseBuildTests
             .Where(static path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                 && !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Select(File.ReadAllText)
-            .Where(static source => source.TrimStart('﻿').StartsWith("#if CSPS_TESTING", StringComparison.Ordinal))
+            .Where(static source => source.TrimStart('\uFEFF').StartsWith("#if CSPS_TESTING", StringComparison.Ordinal))
             .SelectMany(static source => TypeDeclaration().Matches(source).Select(static match => match.Groups["name"].Value))
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)
