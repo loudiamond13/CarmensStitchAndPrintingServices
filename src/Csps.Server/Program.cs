@@ -117,6 +117,7 @@ app.UseStatusCodePages(static context => CspsProblemDetails.WriteAsync(context.H
 // static files, which end the request without calling the next middleware, so asset requests are logged too.
 var requestLogger = app.Services.GetRequiredService<Serilog.ILogger>();
 app.UseSerilogRequestLogging(options => options.Logger = requestLogger);
+app.UseMiddleware<ClientClosedRequestMiddleware>(); // A client cancel completes as a 499 at Information (14 D-65).
 
 // Compresses the static text below (and the shell) when the browser accepts it; the MIME list excludes JSON (PERF-02).
 app.UseResponseCompression();
