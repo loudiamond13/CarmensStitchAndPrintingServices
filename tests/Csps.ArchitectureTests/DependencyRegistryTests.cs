@@ -220,6 +220,41 @@ public sealed class DependencyRegistryTests
     }
 
     [Fact]
+    public void ReadAllIncludesTheFontToolPins()
+    {
+        var pins = PackagePins.ReadAll();
+
+        pins.ShouldContain(new PackagePin("fonttools", "4.68.0", "tool"));
+        pins.ShouldContain(new PackagePin("brotli", "1.2.1", "tool"));
+    }
+
+    [Fact]
+    public void ReadPipRequirementsReadsExactPinsAndSkipsCommentsAndHashes()
+    {
+        const string text = """
+            # a comment
+            fonttools==4.68.0 \
+                --hash=sha256:aaaa \
+                --hash=sha256:bbbb
+
+            Brotli==1.2.1 --hash=sha256:cccc
+            """;
+
+        PackagePins.ReadPipRequirements(text).ShouldBe(
+            [new PackagePin("fonttools", "4.68.0", "tool"), new PackagePin("brotli", "1.2.1", "tool")]);
+    }
+
+    [Theory]
+    [InlineData("fonttools>=4.68.0 --hash=sha256:aaaa")]
+    [InlineData("fonttools --hash=sha256:aaaa")]
+    [InlineData("fonttools==4.68.0")]
+    [InlineData("-r other.txt")]
+    public void ReadPipRequirementsRefusesALineThatIsNotAnExactHashedPin(string line)
+    {
+        Should.Throw<InvalidDataException>(() => PackagePins.ReadPipRequirements(line));
+    }
+
+    [Fact]
     public void ReadNpmManifestReadsDependenciesAndDevDependenciesAsExactPins()
     {
         const string json = """{ "dependencies": { "react": "19.3.0" }, "devDependencies": { "vite": "8.3.3" } }""";

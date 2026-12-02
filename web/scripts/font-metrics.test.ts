@@ -84,6 +84,15 @@ describe('readFontMetrics', () => {
     expect(readFontMetrics(archivoLatinExt, '₱').hasCodePoint(PESO)).toBe(true);
   });
 
+  it('reads the advance width of a code point, and undefined when the font has no glyph for it', () => {
+    const archivo = readFontMetrics(archivoLatin, BODY_SAMPLE);
+    expect(archivo.advanceWidth(0x41)).toBe(709);
+    expect(archivo.advanceWidth(0x2212)).toBe(636);
+    expect(archivo.advanceWidth(PESO)).toBeUndefined();
+    expect(readFontMetrics(archivoLatinExt, '₱').advanceWidth(PESO)).toBe(715);
+    expect(readFontMetrics(barlowLatin, DISPLAY_SAMPLE).advanceWidth(0x41)).toBe(482);
+  });
+
   it('rejects bytes that are neither WOFF2 nor TrueType/OpenType', () => {
     expect(() => readFontMetrics(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]), BODY_SAMPLE)).toThrow(
       /not a valid font/i,
