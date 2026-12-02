@@ -168,9 +168,11 @@ public sealed partial class A11yManualRecordTests
     {
         var flow = FlowText(7);
 
-        // The tap zones share the 56 px buttons' names (14 D-82).
-        flow.ShouldContain("\"Previous image, button\"");
-        flow.ShouldContain("\"Next image, button\"");
+        // The tap zones share the 56 px buttons' names (14 D-82). Row 7.6 names the buttons too, so read the phone row alone.
+        var phoneRow = flow.Split('\n').Where(static line => line.StartsWith("| 7.7 |", StringComparison.Ordinal)).ShouldHaveSingleItem();
+        phoneRow.ShouldContain("\"Previous image, button\"");
+        phoneRow.ShouldContain("\"Next image, button\"");
+        phoneRow.ShouldContain("each name is heard once");
         flow.ShouldNotContain("Previous photo");
         flow.ShouldNotContain("Next photo");
         flow.ShouldContain("Escape");
