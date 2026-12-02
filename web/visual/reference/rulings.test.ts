@@ -204,9 +204,11 @@ describe('rulings.css: the layer can only restyle the frozen reference', () => {
 describe('rulings.css: the PERF-05 faces and stacks are identical to web/src/ui/base.css', () => {
   const tokenOf = (css: string, name: string): string =>
     normalize(new RegExp(`${name}:\\s*([^;]+);`).exec(css)?.[1] ?? `missing ${name}`);
+  // The fallback faces only: base.css also holds the brand faces (R-33, D-120), which the reference loads from
+  // @fontsource itself (fonts-subset.test.ts checks those).
   const facesOf = (css: string): string[] =>
     groupsOf(css)
-      .filter((group) => group.prelude === '@font-face')
+      .filter((group) => group.prelude === '@font-face' && /font-family:\s*"[^"]* Fallback"/.test(group.body))
       .map((group) => normalize(group.body));
 
   it('declares the same metric-matched fallback faces', () => {
