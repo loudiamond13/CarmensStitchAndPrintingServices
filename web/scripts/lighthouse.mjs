@@ -6,8 +6,9 @@
 //   2. Waits while the shared machine is busy (shared-machine.mjs reads the shared preflight report), up to 15
 //      minutes, then exits 1 (TOOL-WR-08). It never stops another process (CLAUDE.md shared machine).
 //   3. Refuses to start when port 5199 is in use.
-//   4. Without an inherited ConnectionStrings__Csps (a local run), resets and seeds CSPS_E2E with the guarded dev-seed
-//      tool, the same target as `npm run e2e` (14 D-54). CI sets its own seeded database and skips this step.
+//   4. On a local run, resets and seeds CSPS_E2E with the guarded dev-seed tool, the same target as `npm run e2e`
+//      (14 D-54), and refuses any other database. Only in CI (CI=true) does a set ConnectionStrings__Csps skip this step,
+//      because CI seeds its own database; a local terminal value is ignored.
 //   5. Builds production into src/Csps.Server/wwwroot (`vite build`; the budget gate runs inside it, plan 02-33).
 //   6. Starts the real ASP.NET Core host on https://localhost:5199 serving that wwwroot, with ASPNETCORE_ENVIRONMENT (and,
 //      on a local run, ConnectionStrings__Csps for CSPS_E2E) set on that one child only, and waits for /health.
@@ -91,7 +92,7 @@ const HEALTH_POLL_MS = 1000;
  * @typedef {{ readonly kind: 'run', readonly name: 'seed' | 'build' | 'lighthouse', readonly page?: string, readonly command: string, readonly args: readonly string[], readonly cwd: string, readonly env?: Readonly<Record<string, string>> }} RunStep
  * @typedef {{ readonly kind: 'host', readonly name: 'host', readonly command: string, readonly args: readonly string[], readonly cwd: string, readonly env: Readonly<Record<string, string>>, readonly healthUrl: string }} HostStep
  * @typedef {{ readonly kind: 'assert', readonly name: 'assert', readonly page: string, readonly reportPath: string }} AssertStep
- * @typedef {{ readonly kind: 'refuse', readonly name: 'port-busy', readonly message: string, readonly exitCode: 1 }} RefuseStep
+ * @typedef {{ readonly kind: 'refuse', readonly name: 'port-busy' | 'wrong-database', readonly message: string, readonly exitCode: 1 }} RefuseStep
  * @typedef {RunStep | HostStep | AssertStep | RefuseStep} Step
  * @typedef {{ stop(): Promise<void> }} RunningHost
  * @typedef {{ run(step: RunStep): number, startHost(step: HostStep): Promise<RunningHost>, readReport(file: string): unknown, log(line: string): void, summary?(text: string): void, sleep?(ms: number): Promise<void> }} Deps
@@ -119,6 +120,26 @@ export function lighthouseArgs(url, reportPath, { ignoreCertificateErrors, noSan
   ];
 }
 
+/** Printed when a local run would seed or score any database but CSPS_E2E. It never names the connection (CWE-532). */
+export const WRONG_DATABASE_MESSAGE =
+  'a local run scores only CSPS_E2E. CSPS_E2E_CONNECTION names another database or none, so nothing ran. Unset it or point it at CSPS_E2E.';
+
+/**
+ * The database a connection string names in its Database or Initial Catalog key, or '' when it names none.
+ * @param {string} connection
+ * @returns {string}
+ */
+export function databaseOf(connection) {
+  for (const part of connection.split(';')) {
+    const [key = '', ...value] = part.split('=');
+    const name = key.trim().toLowerCase();
+    if (name === 'database' || name === 'initial catalog') {
+      return value.join('=').trim();
+    }
+  }
+  return '';
+}
+
 /**
  * The run as data, so the order and the exact commands are unit-tested without starting anything.
  * @param {{ portBusy: boolean, chromePath?: string, noSandbox?: boolean, env?: Readonly<Record<string, string | undefined>> }} options
@@ -130,13 +151,17 @@ export function planSteps({ portBusy, chromePath, noSandbox = false, env = proce
   }
   /** @type {Step[]} */
   const steps = [];
-  const inherited = (env.ConnectionStrings__Csps?.trim() ?? '') !== '';
+  // Only CI may hand the host its own database; a value left in a local terminal is ignored (review WR-05).
+  const inherited = env.CI === 'true' && (env.ConnectionStrings__Csps?.trim() ?? '') !== '';
   /** @type {Record<string, string>} */
   const hostDatabase = {};
   if (!inherited) {
     // A local run scores seeded CSPS_E2E, never a dev database with real photos (14 D-54). DevSeedTargetGuard refuses
     // anything but CSPS_Dev/CSPS_E2E on LocalDB or a loopback container; executeSteps never prints the connection.
     const connection = e2eConnection(env);
+    if (databaseOf(connection).toUpperCase() !== 'CSPS_E2E') {
+      return [{ kind: 'refuse', name: 'wrong-database', message: WRONG_DATABASE_MESSAGE, exitCode: 1 }];
+    }
     const seedTarget =
       connection === LOCALDB_E2E_CONNECTION ? ['--database', 'CSPS_E2E'] : ['--connection', connection];
     steps.push({

@@ -72,8 +72,11 @@ function fakeDeps(options: { reports?: Record<string, unknown>; runStatus?: Reco
 
 const withoutLogs = (events: readonly string[]) => events.filter((event) => !event.startsWith('log '));
 
-/** CI sets the host's database itself (ci.yml "5 lighthouse"); these cases keep that database. */
-const CI_ENV = { ConnectionStrings__Csps: 'Server=127.0.0.1,1433;Database=CSPS_Dev;Application Name=ci-marker' };
+/** CI sets the host's database itself (ci.yml "5 lighthouse"); these cases keep that database. GitHub sets CI=true. */
+const CI_ENV = {
+  CI: 'true',
+  ConnectionStrings__Csps: 'Server=127.0.0.1,1433;Database=CSPS_Dev;Application Name=ci-marker',
+};
 /** A CI-style CSPS_E2E override with a marker that must never reach the log (CWE-532). */
 const OVERRIDE = 'Server=127.0.0.1,1433;Database=CSPS_E2E;Application Name=never-printed-marker';
 
@@ -118,6 +121,44 @@ describe('the CSPS_E2E seed of a local run (lighthouse.mjs, 14 D-54)', () => {
     expect(steps[0]?.name).toBe('build');
     const host = steps.find((step) => step.kind === 'host');
     expect(host?.kind === 'host' ? host.env : undefined).toEqual({ ASPNETCORE_ENVIRONMENT: 'Development' });
+  });
+
+  it('ignores an inherited ConnectionStrings__Csps outside CI and still seeds and hosts CSPS_E2E (review WR-05)', () => {
+    const steps = planSteps({ portBusy: false, env: { ConnectionStrings__Csps: CI_ENV.ConnectionStrings__Csps } });
+
+    expect(steps.slice(0, 3).map((step) => step.name)).toEqual(['seed', 'build', 'host']);
+    expect(steps[0]).toMatchObject({
+      args: ['run', '--project', 'tools/Csps.DevSeed', '--', '--reset', '--database', 'CSPS_E2E'],
+    });
+    expect(steps[2]).toMatchObject({ kind: 'host', env: { ConnectionStrings__Csps: LOCALDB_E2E_CONNECTION } });
+  });
+
+  it('treats CI as set only for the exact value true', () => {
+    const steps = planSteps({ portBusy: false, env: { ...CI_ENV, CI: '1' } });
+
+    expect(steps[0]?.name).toBe('seed');
+  });
+
+  it.each([
+    'Server=127.0.0.1,1433;Database=CSPS_Dev;Application Name=never-printed-marker',
+    'Server=127.0.0.1,1433;Initial Catalog=CSPS_Dev;Application Name=never-printed-marker',
+    'Server=127.0.0.1,1433;Application Name=never-printed-marker',
+  ])('refuses a local override that does not name CSPS_E2E, and never prints it (%#)', async (connection) => {
+    const steps = planSteps({ portBusy: false, env: { CSPS_E2E_CONNECTION: connection } });
+
+    expect(steps.map((step) => step.name)).toEqual(['wrong-database']);
+    const { events, deps } = fakeDeps();
+    expect(await executeSteps(steps, deps)).toBe(1);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toContain('CSPS_E2E');
+    expect(events.join('\n')).not.toContain('never-printed-marker');
+    expect(events.join('\n')).not.toContain('CSPS_Dev');
+  });
+
+  it('accepts a local override that names CSPS_E2E in any letter case', () => {
+    const env = { CSPS_E2E_CONNECTION: 'Server=127.0.0.1,1433; database = csps_e2e ;Application Name=x' };
+
+    expect(planSteps({ portBusy: false, env })[0]?.name).toBe('seed');
   });
 
   it('still only refuses when the port is busy', () => {

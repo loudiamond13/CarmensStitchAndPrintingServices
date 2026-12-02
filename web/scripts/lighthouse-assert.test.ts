@@ -32,7 +32,10 @@ import {
 
 const webDirectory = fileURLToPath(new URL('..', import.meta.url));
 /** CI's shape: the host database is inherited, so no seed step comes first (14 D-54; the seed is in lighthouse.test.ts). */
-const CI_ENV = { ConnectionStrings__Csps: 'Server=127.0.0.1,1433;Database=CSPS_Dev;Application Name=ci-marker' };
+const CI_ENV = {
+  CI: 'true',
+  ConnectionStrings__Csps: 'Server=127.0.0.1,1433;Database=CSPS_Dev;Application Name=ci-marker',
+};
 
 interface ReportOptions {
   readonly scores?: Readonly<Record<string, number | null>>;
