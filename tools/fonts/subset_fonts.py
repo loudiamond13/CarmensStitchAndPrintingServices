@@ -46,6 +46,8 @@ FACES = [
 ]
 
 FONT_FACE = re.compile(r"@font-face\s*\{([^}]*)\}")
+# A face source is one file directly in the package's files folder, so the path cannot leave it.
+FACE_SOURCE = re.compile(r"url\(\./(files/[a-z0-9-]+\.woff2)\)")
 
 
 def fail(message):
@@ -90,7 +92,12 @@ def read_stylesheet(face):
             for key, _, value in (item.partition(":") for item in body.split(";"))
             if key.strip()
         )
-        source = re.search(r"url\(\./(files/[^)]+\.woff2)\)", props["src"]).group(1)
+        source_match = FACE_SOURCE.search(props.get("src", ""))
+        if source_match is None:
+            fail(f"{face['stylesheet']}: a face src is not url(./files/<name>.woff2): {props.get('src')}")
+        if "unicode-range" not in props:
+            fail(f"{face['stylesheet']}: a face has no unicode-range")
+        source = source_match.group(1)
         role = Path(source).name.removeprefix(face["prefix"] + "-").removesuffix("-" + face["variant"] + ".woff2")
         expected = {"font-family": f"'{face['family']}'", "font-style": face["style"],
                     "font-weight": face["weight"], "font-display": "swap"}
@@ -228,14 +235,20 @@ def build():
     return files
 
 
+def stale_files(files, out):
+    """The names that differ from a fresh build: a missing or changed file, then any file in the folder the build does not make."""
+    changed = [name for name, data in files.items() if not (out / name).is_file() or (out / name).read_bytes() != data]
+    extra = sorted(path.name for path in out.iterdir() if path.name not in files)
+    return changed + extra
+
+
 def main():
     files = build()
     if "--check" in sys.argv[1:]:
-        stale = [name for name, data in files.items() if name != "fonts.json"
-                 and (not (OUT / name).exists() or (OUT / name).read_bytes() != data)]
+        stale = stale_files(files, OUT)
         if stale:
-            fail(f"these files differ from a fresh build: {', '.join(stale)}")
-        print(f"subset_fonts: {len(files) - 1} files match a fresh build")
+            fail(f"these files differ from a fresh build or are not part of it: {', '.join(stale)}")
+        print(f"subset_fonts: all {len(files)} files, fonts.json included, match a fresh build and the folder holds nothing else")
         return
     OUT.mkdir(parents=True, exist_ok=True)
     for name, data in files.items():

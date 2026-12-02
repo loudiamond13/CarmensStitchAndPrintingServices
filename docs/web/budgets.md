@@ -1,6 +1,6 @@
 # Bundle budgets: what the build measures and what to do when it fails
 
-*Created: 2026-10-09T03:15:00-05:00 · Updated: 2026-12-02T16:40:00-06:00*
+*Created: 2026-10-09T03:15:00-05:00 · Updated: 2026-12-02T16:48:00-06:00*
 
 Every `vite build` measures how much JavaScript and CSS a visitor's phone has to download before the first page appears, and the build **fails** when a number passes its limit (requirement PERF-01, plan 02-33). Nobody has to remember to check: `npm run build`, `npm run build:budget` and `npm run verify` all run the same check, and Phase 3 CI runs the same commands.
 
@@ -350,7 +350,7 @@ The app no longer imports the @fontsource stylesheets. `web/src/ui/base.css` (wh
 | Barlow Condensed 800 latin | 22,464 B | 21,284 B |
 | Barlow Condensed 800 italic latin | 23,780 B | 22,652 B |
 
-**Making the files again** (only on this PC, only when an @fontsource version changes): create the tool folder once with `python -m venv tools/fonts/.venv` and `tools/fonts/.venv/Scripts/python -m pip install --only-binary=:all: --require-hashes --no-deps -r tools/fonts/requirements.txt`, then run `tools/fonts/.venv/Scripts/python -I tools/fonts/subset_fonts.py`. It reads the installed @fontsource files, checks every kept glyph against its source and stops on any difference, and writes the cut files, `OFL.txt` and `fonts.json`. `--check` rebuilds in memory and compares with the committed files. `web/scripts/fonts-subset.test.ts` fails until `fonts.json`, the files and the `base.css` faces agree with the pinned @fontsource versions, so a font package bump cannot slip through with stale files. A different fontTools or brotli version needs the owner's yes first (D-120).
+**Making the files again** (only on this PC, only when an @fontsource version changes): create the tool folder once with `python -m venv tools/fonts/.venv` and `tools/fonts/.venv/Scripts/python -m pip install --only-binary=:all: --require-hashes --no-deps -r tools/fonts/requirements.txt`, then run `tools/fonts/.venv/Scripts/python -I tools/fonts/subset_fonts.py`. It reads the installed @fontsource files, checks every kept glyph against its source and stops on any difference, and writes the cut files, `OFL.txt` and `fonts.json`. `--check` rebuilds in memory and compares with the committed files, `fonts.json` included, and fails on any other file in the folder. The script's own tests are `tools/fonts/test_subset_fonts.py` (`tools/fonts/.venv/Scripts/python -I -B -m unittest discover -s tools/fonts`). `web/scripts/fonts-subset.test.ts` fails until `fonts.json`, the files and the `base.css` faces agree with the pinned @fontsource versions, so a font package bump cannot slip through with stale files. A different fontTools or brotli version needs the owner's yes first (D-120).
 
 **What the pages download, and Lighthouse** (`npm --prefix web run lighthouse` on seeded `CSPS_E2E`, mobile profile, this machine, 2026-12-02; font bytes are the transfer sizes Lighthouse records; LCP is report-only by D-29 and its target stays 2000 ms):
 
