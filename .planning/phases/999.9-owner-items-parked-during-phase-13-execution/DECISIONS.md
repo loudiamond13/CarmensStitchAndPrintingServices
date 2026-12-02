@@ -1,6 +1,6 @@
 # Owner items parked during Phase 13 execution
 
-*Created: 2026-11-22T22:57:00-06:00 · Updated: 2026-12-02T08:50:00-06:00*
+*Created: 2026-11-22T22:57:00-06:00 · Updated: 2026-12-02T16:42:00-06:00*
 
 The owner went away during the Phase 13 run (2026-11-22) and asked for the run to continue, then for `/gsd-secure-phase 13` and `/gsd-validate-phase 13`. Anything that needs the owner is parked here instead of blocking the run. Nothing here was decided for the owner: where code had to pick something, the pick is labelled "built" and can be changed.
 
@@ -385,7 +385,7 @@ The pills reuse the Gallery pill look, which the base UI spec sets at a 6 px gap
 
 ## P13-BL-35 · The stuck photo backlog leaves Cloudinary all at once on the first live run (13-REVIEW-W12 IN-06, plan 13-27)
 
-**Status:** done, A (14 D-84, plan 14-37). The read-only count step is in `docs/operations/maintenance.md`, "Count the stuck photo removals before the first live run".
+**Status:** built; owner still has to run the count before the first live run (A, 14 D-84, plan 14-37). The read-only count step is in `docs/operations/maintenance.md`, "Count the stuck photo removals before the first live run".
 
 Since Phase 11 (content) and Phase 13 (quotes), queued photo removals failed as `outside-folder` and stayed queued. After the 13-27 fix, the first live run after the deploy removes all of them, 25 per batch, with no cap and no preview. Each one is still checked against the photo rows first, so a photo still in use is kept. Cloudinary removals cannot be undone.
 
@@ -394,7 +394,7 @@ Since Phase 11 (content) and Phase 13 (quotes), queued photo removals failed as 
 
 ## P13-BL-36 · Small follow-ups from the 13-27 review and security check
 
-**Status:** done (14 D-84, plan 14-37). WR-01 and IN-01 to IN-05 are built in plan 14-37 (IN-01 to IN-05 under 14 D-115). Security notes 2 and 4 are not built; they are listed for the owner in `14-37-SUMMARY.md`.
+**Status:** WR-01 and IN-01 to IN-05 done; notes 2 and 4 not built (14 D-84, plan 14-37; IN-01 to IN-05 under 14 D-115). Security notes 2 and 4 are listed for the owner in `14-37-SUMMARY.md`.
 
 - **WR-01:** the runbook row "Photo removals still failing" (`docs/operations/maintenance.md:93`) says to press Run now for every code. That never clears an `outside-folder` row. The right step (check the row, then remove it by hand) is only on the "needing attention" row. This is runbook wording, so your call.
 - **IN-01:** the pin test compares the sweep with `OwnFolders`, not with what the job accepts.

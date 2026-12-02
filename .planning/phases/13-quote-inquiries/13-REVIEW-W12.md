@@ -1,7 +1,7 @@
 ---
 phase: 13-quote-inquiries
 created: 2026-11-25T01:44:00-06:00
-updated: 2026-12-02T09:07:00-06:00
+updated: 2026-12-02T16:42:00-06:00
 reviewed: 2026-11-25T01:44:00-06:00
 depth: standard
 wave: 12
@@ -27,7 +27,7 @@ status: issues_found
 
 # Phase 13: Code Review Report (wave 12, plan 13-27)
 
-*Created: 2026-11-25T01:44:00-06:00 · Updated: 2026-11-25T01:44:00-06:00*
+*Created: 2026-11-25T01:44:00-06:00 · Updated: 2026-12-02T16:42:00-06:00*
 
 **Reviewed:** 2026-11-25T01:44:00-06:00
 **Depth:** standard (with call-chain checks into `ImageInventory`, `ImageDeletionQueue`, `CloudinaryImageStorage`, `CloudinarySettings`, `TestingImageStorage` and every place that queues a removal)
@@ -107,7 +107,7 @@ The one warning is in the runbook: the "still failing" row tells the owner to pr
 | IN-03 | done | built by plan 14-37 (14 D-115): `CloudinarySettings.OrdersPrefix` removed, its cases moved to `PublicIdsTests` (17ae8f76) |
 | IN-04 | done | built by plan 14-37 (14 D-115): the wording names the three folders (17ae8f76) |
 | IN-05 | done | built by plan 14-37 (14 D-115): a test pins that a row a photo names is dropped before the folder check (c08c97f5) |
-| IN-06 | done | built by plan 14-37 (14 D-84): the read-only count step in `docs/operations/maintenance.md` (8b3c44a4, 6ea56a3a) |
+| IN-06 | built; owner still has to run the count before the first live run | built by plan 14-37 (14 D-84): the read-only count step in `docs/operations/maintenance.md` (8b3c44a4, 6ea56a3a) |
 
 ---
 
