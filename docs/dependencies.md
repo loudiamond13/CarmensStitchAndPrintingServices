@@ -1,6 +1,6 @@
 # Dependencies: what we use and why it costs nothing
 
-*Created: 2026-10-07T08:46:51-05:00 · Updated: 2026-11-26T14:45:00-06:00*
+*Created: 2026-10-07T08:46:51-05:00 · Updated: 2026-12-01T18:16:00-06:00*
 
 This page explains, in plain words, the outside software CSPS is built with and the rules for adding more. The machine-readable list is `docs/dependencies.json`. An automated test (`DependencyRegistryTests`) fails the build if that list and the project's actual pins ever disagree.
 
@@ -94,7 +94,7 @@ Order photos are stored in the shop's own Cloudinary account. The owner approved
 - **Free.** MIT means free to use in a business. We only keep the author's notice in `THIRD-PARTY-NOTICES.md`. The free Cloudinary plan is a separate account the owner already has.
 - **Old enough and clean.** Version 1.29.3 was published on 2026-08-16, well past the 14-day wait. At install time (2026-11-03) NuGet showed it as listed, not deprecated and with no known security problem, and the GitHub advisory list had nothing for it.
 - **One project only.** Only `Csps.Infrastructure` refers to it. A test (`LayerTests`) fails if `Csps.Application` or `Csps.Domain` ever do.
-- **One helper library.** It needs Newtonsoft.Json (MIT), which the project already ships. The test and tool projects resolve it at the lowest version Cloudinary allows (13.0.3, no known problem); the app itself keeps 13.0.4.
+- **One helper library.** It needs Newtonsoft.Json (MIT), which the project already ships. Every project, including the tests and tools, uses version 13.0.4, pinned once in `Directory.Packages.props` (14 D-75, owner yes on 2026-12-01).
 
 ## Phase 12 package: web-vitals for page speed (approved 2026-11-15, removed 2026-11-18)
 

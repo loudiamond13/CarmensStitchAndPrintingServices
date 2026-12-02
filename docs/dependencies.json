@@ -368,6 +368,19 @@
       "coolDown": "aged"
     },
     {
+      "id": "Newtonsoft.Json",
+      "version": "13.0.4",
+      "kind": "nuget",
+      "scope": "runtime",
+      "purpose": "Central transitive pin; no project references it directly. The JSON library CloudinaryDotNet needs, pinned so tests and tools use the same version as the app (14 D-75; owner yes 2026-12-01, plan 14-32).",
+      "license": "MIT",
+      "publisher": "James Newton-King (nuget.org owners dotnetfoundation, jamesnk, newtonsoft; verified reserved prefix), source github.com/JamesNK/Newtonsoft.Json",
+      "legitimacy": "About 10.0B downloads (367M for 13.0.4); newest stable version, not deprecated; the only advisories (GHSA-5crp-9r3c-p9vr, CVE-2024-21907) cover versions below 13.0.1; no dependencies on .NET 6 and later; no slop signal",
+      "published": "2025-09-16",
+      "adopted": "2026-12-01",
+      "coolDown": "aged"
+    },
+    {
       "id": "NSubstitute",
       "version": "6.2.0",
       "kind": "nuget",
