@@ -576,6 +576,8 @@ function paritySection(parity) {
     .join('');
   const elementExceptions = STRUCTURAL_EXCEPTIONS.filter((entry) => entry.kind === 'element');
   const elementDecisions = [...new Set(elementExceptions.map((entry) => entry.decision))].join(', ');
+  const insertedExceptions = STRUCTURAL_EXCEPTIONS.filter((entry) => entry.kind === 'inserted-element');
+  const insertedDecisions = [...new Set(insertedExceptions.map((entry) => entry.decision))].join(', ');
   const drawingDecisions = [
     ...new Set(STRUCTURAL_EXCEPTIONS.filter((entry) => entry.kind === 'icon-drawing').map((entry) => entry.decision)),
   ].join(', ');
@@ -594,8 +596,9 @@ ${results}
 <table><thead><tr><th>Difference</th><th>Decision</th><th>How the check treats it</th></tr></thead>
 <tbody>${differenceRows}</tbody></table>
 <p class="note">In the check's own list: ${String(elementExceptions.length)} places where the page uses a different
-element on purpose (${escapeHtml(elementDecisions)}), the redrawn icons (${escapeHtml(drawingDecisions)}), and allowed
-pixel tolerances: ${escapeHtml(tolerances)}.</p>
+element on purpose (${escapeHtml(elementDecisions)}),
+${String(insertedExceptions.length)} elements only the app has, on purpose (${escapeHtml(insertedDecisions)}), the
+redrawn icons (${escapeHtml(drawingDecisions)}), and allowed pixel tolerances: ${escapeHtml(tolerances)}.</p>
 </section>`;
 }
 

@@ -13,6 +13,7 @@ import { PORT_BUSY_MESSAGE } from './e2e.mjs';
 import { EXPENSES_COPY } from '../src/modules/admin/expensesCopy.ts';
 import { SETTINGS_COPY } from '../src/modules/admin/settingsCopy.ts';
 import { scenarios as authGapScenarios } from '../src/dev/scenarios/groups/auth-gaps.ts';
+import { STRUCTURAL_EXCEPTIONS } from '../visual/intentional-differences.ts';
 import {
   assertWritable,
   AUTH_REVIEW_CASES,
@@ -762,6 +763,21 @@ describe('renderIndex: SPEC-GAP section and parity summary (D-23)', () => {
     });
 
     expect(html).toContain('No look-check results were found');
+  });
+
+  it('counts the elements only the app has (inserted-element) in the summary line (review IN-03)', () => {
+    const inserted = STRUCTURAL_EXCEPTIONS.filter((entry) => entry.kind === 'inserted-element');
+    const html = renderIndex({
+      generatedAt: 'now',
+      shots: [],
+      problems: [],
+      parity: { summary: { available: false }, differences },
+    });
+
+    expect(inserted.length).toBeGreaterThan(0);
+    expect(html).toContain(
+      `${String(inserted.length)} elements only the app has, on purpose (${[...new Set(inserted.map((entry) => entry.decision))].join(', ')})`,
+    );
   });
 
   it('shows the counts per engine and group, the run time and any failure', () => {
