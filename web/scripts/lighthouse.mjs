@@ -6,13 +6,15 @@
 //   2. Waits while the shared machine is busy (shared-machine.mjs reads the shared preflight report), up to 15
 //      minutes, then exits 1 (TOOL-WR-08). It never stops another process (CLAUDE.md shared machine).
 //   3. Refuses to start when port 5199 is in use.
-//   4. Builds production into src/Csps.Server/wwwroot (`vite build`; the budget gate runs inside it, plan 02-33).
-//   5. Starts the real ASP.NET Core host on https://localhost:5199 serving that wwwroot, with ASPNETCORE_ENVIRONMENT set
-//      on that one child only, and waits for /health.
-//   6. Runs lighthouse 13.5.0 (owner-approved, D-25) on each of /, /products, /gallery and /contact with the default
+//   4. Without an inherited ConnectionStrings__Csps (a local run), resets and seeds CSPS_E2E with the guarded dev-seed
+//      tool, the same target as `npm run e2e` (14 D-54). CI sets its own seeded database and skips this step.
+//   5. Builds production into src/Csps.Server/wwwroot (`vite build`; the budget gate runs inside it, plan 02-33).
+//   6. Starts the real ASP.NET Core host on https://localhost:5199 serving that wwwroot, with ASPNETCORE_ENVIRONMENT (and,
+//      on a local run, ConnectionStrings__Csps for CSPS_E2E) set on that one child only, and waits for /health.
+//   7. Runs lighthouse 13.5.0 (owner-approved, D-25) on each of /, /products, /gallery and /contact with the default
 //      mobile profile and error reporting off. Each JSON report goes to the git-ignored artifacts/lighthouse/ folder
 //      (report.json for /, report-<page>.json for the others) and is never uploaded.
-//   7. Stops the host it started (that child and its own children, nothing else) and checks every report with
+//   8. Stops the host it started (that child and its own children, nothing else) and checks every report with
 //      assertReport (scripts/lighthouse-assert.mjs): every category >= 0.95, LCP < 2000 ms, CLS < 0.05, TBT < 200 ms. LCP
 //      is report-only (D-29): it prints for every page but a miss does not fail the run; any other miss on any page does.
 // Node tools run on this Node binary with their JS entry, because Windows cannot spawn .cmd shims without a shell (L-22).
@@ -25,7 +27,17 @@ import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertGateReport, layoutShiftCulprits, lcpMilliseconds, THRESHOLDS } from './lighthouse-assert.mjs';
-import { acquireLock, E2E_PORT, LOCK_PATH, lockTimeoutMessage, PORT_BUSY_MESSAGE, WEB_DIRECTORY } from './e2e.mjs';
+import {
+  acquireLock,
+  E2E_PORT,
+  e2eConnection,
+  LOCALDB_E2E_CONNECTION,
+  LOCK_PATH,
+  lockTimeoutMessage,
+  PORT_BUSY_MESSAGE,
+  REPO_ROOT,
+  WEB_DIRECTORY,
+} from './e2e.mjs';
 import { waitForSharedMachine } from './shared-machine.mjs';
 
 export const SERVER_PROJECT = fileURLToPath(new URL('../../src/Csps.Server', import.meta.url));
@@ -76,7 +88,7 @@ export const HEALTH_TIMEOUT_MS = 120_000;
 const HEALTH_POLL_MS = 1000;
 
 /**
- * @typedef {{ readonly kind: 'run', readonly name: 'build' | 'lighthouse', readonly page?: string, readonly command: string, readonly args: readonly string[], readonly cwd: string, readonly env?: Readonly<Record<string, string>> }} RunStep
+ * @typedef {{ readonly kind: 'run', readonly name: 'seed' | 'build' | 'lighthouse', readonly page?: string, readonly command: string, readonly args: readonly string[], readonly cwd: string, readonly env?: Readonly<Record<string, string>> }} RunStep
  * @typedef {{ readonly kind: 'host', readonly name: 'host', readonly command: string, readonly args: readonly string[], readonly cwd: string, readonly env: Readonly<Record<string, string>>, readonly healthUrl: string }} HostStep
  * @typedef {{ readonly kind: 'assert', readonly name: 'assert', readonly page: string, readonly reportPath: string }} AssertStep
  * @typedef {{ readonly kind: 'refuse', readonly name: 'port-busy', readonly message: string, readonly exitCode: 1 }} RefuseStep
@@ -109,15 +121,33 @@ export function lighthouseArgs(url, reportPath, { ignoreCertificateErrors, noSan
 
 /**
  * The run as data, so the order and the exact commands are unit-tested without starting anything.
- * @param {{ portBusy: boolean, chromePath?: string, noSandbox?: boolean }} options
+ * @param {{ portBusy: boolean, chromePath?: string, noSandbox?: boolean, env?: Readonly<Record<string, string | undefined>> }} options
  * @returns {readonly Step[]}
  */
-export function planSteps({ portBusy, chromePath, noSandbox = false }) {
+export function planSteps({ portBusy, chromePath, noSandbox = false, env = process.env }) {
   if (portBusy) {
     return [{ kind: 'refuse', name: 'port-busy', message: PORT_BUSY_MESSAGE, exitCode: 1 }];
   }
   /** @type {Step[]} */
   const steps = [];
+  const inherited = (env.ConnectionStrings__Csps?.trim() ?? '') !== '';
+  /** @type {Record<string, string>} */
+  const hostDatabase = {};
+  if (!inherited) {
+    // A local run scores seeded CSPS_E2E, never a dev database with real photos (14 D-54). DevSeedTargetGuard refuses
+    // anything but CSPS_Dev/CSPS_E2E on LocalDB or a loopback container; executeSteps never prints the connection.
+    const connection = e2eConnection(env);
+    const seedTarget =
+      connection === LOCALDB_E2E_CONNECTION ? ['--database', 'CSPS_E2E'] : ['--connection', connection];
+    steps.push({
+      kind: 'run',
+      name: 'seed',
+      command: 'dotnet',
+      args: ['run', '--project', 'tools/Csps.DevSeed', '--', '--reset', ...seedTarget],
+      cwd: REPO_ROOT,
+    });
+    hostDatabase.ConnectionStrings__Csps = connection;
+  }
   steps.push(
     {
       kind: 'run',
@@ -133,7 +163,7 @@ export function planSteps({ portBusy, chromePath, noSandbox = false }) {
       args: ['run', '--project', SERVER_PROJECT, '--no-launch-profile', '--', '--urls', ORIGIN, '--webroot', WWWROOT],
       cwd: SERVER_PROJECT,
       // Development reads the JWT key and the Data Protection certificate from user-secrets; set on this child only.
-      env: { ASPNETCORE_ENVIRONMENT: 'Development' },
+      env: { ASPNETCORE_ENVIRONMENT: 'Development', ...hostDatabase },
       healthUrl: HEALTH_URL,
     },
   );
