@@ -359,7 +359,7 @@ public sealed class ImageRemovalJobTests
         report.Lines.Single(line => line.Failed).Value.ShouldBe(1);
     }
 
-    // 13 review IN-01 (14 D-115): the job accepts exactly the folders OwnFolders lists, so the sweep pin also holds for the job.
+    // The job accepts exactly the folders OwnFolders lists, the same folders the sweep lists.
     [Fact]
     public async Task TheJobRemovesFromExactlyTheOwnFoldersAndRefusesAnyOther()
     {
@@ -380,7 +380,7 @@ public sealed class ImageRemovalJobTests
         report.Lines.Single(line => line.Failed).Value.ShouldBe(1);
     }
 
-    // 13 review IN-05 (14 D-115): a row a photo names is dropped before the folder check, even under another environment's root.
+    // A row a photo names is dropped before the folder check, even under another environment's root.
     [Fact]
     public async Task AnOutsideRowThatAPhotoRowNamesIsDroppedBeforeTheFolderCheck()
     {

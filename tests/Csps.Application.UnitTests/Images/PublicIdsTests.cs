@@ -43,7 +43,7 @@ public sealed partial class PublicIdsTests
         PublicIds.QuotesPrefix("csps-dev").ShouldBe("csps-dev/quotes/");
     }
 
-    // Moved from CloudinarySettingsTests when its own OrdersPrefix went (13 review IN-03, 14 D-115).
+    // The orders prefix ends with a slash, so csps never matches csps-dev.
     [Theory]
     [InlineData("csps", "csps/orders/")]
     [InlineData("csps-dev", "csps-dev/orders/")]
@@ -75,7 +75,7 @@ public sealed partial class PublicIdsTests
         PublicIds.IsInOwnFolder("csps-dev", publicId).ShouldBeFalse();
     }
 
-    // 13 review IN-02 (14 D-115): a bare folder, or an empty, "." or ".." part, is refused, so no such id reaches the storage.
+    // A bare folder, or an empty, "." or ".." part, is refused, so no such id reaches the storage.
     [Theory]
     [InlineData("csps/quotes/")]
     [InlineData("csps/quotes//x")]
