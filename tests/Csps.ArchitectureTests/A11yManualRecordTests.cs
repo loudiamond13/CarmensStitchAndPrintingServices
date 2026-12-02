@@ -168,8 +168,11 @@ public sealed partial class A11yManualRecordTests
     {
         var flow = FlowText(7);
 
-        flow.ShouldContain("Previous photo");
-        flow.ShouldContain("Next photo");
+        // The tap zones share the 56 px buttons' names (14 D-82).
+        flow.ShouldContain("\"Previous image, button\"");
+        flow.ShouldContain("\"Next image, button\"");
+        flow.ShouldNotContain("Previous photo");
+        flow.ShouldNotContain("Next photo");
         flow.ShouldContain("Escape");
         flow.ShouldContain("Gallery image viewer");
     }
