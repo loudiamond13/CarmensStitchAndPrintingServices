@@ -65,6 +65,29 @@ public sealed partial class PublicIdsTests
         PublicIds.IsInOwnFolder("csps-dev", publicId).ShouldBeFalse();
     }
 
+    // 13 review IN-02 (14 D-115): a bare folder, or an empty, "." or ".." part, is refused, so no such id reaches the storage.
+    [Theory]
+    [InlineData("csps/quotes/")]
+    [InlineData("csps/quotes//x")]
+    [InlineData("csps/quotes/./x")]
+    [InlineData("csps/quotes/../orders/x")]
+    [InlineData("csps/quotes/x/")]
+    [InlineData("csps/orders/x/..")]
+    [InlineData("csps/content/.")]
+    public void ABareFolderOrAnEmptyOrDottedPartIsNotInTheOwnFolders(string publicId)
+    {
+        PublicIds.IsInOwnFolder("csps", publicId).ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("csps/quotes/abc/def")]
+    [InlineData("csps/orders/x")]
+    [InlineData("csps/content/lines/x.y")]
+    public void AnIdWithARealNameAfterTheFolderIsInTheOwnFolders(string publicId)
+    {
+        PublicIds.IsInOwnFolder("csps", publicId).ShouldBeTrue();
+    }
+
     [Fact]
     public void ABlankRootOrANullIdIsRefused()
     {
