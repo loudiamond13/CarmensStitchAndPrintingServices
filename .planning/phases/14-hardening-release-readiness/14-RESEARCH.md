@@ -1,6 +1,6 @@
 # Phase 14: Hardening & Release Readiness - Research
 
-*Created: 2026-11-26T18:16:00-06:00 · Updated: 2026-12-01T18:13:00-06:00*
+*Created: 2026-11-26T18:16:00-06:00 · Updated: 2026-12-02T00:49:21-06:00*
 
 **Researched:** 2026-11-26
 **Domain:** release hardening: security review and scanning (CodeQL, OWASP ZAP), manual accessibility passes, staff PWA (vite-plugin-pwa / Workbox), View Transitions and reduced motion, operations runbooks, restore drill
@@ -313,6 +313,71 @@ Checked on 2026-12-01 for 14 D-75 (R-27). All checks were read-only, against pub
 - **Its own dependencies:** none for .NET 6 and later, so the pin brings in nothing else. `[VERIFIED: nuspec]`
 - **Who asks for it today:** CloudinaryDotNet 1.29.3 (13.0.3 or later, in all 14 lock files that hold it), Microsoft.CodeAnalysis.Workspaces.MSBuild (13.0.3 or later), Microsoft.EntityFrameworkCore.Design (13.0.4 or later; Infrastructure and Server) and TngTech.ArchUnitNET (13.0.4 or later; ArchitectureTests). `[VERIFIED: lock files]`
 - **What the restore is expected to change:** only the Newtonsoft.Json entry. In 11 lock files it moves from 13.0.3 to 13.0.4 (version and content hash). In all 14 lock files that hold it, including the 3 already on 13.0.4 (`src/Csps.Infrastructure`, `src/Csps.Server`, `tests/Csps.ArchitectureTests`), its type changes from `Transitive` to `CentralTransitive`. The 6 lock files without it stay as they are. The live app's published files do not change, since it already ships 13.0.4. So 14 lock files change, not about 12 as the plan guessed; 3 of them change the type only. This is expected, not proven: the restore diff after the owner's yes is the proof, and any other package that moves stops the work. `[ASSUMED until the restore runs]`
+
+### Gap plan 14-39: font tool
+
+Checked on 2026-12-02 for 14 D-81 (R-33, the font half). All checks were read-only, against public sources: the PyPI JSON and integrity APIs, the npm registry and download APIs, the GitHub advisory, release and issue APIs, OSV and pypistats. Nothing was downloaded, installed or run. The owner's answer will be recorded here as ruling **D-120**.
+
+**Owner's answer:** pending (Task 1 checkpoint).
+
+**What the tool does and where it runs.** It reads the brand font files that `@fontsource` already installs, keeps only the characters the site uses, and writes smaller font files. It runs by hand on this PC, only when the fonts are made again. The small files are committed to git, so CI, the build and the live site need no new package. The tool itself never ships in the app.
+
+**The fonts' own license, in plain words.** Archivo (`@fontsource-variable/archivo` 5.3.0) and Barlow Condensed (`@fontsource/barlow-condensed` 5.3.0) use the SIL Open Font License 1.1 (OFL-1.1). It is free: there is nothing to pay. It lets us cut a font down and ship the result on our site, as long as the license text goes with the font files and nobody sells the font files on their own. A cut-down font may not use a "Reserved Font Name". Neither font names one (their copyright lines name only "The Archivo Project Authors" and "The Barlow Project Authors"), so the cut files may keep their names. The owner already approved OFL-1.1 for these fonts (`docs/dependencies.json`, scope `font`). `[VERIFIED: web/node_modules/@fontsource*/LICENSE and package.json]`
+
+**Today's font files** (latin and latin-ext woff2, from `web/node_modules`): Archivo variable 34,928 and 32,608 bytes; each Barlow Condensed face (600, 700, 800 upright and italic) 22,308 to 23,896 bytes latin and 14,516 to 15,272 bytes latin-ext. The peso sign sits in the latin-ext range, so a page with a price can pull a second file per face. `[VERIFIED: ls this session]`
+
+#### Option A: fontTools (Python)
+
+| Package | Registry | Age (exact version) | Downloads | Source Repo | Verdict | Disposition |
+|---------|----------|-----|-----------|-------------|---------|-------------|
+| fonttools==4.68.0 | PyPI | 36 days (2026-10-27) | 72.6M last week (all versions) | github.com/fonttools/fonttools | [OK] | **Owner yes required** (D-81). Local venv only |
+| brotli==1.2.1 | PyPI | 41 days (2026-10-22) | 26.8M last week (all versions) | github.com/google/brotli | [OK] | Needed by fontTools to write woff2. **Owner yes required** |
+
+- **Version picked:** fontTools 4.68.0 is the newest version that is at least 14 days old. 4.69.0 (2026-11-25) was pulled by its makers ("Incomplete provenance: use 4.69.1, same code"), and 4.69.1 (2026-11-25) is only 7 days old; it turns 14 days on 2026-12-09. Nothing in 4.69 fixes a part we use: its subset change is a new opt-in option. brotli 1.2.1 is the newest brotli release. `[VERIFIED: PyPI JSON API, GitHub releases API]`
+- **Advisories:** none for fontTools 4.68.0 or brotli 1.2.1 (GitHub advisory API, OSV, PyPI). The two old fontTools advisories cover only older versions: GHSA-6673-4983-2vx5 (XML attack in the subsetter, fixed in 4.43.0) and GHSA-768j-98cg-p3fv (file write in varLib, fixed in 4.60.2). The brotli advisories also cover only older versions; the newest, GHSA-9v8h-qqgm-4m35 (CVE-2026-111497, critical: a bad file can write past a buffer while decompressing), is **fixed in 1.2.1**, the version picked. fontTools 4.68.0 itself asks for brotli 1.2.1 or later. `[VERIFIED: GitHub advisory API checked against known affected versions, OSV API, PyPI JSON]`
+- **Open bugs and regressions:** 18 fontTools issues were opened since 4.68.0. None touches what we do (cut down TrueType woff2 fonts). #4413 (closed) is about bitmap glyphs, which these fonts do not have; #4400 asks the subsetter to keep all name records by default, so our script will keep them all (`--name-IDs='*'`) and the copyright and license lines stay inside the files; #4389 (closed) fixed crashes on broken input, and our input is the pinned `@fontsource` files. 11 brotli issues since 1.2.1; none affects the Windows wheel (#1596 is about building from source, #1603 about LoongArch64, #1606 about a special build flag). `[VERIFIED: GitHub issues API]`
+- **Deprecation:** neither is deprecated or yanked. `[VERIFIED: PyPI JSON API]`
+- **License:** fontTools is MIT. Inside it, cu2qu is Apache-2.0 and the Adobe glyph list is BSD-3-Clause; the OFL fonts it names are for its own tests. brotli is MIT. All allowed. `[VERIFIED: PyPI JSON, fonttools 4.68.0 LICENSE.external, google/brotli v1.2.1 LICENSE]`
+- **What it pulls in:** nothing else. fontTools has no required dependencies; brotli is its woff2 extra. We would not install its other extras (zopfli is only for the older woff format). `[VERIFIED: requires_dist for 4.68.0]`
+- **Install scripts:** none run. Both come as ready-made wheels for Python 3.14 on 64-bit Windows (this PC has Python 3.14.8), installed with `--only-binary=:all:`, so no setup code from the package runs during install. `[VERIFIED: PyPI file list]`
+- **Build proof:** both fontTools 4.68.0 wheels carry PyPI provenance from the `fonttools/fonttools` GitHub workflow `wheels.yml`. The brotli 1.2.1 wheel has none (Google's maintainers upload it themselves). `[VERIFIED: PyPI integrity API]`
+- **Publisher:** fontTools is the standard font library (Just van Rossum, Behdad Esfahbod and the fonttools org). brotli is Google's. `[VERIFIED: PyPI JSON]`
+- **How it would be installed (only after the yes):** a virtual environment in `tools/fonts/.venv` (git-ignored), never the system Python: `python -m venv tools/fonts/.venv`, then `tools/fonts/.venv/Scripts/python -m pip install --only-binary=:all: --require-hashes --no-deps -r tools/fonts/requirements.txt`. The pins with their sha256 hashes from PyPI:
+  - `fonttools==4.68.0`: `1782f2cf952eb262c4126b1f57b5f0e027e71bf2b632350a033dec526f448428` (cp314 win_amd64 wheel), `d76f8fdcb6936f5e1045a0c9dd721a4bf11112e60d1e243bfa1d39f06a8b3104` (pure Python wheel)
+  - `brotli==1.2.1`: `972a2e19dbaab47d0aa77c1d07f71c930bdc53538f2b33decc905e92a4be5cbd` (cp314 win_amd64 wheel)
+
+#### Option B: subset-font (npm)
+
+| Package | Registry | Age (exact version) | Downloads | Source Repo | Verdict | Disposition |
+|---------|----------|-----|-----------|-------------|---------|-------------|
+| subset-font@2.9.0 | npm | 73 days (2026-09-20) | 966K/wk | github.com/papandreou/subset-font | [OK] | Would be an exact dev dependency of web/. **Owner yes required** |
+| harfbuzzjs@1.6.4 | npm | 41 days (2026-10-22) | 5.08M/wk | github.com/harfbuzz/harfbuzzjs | [OK] | Transitive (the cutting engine, HarfBuzz 15 as WebAssembly) |
+| fontverter@2.1.0 | npm | 18 days (2026-11-14) | 1.01M/wk | same author as subset-font | [OK] | Transitive |
+| wawoff2@2.0.1 | npm | 1,778 days (2022-01-19) | 2.25M/wk | github.com/fontello/wawoff2 | [OK] | Transitive; no release for almost 5 years |
+| woff2sfnt-sfnt2woff@1.0.0 | npm | 2,904 days (2018-12-20) | 1.02M/wk | npm user komino | [OK] | Transitive; no release for 8 years |
+| pako@1.0.11 | npm | 2,499 days (2020-01-29) | 185M/wk | github.com/nodeca/pako | [OK] | Transitive; an old line (newest is 3.0.3) |
+| argparse@2.0.1 | npm | 2,287 days (2020-08-28) | 353M/wk | github.com/nodeca/argparse | [OK] | Transitive |
+| p-limit@3.1.0 | npm | 2,198 days (2020-11-25) | 432M/wk | github.com/sindresorhus/p-limit | [OK] | Transitive |
+| yocto-queue@0.1.0 | npm | 2,199 days (2020-11-24) | 255M/wk | github.com/sindresorhus/yocto-queue | [OK] | Transitive |
+
+- **Version picked:** subset-font 2.9.0 is the newest version at least 14 days old. 2.10.0 (2026-12-01) is 1 day old and only adds an option to keep the empty-glyph outline. The other versions are the newest each range allows today; all are 14 or more days old (fontverter only just: 18 days). `[VERIFIED: npm registry]`
+- **Advisories:** none for any of the nine exact versions (OSV for all nine, GitHub advisory API for the font packages and pako). `[VERIFIED: OSV API, GitHub advisory API]`
+- **Open bugs and regressions:** subset-font has no open issues and none since 2.9.0. harfbuzzjs has one open issue since 1.6.4: #246, "a fixed 65 MiB memory limit; instancing a large variable font silently drops `gvar`" (the data that lets a variable font change weight). Archivo is a variable font. Our files are small and we would cut, not instance, so it should not hit us, but a silent loss of the weight data is the kind of change the parity check would have to catch. `[VERIFIED: GitHub issues API]`
+- **Deprecation:** none of the nine is deprecated. `[VERIFIED: npm registry]`
+- **License:** subset-font and fontverter BSD-3-Clause; harfbuzzjs, wawoff2, woff2sfnt-sfnt2woff, p-limit and yocto-queue MIT: allowed. Two are not on the allowed list: **pako is "MIT AND Zlib"** (Zlib is a free, permissive license, but it is not on our list and has no exception, so the license gate would fail until the owner approves a new exception), and **argparse is Python-2.0** (free; the owner's exception covers only the `tool` scope, so the entry would have to be scoped `tool`). Neither of these packages is in `web/` today. `[VERIFIED: npm registry, docs/allowed-licenses.json, docs/license-exceptions.json, web/scripts/license-policy.mjs]`
+- **Install scripts:** none in the tree (no preinstall, install or postinstall; no `hasInstallScript`). `[VERIFIED: npm registry]`
+- **Build proof:** subset-font 2.9.0 has the npm registry signature but no provenance attestation. `[VERIFIED: npm registry]`
+- **Where it would sit:** in `web/package.json` and `web/package-lock.json` as a dev dependency. It never ships to the browser, but `npm ci` installs it in CI too, and Dependabot and the license and audit gates track it from then on.
+
+#### Option C: no font tool
+
+Nothing is installed and the fonts stay as they are. LCP stays above 2.0 s on most public pages (report-only, 11 D-29). The layout-shift fix (plan 14-41) goes ahead either way.
+
+#### Comparison and recommendation
+
+- **Option A (recommended):** two packages, both MIT, both well past the 14-day wait, no advisories, no open bug that touches this use, and nothing new in CI, the build or the app. The pinned brotli is the version that fixes this year's critical decoder flaw. The cost: Python packages on this PC only, in a git-ignored folder, and making the fonts again needs that folder.
+- **Option B:** nine packages in `web/`'s lock file, three of them untouched for 4 to 8 years, a new license exception for Zlib needed first, and one open engine bug about variable fonts.
+- **Option C:** no tool, no gain.
 
 ## Architecture Patterns
 
