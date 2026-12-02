@@ -1,0 +1,9 @@
+# D-120 (owner, 2026-12-02): the font tool, installed into the git-ignored tools/fonts/.venv on this PC only.
+# python -m venv tools/fonts/.venv
+# tools/fonts/.venv/Scripts/python -m pip install --only-binary=:all: --require-hashes --no-deps -r tools/fonts/requirements.txt
+# Any other version needs a new owner yes.
+fonttools==4.68.0 \
+    --hash=sha256:1782f2cf952eb262c4126b1f57b5f0e027e71bf2b632350a033dec526f448428 \
+    --hash=sha256:d76f8fdcb6936f5e1045a0c9dd721a4bf11112e60d1e243bfa1d39f06a8b3104
+brotli==1.2.1 \
+    --hash=sha256:972a2e19dbaab47d0aa77c1d07f71c930bdc53538f2b33decc905e92a4be5cbd

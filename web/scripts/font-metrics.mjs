@@ -19,7 +19,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliDecompressSync } from 'node:zlib';
 
-/** @typedef {{ unitsPerEm: number, ascent: number, descent: number, lineGap: number, averageWidth: number, hasCodePoint: (codePoint: number) => boolean }} FontMetrics */
+/** @typedef {{ unitsPerEm: number, ascent: number, descent: number, lineGap: number, averageWidth: number, hasCodePoint: (codePoint: number) => boolean, advanceWidth: (codePoint: number) => number | undefined }} FontMetrics */
 /** @typedef {{ sizeAdjust: string, ascentOverride: string, descentOverride: string, lineGapOverride: string }} FallbackOverrides */
 /** @typedef {{ unitsPerEm: number, averageWidth: number }} FallbackWidth */
 
@@ -322,6 +322,10 @@ export function readFontMetrics(file, sample) {
     lineGap,
     averageWidth: counted === 0 ? 0 : total / counted,
     hasCodePoint: (codePoint) => glyphOf(codePoint) !== 0,
+    advanceWidth: (codePoint) => {
+      const glyph = glyphOf(codePoint);
+      return glyph === 0 ? undefined : advance(glyph);
+    },
   };
 }
 

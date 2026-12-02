@@ -45,6 +45,9 @@ web/.vitest/
 web/.parity/
 web/.parity-dist/
 web/.locks/
+# D-120: the local font tool environment (fontTools and brotli, this PC only).
+tools/fonts/.venv/
+__pycache__/
 
 # Playwright
 playwright-report/

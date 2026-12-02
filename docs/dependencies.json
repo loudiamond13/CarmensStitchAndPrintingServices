@@ -91,6 +91,11 @@
       "date": "2026-11-27",
       "by": "owner",
       "scope": "Phase 14 package (plan 14-02 Task 3, ruling 14 D-46): npm vite-plugin-pwa 2.0.0 as an exact-pin dev dependency of web/ (MIT, published 2026-10-03, past the 14-day cool-down, not deprecated, no install scripts, no advisories). It builds the staff-only service worker (D-11 to D-13). It brings workbox-build 7.4.1 and workbox-window 7.4.1 (MIT) and the prerelease community fork @trickfilm400/rollup-plugin-off-main-thread 3.0.0-pre1 (Apache-2.0, build time only), also approved. Installed by plan 14-13 on 2026-11-28 with --ignore-scripts. Any other version needs a new owner yes."
+    },
+    {
+      "date": "2026-12-02",
+      "by": "owner",
+      "scope": "Phase 14 font tool (plan 14-39 Task 1, ruling 14 D-120, owner answer \"fontTools (Recommended)\"): PyPI fonttools 4.68.0 and brotli 1.2.1 (both MIT), pinned with sha256 hashes in tools/fonts/requirements.txt and installed only into the git-ignored tools/fonts/.venv on this PC. They cut the @fontsource brand fonts down (R-33, D-81); the cut files are committed with the OFL-1.1 text, so nothing new runs in CI, the build or the live site. Checked on 2026-12-02: no advisories for either version (brotli 1.2.1 is the fix for CVE-2026-111497), no open regression for this use, not deprecated, past the 14-day cool-down, wheels only so no install code runs. Any other version needs a new owner yes."
     }
   ],
   "packages": [
@@ -105,6 +110,19 @@
       "legitimacy": "Well-known cryptography library; source github.com/bcgit/bc-csharp; advisories only affect versions below 2.3.1; no slop signal",
       "published": "2026-07-30",
       "adopted": "2026-10-14",
+      "coolDown": "aged"
+    },
+    {
+      "id": "brotli",
+      "version": "1.2.1",
+      "kind": "tool",
+      "scope": "font",
+      "purpose": "Brotli compression for fontTools, so it can write the cut-down brand fonts as woff2 (R-33, D-120). Pinned with its sha256 hash in tools/fonts/requirements.txt; installed only in the git-ignored tools/fonts/.venv on this PC; never ships.",
+      "license": "MIT",
+      "publisher": "The Brotli Authors, Google (PyPI project brotli), source github.com/google/brotli",
+      "legitimacy": "26.8M downloads a week; no advisory for 1.2.1 on GitHub, OSV or PyPI (it fixes CVE-2026-111497); not yanked; ready-made cp314 win_amd64 wheel, so no install code runs; no slop signal",
+      "published": "2026-10-22",
+      "adopted": "2026-12-02",
       "coolDown": "aged"
     },
     {
@@ -170,6 +188,19 @@
       "legitimacy": "1.07B downloads, source github.com/FluentValidation/FluentValidation; the FluentValidation.AspNetCore add-on stays forbidden; no slop signal",
       "published": "2025-12-03",
       "adopted": "2026-10-14",
+      "coolDown": "aged"
+    },
+    {
+      "id": "fonttools",
+      "version": "4.68.0",
+      "kind": "tool",
+      "scope": "font",
+      "purpose": "Cuts the @fontsource brand fonts down to the characters the site uses and checks every kept glyph against its source (R-33, D-120), run by hand with tools/fonts/subset_fonts.py. Pinned with sha256 hashes in tools/fonts/requirements.txt; installed only in the git-ignored tools/fonts/.venv on this PC; the cut files are committed, so it never runs in CI and never ships.",
+      "license": "MIT",
+      "publisher": "fonttools org (Just van Rossum, Behdad Esfahbod), source github.com/fonttools/fonttools",
+      "legitimacy": "72.6M downloads a week; no advisory for 4.68.0 on GitHub, OSV or PyPI; no open regression for subsetting; wheels carry PyPI provenance from the fonttools/fonttools wheels.yml workflow; bundled parts Apache-2.0 (cu2qu) and BSD-3-Clause (Adobe glyph list); no slop signal",
+      "published": "2026-10-27",
+      "adopted": "2026-12-02",
       "coolDown": "aged"
     },
     {
