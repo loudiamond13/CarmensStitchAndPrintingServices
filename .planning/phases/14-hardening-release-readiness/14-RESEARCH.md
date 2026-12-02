@@ -1,6 +1,6 @@
 # Phase 14: Hardening & Release Readiness - Research
 
-*Created: 2026-11-26T18:16:00-06:00 · Updated: 2026-12-01T18:12:00-06:00*
+*Created: 2026-11-26T18:16:00-06:00 · Updated: 2026-12-01T18:13:00-06:00*
 
 **Researched:** 2026-11-26
 **Domain:** release hardening: security review and scanning (CodeQL, OWASP ZAP), manual accessibility passes, staff PWA (vite-plugin-pwa / Workbox), View Transitions and reduced motion, operations runbooks, restore drill
@@ -291,7 +291,9 @@ Seam: `gsd-tools query package-legitimacy check --ecosystem npm` run this sessio
 
 ### Gap plan 14-32: Newtonsoft.Json 13.0.4
 
-Checked on 2026-12-01 for 14 D-75 (R-27). All checks were read-only, against public sources. Nothing was pinned, restored or installed. The owner decides at the plan's Task 1.
+Checked on 2026-12-01 for 14 D-75 (R-27). All checks were read-only, against public sources. Nothing was pinned, restored or installed before the owner's answer.
+
+**Owner's answer (2026-12-01, under D-75):** "Yes, pin 13.0.4 (Recommended)", option-a, relayed to the executor by the phase orchestrator. It matches D-75 as ruled, so no new ruling number.
 
 | Package | Registry | Age (exact version) | Downloads | Source Repo | Verdict | Disposition |
 |---------|----------|-----|-----------|-------------|---------|-------------|
