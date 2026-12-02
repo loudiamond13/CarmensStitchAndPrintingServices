@@ -89,10 +89,27 @@ public sealed partial class PublicIdsTests
         PublicIds.IsInOwnFolder("csps", publicId).ShouldBeFalse();
     }
 
+    // Each part after the folder must start with a letter or digit and hold only letters, digits, ".", "_" and "-".
+    [Theory]
+    [InlineData("csps/quotes/%2e%2e/x")]
+    [InlineData("csps/quotes/..\\x")]
+    [InlineData("csps/quotes/a\\b")]
+    [InlineData("csps/quotes/ /x")]
+    [InlineData("csps/quotes/x y")]
+    [InlineData("csps/quotes/a\tb")]
+    [InlineData("csps/quotes/.hidden")]
+    [InlineData("csps/quotes/-x")]
+    [InlineData("csps/quotes/café")]
+    public void APartWithACharacterOutsideTheAllowListIsNotInTheOwnFolders(string publicId)
+    {
+        PublicIds.IsInOwnFolder("csps", publicId).ShouldBeFalse();
+    }
+
     [Theory]
     [InlineData("csps/quotes/abc/def")]
     [InlineData("csps/orders/x")]
     [InlineData("csps/content/lines/x.y")]
+    [InlineData("csps/quotes/AbC/x_y-z.1")]
     public void AnIdWithARealNameAfterTheFolderIsInTheOwnFolders(string publicId)
     {
         PublicIds.IsInOwnFolder("csps", publicId).ShouldBeTrue();

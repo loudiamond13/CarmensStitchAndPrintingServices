@@ -38,7 +38,8 @@ public static class PublicIds
 
     /// <summary>
     /// Tells whether a public id sits inside one of this environment's own folders (Phase 9 D-07). The match is ordinal and the prefix
-    /// ends with a slash. A bare folder, or a rest with an empty, <c>.</c> or <c>..</c> part, is refused.
+    /// ends with a slash. Every part after the folder must start with an ASCII letter or digit and hold only ASCII letters, digits,
+    /// <c>.</c>, <c>_</c> and <c>-</c>, so a bare folder and an empty, <c>.</c>, <c>..</c>, escaped or spaced part are refused.
     /// </summary>
     /// <param name="root">The environment's root folder, such as <c>csps</c>.</param>
     /// <param name="publicId">The public id to check.</param>
@@ -49,7 +50,7 @@ public static class PublicIds
         return OwnFolders(root).Any(folder =>
             publicId.Length > folder.Length
             && publicId.StartsWith(folder, StringComparison.Ordinal)
-            && !publicId[folder.Length..].Split('/').Any(part => part is "" or "." or ".."));
+            && publicId[folder.Length..].Split('/').All(IsAllowedPart));
     }
 
     /// <summary>Gets the storage folder of an order's photos.</summary>
@@ -117,6 +118,11 @@ public static class PublicIds
         ArgumentException.ThrowIfNullOrWhiteSpace(root);
         return $"{root}/{segment}/";
     }
+
+    private static bool IsAllowedPart(string part) =>
+        part.Length > 0
+        && char.IsAsciiLetterOrDigit(part[0])
+        && part.All(static character => char.IsAsciiLetterOrDigit(character) || character is '.' or '_' or '-');
 
     // RFC 4648 base32 in lowercase without padding: 16 bytes make 26 characters.
     private static string Base32(ReadOnlySpan<byte> bytes)
