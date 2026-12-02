@@ -116,8 +116,11 @@ jobs:
           echo "ZAP_CI_KESTREL_CERT=$RUNNER_TEMP/zap-certs/kestrel.crt" >> "$GITHUB_ENV"
           rm -f "$certs/dp.key" "$certs/dp.crt" "$certs/kestrel.key" "$certs/dp.pfx"
 
-      # 14 D-01: the same production web build the package uses, then no package script runs (D-115).
+      # 14 D-01: the same production web build the package uses, then no package script runs (D-115). It reads the kill
+      # switch like the CI package build (14 D-103), so the scan covers the sw.js that ships.
       - name: web build
+        env:
+          CSPS_PWA_SELF_DESTROY: ${{ vars.CSPS_PWA_SELF_DESTROY }}
         run: |
           npm ci --prefix web --ignore-scripts
           npm --prefix web run build

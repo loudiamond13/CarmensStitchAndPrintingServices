@@ -1,6 +1,6 @@
 # Guide: what CI runs, and when
 
-*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-12-01T22:51:27-06:00*
+*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-12-01T23:09:49-06:00*
 
 GitHub Actions checks every pull request and every push to `main`. One workflow, `.github/workflows/ci.yml`, holds the whole pipeline (OPS-02). A small second workflow, `.github/workflows/weekly.yml`, runs the same pipeline once a week with every browser engine (D-15). This page says which checks run in which situation, how to read a failed run, how many of the free minutes it should use, and what to do when the minutes run out. The last section, "Workflows at a glance", describes every workflow file and Dependabot one by one, including when each runs, what rights it has and what every job and step checks.
 
@@ -277,7 +277,7 @@ It runs the whole of `zap.yml` (see [ZAP scan](#zap-scan)). It passes no input a
 | `checkout`, `setup dotnet`, `setup node` | Fetch the code, the pinned SDK and Node | A download problem can be re-run once |
 | `sql container` | Starts a throwaway SQL Server on `127.0.0.1` with a made-up, hidden password | Same as `5 sql container` in the gate |
 | `throwaway secrets` | Makes the signing key, the code key and two certificates (Data Protection and Kestrel), hides each value in the log before use | Read the log. No value is shown |
-| `web build` | `npm ci` without install scripts, then the production web build | Same fix as `1 npm ci` and `5 web build` in the gate |
+| `web build` | `npm ci` without install scripts, then the production web build. It reads the `CSPS_PWA_SELF_DESTROY` repository variable like `7 package web build`, so the scan covers the `sw.js` that ships ([deploy.md](deploy.md#turning-the-staff-apps-offline-helper-off)) | Same fix as `1 npm ci` and `5 web build` in the gate |
 | `migrate database` | Creates `CSPS_Zap` with the reviewed migrations. Nothing migrates at app startup | A migration that cannot run on an empty database is a bug to fix |
 | `publish release` | `dotnet publish -c Release`, because a Debug build refuses to start in Production | Same fix as `2 build` in the gate |
 | `start host` | Starts the app with the Production settings on `https://localhost:7028` and waits for `/health` | The log prints the last lines of the app's own log. A missing or invalid setting is named there |

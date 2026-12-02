@@ -655,25 +655,37 @@ public sealed partial class CiWorkflowTests
         upload.ShouldContain("if-no-files-found: error");
     }
 
-    // 14 D-103 (K-01): the staff worker kill switch comes from a repository variable, unset by default, and reaches only the
-    // package web build through env. The budget, e2e and Lighthouse builds never self-destroy.
+    // 14 D-103 (K-01): the staff worker kill switch comes from a repository variable, unset by default, and reaches the
+    // package web build through env. The ZAP web build reads the same value (review IN-04), so the scan covers what ships.
+    // The budget, e2e and Lighthouse builds never self-destroy.
     [Fact]
-    public void KillSwitchReachesOnlyThePackageWebBuild()
+    public void KillSwitchReachesOnlyThePackageAndZapWebBuilds()
     {
         const string KillSwitchLine = "CSPS_PWA_SELF_DESTROY: ${{ vars.CSPS_PWA_SELF_DESTROY }}";
+        const string ZapPath = ".github/workflows/zap.yml";
 
         var step = StepLines("7 package web build");
         step.ShouldContain("env:");
         step.ShouldContain(KillSwitchLine);
         step.ShouldContain("run: npm --prefix web run build");
 
+        var zapJob = WorkflowText.Jobs(WorkflowText.Lines(ZapPath)).Single(job => job.Id == "zap-ci");
+        var zapStep = WorkflowText.Steps(zapJob.Lines).Single(candidate => WorkflowText.StepName(candidate) == "web build")
+            .Select(line => line.Trim()).ToList();
+        zapStep.ShouldContain("env:");
+        zapStep.ShouldContain(KillSwitchLine);
+        zapStep.ShouldContain("npm --prefix web run build");
+
         var named = WorkflowText.Files()
             .SelectMany(path => WorkflowText.Lines(path)
                 .Where(line => line.Contains("CSPS_PWA_SELF_DESTROY", StringComparison.Ordinal) && !line.TrimStart().StartsWith('#'))
                 .Select(line => $"{path}: {line.Trim()}"))
+            .Order(StringComparer.Ordinal)
             .ToList();
 
-        named.ShouldBe([$"{CiPath}: {KillSwitchLine}"], "Only the CI package web build may set the kill switch.");
+        named.ShouldBe(
+            [$"{CiPath}: {KillSwitchLine}", $"{ZapPath}: {KillSwitchLine}"],
+            "Only the CI package web build and the ZAP web build may set the kill switch.");
     }
 
     [Fact]

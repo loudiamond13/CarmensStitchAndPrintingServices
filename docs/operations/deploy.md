@@ -1,6 +1,6 @@
 # Runbook: deploy the site to production
 
-*Created: 2026-10-16T01:38:00-05:00 · Updated: 2026-12-01T22:52:30-06:00*
+*Created: 2026-10-16T01:38:00-05:00 · Updated: 2026-12-01T23:09:49-06:00*
 
 CSPS goes live only when you press Run on the **Deploy** workflow (OPS-04, D-11). Pressing Run is the approval. A merge to `main` never deploys by itself, and the workflow refuses to run from any other branch.
 
@@ -109,7 +109,7 @@ To check the effect on your own PC first, make a build with `CSPS_PWA_SELF_DESTR
 
 The staff app works the same without the helper, only without the offline start. A self-destroying build is a normal build for everything else, so it still needs CI and a ZAP scan like any other.
 
-The Deploy workflow deploys the package that CI built. CI's package build reads the switch from a repository variable with the same name, `CSPS_PWA_SELF_DESTROY` (14 D-103). The variable is not set by default, so CI builds the normal helper. Only the exact value `true` builds the self-destroying one. No other CI step reads it, so the size check, the end-to-end tests and the Lighthouse run always use the normal helper.
+The Deploy workflow deploys the package that CI built. CI's package build reads the switch from a repository variable with the same name, `CSPS_PWA_SELF_DESTROY` (14 D-103). The variable is not set by default, so CI builds the normal helper. Only the exact value `true` builds the self-destroying one. The ZAP scan's web build reads the same variable, so the scan covers the `sw.js` that ships. No other step reads it, so the size check, the end-to-end tests and the Lighthouse run always use the normal helper.
 
 To switch the helper off on every device through the normal release path:
 
