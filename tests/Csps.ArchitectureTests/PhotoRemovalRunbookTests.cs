@@ -71,6 +71,41 @@ public sealed partial class PhotoRemovalRunbookTests
     }
 
     [Fact]
+    public void TheCountStepNamesTheReleaseAndWhenToSkipTheQuery()
+    {
+        var section = CountSection();
+
+        section.ShouldContain("The 2026-11-26 release already holds the fix", Case.Sensitive);
+        section.ShouldContain("skip the query", Case.Sensitive);
+    }
+
+    [Fact]
+    public void TheCountStepHasAnOptionalQueryOfEveryQueuedRowByFolder()
+    {
+        var blocks = CodeBlocks(CountSection());
+
+        blocks.Count.ShouldBe(2, "The count step has the outside-folder count and one optional count of every queued row.");
+        blocks[1].ShouldContain("FROM dbo.ImageDeletions", Case.Sensitive);
+        blocks[1].ShouldContain("GROUP BY", Case.Sensitive);
+        blocks[1].ShouldNotContain("WHERE", Case.Sensitive, "The optional count covers every queued row, whatever its code.");
+    }
+
+    // The owner reads the body; ruling ids stay in the heading.
+    [Fact]
+    public void TheCountStepBodyUsesNoInternalNames()
+    {
+        var section = CountSection();
+        var body = section[(section.IndexOf('\n', StringComparison.Ordinal) + 1)..];
+
+        foreach (var internalName in new[] { "13-27", "Phases 11 and 13", "D-84", "D-115" })
+        {
+            body.ShouldNotContain(internalName, Case.Sensitive, $"Say what happened in plain words instead of '{internalName}'.");
+        }
+
+        body.ShouldContain("the fix of 2026-11-26", Case.Sensitive);
+    }
+
+    [Fact]
     public void TheStillFailingRowSplitsTheActionByCode()
     {
         var action = FailingRowAction();

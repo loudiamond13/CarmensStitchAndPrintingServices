@@ -1,6 +1,6 @@
 # Maintenance run: what it does, the key and how to rotate it
 
-*Created: 2026-11-03T12:20:00-06:00 · Updated: 2026-12-02T08:50:00-06:00*
+*Created: 2026-11-03T12:20:00-06:00 · Updated: 2026-12-02T16:52:00-06:00*
 
 The maintenance run is one web call that cleans up the database and the photo storage (JOB-01, D-21). The GitHub
 Actions workflow `.github/workflows/maintenance.yml` makes the call every day (D-34). That workflow also has a manual "Run now" button. Nobody else uses it, and
@@ -102,11 +102,11 @@ Nothing is lost when a line is red. The rows stay queued, and no file is removed
 
 This is a step the owner does once, by hand. It is read-only: it changes nothing in the database.
 
-**Why.** Until the 13-27 fix, the removal job accepted only the orders folder. So every content and quote photo queued for removal since Phases 11 and 13 failed with the code `outside-folder` and stayed in the queue. Now the job accepts all three folders (orders, content and quotes). The first run on the live site therefore removes that whole backlog, 25 rows at a time, with no preview. Cloudinary removals cannot be undone. A file that a photo row still names is kept, so a photo in use is safe, but you should still see the number before the files go.
+**Why.** Before the fix of 2026-11-26, the removal job accepted only the orders folder. So every content photo and quote photo queued for removal failed with the code `outside-folder` and stayed in the queue. Now the job accepts all three folders (orders, content and quotes). The first run on the live site therefore removes that whole backlog, 25 rows at a time, with no preview. Cloudinary removals cannot be undone. A file that a photo row still names is kept, so a photo in use is safe, but you should still see the number before the files go.
 
-**When.** Before the first Run now or daily run on the live site after the deploy. The daily run starts by itself at 03:17 Manila time, so do the count on the day of the deploy, before then. If runs have already happened since the 2026-11-26 release, skip the query: read those runs' summaries instead (the "Photos removed from storage" line) and write down that you did so.
+**When.** The 2026-11-26 release already holds the fix. Do the count before the first Run now or daily run on the live site after that release. The daily run starts by itself at 03:17 Manila time. If runs have already happened since the 2026-11-26 release, the backlog is already going out, 25 rows at a time, so skip the query: read those runs' summaries instead (the "Photos removed from storage" line) and write down that you did so.
 
-**How.** Open SSMS, or the host's database tool, on the live database and run this query. It is a SELECT only. It counts the queue rows (table `ImageDeletions`) whose `LastFailureCode` is `outside-folder`, grouped by the folder part of `PublicId` (the root and the folder, for example `csps/quotes/`).
+**How.** Open SSMS, or the host's database tool, on the live database and run the first query. It is a SELECT only. It counts the queue rows (table `ImageDeletions`) whose `LastFailureCode` is `outside-folder`, grouped by the folder part of `PublicId` (the root and the folder, for example `csps/quotes/`).
 
 ```sql
 SELECT LEFT(PublicId, CHARINDEX('/', PublicId, CHARINDEX('/', PublicId) + 1)) AS Folder,
@@ -117,9 +117,19 @@ GROUP BY LEFT(PublicId, CHARINDEX('/', PublicId, CHARINDEX('/', PublicId) + 1))
 ORDER BY Folder;
 ```
 
+The second query is optional, and also a SELECT only. The first query shows only the rows already marked `outside-folder`. The queue can also hold rows not tried yet, or rows that failed with another code, and the first run may remove those too. This query counts every row in the queue by folder, whatever its code.
+
+```sql
+SELECT LEFT(PublicId, CHARINDEX('/', PublicId, CHARINDEX('/', PublicId) + 1)) AS Folder,
+       COUNT(*) AS Queued
+FROM dbo.ImageDeletions
+GROUP BY LEFT(PublicId, CHARINDEX('/', PublicId, CHARINDEX('/', PublicId) + 1))
+ORDER BY Folder;
+```
+
 **What to do with the result.**
 
-1. Write down the count for each of the three folders: orders, content and quotes. Those rows are removed by the first run.
+1. Write down the count for each of the three folders: orders, content and quotes. Those rows are removed by the first run. If you ran the second query, write down its counts too: that is everything in the queue before the first run. The same run can also add up to 50 stray files to the queue and remove them; the "Stray files removed" line counts those.
 2. If a folder looks wrong, stop. For example, a root that is not the live site's own root means the rows came from another environment. Do not press Run now, and tell Claude before any run.
 3. If every folder is the live site's own, the first run may go ahead. Afterwards, check that "Photos removed from storage" roughly matches your total.
 
