@@ -1,7 +1,7 @@
 ---
 phase: "14"
 created: "2026-11-28T03:01:45-06:00"
-updated: "2026-12-02T17:50:00-06:00"
+updated: "2026-12-02T18:05:00-06:00"
 ---
 
 # Phase 14: Wave gate results
@@ -136,6 +136,7 @@ Plans run one at a time in this worktree: 14-39 (cut-down brand fonts, owner rul
 - Web verify: exit 0. 476 test files, 12,777 tests passed (the wave 8 Gallery flake did not appear). Production build: Privacy 149.74 of 150.00 KB, Contact 148.92, admin 230.49 of 250.00, Quote form 43.91 of 45.00, CSS 20.67 of 35.00. Budget build: Privacy 149.74, admin 231.38, Quote form 44.46. License gate passed, notices up to date (33 packages).
 - Wave-post gates: schema drift none (no migration, DbContext or configuration file changed since b00f244a), codebase drift skipped (no structure doc).
 - Playwright, not part of the gate: the fixer ran `@layout-shift` on Chromium, 4 of 4, after WR-04.
+- Local Lighthouse on seeded CSPS_E2E (wave 7 IN-05, re-measured after 14-39 and 14-41), two runs on an idle machine: **still red.** Performance run 1 / run 2: `/` 0.94 / 0.94, `/products` 0.96 / 0.94, `/gallery` 0.96 / 0.97, `/contact` 0.94 / 0.93 (target 0.95). Accessibility, best practices and SEO 1 on every page; CLS 0.0009 to 0.0017 (was up to 0.043); TBT 0 to 58 ms. LCP (report only, D-29) 2.27 to 2.78 s. FCP alone is 2.07 s on `/` and 2.30 s on `/contact`, and Lighthouse names the one stylesheet as render-blocking (about 300 ms). The fonts fixed the layout shift but did not lift the score. Needs a gap plan that makes the first paint faster; the 0.95 limit stays.
 
 ## Flake log
 
