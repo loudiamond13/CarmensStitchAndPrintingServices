@@ -283,6 +283,9 @@ jobs:
       # The package is self-contained win-x64 because the host runtime is 10.0.7, older than CSPS needs (owner, 2026-10-16).
       - name: 7 package web build
         if: needs.classify.outputs.mode == 'full' || needs.classify.outputs.mode == 'package'
+        # 14 D-103: the staff worker kill switch, a repository variable that is unset by default, so the normal worker is built.
+        env:
+          CSPS_PWA_SELF_DESTROY: ${{ vars.CSPS_PWA_SELF_DESTROY }}
         run: npm --prefix web run build
 
       - name: 7 package publish

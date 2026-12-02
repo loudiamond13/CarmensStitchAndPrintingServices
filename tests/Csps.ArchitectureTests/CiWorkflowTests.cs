@@ -655,6 +655,27 @@ public sealed partial class CiWorkflowTests
         upload.ShouldContain("if-no-files-found: error");
     }
 
+    // 14 D-103 (K-01): the staff worker kill switch comes from a repository variable, unset by default, and reaches only the
+    // package web build through env. The budget, e2e and Lighthouse builds never self-destroy.
+    [Fact]
+    public void KillSwitchReachesOnlyThePackageWebBuild()
+    {
+        const string KillSwitchLine = "CSPS_PWA_SELF_DESTROY: ${{ vars.CSPS_PWA_SELF_DESTROY }}";
+
+        var step = StepLines("7 package web build");
+        step.ShouldContain("env:");
+        step.ShouldContain(KillSwitchLine);
+        step.ShouldContain("run: npm --prefix web run build");
+
+        var named = WorkflowText.Files()
+            .SelectMany(path => WorkflowText.Lines(path)
+                .Where(line => line.Contains("CSPS_PWA_SELF_DESTROY", StringComparison.Ordinal) && !line.TrimStart().StartsWith('#'))
+                .Select(line => $"{path}: {line.Trim()}"))
+            .ToList();
+
+        named.ShouldBe([$"{CiPath}: {KillSwitchLine}"], "Only the CI package web build may set the kill switch.");
+    }
+
     [Fact]
     public void PackageGitleaksMatchesHygiene()
     {

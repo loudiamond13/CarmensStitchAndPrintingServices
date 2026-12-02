@@ -1,6 +1,6 @@
 # Runbook: deploy the site to production
 
-*Created: 2026-10-16T01:38:00-05:00 · Updated: 2026-12-01T21:30:22-06:00*
+*Created: 2026-10-16T01:38:00-05:00 · Updated: 2026-12-01T21:38:13-06:00*
 
 CSPS goes live only when you press Run on the **Deploy** workflow (OPS-04, D-11). Pressing Run is the approval. A merge to `main` never deploys by itself, and the workflow refuses to run from any other branch.
 
@@ -111,7 +111,16 @@ The staff app installs a small helper (a service worker) on each device, so the 
 
 The staff app works the same without the helper, only without the offline start. A self-destroying build is a normal build for everything else, so it still needs CI and a ZAP scan like any other.
 
-The Deploy workflow deploys the package that CI built, and CI does not set this variable today. So the variable is useful for a build you check on your own PC, or after a small change to the CI package build step that Claude makes on your word, which then goes through CI, the ZAP scan and the deploy like any other change.
+The Deploy workflow deploys the package that CI built. CI's package build reads the switch from a repository variable with the same name, `CSPS_PWA_SELF_DESTROY` (14 D-103). The variable is not set by default, so CI builds the normal helper. Only the exact value `true` builds the self-destroying one. No other CI step reads it, so the size check, the end-to-end tests and the Lighthouse run always use the normal helper.
+
+To switch the helper off on every device through the normal release path:
+
+1. On GitHub, open **Settings**, **Secrets and variables**, **Actions**, then the **Variables** tab. Add a repository variable named `CSPS_PWA_SELF_DESTROY` with the value `true`.
+2. Then push to `main`, for example by merging a pull request. Every push to `main` runs CI in full or package mode, and both build and upload the package, even for a change that only touches docs. A pull request run in full mode builds the package too but does not upload it. The variable must be set before that push: a package CI built earlier keeps the helper it was built with.
+3. Run the ZAP scan and the Deploy for that commit as usual (see [How to deploy](#how-to-deploy)).
+4. Every package CI builds while the variable is `true` self-destroys. Once the fixed build is ready, delete the variable (or set it to anything other than `true`), push the fix to `main`, and deploy a package CI built after that change. Devices install the helper again.
+
+Changing the variable changes nothing on the live site by itself; only a deploy does.
 
 ## Recover with the online action
 
