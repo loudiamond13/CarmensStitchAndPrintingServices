@@ -212,3 +212,55 @@ describe('OFL.txt (D-120)', () => {
     expect(text).toContain('Copyright 2017 The Barlow Project Authors');
   });
 });
+
+const srcDir = new URL('../src/', import.meta.url);
+
+/** The descriptors of each @font-face rule in a stylesheet, whitespace collapsed and quotes made double. */
+function fontFaces(css: string): Record<string, string>[] {
+  return [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((match) => {
+    const descriptors: Record<string, string> = {};
+    for (const declaration of (match[1] ?? '').split(';')) {
+      const colon = declaration.indexOf(':');
+      if (colon > 0) {
+        const value = declaration
+          .slice(colon + 1)
+          .replaceAll("'", '"')
+          .replace(/\s+/g, ' ')
+          .trim();
+        descriptors[declaration.slice(0, colon).trim()] = value.replace(/\s*,\s*/g, ',');
+      }
+    }
+    return descriptors;
+  });
+}
+
+/** The @font-face rules fonts.css must hold: one per manifest file, in manifest order. */
+function expectedFaces(): Record<string, string>[] {
+  return manifest.faces.flatMap((face) =>
+    face.files.map((file) => ({
+      'font-family': `"${face.family}"`,
+      'font-style': face.style,
+      'font-display': face.display,
+      'font-weight': face.weight,
+      src:
+        file.kind === 'subset'
+          ? `url("../assets/fonts/${file.file ?? ''}") format("${face.format}")`
+          : `url("../../node_modules/${face.package}/${file.source}") format("${face.format}")`,
+      'unicode-range': file.unicodeRange,
+    })),
+  );
+}
+
+describe('the app loads the cut-down fonts (R-33, D-81)', () => {
+  it('app.css, the one stylesheet entry, imports fonts.css', () => {
+    expect(readFileSync(new URL('ui/app.css', srcDir), 'utf8')).toContain('@import "./fonts.css";');
+  });
+
+  it('fonts.css has one @font-face per manifest file, with its range, in manifest order', () => {
+    expect(fontFaces(readFileSync(new URL('ui/fonts.css', srcDir), 'utf8'))).toEqual(expectedFaces());
+  });
+
+  it.each(['App.tsx', 'dev/parity-main.tsx'])('%s no longer imports @fontsource stylesheets', (file) => {
+    expect(readFileSync(new URL(file, srcDir), 'utf8')).not.toMatch(/@fontsource/);
+  });
+});
