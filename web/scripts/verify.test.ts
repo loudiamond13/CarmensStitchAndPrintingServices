@@ -89,9 +89,13 @@ describe('verify pipeline', () => {
 
   it('clears exactly web/node_modules/.vitest-cache, once, before the first step, and says so (14 D-73)', () => {
     const events: string[] = [];
-    const remove = vi.fn((target: string, options: { recursive: boolean; force: boolean }) => {
-      events.push(`remove ${target} ${String(options.recursive)} ${String(options.force)}`);
-    });
+    const remove = vi.fn(
+      (target: string, options: { recursive: boolean; force: boolean; maxRetries?: number; retryDelay?: number }) => {
+        events.push(
+          `remove ${target} ${String(options.recursive)} ${String(options.force)} ${String(options.maxRetries)} ${String(options.retryDelay)}`,
+        );
+      },
+    );
     const spawn = (_command: string, args: readonly string[]) => {
       events.push(`run ${String(args[2])}`);
       return { status: 0 };
@@ -102,8 +106,42 @@ describe('verify pipeline', () => {
 
     expect(VITEST_CACHE).toBe(path.join(webDirectory, 'node_modules', '.vitest-cache'));
     expect(remove).toHaveBeenCalledTimes(1);
-    expect(events).toEqual([`remove ${VITEST_CACHE} true true`, ...STEPS.map((step) => `run ${step}`)]);
+    expect(events).toEqual([`remove ${VITEST_CACHE} true true 3 200`, ...STEPS.map((step) => `run ${step}`)]);
     expect(stdout).toHaveBeenCalledWith('Cleared the Vitest cache (node_modules/.vitest-cache).\n');
+  });
+
+  it.each(['EBUSY', 'EPERM'])(
+    'stops with one plain line and runs no step when the cache stays locked (%s, review WR-07)',
+    (code) => {
+      const remove = vi.fn(() => {
+        throw Object.assign(new Error(`${code}: resource busy or locked, rmdir '${VITEST_CACHE}'`), { code });
+      });
+      const { calls, spawn } = fakeSpawner([0]);
+      const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+
+      expect(run(spawn, { npm_execpath: npmCli }, remove)).toBe(1);
+
+      expect(remove).toHaveBeenCalledTimes(1);
+      expect(calls).toEqual([]);
+      expect(stderr).toHaveBeenCalledTimes(1);
+      const line = String(stderr.mock.calls[0]?.[0]);
+      expect(line).toBe(
+        `verify: could not clear the Vitest cache (${code}): a file in it is in use. Close other test runs and editors that use web/node_modules/.vitest-cache, then run npm run verify again.\n`,
+      );
+    },
+  );
+
+  it('still names an unknown failure plainly when the remover throws something odd', () => {
+    const remove = vi.fn(() => {
+      throw new Error('disk gone');
+    });
+    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+
+    expect(run(fakeSpawner([0]).spawn, { npm_execpath: npmCli }, remove)).toBe(1);
+
+    expect(stderr).toHaveBeenCalledWith(
+      'verify: could not clear the Vitest cache (disk gone). Close other test runs and editors that use web/node_modules/.vitest-cache, then run npm run verify again.\n',
+    );
   });
 
   it('clears nothing when it is not started through npm run verify', () => {

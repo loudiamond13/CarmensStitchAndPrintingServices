@@ -18,6 +18,22 @@ export const VITEST_CACHE = path.join(
   '.vitest-cache',
 );
 
+const CACHE_ADVICE =
+  'Close other test runs and editors that use web/node_modules/.vitest-cache, then run npm run verify again.';
+
+/**
+ * The reason in the one-line message when the cache could not be cleared.
+ * @param {unknown} error
+ * @returns {string}
+ */
+function cacheFailure(error) {
+  const code = typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : '';
+  if (code === 'EBUSY' || code === 'EPERM') {
+    return `(${code}): a file in it is in use.`;
+  }
+  return `(${error instanceof Error ? error.message : String(error)}).`;
+}
+
 /** npm script names, run in this order. */
 export const STEPS = Object.freeze([
   'typecheck',
@@ -32,7 +48,7 @@ export const STEPS = Object.freeze([
 
 /**
  * @typedef {(command: string, args: readonly string[], options: { stdio: 'inherit' }) => { status: number | null }} Spawner
- * @typedef {(target: string, options: { recursive: boolean, force: boolean }) => void} Remover
+ * @typedef {(target: string, options: { recursive: boolean, force: boolean, maxRetries: number, retryDelay: number }) => void} Remover
  */
 
 /**
@@ -49,7 +65,13 @@ export function run(spawn = spawnSync, env = process.env, remove = rmSync) {
     process.stderr.write('verify: npm_execpath is not set. Start the pipeline with `npm run verify`.\n');
     return 1;
   }
-  remove(VITEST_CACHE, { recursive: true, force: true });
+  // Node retries EBUSY and EPERM itself. If the cache stays locked, stop: a stale cache can hide a new test file.
+  try {
+    remove(VITEST_CACHE, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
+  } catch (error) {
+    process.stderr.write(`verify: could not clear the Vitest cache ${cacheFailure(error)} ${CACHE_ADVICE}\n`);
+    return 1;
+  }
   process.stdout.write('Cleared the Vitest cache (node_modules/.vitest-cache).\n');
   for (const step of STEPS) {
     const result = spawn(process.execPath, [npmCli, 'run', step], { stdio: 'inherit' });
