@@ -3956,8 +3956,9 @@ export function planPhase9ReviewShots(cases = PHASE9_REVIEW_CASES) {
 
 /**
  * What the owner still has to look at or rule on in the Phase 9 screens, from the owner backlog. Nothing here is approved: the
- * build keeps the option it shows until the owner says otherwise.
- * @type {readonly { id: string, title: string, what: string, how: string }[]}
+ * build keeps the option it shows until the owner says otherwise. An item with `settled` is already ruled and built, and is
+ * listed apart from the open ones (14 D-118).
+ * @type {readonly { id: string, title: string, what: string, how: string, settled?: string }[]}
  */
 export const PHASE9_LOOK_AT = Object.freeze([
   {
@@ -3987,8 +3988,9 @@ export const PHASE9_LOOK_AT = Object.freeze([
   {
     id: 'removed-line',
     title: 'Removing a draft photo (plan 09-21)',
-    what: 'Removing a draft is announced as "Photo deleted. N photos left." to screen readers.',
-    how: 'Nothing to see here. Say if you want a "Photo removed." line instead.',
+    what: 'Removing a draft is announced as "Photo removed. N photos left." to screen readers; deleting a saved photo still says "Photo deleted. N photos left."',
+    how: 'Nothing to do.',
+    settled: 'Settled by 14 D-60 and built by plan 14-33.',
   },
   {
     id: 'cover-sizes',
@@ -4007,10 +4009,18 @@ function phase9ReviewSection(phase9Review) {
   if (phase9Review.length === 0) {
     return '';
   }
-  const lookAt = PHASE9_LOOK_AT.map(
-    (item) =>
-      `<tr><td><strong>${escapeHtml(item.title)}</strong></td><td>${escapeHtml(item.what)}</td><td>${escapeHtml(item.how)}</td></tr>`,
-  ).join('');
+  const lookAt = PHASE9_LOOK_AT.filter((item) => item.settled === undefined)
+    .map(
+      (item) =>
+        `<tr><td><strong>${escapeHtml(item.title)}</strong></td><td>${escapeHtml(item.what)}</td><td>${escapeHtml(item.how)}</td></tr>`,
+    )
+    .join('');
+  const settled = PHASE9_LOOK_AT.filter((item) => item.settled !== undefined)
+    .map(
+      (item) =>
+        `<li><strong>${escapeHtml(item.title)}</strong>: ${escapeHtml(item.what)} ${escapeHtml(item.settled ?? '')}</li>`,
+    )
+    .join('');
   const groups = [...new Set(phase9Review.map((shot) => shot.group))];
   const sections = groups
     .map((group) => {
@@ -4040,6 +4050,7 @@ are drawn gradients kept in the test host's memory, so Cloudinary is never calle
 Cloudinary account are checked by you in the last step of plan 09-30. Nothing here is approved until you say so.</p>
 <h3>Phase 9: look at these</h3>
 <table><thead><tr><th>What</th><th>How it is now</th><th>What to do</th></tr></thead><tbody>${lookAt}</tbody></table>
+${settled === '' ? '' : `<h3>Phase 9: already settled</h3>\n<ul>${settled}</ul>`}
 ${sections}</section>`;
 }
 

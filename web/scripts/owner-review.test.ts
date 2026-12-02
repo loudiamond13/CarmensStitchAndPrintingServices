@@ -1254,6 +1254,30 @@ describe('PHASE9_LOOK_AT (what is left for the owner in the Phase 9 screens)', (
     }
     expect(new Set(PHASE9_LOOK_AT.map((item) => item.id)).size).toBe(PHASE9_LOOK_AT.length);
   });
+
+  it('marks the removed draft photo line settled by 14 D-60 and built by plan 14-33 (14 D-118)', () => {
+    const item = PHASE9_LOOK_AT.find((entry) => entry.id === 'removed-line');
+
+    expect(item?.settled).toBe('Settled by 14 D-60 and built by plan 14-33.');
+    expect(item?.what).toContain('"Photo removed. N photos left."');
+    expect(item?.how).not.toMatch(/Say if/);
+    expect(PHASE9_LOOK_AT.filter((entry) => entry.settled !== undefined).map((entry) => entry.id)).toEqual([
+      'removed-line',
+    ]);
+  });
+
+  it('lists a settled item under "Already settled", never in the table of things to look at', () => {
+    const html = renderIndex({ generatedAt: 'now', shots: [], problems: [], phase9Review: planPhase9ReviewShots() });
+    const table = html.slice(
+      html.indexOf('Phase 9: look at these'),
+      html.indexOf('</table>', html.indexOf('Phase 9: look at these')),
+    );
+
+    expect(table).not.toContain('Removing a draft photo');
+    expect(table).toContain('Move and Edit buttons');
+    expect(html).toContain('Phase 9: already settled');
+    expect(html).toContain('Settled by 14 D-60 and built by plan 14-33.');
+  });
 });
 
 describe('renderIndex: the Phase 9 screens (plan 09-30)', () => {
