@@ -247,6 +247,26 @@ public sealed partial class DeployWorkflowTests
         text.ShouldContain("as a new commit", Case.Sensitive, "The runbook names the way out: a newer commit that gets its own scan.");
     }
 
+    // Review WR-02: the CI guide's input table names every Deploy action the workflow offers.
+    [Fact]
+    public void CiGuideListsEveryDeployAction()
+    {
+        var inputs = WorkflowText.Section(WorkflowText.Section(WorkflowText.Section(WorkflowText.Lines(DeployPath), "on"), "workflow_dispatch"), "inputs");
+        var actions = InputLines(inputs, "action")
+            .Where(line => line.StartsWith("- ", StringComparison.Ordinal))
+            .Select(line => line[2..].Trim())
+            .ToList();
+        actions.ShouldContain("offline");
+
+        var row = WorkflowText.Lines("docs/operations/ci.md").Single(line => line.StartsWith("| `action` |", StringComparison.Ordinal));
+        foreach (var action in actions)
+        {
+            row.ShouldContain($"`{action}`", Case.Sensitive, $"docs/operations/ci.md must say what the {action} action does.");
+        }
+
+        row.ShouldContain("deploy.md#put-the-holding-page-up-with-the-offline-action", Case.Sensitive);
+    }
+
     // Review WR-01: Deploy ships only a package CI built, so a local kill-switch build is a check, never a release.
     [Fact]
     public void KillSwitchStepsShipOnlyThroughCi()

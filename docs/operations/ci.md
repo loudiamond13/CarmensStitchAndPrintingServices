@@ -1,6 +1,6 @@
 # Guide: what CI runs, and when
 
-*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-12-01T22:05:00-06:00*
+*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-12-01T22:51:27-06:00*
 
 GitHub Actions checks every pull request and every push to `main`. One workflow, `.github/workflows/ci.yml`, holds the whole pipeline (OPS-02). A small second workflow, `.github/workflows/weekly.yml`, runs the same pipeline once a week with every browser engine (D-15). This page says which checks run in which situation, how to read a failed run, how many of the free minutes it should use, and what to do when the minutes run out. The last section, "Workflows at a glance", describes every workflow file and Dependabot one by one, including when each runs, what rights it has and what every job and step checks.
 
@@ -406,7 +406,7 @@ Inputs:
 
 | Input | Type and default | What it does |
 |---|---|---|
-| `action` | Choice, `deploy` | `deploy` puts a CI-passed build live. `online` removes a stuck offline page. `hostprobe` is the one-time host check |
+| `action` | Choice, `deploy` | `deploy` puts a CI-passed build live. `offline` puts the holding page up and leaves it (see [deploy.md](deploy.md#put-the-holding-page-up-with-the-offline-action)). `online` takes the holding page down. `hostprobe` is the one-time host check |
 | `sha` | Text, empty | The full 40-character commit id of a `main` build that passed CI. Needed for `deploy` |
 | `dry_run` | Yes or no, no | A read-only check of the login, the port and the certificate. Nothing is changed |
 | `probe_rewrite` | Yes or no, no | `hostprobe` only: also tests whether the host has URL Rewrite |
