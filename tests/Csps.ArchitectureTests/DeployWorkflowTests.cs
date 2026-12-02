@@ -247,6 +247,17 @@ public sealed partial class DeployWorkflowTests
         text.ShouldContain("as a new commit", Case.Sensitive, "The runbook names the way out: a newer commit that gets its own scan.");
     }
 
+    // Review WR-01: Deploy ships only a package CI built, so a local kill-switch build is a check, never a release.
+    [Fact]
+    public void KillSwitchStepsShipOnlyThroughCi()
+    {
+        var text = string.Join('\n', WorkflowText.Lines(RunbookPath));
+
+        text.ShouldNotContain("Deploy that build", Case.Insensitive, "A local build cannot be deployed; Deploy ships only CI packages.");
+        text.ShouldContain("It cannot be deployed: the Deploy workflow ships only what CI built", Case.Sensitive);
+        text.ShouldContain("Add a repository variable named `CSPS_PWA_SELF_DESTROY` with the value `true`", Case.Sensitive);
+    }
+
     private static WorkflowJob DeployJob()
     {
         var job = WorkflowText.Jobs(WorkflowText.Lines(DeployPath)).SingleOrDefault(candidate => candidate.Id == "deploy");

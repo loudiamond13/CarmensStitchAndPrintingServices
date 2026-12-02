@@ -1,6 +1,6 @@
 # Runbook: deploy the site to production
 
-*Created: 2026-10-16T01:38:00-05:00 · Updated: 2026-12-01T21:38:13-06:00*
+*Created: 2026-10-16T01:38:00-05:00 · Updated: 2026-12-01T22:51:00-06:00*
 
 CSPS goes live only when you press Run on the **Deploy** workflow (OPS-04, D-11). Pressing Run is the approval. A merge to `main` never deploys by itself, and the workflow refuses to run from any other branch.
 
@@ -103,11 +103,9 @@ The scan runs against the code of that tag, so the sha it passes is the sha the 
 
 ## Turning the staff app's offline helper off
 
-The staff app installs a small helper (a service worker) on each device, so the staff screens open when the connection drops. If a bad helper ever sticks on staff devices, one build can switch it off everywhere:
+The staff app installs a small helper (a service worker) on each device, so the staff screens open when the connection drops. If a bad helper ever sticks on staff devices, one build can switch it off everywhere. That build writes a `sw.js` that, when a device loads it, removes itself, clears the helper's caches and reloads the open pages. Each device picks it up the next time it checks for a new helper, usually on the next visit.
 
-1. Make a build with `CSPS_PWA_SELF_DESTROY=true` set on that one build process only. In PowerShell, set it in the terminal you build in, and close the terminal afterwards. Never set it for your user or the machine. The build then writes a `sw.js` that, when a device loads it, removes itself, clears the helper's caches and reloads the open pages.
-2. Deploy that build. Each device picks it up the next time it checks for a new helper, usually on the next visit.
-3. Once the cause is fixed, deploy a normal build (without the variable). Devices install the helper again.
+To check the effect on your own PC first, make a build with `CSPS_PWA_SELF_DESTROY=true` set in that one terminal only, open it and watch the helper remove itself. Close the terminal afterwards. Never set the variable for your user or the machine. This local build is for checking only. It cannot be deployed: the Deploy workflow ships only what CI built. To switch the helper off on every device, use the steps below.
 
 The staff app works the same without the helper, only without the offline start. A self-destroying build is a normal build for everything else, so it still needs CI and a ZAP scan like any other.
 
