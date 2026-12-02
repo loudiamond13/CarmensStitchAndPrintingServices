@@ -1,7 +1,7 @@
 ---
 phase: "14"
 created: "2026-11-28T03:01:45-06:00"
-updated: "2026-12-02T16:35:00-06:00"
+updated: "2026-12-02T17:50:00-06:00"
 ---
 
 # Phase 14: Wave gate results
@@ -128,7 +128,14 @@ Plans run one at a time in this worktree: 14-39 (cut-down brand fonts, owner rul
 - .NET: 11,289 total, 11,287 passed, 0 failed, 2 skipped.
 - Web verify: exit 1. 476 test files, 12,776 tests: 12,775 passed, 1 failed. The failure was `GalleryPage.test.tsx` "shows more tiles first when the last item shown was beyond the first 24, then focuses its tile" (the tile was not focused yet). Re-run alone 3 times: 28 of 28 each. First sighting, so recorded in the flake log, not changed (D-68).
 
-**Code review:** `14-REVIEW.md` (wave 8), 0 critical, 4 warnings, 9 info. Fixes and the owner question on IN-09 follow.
+**Code review:** `14-REVIEW.md` (wave 8), 0 critical, 4 warnings, 9 info. 12 fixed (`14-REVIEW-FIX.md`, commits 66f61929 to 023494b5). IN-09 became owner ruling D-122 (measure a Roboto stand-in face for Android), to be built in a new gap plan. The fixer's two follow-up questions became D-123 (refused stored files are left alone) and D-124 (the font tool tests stay manual).
+
+**Second run after the fixes (HEAD 101981a3):** green.
+
+- .NET: 11,315 total, 11,313 passed, 0 failed, 2 skipped.
+- Web verify: exit 0. 476 test files, 12,777 tests passed (the wave 8 Gallery flake did not appear). Production build: Privacy 149.74 of 150.00 KB, Contact 148.92, admin 230.49 of 250.00, Quote form 43.91 of 45.00, CSS 20.67 of 35.00. Budget build: Privacy 149.74, admin 231.38, Quote form 44.46. License gate passed, notices up to date (33 packages).
+- Wave-post gates: schema drift none (no migration, DbContext or configuration file changed since b00f244a), codebase drift skipped (no structure doc).
+- Playwright, not part of the gate: the fixer ran `@layout-shift` on Chromium, 4 of 4, after WR-04.
 
 ## Flake log
 
