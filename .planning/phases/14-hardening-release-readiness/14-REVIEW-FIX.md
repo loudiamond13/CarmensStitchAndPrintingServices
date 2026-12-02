@@ -1,7 +1,7 @@
 ---
 phase: 14-hardening-release-readiness
 created: 2026-12-01T23:18:00-06:00
-updated: 2026-12-02T17:01:00-06:00
+updated: 2026-12-02T17:10:00-06:00
 fixed_at: 2026-12-02T16:54:00-06:00
 review_path: .planning/phases/14-hardening-release-readiness/14-REVIEW.md
 iteration: 1
@@ -26,7 +26,7 @@ status: partial
 - Fixed: 12
 - Skipped: 1 (IN-09, waiting on the owner by the orchestrator's instruction)
 - Accepted by the owner: 0
-- Every finding has an outcome below. No owner ruling was needed for the fixes. While they ran, the owner ruled **D-122** on IN-09 (commit 52efaf51, `14-CONTEXT.md`), so the next free ruling number is **D-123**.
+- Every finding has an outcome below. No owner ruling was needed for the fixes. While they ran, the owner ruled **D-122** on IN-09 (commit 52efaf51, `14-CONTEXT.md`), and then D-123 and D-124 on the two follow-up questions below, so the next free ruling number is **D-125**.
 
 Work ran in the phase worktree (`.claude/worktrees/p14`, branch `gsd/phase-14-hardening-release-readiness`), with no extra worktree, branch switch, merge or push. Each fix is one commit, staged by path. Before each commit, `gitleaks git --staged` found no leaks, and the added lines were read for local paths, emails, hosts, connection strings and long dashes. No package, version, schema, trigger or application SQL changed. The only SQL touched is the owner-run runbook query, and both of its blocks are SELECT only.
 
@@ -162,8 +162,8 @@ Commit order differs from the table in two places. IN-08 (planning notes only) w
 ## Questions for the owner
 
 1. **IN-09 (Android fallback):** answered as D-122 while this pass ran. Nothing to ask; the gap plan that builds it is still to be made. When it lands, the WR-04 face check in `layout-shift.spec.ts` (exactly one `Barlow Condensed Fallback` face) will need to allow the second face.
-2. **WR-01 follow-up:** a stored file whose id the removal job refuses is now left alone by both jobs, and no run line shows it. A: leave it so (recommended: app-made ids never look like this). B: add a run line that counts such files, so the owner can remove them by hand in Cloudinary.
-3. **IN-02 follow-up:** the new `tools/fonts/test_subset_fonts.py` runs only by hand with the font tool folder, like the script itself. A: keep it so (recommended: no CI change, and the tool only runs when a font package changes). B: run it in CI, which would need Python and the pinned fontTools there.
+2. **WR-01 follow-up:** a stored file whose id the removal job refuses is now left alone by both jobs, and no run line shows it. A: leave it so (recommended: app-made ids never look like this). B: add a run line that counts such files, so the owner can remove them by hand in Cloudinary. **Answered: A, leave it so (D-123, owner, 2026-12-02).**
+3. **IN-02 follow-up:** the new `tools/fonts/test_subset_fonts.py` runs only by hand with the font tool folder, like the script itself. A: keep it so (recommended: no CI change, and the tool only runs when a font package changes). B: run it in CI, which would need Python and the pinned fontTools there. **Answered: A, keep it manual (D-124, owner, 2026-12-02).**
 
 Seen while fixing, not changed (out of scope):
 - `docs/web/e2e.md`'s Tags table misses about 36 tags that specs use (for example `@dashboard`, `@money`, `@orders-*`, `@users-*`). Only `@layout-shift` was added here.
