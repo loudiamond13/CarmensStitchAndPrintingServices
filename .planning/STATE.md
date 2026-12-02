@@ -3,19 +3,19 @@ gsd_state_version: "1.0"
 current_phase: 14
 current_phase_name: Hardening & Release Readiness
 status: executing
-stopped_at: Completed 14-32-PLAN.md
-last_updated: "2026-12-02T00:21:43.985Z"
+stopped_at: Completed 14-31-PLAN.md
+last_updated: "2026-12-02T01:02:04.181Z"
 last_activity: 2026-11-27
 last_activity_desc: Phase 14 execution started
-state_head: 876869c7a82b1d3c8d0b860940e28abe3950dde7
+state_head: 9355baa60bbe49a70771e07a83bbdbf99c7bbc74
 progress:
   total_phases: 19
   completed_phases: 10
   total_plans: 458
-  completed_plans: 443
+  completed_plans: 444
   percent: 53
 created: "2026-10-07T00:08:54-05:00"
-updated: "2026-12-01T09:55:00-06:00"
+updated: "2026-12-01T19:03:00-06:00"
 ---
 
 # Project State
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 ## Current Position
 
 Phase: 14 (Hardening & Release Readiness) — EXECUTING
-Plan: 27 of 41 (gap plans 14-31 to 14-41 run next, in waves 7 to 9)
+Plan: 28 of 41 (gap plans 14-31 to 14-41 run next, in waves 7 to 9)
 Status: Ready to execute
 Last activity: 2026-11-27 — Phase 14 execution started
 
@@ -347,6 +347,7 @@ Progress: [█████░░░░░] 53%
 | Phase 14 P24 | 60min | 3 tasks | 13 files |
 | Phase 14 P25 | 16min | 2 tasks | 4 files |
 | Phase 14 P32 | 15min | 2 tasks | 18 files |
+| Phase 14 P31 | 36min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -977,6 +978,8 @@ Decisions are logged in the PROJECT.md Key Decisions table. Recent decisions tha
 - [Phase 14]: 14-24: the offline-aware root boundary lives in admin code (OfflineCard.tsx) and the four sign-in routes sit under a pathless boot-check route, so no public JS grows and the update banner never shows on the offline screen
 - [Phase 14]: 14-25: the security checklist (docs/operations/security-checklist.md) is ready for the owner; Pending rows name the plan that finishes them (14-17, 14-27, 14-29); the Sign-off section stays empty until the owner replies signed (14 D-22)
 - [Phase 14]: 14 D-75 (owner, 2026-12-01, 14-32 package gate): "Yes, pin 13.0.4 (Recommended)"; Newtonsoft.Json 13.0.4 pinned centrally, every project resolves it, no new ruling number
+- [Phase 14]: 14-31: R-18 same-email race not reproduced on LocalDB in 300 rounds; no app change, the 100-round test with logged cause is the watch (D-66, D-68)
+- [Phase 14]: 14-31: the R-24 Release exclusion also covers ResendCodeEndpointTests (InMemoryEmailSink); ReleaseBuildTests derives the Debug-only type list from src files wholly inside #if CSPS_TESTING (D-72)
 
 ### Pending Todos
 
@@ -1251,8 +1254,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-02T00:21:37.932Z
-Stopped at: Completed 14-32-PLAN.md
+Last session: 2026-12-02T01:01:58.213Z
+Stopped at: Completed 14-31-PLAN.md
 Resume file: None
 
 Handoff for the next `/gsd-execute-phase 9` run (2026-11-04):
