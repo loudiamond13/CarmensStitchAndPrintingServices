@@ -6,6 +6,7 @@
 //      rule writes a different file name and cannot carry the branded page).
 //   2. Sync the package (skipping the host logs folder and app_offline.htm, deleting stale files).
 //   3. Delete app_offline.htm, run the smoke test, and on a pass create the release deploy-<UTC time>-<sha7>.
+// Other actions: offline puts the holding page up and leaves it (14 D-93), online takes it down, hostprobe checks the host.
 // The Web Deploy password is redacted from every printed line (CWE-532) and never reaches a shell: msdeploy, gh, tar and
 // node are spawned directly. Node built-ins only, because deploy.yml runs this without `npm ci`.
 import { spawnSync } from 'node:child_process';
@@ -25,7 +26,8 @@ import { fileURLToPath } from 'node:url';
  * @typedef {{ tag: string, packageDir: string }} LastGood
  * @typedef {{ connection: Connection, allowUntrusted: boolean, origin: string, sha: string, tag: string, workDir: string }} DeployConfig
  * @typedef {'rollback' | 'offline' | 'none'} OnFailure
- * @typedef {readonly Step[] & { rollback: { tag: string, steps: readonly Step[] } | null, onFailure: OnFailure }} Plan
+ * @typedef {readonly Step[] & { rollback: { tag: string, steps: readonly Step[] } | null, onFailure: OnFailure,
+ *   leavesOffline?: boolean }} Plan
  * @typedef {{ windowsVerbatimArguments?: boolean, argv0?: string, cwd?: string }} SpawnOptions
  * @typedef {{ status: number | null, stdout?: string, stderr?: string }} SpawnResult
  * @typedef {(command: string, args: readonly string[], options: SpawnOptions) => SpawnResult} Spawn
@@ -49,7 +51,7 @@ export const OFFLINE_WAIT_MS = 5000;
 const SMOKE_PATH = fileURLToPath(new URL('./smoke.mjs', import.meta.url));
 const SHA_PATTERN = /^[0-9a-f]{40}$/;
 const SHA_MESSAGE = 'The commit sha must be 40 lowercase hex characters.';
-const ACTIONS = Object.freeze(['deploy', 'online', 'hostprobe']);
+const ACTIONS = Object.freeze(['deploy', 'offline', 'online', 'hostprobe']);
 const WEB_DEPLOY_PORT = 8172;
 const SEPARATORS = /[,"';]/;
 const MIN_PROBE_KEY_LENGTH = 32;
@@ -124,17 +126,18 @@ export function syncArgs({ sourceDir, destination, whatIf, allowUntrusted }) {
 }
 
 /**
- * Puts the branded offline page on the site root.
- * @param {Connection & { allowUntrusted: boolean, appOfflinePath?: string }} options
+ * Puts the branded offline page on the site root; with `whatIf` msdeploy only reports what it would copy.
+ * @param {Connection & { allowUntrusted: boolean, appOfflinePath?: string, whatIf?: boolean }} options
  * @returns {string[]}
  */
-export function offlineArgs({ allowUntrusted, appOfflinePath = APP_OFFLINE_PATH, ...connection }) {
+export function offlineArgs({ allowUntrusted, appOfflinePath = APP_OFFLINE_PATH, whatIf = false, ...connection }) {
   const destination = buildDestination({ ...connection, contentPath: `${connection.site}/app_offline.htm` });
   return [
     '-verb:sync',
     `-source:contentPath=${quoteIfNeeded(appOfflinePath)}`,
     `-dest:${destination}`,
     ...retryAndTrust(allowUntrusted),
+    ...(whatIf ? ['-whatif'] : []),
   ];
 }
 
@@ -284,7 +287,8 @@ function releaseStep(config, packageDir) {
 }
 
 /**
- * The run as data. A dry run is one whatif sync (a whatif delete for `online`); `online` only deletes app_offline.htm; `hostprobe` swaps in the probe and
+ * The run as data. A dry run is one whatif sync (a whatif delete for `online`, a whatif upload for `offline`); `offline`
+ * only uploads app_offline.htm and leaves it (`leavesOffline`); `online` only deletes it; `hostprobe` swaps in the probe and
  * reads it, with no release. The returned list carries `rollback`, the steps that restore `lastGood` (null when there is
  * none, as on the first deploy), and `onFailure`, what the executor does when a step fails.
  * @param {{ action: string, dryRun: boolean, packageDir: string | null, lastGood: LastGood | null, config: DeployConfig }} options
@@ -296,6 +300,13 @@ export function planDeploy({ action, dryRun, packageDir, lastGood, config }) {
     return Object.assign([msdeployStep('online', onlineArgs({ ...connection, allowUntrusted, whatIf: dryRun }))], {
       rollback: null,
       onFailure: /** @type {OnFailure} */ ('none'),
+    });
+  }
+  if (action === 'offline') {
+    return Object.assign([msdeployStep('offline', offlineArgs({ ...connection, allowUntrusted, whatIf: dryRun }))], {
+      rollback: null,
+      onFailure: /** @type {OnFailure} */ ('none'),
+      ...(dryRun ? {} : { leavesOffline: true }),
     });
   }
   if (action !== 'deploy' && action !== 'hostprobe') {
@@ -692,7 +703,7 @@ export function withProbeKey(json, key) {
 /**
  * Runs the planned steps in order. On a failure the plan's `onFailure` decides: `rollback` restores the last good release
  * (D-13) or, with none, puts the branded offline page back (first deploy); `offline` puts the page back (host probe);
- * `none` just reports (dry run, online). A failed release step leaves the live, smoke-tested site alone.
+ * `none` just reports (dry run, offline, online). A failed release step leaves the live, smoke-tested site alone.
  * @param {Plan} steps
  * @param {ExecuteDeps} deps
  * @returns {Promise<DeployResult>}
@@ -711,7 +722,8 @@ export async function executeDeploy(steps, deps) {
     for (const step of list) {
       const ok = await runStepOf(step, deps);
       result.results.push({ name: `${prefix}${step.name}`, ok });
-      if (step.name === 'offline') {
+      // A whatif upload changes nothing on the site.
+      if (step.name === 'offline' && step.args?.includes('-whatif') !== true) {
         state.offlineUp = true;
       } else if (step.name === 'online' && ok) {
         state.offlineUp = false;
@@ -775,8 +787,12 @@ export async function executeDeploy(steps, deps) {
     }
     return result;
   } finally {
-    // A clean run must never end with app_offline.htm on the site.
-    if (state.offlineUp && result.exitCode === 0) {
+    // A clean run must never end with app_offline.htm on the site, except the offline action, which puts it up on purpose.
+    if (state.offlineUp && result.exitCode === 0 && steps.leavesOffline === true) {
+      result.messages.push(
+        'The holding page is up. Visitors see it until the online action takes it down (gh workflow run deploy.yml --ref main -f action=online).',
+      );
+    } else if (state.offlineUp && result.exitCode === 0) {
       result.exitCode = 1;
       result.messages.push('app_offline.htm may still be on the site.');
       if (onlineStep !== undefined) {
@@ -871,7 +887,7 @@ function summaryMarkdown(action, sha7, result) {
 async function run(env, deps, argv, log) {
   const action = env.INPUT_ACTION?.trim() ?? '';
   if (!ACTIONS.includes(action)) {
-    throw new Error('INPUT_ACTION must be deploy, online or hostprobe.');
+    throw new Error('INPUT_ACTION must be deploy, offline, online or hostprobe.');
   }
   const planOnly = argv.includes('--plan');
   const connection = {
@@ -886,7 +902,8 @@ async function run(env, deps, argv, log) {
     throw new Error(SHA_MESSAGE);
   }
   const probeKey = action === 'hostprobe' ? requireProbeKey(env) : '';
-  const origin = action === 'online' ? '' : new URL(required(env, 'SITE_ORIGIN')).origin;
+  const pageOnly = action === 'offline' || action === 'online';
+  const origin = pageOnly ? '' : new URL(required(env, 'SITE_ORIGIN')).origin;
   const dryRun = env.INPUT_DRY_RUN?.trim() === 'true';
   const pin = env.WEBDEPLOY_CERT_SHA256?.trim() ?? '';
   // 14 D-107: msdeploy checks the certificate itself unless the owner opts out for this one run, and only with a pin.
@@ -923,7 +940,7 @@ async function run(env, deps, argv, log) {
     return 0;
   }
 
-  // 14 D-38: refused before the host is touched, in a dry run too. The online and hostprobe actions deploy no commit.
+  // 14 D-38: refused before the host is touched, in a dry run too. The other actions deploy no commit.
   if (action === 'deploy') {
     await findZapRun(sha, { run: deps.spawn });
   }
@@ -963,7 +980,7 @@ async function run(env, deps, argv, log) {
 
   /** @type {Plan} */
   let plan;
-  if (action === 'online') {
+  if (pageOnly) {
     plan = planDeploy({ action, dryRun, packageDir: null, lastGood: null, config });
   } else if (action === 'hostprobe') {
     assertNoDeployRelease(deps.spawn);

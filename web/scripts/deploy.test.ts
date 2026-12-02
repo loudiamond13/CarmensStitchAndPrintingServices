@@ -284,6 +284,11 @@ describe('offlineArgs and onlineArgs', () => {
     expect(args[1]).toContain('-dest:contentPath=site1/app_offline.htm,computerName=');
     expect(args).toContain('-allowUntrusted');
   });
+
+  it('upload the offline page with -whatif only when asked, so a dry run changes nothing', () => {
+    expect(offlineArgs({ ...CONNECTION, allowUntrusted: false, whatIf: true })).toContain('-whatif');
+    expect(offlineArgs({ ...CONNECTION, allowUntrusted: false })).not.toContain('-whatif');
+  });
 });
 
 describe('redact', () => {
@@ -405,6 +410,26 @@ describe('planDeploy', () => {
 
     expect(names(steps)).toEqual(['online']);
     expect(steps[0]?.args?.[0]).toBe('-verb:delete');
+  });
+
+  it('is exactly one offline page upload for the offline action, and it is meant to stay up (14 D-93)', () => {
+    const steps = planDeploy({ action: 'offline', dryRun: false, packageDir: null, lastGood: null, config: CONFIG });
+
+    expect(names(steps)).toEqual(['offline']);
+    expect(steps[0]?.args?.[0]).toBe('-verb:sync');
+    expect(steps[0]?.args?.[1]).toBe(`-source:contentPath=${APP_OFFLINE_PATH}`);
+    expect(steps[0]?.args).not.toContain('-whatif');
+    expect(steps.rollback).toBeNull();
+    expect(steps.onFailure).toBe('none');
+    expect(steps.leavesOffline).toBe(true);
+  });
+
+  it('makes the offline action a whatif upload on a dry run, not meant to stay up', () => {
+    const steps = planDeploy({ action: 'offline', dryRun: true, packageDir: null, lastGood: null, config: CONFIG });
+
+    expect(names(steps)).toEqual(['offline']);
+    expect(steps[0]?.args).toContain('-whatif');
+    expect(steps.leavesOffline).not.toBe(true);
   });
 
   it('spawns msdeploy with verbatim arguments and a quoted program name', () => {
@@ -818,7 +843,7 @@ describe('main', () => {
 
     expect(await main({ ...ENV, INPUT_ACTION: 'wipe' }, unknown.deps, [])).toBe(1);
     expect(await main({ ...ENV, WEBDEPLOY_PASSWORD: '' }, missing.deps, [])).toBe(1);
-    expect(unknown.logged.join('\n')).toContain('INPUT_ACTION must be deploy, online or hostprobe.');
+    expect(unknown.logged.join('\n')).toContain('INPUT_ACTION must be deploy, offline, online or hostprobe.');
     expect(missing.logged.join('\n')).toContain('WEBDEPLOY_PASSWORD is not set.');
     expect([...unknown.calls, ...missing.calls]).toEqual([]);
   });
@@ -1327,6 +1352,57 @@ describe('main failure paths and actions', () => {
 
     expect(code).toBe(1);
     expect(world.labels()).toEqual(['online']);
+  });
+
+  it('runs the offline action as one upload of the holding page, leaves it up and ends green', async () => {
+    const world = fakeWorld();
+    const env: Record<string, string | undefined> = { ...ENV, INPUT_ACTION: 'offline' };
+    delete env.INPUT_SHA;
+    delete env.SITE_ORIGIN;
+
+    const code = await main(env, world.deps, []);
+
+    expect(code).toBe(0);
+    expect(world.labels()).toEqual(['offline']);
+    expect(world.sleeps).toEqual([]);
+    const summary = world.summary.join('');
+    expect(summary).toContain('The holding page is up.');
+    expect(summary).toContain('the online action');
+    expect(summary).not.toContain('may still be on the site');
+  });
+
+  it('makes the offline action a whatif upload on a dry run, so nothing on the site changes', async () => {
+    const world = fakeWorld();
+
+    const code = await main({ ...ENV, INPUT_ACTION: 'offline', INPUT_DRY_RUN: 'true' }, world.deps, []);
+
+    expect(code).toBe(0);
+    expect(world.calls).toHaveLength(1);
+    expect(world.calls[0]?.args).toContain('-verb:sync');
+    expect(world.calls[0]?.args).toContain('-whatif');
+    expect(world.summary.join('')).not.toContain('The holding page is up.');
+  });
+
+  it('exits with the failure of the offline action and runs no clean-up', async () => {
+    const world = fakeWorld({ offline: [1] });
+
+    const code = await main({ ...ENV, INPUT_ACTION: 'offline' }, world.deps, []);
+
+    expect(code).toBe(1);
+    expect(world.labels()).toEqual(['offline']);
+    expect(world.summary.join('')).toContain('The offline step failed.');
+    expect(world.summary.join('')).not.toContain('The holding page is up.');
+  });
+
+  it('still needs the Web Deploy secrets and the certificate pin for the offline action', async () => {
+    const missing = fakeWorld();
+    const mismatch = fakeWorld();
+
+    expect(await main({ ...ENV, INPUT_ACTION: 'offline', WEBDEPLOY_PASSWORD: '' }, missing.deps, [])).toBe(1);
+    expect(await main({ ...ENV, INPUT_ACTION: 'offline', WEBDEPLOY_CERT_SHA256: 'cc:dd' }, mismatch.deps, [])).toBe(1);
+    expect(missing.logged.join('\n')).toContain('WEBDEPLOY_PASSWORD is not set.');
+    expect(mismatch.logged.join('\n')).toContain('does not match WEBDEPLOY_CERT_SHA256');
+    expect([...missing.calls, ...mismatch.calls]).toEqual([]);
   });
 });
 
