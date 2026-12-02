@@ -1,6 +1,6 @@
 ---
 created: 2026-11-03T20:30:00-06:00
-updated: 2026-11-22T23:55:00-06:00
+updated: 2026-12-01T22:05:00-06:00
 ---
 
 # Cloudinary setup: where the photo keys go
@@ -136,7 +136,7 @@ Do these in order when Phase 9 goes live. The list is also copied into the plan 
 1. Apply the deploy package's `csps-migrations.sql` to the live database. It adds the `OrderImages`, `ImageDeletions` and `MaintenanceCursors` tables. It only adds; nothing is dropped or changed.
 2. Set these as app pool environment variables on the host: `Cloudinary__CloudName`, `Cloudinary__ApiKey`, `Cloudinary__ApiSecret` and `Maintenance__Key` (32 or more characters). Never paste the values into a chat or into a tracked file.
 3. Database backups are deferred (D-51). The host's SQL server cannot write a backup file, so nothing in the app makes one and there are no backup settings to add. Take backups by hand in the hosting control panel until the owner decides on a backup plan.
-4. Add the GitHub repository secret `MAINTENANCE_KEY` with the same value as `Maintenance__Key`. Check that the variable `SITE_ORIGIN` is the live https address.
+4. Add `MAINTENANCE_KEY`, with the same value as `Maintenance__Key`, as a secret of the GitHub `maintenance` environment, limited to `main`, as [maintenance.md](maintenance.md#what-the-workflow-needs-in-github) describes. Check that the variable `SITE_ORIGIN` is the live https address.
 5. Deploy. Then take one photo with a phone camera on an Android phone and one on an iPhone, add each to a test order on the live site, and check that both show upright.
 6. Press "Run now" on the Maintenance workflow once, from `main`. The summary must be green and show counts only. It shows no database backup line, because backups are deferred (D-51).
 

@@ -1,6 +1,6 @@
 # Guide: what CI runs, and when
 
-*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-11-29T08:48:07-06:00*
+*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-12-01T22:05:00-06:00*
 
 GitHub Actions checks every pull request and every push to `main`. One workflow, `.github/workflows/ci.yml`, holds the whole pipeline (OPS-02). A small second workflow, `.github/workflows/weekly.yml`, runs the same pipeline once a week with every browser engine (D-15). This page says which checks run in which situation, how to read a failed run, how many of the free minutes it should use, and what to do when the minutes run out. The last section, "Workflows at a glance", describes every workflow file and Dependabot one by one, including when each runs, what rights it has and what every job and step checks.
 
@@ -429,11 +429,11 @@ Maintenance calls the site's maintenance endpoint every day, and whenever the ow
 
 - **Runs when:** the cron `17 19 * * *` fires (19:17 UTC every day, which is 03:17 in Manila), or someone presses **Run workflow**. There is no other trigger. GitHub runs schedules only from `main`, may delay them, and switches them off after 60 days without repository activity ([the runbook](maintenance.md#things-to-know-about-github-schedules) says how to turn them back on).
 - **Permissions:** none at the top and none on the job. The run only calls the site.
-- **Branch guard:** the job has `if: github.ref == 'refs/heads/main'`. Pressing **Run workflow** on another branch shows a skipped job, so an accidental run from a branch never reads `MAINTENANCE_KEY`. It is not a hard wall: `MAINTENANCE_KEY` is a repository secret, so someone with write access could push a branch whose copy of this file drops the guard and run it. Limiting the key to `main` needs a GitHub environment (an owner decision). The daily schedule always runs on `main`.
+- **Branch guard:** the job has `if: github.ref == 'refs/heads/main'`. Pressing **Run workflow** on another branch shows a skipped job, so an accidental run from a branch never reads `MAINTENANCE_KEY`. The hard wall is the environment below: once it is limited to `main`, a branch whose copy of this file drops the guard still cannot read the key. The daily schedule always runs on `main`.
 - **Concurrency:** `maintenance`. Two runs never overlap, and a running one is never cancelled.
 - **Runner and time limit:** `ubuntu-24.04`, 20 minutes.
-- **Environment:** none, on purpose. A production environment with a required reviewer would hold every daily run for approval.
-- **Secrets:** the one repository secret `MAINTENANCE_KEY`, plus the variable `SITE_ORIGIN` that Deploy also uses. Both reach the script only through environment variables.
+- **Environment:** `maintenance` (14 D-79). The owner limits it to `main` under Deployment branches and tags, with no required reviewer and no wait timer, because either would hold every daily run. The steps, in order, are in [the runbook](maintenance.md#what-the-workflow-needs-in-github).
+- **Secrets:** the one secret `MAINTENANCE_KEY`, held in the `maintenance` environment, plus the repository variable `SITE_ORIGIN` that Deploy also uses. Both reach the script only through environment variables.
 - **Required on `main`:** no. A red run blocks no pull request. It emails the owner (D-22).
 
 #### `daily maintenance`

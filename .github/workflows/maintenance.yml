@@ -26,7 +26,8 @@ jobs:
     # Run workflow from another branch would run that branch's copy of the script with MAINTENANCE_KEY, so only main runs.
     # The daily schedule always runs on main.
     if: github.ref == 'refs/heads/main'
-    # No environment: a production environment with a required reviewer would hold every cron run for approval.
+    # The key lives in a main-only environment with no reviewer, so a branch copy cannot read it and no run waits (14 D-79).
+    environment: maintenance
     steps:
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
