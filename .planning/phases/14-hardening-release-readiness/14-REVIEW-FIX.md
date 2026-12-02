@@ -1,16 +1,192 @@
 ---
 phase: 14-hardening-release-readiness
 created: 2026-12-01T23:18:00-06:00
-updated: 2026-12-01T23:40:20-06:00
-fixed_at: 2026-12-01T23:11:00-06:00
+updated: 2026-12-02T17:01:00-06:00
+fixed_at: 2026-12-02T16:54:00-06:00
 review_path: .planning/phases/14-hardening-release-readiness/14-REVIEW.md
 iteration: 1
+wave: 8
 findings_in_scope: 13
 fixed: 12
 skipped: 1
 accepted_by_owner: 0
 status: partial
 ---
+
+# Phase 14: Code Review Fix Report (wave 8)
+
+*Created: 2026-12-02T17:00:00-06:00 · Updated: 2026-12-02T17:01:00-06:00*
+
+**Fixed at:** 2026-12-02
+**Source review:** `.planning/phases/14-hardening-release-readiness/14-REVIEW.md` (wave 8, gap plans 14-37, 14-39 and 14-41, diff `b00f244a..be5b3b87`)
+**Iteration:** 1 (wave 8). The wave 7 report follows below, unchanged; the frontmatter above counts wave 8 only.
+
+**Summary:**
+- Findings in scope: 13 (WR-01 to WR-04, IN-01 to IN-09)
+- Fixed: 12
+- Skipped: 1 (IN-09, waiting on the owner by the orchestrator's instruction)
+- Accepted by the owner: 0
+- Every finding has an outcome below. No owner ruling was needed for the fixes. While they ran, the owner ruled **D-122** on IN-09 (commit 52efaf51, `14-CONTEXT.md`), so the next free ruling number is **D-123**.
+
+Work ran in the phase worktree (`.claude/worktrees/p14`, branch `gsd/phase-14-hardening-release-readiness`), with no extra worktree, branch switch, merge or push. Each fix is one commit, staged by path. Before each commit, `gitleaks git --staged` found no leaks, and the added lines were read for local paths, emails, hosts, connection strings and long dashes. No package, version, schema, trigger or application SQL changed. The only SQL touched is the owner-run runbook query, and both of its blocks are SELECT only.
+
+## Outcomes
+
+| Finding | Outcome | Commit |
+|---|---|---|
+| WR-01 | fixed: requires human verification (the sweep now skips files the job would refuse) | 66f61929 |
+| WR-02 | fixed: requires human verification (parser rule) | 372210a6 |
+| WR-03 | fixed | d1ba44d3 |
+| WR-04 | fixed | 8092ecc2 |
+| IN-01 | fixed: requires human verification (the folder rule now refuses more) | a343dde9 |
+| IN-02 | fixed | 8cf4e60d |
+| IN-03 | fixed | 0b0ac5b0 |
+| IN-04 | fixed | 66a3c9d3 |
+| IN-05 | fixed | faf7cccd |
+| IN-06 | fixed | 857d9b8e |
+| IN-07 | fixed | 023494b5 |
+| IN-08 | fixed | 6e8e11fa |
+| IN-09 | skipped: waiting on owner (now ruled D-122, to be built in a new gap plan) | none |
+
+Commit order differs from the table in two places. IN-08 (planning notes only) was committed while the WR-04 browser run was going. IN-05 went before IN-04, because IN-04 adds a second query block and IN-05 makes the test read every block.
+
+## Fixed Issues
+
+### WR-01: The stray sweep queued files the removal job will always refuse
+
+**Files modified:** `src/Csps.Application/Maintenance/StraySweepJob.cs`, `tests/Csps.Application.UnitTests/Maintenance/StraySweepJobTests.cs`
+**Commit:** 66f61929
+**Applied fix:** the sweep keeps its folder prefix check and also asks `PublicIds.IsInOwnFolder`, the same question the removal job asks. A stored file with an empty, `.` or `..` part, or a trailing slash, is never queued and never takes a place under the 50-per-run cap.
+**Test (red first):** `AStrayTheRemovalJobWouldRefuseIsNeverQueued`, four cases (`csps-test/quotes//x`, `/./x`, `/../x`, `x/`). All four failed before the fix (the refused id was sent to the inventory and queued). All 46 sweep tests pass after.
+**Why human verification:** such a file is now left in storage by both jobs, and no run line counts it. That is the safe direction (nothing is removed), but see the owner question below.
+
+### WR-02: The pip parser joined a comment line that ends in a backslash
+
+**Files modified:** `tests/Csps.ArchitectureTests/PackagePins.cs`, `tests/Csps.ArchitectureTests/DependencyRegistryTests.cs`
+**Commit:** 372210a6
+**Applied fix:** whole comment lines are dropped before backslash continuations are joined, as pip does. A pin after `# note \` is now read and must meet the registry gate.
+**Test (red first):** `ReadPipRequirementsKeepsAPinThatFollowsACommentEndingInABackslash` failed before the fix (the pin was dropped). All 83 registry tests pass after, including the read of the real `requirements.txt`.
+**Why human verification:** an inline comment that ends in a backslash (`pkg==1 # note \`) still joins the next line. pip does the same (it only refuses to join whole comment lines), so the reader still matches pip there.
+
+### WR-03: `budgets.md` still reported the fixed layout shift, and `e2e.md` did not list the spec
+
+**Files modified:** `docs/web/budgets.md`, `docs/web/e2e.md`, `tests/Csps.ArchitectureTests/WebFontDocsTests.cs` (new)
+**Commit:** d1ba44d3
+**Applied fix:** `budgets.md` has a note under the 14-39 table, "Plan 14-41 (D-121) removed Arial Narrow from the Barlow fallback face. CLS is now 0.0011 on `/products` and 0.0009 on `/contact`", with the cause in one sentence. The older "0.041 / 0.043, as in Phase 11" line points to that note. `e2e.md` lists `@layout-shift` in its Tags table: what the spec does, that only a PC with Arial Narrow can see the old shift, and which check holds on CI. Both `Updated` stamps changed.
+**Test (red first):** `WebFontDocsTests` (two tests) failed before the doc change.
+
+### WR-04: The layout-shift guard failed only on a PC with Arial Narrow, and its last read was one-shot
+
+**Files modified:** `web/e2e/layout-shift.spec.ts`, `docs/web/e2e.md`
+**Commit:** 8092ecc2
+**Applied fix:**
+- Each case reads the page's `Barlow Condensed Fallback` @font-face rule from the stylesheets (also inside `@layer` or `@media`), requires exactly one, and fails if its `src` lists Arial Narrow. This fails in every engine on every machine.
+- "The display font has loaded" is now `expect.poll`, not one read after `networkidle`.
+- The header comment says which part can fail where: the face check everywhere, the position check only where Arial Narrow is installed, the layout-shift entries only on Chromium. The `e2e.md` row says the same.
+
+**Test (red first):** with `local("Arial Narrow")` put back in `base.css` for the run only, `npm --prefix web run e2e -- --grep @layout-shift --project chromium` gave 4 failed, each on the new face check ("the Barlow fallback face lists no Arial Narrow (D-121)"). `base.css` was then restored with `git checkout` and the same command gave 4 passed (22.8 s). Prettier only rewrapped lines after the green run.
+
+### IN-01: `IsInOwnFolder` was a deny-list
+
+**Files modified:** `src/Csps.Application/Images/PublicIds.cs`, `tests/Csps.Application.UnitTests/Images/PublicIdsTests.cs`
+**Commit:** a343dde9
+**Applied fix:** every part after the folder must start with an ASCII letter or digit and hold only ASCII letters, digits, `.`, `_` and `-`. Every id the app makes (Guid parts, lowercase base32 names, lowercase area names) still passes, so the check only refuses more.
+**Test (red first):** `APartWithACharacterOutsideTheAllowListIsNotInTheOwnFolders`, nine cases (`%2e%2e`, `..\x`, `a\b`, a space part, a space inside, a tab, `.hidden`, `-x`, `café`). All nine failed before the fix. One accept case (`csps/quotes/AbC/x_y-z.1`) was added. The 126 PublicIds, sweep and removal job tests pass after.
+**Why human verification:** a live queue row with such an id would now stay queued as `outside-folder` instead of being removed. No app path makes such an id, and that is the safe direction.
+
+### IN-02: `subset_fonts.py --check` skipped `fonts.json`, and the stylesheet reader had no guards
+
+**Files modified:** `tools/fonts/subset_fonts.py`, `tools/fonts/test_subset_fonts.py` (new), `docs/web/budgets.md`
+**Commit:** 8cf4e60d
+**Applied fix:**
+- `--check` now compares every built file, `fonts.json` included, and fails on any file in the fonts folder that the build does not make. Before the change, a fresh `fonts.json` was checked to be byte-equal to the committed one.
+- A face whose `src` is not `url(./files/<name>.woff2)` (lowercase letters, digits and `-` only, so no `..`), or that has no `unicode-range`, stops with a plain `subset_fonts:` message instead of a traceback.
+- `budgets.md` says what `--check` covers and how to run the new tests.
+
+**Test (red first):** `tools/fonts/.venv/Scripts/python -I -B -m unittest discover -s tools/fonts`: 7 tests, 5 errors and 1 failure before the fix (`stale_files` missing, `AttributeError`, `KeyError`, and a `..` path accepted). 7 passed after. The real `--check` then printed "all 8 files, fonts.json included, match a fresh build and the folder holds nothing else". The tests use the Python standard library only; no package was added.
+
+### IN-03: The registry parser accepted a hash of any length
+
+**Files modified:** `tests/Csps.ArchitectureTests/PackagePins.cs`, `tests/Csps.ArchitectureTests/DependencyRegistryTests.cs`
+**Commit:** 0b0ac5b0
+**Applied fix:** the pattern needs exactly 64 lowercase hex characters per hash. The test samples use one clearly fake 64-character value (`0123456789abcdef` four times).
+**Test (red first):** new refuse cases for a 1, 63 and 65-character hash and a short second hash. All four failed before the fix. All 87 registry tests pass after, including the real `requirements.txt`.
+
+### IN-04: The runbook count step had three soft spots
+
+**Files modified:** `docs/operations/maintenance.md`, `tests/Csps.ArchitectureTests/PhotoRemovalRunbookTests.cs`
+**Commit:** 66a3c9d3
+**Applied fix:**
+- "When" now starts: "The 2026-11-26 release already holds the fix." If runs have happened since, the backlog is already going out, so skip the query and read the run summaries.
+- A second, optional SELECT counts every queued row by folder with no `LastFailureCode` filter. The text says why (rows not tried yet, or failed with another code, also go) and that the same run can add up to 50 stray files, counted on their own line.
+- The body says "the fix of 2026-11-26" instead of "13-27" and "Phases 11 and 13". The heading keeps "(14 D-84)".
+
+**Tests (red first):** `TheCountStepNamesTheReleaseAndWhenToSkipTheQuery`, `TheCountStepHasAnOptionalQueryOfEveryQueuedRowByFolder` and `TheCountStepBodyUsesNoInternalNames` failed before the doc change; all 9 runbook tests pass after. Both blocks are SELECT only, checked by the IN-05 test.
+
+### IN-05: The runbook test read only the first `sql` block
+
+**Files modified:** `tests/Csps.ArchitectureTests/PhotoRemovalRunbookTests.cs`
+**Commit:** faf7cccd
+**Applied fix:** the test reads every fenced block in the count step, whatever its language tag, and each must start with SELECT and hold no write keyword. The content checks (table, filter, GROUP BY) stay on the first block.
+**Test (red first):** `TheBlockReaderReturnsEveryFencedBlockWhateverItsLanguage` (a SELECT, then a DELETE in a `sql` block, then an UPDATE in an untagged block) did not build before the new reader existed; it passes after, with both writes found.
+
+### IN-06: `no-long-dash.node.test.ts` read binary font files as UTF-8
+
+**Files modified:** `web/src/test/no-long-dash.node.test.ts`
+**Commit:** 857d9b8e
+**Applied fix:** files ending in `.woff2`, `.woff`, `.ttf`, `.otf`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.avif` or `.ico` are skipped. `OFL.txt` is still read.
+**Test (red first):** a new case requires no `.woff2` in the scanned list and `assets/fonts/OFL.txt` in it. It failed before the fix (the six font files were listed); both tests pass after.
+
+### IN-07: Test comments narrated review history (OR-2)
+
+**Files modified:** `tests/Csps.Application.UnitTests/Images/PublicIdsTests.cs`, `tests/Csps.Application.UnitTests/Maintenance/ImageRemovalJobTests.cs`
+**Commit:** 023494b5
+**Applied fix:** the four comments now say what the test pins, for example "The orders prefix ends with a slash, so csps never matches csps-dev." No finding ids or "moved from" text remain in them.
+**Test:** none written: a comment-only change has no behavior to fail. The 80 tests in the two classes pass after it.
+
+### IN-08: Two planning notes said "done" while an owner step was still open
+
+**Files modified:** `.planning/phases/999.9-owner-items-parked-during-phase-13-execution/DECISIONS.md`, `.planning/phases/13-quote-inquiries/13-REVIEW-W12.md`
+**Commit:** 6e8e11fa
+**Applied fix:** P13-BL-35 and the W12 IN-06 row say "built; owner still has to run the count before the first live run". P13-BL-36 says "WR-01 and IN-01 to IN-05 done; notes 2 and 4 not built". Only the status words and the `updated` stamps changed. The W12 file's title-line stamp had not followed its frontmatter, so both now carry the same time.
+**Test:** none written: planning notes are not read by any test.
+
+## Skipped Issues
+
+### IN-09: The Barlow fallback still has no face for Android phones (not verified)
+
+**File:** `web/src/ui/base.css` (the "Barlow Condensed Fallback" face)
+**Reason:** waiting on owner, by the orchestrator's instruction. The review's fix is a question for the owner, and the face's numbers must not be guessed, so nothing was changed here. The owner has since answered: **D-122** (owner, 2026-12-02, commit 52efaf51) says to measure a second Barlow Condensed stand-in face against Roboto and add it to the fallback chain, with the same layout-shift re-check as plan 14-41, in a new gap plan.
+**Original issue:** after D-121 the face lists `local("Arial")`, `local("Liberation Sans")` and `local("Arimo")`, which are probably not on a stock Android phone, so the headline there may first show in the generic sans at full size and shift when Barlow loads (R-33 is about the first paint on phones).
+
+## Questions for the owner
+
+1. **IN-09 (Android fallback):** answered as D-122 while this pass ran. Nothing to ask; the gap plan that builds it is still to be made. When it lands, the WR-04 face check in `layout-shift.spec.ts` (exactly one `Barlow Condensed Fallback` face) will need to allow the second face.
+2. **WR-01 follow-up:** a stored file whose id the removal job refuses is now left alone by both jobs, and no run line shows it. A: leave it so (recommended: app-made ids never look like this). B: add a run line that counts such files, so the owner can remove them by hand in Cloudinary.
+3. **IN-02 follow-up:** the new `tools/fonts/test_subset_fonts.py` runs only by hand with the font tool folder, like the script itself. A: keep it so (recommended: no CI change, and the tool only runs when a font package changes). B: run it in CI, which would need Python and the pinned fontTools there.
+
+Seen while fixing, not changed (out of scope):
+- `docs/web/e2e.md`'s Tags table misses about 36 tags that specs use (for example `@dashboard`, `@money`, `@orders-*`, `@users-*`). Only `@layout-shift` was added here.
+- `PhotoRemovalRunbookTests.TheStillFailingRowSplitsTheActionByCode` repeats one assertion line. It is harmless and was left as is.
+
+## Verification
+
+All checks ran in this worktree (`.claude/worktrees/p14`), the branch's own working tree, so they can be repeated from it. Before the browser runs, netstat showed nothing listening on 5180, 5115, 7028 or 5199, and the preflight showed those ports free and no dev or test process. The e2e runner seeded only `CSPS_E2E` on `(localdb)\MSSQLLocalDB`. `CSPS_TEST_SQL=localdb` was set on the .NET test commands only. No full web or e2e suite was run.
+
+- `dotnet test --project tests/Csps.Application.UnitTests` (whole project): total 3549, failed 0, succeeded 3549, skipped 0.
+- `dotnet test --project tests/Csps.ArchitectureTests` (whole project): total 560, failed 0, succeeded 560, skipped 0.
+- `dotnet build --no-incremental` of both test projects (which also builds `Csps.Application`): 0 warnings, 0 errors each.
+- `npm --prefix web run e2e -- --grep @layout-shift --project chromium`: 4 passed (red run first, see WR-04).
+- `tools/fonts/.venv/Scripts/python -I -B -m unittest discover -s tools/fonts`: 7 tests, OK. `subset_fonts.py --check`: exit 0.
+- Web, after the last web change: `npm run lint` (`--max-warnings 0`): exit 0. `npm run typecheck`: exit 0. `npm run format:check`: "All matched files use Prettier code style!". Vitest on `no-long-dash.node.test.ts`, `font-metrics.test.ts` and `fonts-subset.test.ts`: 3 files, 54 tests passed.
+- Warnings in total: 0.
+- Left running: nothing I started. Both browser runs ended and stopped their host, and no project port was in use at the end.
+
+---
+
+_Fixed: 2026-12-02T16:54:00-06:00_
+_Fixer: Claude (gsd-code-fixer)_
+_Iteration: 1 (wave 8)_
 
 # Phase 14: Code Review Fix Report (wave 7)
 
