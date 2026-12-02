@@ -690,10 +690,15 @@ describe('Discard changes before leaving (ORD-15, UIC-42)', () => {
   });
 
   it('cannot be left through the dialog while a save is pending, and lands on the order when the save ends', async () => {
+    // The save answers only when the test releases it, so it stays pending however slow the run is.
+    let releaseSave: () => void = () => undefined;
+    const saveReleased = new Promise<void>((resolve) => {
+      releaseSave = resolve;
+    });
     const backend = useOrderHandlers({
       detail: created,
       reply: async () => {
-        await new Promise((resolve) => setTimeout(resolve, 300));
+        await saveReleased;
         return HttpResponse.json(created, { status: 201 });
       },
     });
@@ -706,6 +711,7 @@ describe('Discard changes before leaving (ORD-15, UIC-42)', () => {
     await user.click(discard);
 
     expect(router.state.location.pathname).toBe('/admin/orders/new');
+    releaseSave();
     await screen.findByText('The order page');
     expect(router.state.location.pathname).toBe(`/admin/orders/${created.id}`);
     expect(backend.writes).toHaveLength(1);
