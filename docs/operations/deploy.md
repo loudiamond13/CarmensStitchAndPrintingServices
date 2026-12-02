@@ -1,6 +1,6 @@
 # Runbook: deploy the site to production
 
-*Created: 2026-10-16T01:38:00-05:00 · Updated: 2026-12-01T22:51:00-06:00*
+*Created: 2026-10-16T01:38:00-05:00 · Updated: 2026-12-01T22:52:30-06:00*
 
 CSPS goes live only when you press Run on the **Deploy** workflow (OPS-04, D-11). Pressing Run is the approval. A merge to `main` never deploys by itself, and the workflow refuses to run from any other branch.
 
@@ -140,7 +140,9 @@ gh workflow run deploy.yml --ref main -f action=offline
 
 The **offline** action copies the branded "Updating, back in a minute" page (`app_offline.htm`) to the site. While that file is there, the site answers every visitor with that page, including the staff portal and the API. The action needs no sha. It deploys no package, makes no release, needs no ZAP scan and runs no smoke test.
 
-The page stays up until you take it down with the online action (see [Recover with the online action](#recover-with-the-online-action)):
+**Warning:** while the holding page is up, do not run a Deploy unless you mean to put the site live: a Deploy removes the page when it finishes. A Deploy (for a fix, or a re-run) copies the new build, deletes `app_offline.htm` and opens the site to everyone.
+
+Otherwise the page stays up until you take it down with the online action (see [Recover with the online action](#recover-with-the-online-action)):
 
 ```powershell
 gh workflow run deploy.yml --ref main -f action=online

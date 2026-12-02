@@ -1,6 +1,6 @@
 # Runbook: a possible data breach
 
-*Created: 2026-11-27T21:02:00-06:00 · Updated: 2026-12-01T21:30:22-06:00*
+*Created: 2026-11-27T21:02:00-06:00 · Updated: 2026-12-01T22:52:30-06:00*
 
 A breach is when someone who should not see or change our data does, or might have. Examples: a staff password in the wrong hands, a lost phone that is signed in to the admin area, a customer's details sent to the wrong person, or a secret that was posted somewhere public.
 
@@ -53,7 +53,7 @@ These stay with the owner. A Manager does not do them.
    gh workflow run deploy.yml --ref main -f action=offline
    ```
 
-   The page stays up until you take it down. When it is safe, take it down with the online action, then check the site yourself:
+   The page stays up until you take it down. **Warning:** while the holding page is up, do not run a Deploy unless you mean to put the site live: a Deploy removes the page when it finishes. When it is safe, take it down with the online action, then check the site yourself:
 
    ```powershell
    gh workflow run deploy.yml --ref main -f action=online

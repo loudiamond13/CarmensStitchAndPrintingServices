@@ -14,6 +14,7 @@ public sealed partial class DeployWorkflowTests
     private const string OfflineFileName = "app_offline.htm";
     private const string RunbookPath = "docs/operations/deploy.md";
     private const int OfflineSizeLimit = 8192;
+    private const string HoldingPageWarning = "a Deploy removes the page when it finishes";
 
     private static readonly string[] PackageRoots = ["web", "src"];
 
@@ -265,6 +266,20 @@ public sealed partial class DeployWorkflowTests
         }
 
         row.ShouldContain("deploy.md#put-the-holding-page-up-with-the-offline-action", Case.Sensitive);
+    }
+
+    // Review WR-03: a deploy deletes app_offline.htm when it finishes, so it ends a holding page put up on purpose.
+    [Fact]
+    public void OfflineSectionWarnsThatADeployEndsTheHoldingPage()
+    {
+        var section = WorkflowText.Lines(RunbookPath)
+            .SkipWhile(line => !line.StartsWith("## Put the holding page up with the offline action", StringComparison.Ordinal))
+            .Skip(1)
+            .TakeWhile(line => !line.StartsWith("## ", StringComparison.Ordinal))
+            .ToList();
+        section.ShouldNotBeEmpty("deploy.md needs its offline action section.");
+
+        string.Join('\n', section).ShouldContain(HoldingPageWarning, Case.Sensitive);
     }
 
     // Review WR-01: Deploy ships only a package CI built, so a local kill-switch build is a check, never a release.

@@ -32,6 +32,7 @@ public sealed partial class OperationsRunbookTests
                 "Deactivate",
                 "Set Temporary Password",
                 "holding page",
+                "a Deploy removes the page when it finishes",
                 "data-protection-rotation.md",
             ]
         ),
