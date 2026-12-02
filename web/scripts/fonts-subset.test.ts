@@ -234,7 +234,7 @@ function fontFaces(css: string): Record<string, string>[] {
   });
 }
 
-/** The @font-face rules fonts.css must hold: one per manifest file, in manifest order. */
+/** The brand @font-face rules base.css must hold: one per manifest file, in manifest order. */
 function expectedFaces(): Record<string, string>[] {
   return manifest.faces.flatMap((face) =>
     face.files.map((file) => ({
@@ -252,12 +252,19 @@ function expectedFaces(): Record<string, string>[] {
 }
 
 describe('the app loads the cut-down fonts (R-33, D-81)', () => {
-  it('app.css, the one stylesheet entry, imports fonts.css', () => {
-    expect(readFileSync(new URL('ui/app.css', srcDir), 'utf8')).toContain('@import "./fonts.css";');
+  // D-33 and OR-6: web/src/ui holds only app.css and base.css, and base.css is where @font-face rules live.
+  it('app.css, the one stylesheet entry, imports base.css and nothing font-specific', () => {
+    const appCss = readFileSync(new URL('ui/app.css', srcDir), 'utf8');
+    expect(appCss).toContain('@import "./base.css" layer(base);');
+    expect(appCss).not.toMatch(/@font-face|fonts\.css/);
   });
 
-  it('fonts.css has one @font-face per manifest file, with its range, in manifest order', () => {
-    expect(fontFaces(readFileSync(new URL('ui/fonts.css', srcDir), 'utf8'))).toEqual(expectedFaces());
+  it('base.css has one brand @font-face per manifest file, with its range, in manifest order', () => {
+    const families = new Set(manifest.faces.map((face) => `"${face.family}"`));
+    const brandFaces = fontFaces(readFileSync(new URL('ui/base.css', srcDir), 'utf8')).filter((face) =>
+      families.has(face['font-family'] ?? ''),
+    );
+    expect(brandFaces).toEqual(expectedFaces());
   });
 
   it.each(['App.tsx', 'dev/parity-main.tsx'])('%s no longer imports @fontsource stylesheets', (file) => {
