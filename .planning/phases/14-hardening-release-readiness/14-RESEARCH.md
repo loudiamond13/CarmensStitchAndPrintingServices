@@ -1,6 +1,6 @@
 # Phase 14: Hardening & Release Readiness - Research
 
-*Created: 2026-11-26T18:16:00-06:00 · Updated: 2026-12-02T00:49:21-06:00*
+*Created: 2026-11-26T18:16:00-06:00 · Updated: 2026-12-02T06:18:09-06:00*
 
 **Researched:** 2026-11-26
 **Domain:** release hardening: security review and scanning (CodeQL, OWASP ZAP), manual accessibility passes, staff PWA (vite-plugin-pwa / Workbox), View Transitions and reduced motion, operations runbooks, restore drill
@@ -318,7 +318,7 @@ Checked on 2026-12-01 for 14 D-75 (R-27). All checks were read-only, against pub
 
 Checked on 2026-12-02 for 14 D-81 (R-33, the font half). All checks were read-only, against public sources: the PyPI JSON and integrity APIs, the npm registry and download APIs, the GitHub advisory, release and issue APIs, OSV and pypistats. Nothing was downloaded, installed or run. The owner's answer will be recorded here as ruling **D-120**.
 
-**Owner's answer:** pending (Task 1 checkpoint).
+**Owner's answer (2026-12-02, ruling D-120):** "fontTools (Recommended)", option-a: exactly fonttools==4.68.0 and brotli==1.2.1, with their file hashes, in the git-ignored `tools/fonts/.venv` on this PC only. Relayed to the executor by the phase orchestrator and written in 14-CONTEXT.md. The install on 2026-12-02 pulled exactly these two packages and nothing else.
 
 **What the tool does and where it runs.** It reads the brand font files that `@fontsource` already installs, keeps only the characters the site uses, and writes smaller font files. It runs by hand on this PC, only when the fonts are made again. The small files are committed to git, so CI, the build and the live site need no new package. The tool itself never ships in the app.
 

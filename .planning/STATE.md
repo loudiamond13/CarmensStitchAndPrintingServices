@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 14
 current_phase_name: Hardening & Release Readiness
 status: executing
-stopped_at: Completed 14-36-PLAN.md
-last_updated: "2026-12-02T04:08:08.997Z"
+stopped_at: Completed 14-39-PLAN.md
+last_updated: "2026-12-02T13:29:51.905Z"
 last_activity: 2026-11-27
 last_activity_desc: Phase 14 execution started
-state_head: 378777dfb7716399de4b4f995313a3437bb7e764
+state_head: 6cd1d44a0f5079952aeabb1ff8fd82aa4a300939
 progress:
   total_phases: 19
   completed_phases: 10
   total_plans: 458
-  completed_plans: 448
+  completed_plans: 449
   percent: 53
 created: "2026-10-07T00:08:54-05:00"
 updated: "2026-12-01T21:42:37-06:00"
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 ## Current Position
 
 Phase: 14 (Hardening & Release Readiness) — EXECUTING
-Plan: 32 of 41 (gap plans 14-31 to 14-41 run next, in waves 7 to 9)
+Plan: 33 of 41 (gap plans 14-31 to 14-41 run next, in waves 7 to 9)
 Status: Ready to execute
 Last activity: 2026-11-27 — Phase 14 execution started
 
@@ -352,6 +352,7 @@ Progress: [█████░░░░░] 53%
 | Phase 14 P34 | 2h 30m | 3 tasks | 14 files |
 | Phase 14 P35 | 16min | 3 tasks | 8 files |
 | Phase 14 P36 | 23 min | 3 tasks | 12 files |
+| Phase 14 P39 | 110min | 3 tasks | 26 files |
 
 ## Accumulated Context
 
@@ -987,6 +988,7 @@ Decisions are logged in the PROJECT.md Key Decisions table. Recent decisions tha
 - [Phase 14]: D-116 (owner, 2026-12-01): the test-only reference footer gets the app's plain wrapper around its bottom row; the app footer is unchanged
 - [Phase 14]: D-117 (owner, 2026-12-01): the 14 D-51 Staff Login tap area is in the reference rulings layer, not the registry
 - [Phase 14]: D-118 (owner, 2026-12-01): the owner-review item removed-line is marked settled by D-60 and built by plan 14-33
+- [Phase 14]: D-120 (owner, 2026-12-02): the brand fonts are cut down with fontTools 4.68.0 and brotli 1.2.1, hashed pins, git-ignored tools/fonts/.venv on this PC only; cut files committed with OFL.txt and fonts.json. 14-39 put the brand @font-face rules in base.css (D-33 stylesheet contract), and the peso sign has its own 1.3 KB Archivo file. Next free ruling number: D-121.
 
 ### Pending Todos
 
@@ -1261,8 +1263,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-02T04:08:02.823Z
-Stopped at: Completed 14-36-PLAN.md
+Last session: 2026-12-02T13:29:32.998Z
+Stopped at: Completed 14-39-PLAN.md
 Resume file: None
 
 Handoff for the next `/gsd-execute-phase 9` run (2026-11-04):

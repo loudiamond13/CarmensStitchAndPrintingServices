@@ -1,6 +1,6 @@
 # Phase 14 deferred items
 
-*Created: 2026-11-28T23:41:00-06:00 · Updated: 2026-12-01T22:06:23-06:00*
+*Created: 2026-11-28T23:41:00-06:00 · Updated: 2026-12-02T06:31:50-06:00*
 
 Out-of-scope findings logged by executors. Nothing here was fixed by the plan that found it.
 
@@ -16,3 +16,8 @@ Out-of-scope findings logged by executors. Nothing here was fixed by the plan th
 ## Found by plan 14-36
 
 - **The local Lighthouse gate misses performance on /contact (and by noise on / or /products) on seeded CSPS_E2E.** Plan 14-36 made a local `npm --prefix web run lighthouse` seed and use CSPS_E2E (14 D-54). Two full runs on 2026-12-01 both exited 1. Run 1: / 0.94, /products 0.96, /gallery 0.96, /contact 0.93. Run 2: / 0.95, /products 0.94, /gallery 0.97, /contact 0.93. Accessibility, best practices and SEO were 1 on every page; CLS stayed under 0.05 (/contact 0.043, /products 0.041); TBT 0 to 30 ms. LCP (report only, D-29): /contact 2790 and 2767 ms, the other pages 2270 to 2550 ms. /gallery now passes, which was the point of D-54. The plan changed only which database the host reads, not any page, so it did not cause the /contact miss (not proven on CSPS_Dev, because this run must not touch it). The /contact CLS culprit printed is `main#main > section.relative`. Recommendation: a later fix pass finds why /contact's LCP is near 2.8 s (the Contact hero or the map card) and makes the page faster; the 0.95 limit is never moved. Reports: `artifacts/lighthouse-14-36.log` and `artifacts/lighthouse-14-36-run2.log` (git-ignored).
+
+## Found by plan 14-39
+
+- **The Chromium `@money` parity rows fail on the `kpi-loading` case, before and after the font change.** `npm --prefix web run parity -- --grep @money --project chromium` fails 6 rows (light and dark, 390 and 1440 px, rest and the @motion pass) on `kpi-loading: pixels`: 488, 2116, 349 and 1453 differing pixels, all inside the skeleton shimmer's gradient band, none in any text. The same command with the three app files put back to the @fontsource imports (2026-12-02) fails the same 6 rows with exactly the same pixel counts, so the cut-down fonts did not cause it. Firefox and WebKit pass the same rows, and every other row in the six public groups passes. Recommendation: a later fix pass checks why Chromium rasterises the paused shimmer gradient differently on the two sides (the FREEZE and repaint steps in `visual/parity.spec.ts`); no exception is added without the owner.
+- **Known load flake seen again:** in the full public-groups run (4 workers) the Firefox `@layouts-auth @brand` 390 px test failed on Firefox's "preloaded with link preload was not used within a few seconds" warning for the Archivo latin file (the Phase 5 note in `05-profile-user-management/deferred-items.md`). It passed alone (8 of 8). The visual guard has no allowance for that warning, unlike `web/e2e/fixtures.ts`.
