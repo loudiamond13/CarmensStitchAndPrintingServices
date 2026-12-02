@@ -40,13 +40,34 @@ public sealed partial class PhotoRemovalRunbookTests
     [Fact]
     public void TheCountQueryOnlyReads()
     {
-        var query = SqlBlock(CountSection());
+        var query = CodeBlocks(CountSection()).First();
 
         query.ShouldStartWith("SELECT", Case.Sensitive, "The count is a SELECT only.");
         query.ShouldContain("ImageDeletions", Case.Sensitive);
         query.ShouldContain("LastFailureCode = 'outside-folder'", Case.Sensitive);
         query.ShouldContain("GROUP BY", Case.Sensitive, "The count is by folder.");
-        WriteKeyword().IsMatch(query).ShouldBeFalse("The count step changes nothing in the database.");
+    }
+
+    // The owner pastes these, so every fenced block in the step is checked, not only the first.
+    [Fact]
+    public void EveryBlockInTheCountStepIsASelectThatChangesNothing()
+    {
+        foreach (var block in CodeBlocks(CountSection()))
+        {
+            block.ShouldStartWith("SELECT", Case.Sensitive, "Every query in the count step is a SELECT only.");
+            WriteKeyword().IsMatch(block).ShouldBeFalse($"The count step changes nothing in the database: {block}");
+        }
+    }
+
+    [Fact]
+    public void TheBlockReaderReturnsEveryFencedBlockWhateverItsLanguage()
+    {
+        const string section = "```sql\nSELECT 1;\n```\n\nThen:\n\n```sql\nDELETE FROM dbo.ImageDeletions;\n```\n\n```\nUPDATE dbo.ImageDeletions SET Attempts = 0;\n```\n";
+
+        var blocks = CodeBlocks(section);
+
+        blocks.ShouldBe(["SELECT 1;", "DELETE FROM dbo.ImageDeletions;", "UPDATE dbo.ImageDeletions SET Attempts = 0;"]);
+        blocks.Count(block => WriteKeyword().IsMatch(block)).ShouldBe(2);
     }
 
     [Fact]
@@ -77,11 +98,12 @@ public sealed partial class PhotoRemovalRunbookTests
         return matches[0].Index;
     }
 
-    private static string SqlBlock(string section)
+    // Every fenced block in the text, in order, whatever its language tag.
+    private static List<string> CodeBlocks(string section)
     {
-        var match = Regex.Match(section, "```sql\n(?<query>.*?)\n```", RegexOptions.Singleline | RegexOptions.CultureInvariant);
-        match.Success.ShouldBeTrue("The count step needs its query in a ```sql block.");
-        return match.Groups["query"].Value.Trim();
+        var blocks = FencedBlock().Matches(section).Select(match => match.Groups["body"].Value.Trim()).ToList();
+        blocks.ShouldNotBeEmpty("The count step needs its query in a ```sql block.");
+        return blocks;
     }
 
     private static string FailingRowAction()
@@ -95,4 +117,7 @@ public sealed partial class PhotoRemovalRunbookTests
 
     [GeneratedRegex(@"\b(INSERT|UPDATE|DELETE|MERGE|DROP|ALTER|TRUNCATE|CREATE|EXEC|EXECUTE|INTO)\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex WriteKeyword();
+
+    [GeneratedRegex("^```[A-Za-z]*\n(?<body>.*?)\n```", RegexOptions.Singleline | RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    private static partial Regex FencedBlock();
 }
