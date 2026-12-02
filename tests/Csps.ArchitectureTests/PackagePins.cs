@@ -49,7 +49,7 @@ internal static partial class PackagePins
 
     /// <summary>
     /// Parses a pip requirements file of exact, hashed pins (D-120): each requirement is <c>name==version</c> followed
-    /// by one or more <c>--hash=sha256:</c> options, with backslash line continuations and <c># comments</c>. Names are
+    /// by one or more <c>--hash=sha256:</c> options of 64 hex characters, with backslash line continuations and <c># comments</c>. Names are
     /// normalised the PyPI way (lowercase). Any other line fails closed, so a range, an unhashed pin or an include
     /// cannot slip past the registry gate.
     /// </summary>
@@ -85,7 +85,7 @@ internal static partial class PackagePins
         return pins;
     }
 
-    [GeneratedRegex(@"^(?<name>[A-Za-z0-9][A-Za-z0-9._-]*)==(?<version>[0-9][A-Za-z0-9.]*)(?:\s+--hash=sha256:[0-9a-f]+)+$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?<name>[A-Za-z0-9][A-Za-z0-9._-]*)==(?<version>[0-9][A-Za-z0-9.]*)(?:\s+--hash=sha256:[0-9a-f]{64})+$", RegexOptions.CultureInvariant)]
     private static partial Regex PipPin();
 
     [GeneratedRegex("[-_.]+", RegexOptions.CultureInvariant)]

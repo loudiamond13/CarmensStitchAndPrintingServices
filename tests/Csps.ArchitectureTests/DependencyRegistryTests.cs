@@ -5,6 +5,10 @@ namespace Csps.ArchitectureTests;
 /// <summary>Dependency registry rules (QUAL-06, D-00, D-18, D-19).</summary>
 public sealed class DependencyRegistryTests
 {
+    // A fake sha256 hash: 64 lowercase hex characters, the only length pip accepts.
+    private const string Hex16 = "0123456789abcdef";
+    private const string Hash = Hex16 + Hex16 + Hex16 + Hex16;
+
     private static readonly PackagePin AlphaPin = new("Alpha.Package", "1.2.3", "PackageVersion");
     private static readonly PackagePin BetaPin = new("beta-tool", "4.5.6", "tool");
     private static readonly PackagePin[] SamplePins = [AlphaPin, BetaPin];
@@ -231,13 +235,13 @@ public sealed class DependencyRegistryTests
     [Fact]
     public void ReadPipRequirementsReadsExactPinsAndSkipsCommentsAndHashes()
     {
-        const string text = """
+        const string text = $"""
             # a comment
             fonttools==4.68.0 \
-                --hash=sha256:aaaa \
-                --hash=sha256:bbbb
+                --hash=sha256:{Hash} \
+                --hash=sha256:{Hash}
 
-            Brotli==1.2.1 --hash=sha256:cccc
+            Brotli==1.2.1 --hash=sha256:{Hash}
             """;
 
         PackagePins.ReadPipRequirements(text).ShouldBe(
@@ -248,16 +252,20 @@ public sealed class DependencyRegistryTests
     [Fact]
     public void ReadPipRequirementsKeepsAPinThatFollowsACommentEndingInABackslash()
     {
-        var text = $"# note \\\nevil==1.0 --hash=sha256:{new string('e', 64)}\n";
+        const string text = $"# note \\\nevil==1.0 --hash=sha256:{Hash}\n";
 
         PackagePins.ReadPipRequirements(text).ShouldBe([new PackagePin("evil", "1.0", "tool")]);
     }
 
     [Theory]
-    [InlineData("fonttools>=4.68.0 --hash=sha256:aaaa")]
-    [InlineData("fonttools --hash=sha256:aaaa")]
+    [InlineData("fonttools>=4.68.0 --hash=sha256:" + Hash)]
+    [InlineData("fonttools --hash=sha256:" + Hash)]
     [InlineData("fonttools==4.68.0")]
     [InlineData("-r other.txt")]
+    [InlineData("fonttools==4.68.0 --hash=sha256:a")]
+    [InlineData("fonttools==4.68.0 --hash=sha256:" + Hex16 + Hex16 + Hex16 + "0123456789abcde")]
+    [InlineData("fonttools==4.68.0 --hash=sha256:" + Hash + "0")]
+    [InlineData("fonttools==4.68.0 --hash=sha256:" + Hash + " --hash=sha256:abc")]
     public void ReadPipRequirementsRefusesALineThatIsNotAnExactHashedPin(string line)
     {
         Should.Throw<InvalidDataException>(() => PackagePins.ReadPipRequirements(line));
