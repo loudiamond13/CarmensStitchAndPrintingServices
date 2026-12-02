@@ -1,6 +1,6 @@
 # Bundle budgets: what the build measures and what to do when it fails
 
-*Created: 2026-10-09T03:15:00-05:00 · Updated: 2026-12-02T07:10:00-06:00*
+*Created: 2026-10-09T03:15:00-05:00 · Updated: 2026-12-02T16:40:00-06:00*
 
 Every `vite build` measures how much JavaScript and CSS a visitor's phone has to download before the first page appears, and the build **fails** when a number passes its limit (requirement PERF-01, plan 02-33). Nobody has to remember to check: `npm run build`, `npm run build:budget` and `npm run verify` all run the same check, and Phase 3 CI runs the same commands.
 
@@ -289,7 +289,7 @@ Lighthouse starts every page with an empty browser, so it always scores the hone
 | `/gallery` | **0.91**, 3124 | **0.94**, 2715 | **0.93**, 2937 | the first gallery photo (`img`), loaded from Cloudinary |
 | `/contact` | **0.93**, 2569 | 0.96, 2286 | 0.95, 2508 | the lead paragraph under the h1 |
 
-Accessibility, best practices and SEO were 1 on every page in every run. TBT stayed under 200 ms (the highest was 199 ms on `/` in run 1) and CLS under 0.05 (`/products` 0.041, `/contact` 0.043, as in Phase 11). Run 1 started right after another executor's test coverage run ended, which is the likely reason it is the slowest. **No run was fully green: `/gallery` missed the 0.95 performance score in all three.**
+Accessibility, best practices and SEO were 1 on every page in every run. TBT stayed under 200 ms (the highest was 199 ms on `/` in run 1) and CLS under 0.05 (`/products` 0.041, `/contact` 0.043, as in Phase 11; plan 14-41 later took both to about 0.001, see "The layout shift is gone" below). Run 1 started right after another executor's test coverage run ended, which is the likely reason it is the slowest. **No run was fully green: `/gallery` missed the 0.95 performance score in all three.**
 
 **Why `/gallery` misses.** On `CSPS_Dev` its LCP element is a real gallery photo fetched from `res.cloudinary.com` over the internet (about 0.5 s waiting for the request to start and 0.3 to 0.7 s to load it). With the seeded test data (`CSPS_E2E`, below) the Gallery's LCP element is its h1 and the page scores 0.96 to 0.97. The bar is not the cause.
 
@@ -362,6 +362,8 @@ The app no longer imports the @fontsource stylesheets. `web/src/ui/base.css` (wh
 | `/contact` | 103,977 B (4 files) | 98,442 B (4 files) | 0.93 | 0.94, 0.93, 0.92 | 2777 ms | 2666, 2766, 2799 ms | 0.0432 |
 
 Accessibility, best practices and SEO were 1 on every page in every run, and TBT stayed between 0 and 57 ms. The third run is the final code, with the faces in `base.css`. `/products` downloads about 37 KB less, because its price no longer pulls Archivo's latin-ext file; the other pages download about 5 KB less. LCP did not move beyond the usual 200 to 400 ms noise, because the first paint still waits for the entry script and the CSS (FCP 1930 to 2290 ms). `/contact` stays under 0.95 on performance and `/` dips under it in some runs, as before this change (see the plan 14-36 note in the phase deferred items). Those are not fixed here, and no limit was moved.
+
+**The layout shift is gone.** Plan 14-41 (D-121) removed Arial Narrow from the Barlow fallback face. CLS is now 0.0011 on `/products` and 0.0009 on `/contact` (Lighthouse, same setup, 2026-12-02), so the "CLS after" column above is out of date for those two pages. The shift came from the fallback face: its size was measured for Arial, but on a PC with Arial Narrow the browser used the narrower font, so the headline fitted on one line while loading and took two once Barlow Condensed arrived. The `@layout-shift` e2e spec guards it (see [e2e.md](e2e.md#7-tags)).
 
 ## Chunk file names
 
