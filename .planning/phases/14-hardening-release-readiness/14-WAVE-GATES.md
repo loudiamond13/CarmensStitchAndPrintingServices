@@ -1,7 +1,7 @@
 ---
 phase: "14"
 created: "2026-11-28T03:01:45-06:00"
-updated: "2026-12-02T00:46:00-06:00"
+updated: "2026-12-02T16:35:00-06:00"
 ---
 
 # Phase 14: Wave gate results
@@ -119,10 +119,22 @@ Plans run one at a time in this worktree: 14-32 (Newtonsoft.Json 13.0.4, the own
 - Local Lighthouse on seeded CSPS_E2E (14-36): /contact performance 0.93 in both runs (target 0.95), /, /products and /gallery 0.94 to 0.97; CLS under 0.05 everywhere. Deferred to wave 8 (IN-05).
 - Left for later: the fixer's first, cut-off Server run left 8 `CSPS_Test_<guid>` databases on LocalDB; the project clean-up script removes them after 120 minutes.
 
+## Wave 8 (gap plans 14-37, 14-39, 14-41)
+
+Plans run one at a time in this worktree: 14-39 (cut-down brand fonts, owner ruling D-120), 14-41 (Arial Narrow leaves the Barlow fallback face, D-121) and 14-37 (stuck photo removals, D-84 and D-115).
+
+**First run (code at 98baaabe; be5b3b87 adds only the review report):** .NET green, web 1 load flake.
+
+- .NET: 11,289 total, 11,287 passed, 0 failed, 2 skipped.
+- Web verify: exit 1. 476 test files, 12,776 tests: 12,775 passed, 1 failed. The failure was `GalleryPage.test.tsx` "shows more tiles first when the last item shown was beyond the first 24, then focuses its tile" (the tile was not focused yet). Re-run alone 3 times: 28 of 28 each. First sighting, so recorded in the flake log, not changed (D-68).
+
+**Code review:** `14-REVIEW.md` (wave 8), 0 critical, 4 warnings, 9 info. Fixes and the owner question on IN-09 follow.
+
 ## Flake log
 
 | Test | Seen | Alone | Outcome |
 |------|------|-------|---------|
+| `GalleryPage.test.tsx` "shows more tiles first when the last item shown was beyond the first 24, then focuses its tile" | wave 8 gate first run, full suite | 3 of 3 pass (28 of 28) | Load flake, first sighting, recorded. Fix only if it repeats (D-68) |
 | `AuthorizationMatrixTests.ParallelCallersEachGetTheirOwnStatus` | wave 1 gate, full suite | 3 of 3 pass | Load flake, recorded; watch in later gates. If it repeats, give it to plan 14-18 or a gap plan (owner ruling 14 D-68, R-20). Not seen in the wave 2 to wave 5 gates. Seen again in the wave 6 gate (1 of 3 alone): fixed as G-06 (acb23cf2); 6 of 6 alone after, and passed in the wave 6 re-run |
 | Playwright showcase and sweep cases near their time limit (expenses-sweep Phase 6 showcase at 1440 px, dashboard showcase at 1440 px Blush, orders-sweep UIC-70, and others; see `14-18-SUMMARY.md`) | 14-18 full Firefox and iPhone runs, under load | each passed alone | Load flakes, recorded. The expenses-sweep case takes 2.3 to 3.0 of its 4 minutes alone. Follow-up: a longer time limit or a split, in a later plan |
 | `AuthorizationMatrixTests.ParallelCallersEachGetTheirOwnStatus`, a second cause: Admin `GET /api/v1/dashboard/summary` got 500, a SQL deadlock victim in `OrderReader.ListNewestAsync` | wave 6 fixer, one full Server run | passed alone right after | Load flake, recorded; not the seeder. Watch under D-68: fix only if it repeats, never loosen. Not seen in the wave 6 re-run |
