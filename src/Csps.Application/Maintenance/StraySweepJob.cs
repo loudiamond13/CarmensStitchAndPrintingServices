@@ -163,11 +163,14 @@ public sealed class StraySweepJob(IImageStorage storage, IImageDeletionQueue que
         }
     }
 
-    // Only files of the own folder that are old enough are checked against the database; the rest are left alone.
+    // Only files of this pass's folder that the removal job accepts (IsInOwnFolder) and that are old enough are checked against the
+    // database; the rest are left alone, so a file the job would refuse never takes a place under the cap.
     private async Task<List<string>> FindStraysAsync(StoredImagePage page, string folder, DateTimeOffset cutOff, CancellationToken cancellationToken)
     {
         var candidates = page.Entries
-            .Where(entry => entry.PublicId.StartsWith(folder, StringComparison.Ordinal) && entry.CreatedAtUtc <= cutOff)
+            .Where(entry => entry.PublicId.StartsWith(folder, StringComparison.Ordinal)
+                && PublicIds.IsInOwnFolder(storage.RootFolder, entry.PublicId)
+                && entry.CreatedAtUtc <= cutOff)
             .Select(static entry => entry.PublicId)
             .Distinct(StringComparer.Ordinal)
             .ToList();

@@ -473,6 +473,29 @@ public sealed class StraySweepJobTests
         harness.Storage.Listings.Select(listing => listing.Prefix).ShouldBe(PublicIds.OwnFolders("csps-test"));
     }
 
+    // The sweep queues only ids the removal job accepts, so a file the job would refuse never takes a place under the cap.
+    [Theory]
+    [InlineData("csps-test/quotes//x")]
+    [InlineData("csps-test/quotes/./x")]
+    [InlineData("csps-test/quotes/../x")]
+    [InlineData("csps-test/quotes/x/")]
+    public async Task AStrayTheRemovalJobWouldRefuseIsNeverQueued(string refused)
+    {
+        var harness = new Harness();
+        harness.Storage.Page(QuotesFolder, null, new StoredImagePage(
+            [
+                Entry(refused, TimeSpan.FromDays(30)),
+                Entry(QuoteId("old"), TimeSpan.FromDays(30)),
+            ],
+            null));
+
+        await harness.RunAsync();
+
+        PublicIds.IsInOwnFolder("csps-test", refused).ShouldBeFalse();
+        harness.Inventory.Asked.ShouldHaveSingleItem().ShouldBe([QuoteId("old")]);
+        harness.Queue.Queued.ShouldBe([(QuoteId("old"), ImageDeletionReason.Stray)]);
+    }
+
     [Fact]
     public async Task TheContentPassFollowsItsOwnCursorAndKeepsItsOwnPlaceWhenTheBudgetIsSpent()
     {
