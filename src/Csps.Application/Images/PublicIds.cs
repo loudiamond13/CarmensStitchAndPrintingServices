@@ -35,14 +35,20 @@ public static class PublicIds
     /// <returns>The three prefixes, each with a trailing slash.</returns>
     public static IReadOnlyList<string> OwnFolders(string root) => [OrdersPrefix(root), ContentPrefix(root), QuotesPrefix(root)];
 
-    /// <summary>Tells whether a public id sits inside one of this environment's own folders (Phase 9 D-07). The match is ordinal and the prefix ends with a slash.</summary>
+    /// <summary>
+    /// Tells whether a public id sits inside one of this environment's own folders (Phase 9 D-07). The match is ordinal and the prefix
+    /// ends with a slash. A bare folder, or a rest with an empty, <c>.</c> or <c>..</c> part, is refused.
+    /// </summary>
     /// <param name="root">The environment's root folder, such as <c>csps</c>.</param>
     /// <param name="publicId">The public id to check.</param>
-    /// <returns><see langword="true"/> when the id starts with one of the own folders.</returns>
+    /// <returns><see langword="true"/> when the id starts with one of the own folders and names a file inside it.</returns>
     public static bool IsInOwnFolder(string root, string publicId)
     {
         ArgumentNullException.ThrowIfNull(publicId);
-        return OwnFolders(root).Any(folder => publicId.StartsWith(folder, StringComparison.Ordinal));
+        return OwnFolders(root).Any(folder =>
+            publicId.Length > folder.Length
+            && publicId.StartsWith(folder, StringComparison.Ordinal)
+            && !publicId[folder.Length..].Split('/').Any(part => part is "" or "." or ".."));
     }
 
     /// <summary>Gets the storage folder of an order's photos.</summary>
