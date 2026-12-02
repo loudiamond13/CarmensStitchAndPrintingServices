@@ -353,7 +353,14 @@ describe('GalleryPage lightbox (GAL-02, PERF-01)', { timeout: 30_000 }, () => {
     const viewer = await loadedViewer();
     expect(within(viewer).getByText('16 / 16')).toBeInTheDocument();
 
-    await userEvent.click(within(viewer).getByRole('button', { name: 'Next image' }));
+    // The 56px button, not the phone tap zone of the same name inside the photo frame (14 D-82).
+    const next = within(viewer)
+      .getAllByRole('button', { name: 'Next image' })
+      .find((button) => button.closest('[data-lightbox-frame]') === null);
+    if (next === undefined) {
+      throw new Error('no Next image button');
+    }
+    await userEvent.click(next);
     expect(within(viewer).getByText('1 / 16')).toBeInTheDocument();
 
     await userEvent.keyboard('{Escape}');

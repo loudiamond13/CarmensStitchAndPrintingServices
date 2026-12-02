@@ -228,7 +228,7 @@ export function GalleryLightbox({ items, index, onIndexChange, onClose, onQuote 
               <button
                 type="button"
                 className={lightboxZonePreviousClasses}
-                aria-label={COPY.previousPhoto}
+                aria-label={COPY.previousImage}
                 onClick={() => {
                   step(-1);
                 }}
@@ -236,7 +236,7 @@ export function GalleryLightbox({ items, index, onIndexChange, onClose, onQuote 
               <button
                 type="button"
                 className={lightboxZoneNextClasses}
-                aria-label={COPY.nextPhoto}
+                aria-label={COPY.nextImage}
                 onClick={() => {
                   step(1);
                 }}

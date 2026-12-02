@@ -44,6 +44,30 @@ function dialog(): HTMLElement {
   return screen.getByRole('dialog', { name: 'Gallery image viewer' });
 }
 
+/** The frame around the photo box: the tap zones and the swipe sit on it. */
+function photoFrame(): HTMLElement {
+  const frame = dialog().querySelector<HTMLElement>('[data-lightbox-frame]');
+  if (frame === null) {
+    throw new Error('no photo frame');
+  }
+  return frame;
+}
+
+/** The 56px button named `name`: the one outside the photo frame. */
+function arrowButton(name: string): HTMLElement {
+  const frame = photoFrame();
+  const button = screen.getAllByRole('button', { name }).find((element) => !frame.contains(element));
+  if (button === undefined) {
+    throw new Error(`no ${name} button`);
+  }
+  return button;
+}
+
+/** The phone tap zone named `name`: the one inside the photo frame. */
+function tapZone(name: string): HTMLElement {
+  return within(photoFrame()).getByRole('button', { name });
+}
+
 describe('GalleryLightbox open and step (GAL-02)', () => {
   it('opens as a modal dialog named "Gallery image viewer" with focus on Close viewer', () => {
     render(<Harness start={2} />);
@@ -68,10 +92,10 @@ describe('GalleryLightbox open and step (GAL-02)', () => {
   it('Next on the last item shows the first, and Previous on the first shows the last (wrap)', async () => {
     const user = userEvent.setup();
     render(<Harness start={15} />);
-    await user.click(screen.getByRole('button', { name: 'Next image' }));
+    await user.click(arrowButton('Next image'));
     expect(within(dialog()).getByText('1 / 16')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Previous image' }));
+    await user.click(arrowButton('Previous image'));
     expect(within(dialog()).getByText('16 / 16')).toBeInTheDocument();
   });
 
@@ -121,15 +145,6 @@ describe('GalleryLightboxFrame (loading, UI-SPEC G2)', () => {
   });
 });
 
-/** The frame around the photo box: the tap zones and the swipe sit on it. */
-function photoFrame(): HTMLElement {
-  const frame = dialog().querySelector<HTMLElement>('[data-lightbox-frame]');
-  if (frame === null) {
-    throw new Error('no photo frame');
-  }
-  return frame;
-}
-
 /** The photo's img inside `root`. */
 function imageIn(root: ParentNode): HTMLImageElement {
   const image = root.querySelector('img');
@@ -146,8 +161,8 @@ function swipe(dx: number, dy: number) {
   fireEvent.pointerUp(frame, { pointerId: 1, isPrimary: true, clientX: 300 + dx, clientY: 300 + dy });
 }
 
-/** The names of the focusable buttons and links, in the order Tab visits them, without the group `skip` matches. */
-async function tabOrder(skip: RegExp): Promise<string[]> {
+/** The names of the focusable buttons and links, in the order Tab visits them, without the elements `skip` matches. */
+async function tabOrder(skip: (element: Element) => boolean): Promise<string[]> {
   const user = userEvent.setup();
   const names: string[] = [];
   const first = screen.getByRole('button', { name: 'Close viewer' });
@@ -159,45 +174,64 @@ async function tabOrder(skip: RegExp): Promise<string[]> {
     if (name === 'Close viewer') {
       break;
     }
-    names.push(name);
+    if (active !== null && !skip(active)) {
+      names.push(name);
+    }
   }
-  return names.filter((name) => !skip.test(name));
+  return names;
 }
 
-describe('GalleryLightbox phone tap zones and swipe (C-35, 02 D-06)', () => {
-  it('has the two 56px buttons (hidden at 767px and below) and two tap zones named Previous photo and Next photo (shown only there)', () => {
+// Only one pair shows at a time: the 56px buttons above 767px, the tap zones at 767px and below.
+const isTapZone = (element: Element) => photoFrame().contains(element);
+const isArrowButton = (element: Element) => element.classList.contains('vp-lt-md:hidden');
+
+describe('GalleryLightbox phone tap zones and swipe (C-35, 02 D-06, 14 D-82)', () => {
+  it('has the two 56px buttons (hidden at 767px and below) and two tap zones with the same names, Previous image and Next image (shown only there)', () => {
     render(<Harness start={2} />);
     for (const name of ['Previous image', 'Next image']) {
-      expect(screen.getByRole('button', { name })).toHaveClass('vp-lt-md:hidden');
-    }
-    for (const name of ['Previous photo', 'Next photo']) {
-      const zone = screen.getByRole('button', { name });
+      expect(arrowButton(name)).toHaveClass('vp-lt-md:hidden');
+      const zone = tapZone(name);
       expect(zone).toHaveClass('hidden', 'vp-lt-md:block');
+      expect(zone).not.toHaveClass('vp-lt-md:hidden');
       expect(zone.tabIndex).toBe(0);
-      expect(photoFrame()).toContainElement(zone);
+      expect(screen.getAllByRole('button', { name })).toHaveLength(2);
     }
+  });
+
+  it('has no button named Previous photo or Next photo, before or after a step', async () => {
+    const user = userEvent.setup();
+    render(<Harness items={[itemWithFourPhotos, ...demoGallery.items.slice(1)]} />);
+    const noPhotoNames = () => {
+      for (const name of ['Previous photo', 'Next photo']) {
+        expect(screen.queryByRole('button', { name })).toBeNull();
+      }
+    };
+    noPhotoNames();
+    await user.click(screen.getByRole('button', { name: 'Show photo 2 of 4' }));
+    noPhotoNames();
+    await user.click(tapZone('Next image'));
+    noPhotoNames();
   });
 
   it('moves to the previous and next item from the tap zones, with wrap', async () => {
     const user = userEvent.setup();
     render(<Harness />);
-    await user.click(screen.getByRole('button', { name: 'Previous photo' }));
+    await user.click(tapZone('Previous image'));
     expect(within(dialog()).getByText('16 / 16')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Next photo' }));
+    await user.click(tapZone('Next image'));
     expect(within(dialog()).getByText('1 / 16')).toBeInTheDocument();
   });
 
   it('gives the tap zones a visible 2px chrome-ink focus ring', () => {
     render(<Harness />);
-    expect(screen.getByRole('button', { name: 'Next photo' })).toHaveClass(
-      'focus-visible:outline-2',
-      'focus-visible:outline-ink',
-    );
+    for (const name of ['Previous image', 'Next image']) {
+      expect(tapZone(name)).toHaveClass('focus-visible:outline-2', 'focus-visible:outline-ink');
+    }
   });
 
   it('tabs Close, Previous, Next, the thumbnails, then Get a quote on a desktop', async () => {
     render(<Harness items={[itemWithFourPhotos, ...demoGallery.items.slice(1)]} />);
-    expect(await tabOrder(/ photo$/)).toEqual([
+    expect(await tabOrder(isTapZone)).toEqual([
       'Close viewer',
       'Previous image',
       'Next image',
@@ -211,10 +245,10 @@ describe('GalleryLightbox phone tap zones and swipe (C-35, 02 D-06)', () => {
 
   it('tabs Close, the tap zones, the thumbnails, then Get a quote on a phone', async () => {
     render(<Harness items={[itemWithFourPhotos, ...demoGallery.items.slice(1)]} />);
-    expect(await tabOrder(/ image$/)).toEqual([
+    expect(await tabOrder(isArrowButton)).toEqual([
       'Close viewer',
-      'Previous photo',
-      'Next photo',
+      'Previous image',
+      'Next image',
       'Show photo 1 of 4',
       'Show photo 2 of 4',
       'Show photo 3 of 4',
