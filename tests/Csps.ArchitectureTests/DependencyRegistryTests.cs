@@ -244,6 +244,15 @@ public sealed class DependencyRegistryTests
             [new PackagePin("fonttools", "4.68.0", "tool"), new PackagePin("brotli", "1.2.1", "tool")]);
     }
 
+    // pip never joins a comment line to the next one, so a pin after a comment that ends in a backslash still counts.
+    [Fact]
+    public void ReadPipRequirementsKeepsAPinThatFollowsACommentEndingInABackslash()
+    {
+        var text = $"# note \\\nevil==1.0 --hash=sha256:{new string('e', 64)}\n";
+
+        PackagePins.ReadPipRequirements(text).ShouldBe([new PackagePin("evil", "1.0", "tool")]);
+    }
+
     [Theory]
     [InlineData("fonttools>=4.68.0 --hash=sha256:aaaa")]
     [InlineData("fonttools --hash=sha256:aaaa")]

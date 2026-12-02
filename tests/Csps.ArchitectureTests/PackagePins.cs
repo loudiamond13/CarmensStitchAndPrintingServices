@@ -57,7 +57,11 @@ internal static partial class PackagePins
     public static List<PackagePin> ReadPipRequirements(string text)
     {
         var pins = new List<PackagePin>();
-        var joined = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\\\n", " ", StringComparison.Ordinal);
+
+        // As in pip, a comment line is dropped before continuations are joined, so it never swallows the next line.
+        var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n')
+            .Select(static line => line.TrimStart().StartsWith('#') ? string.Empty : line);
+        var joined = string.Join('\n', lines).Replace("\\\n", " ", StringComparison.Ordinal);
         foreach (var rawLine in joined.Split('\n'))
         {
             var hash = rawLine.IndexOf('#', StringComparison.Ordinal);
