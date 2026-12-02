@@ -1,6 +1,6 @@
 # Bundle budgets: what the build measures and what to do when it fails
 
-*Created: 2026-10-09T03:15:00-05:00 · Updated: 2026-11-29T09:03:36-06:00*
+*Created: 2026-10-09T03:15:00-05:00 · Updated: 2026-12-02T06:24:57-06:00*
 
 Every `vite build` measures how much JavaScript and CSS a visitor's phone has to download before the first page appears, and the build **fails** when a number passes its limit (requirement PERF-01, plan 02-33). Nobody has to remember to check: `npm run build`, `npm run build:budget` and `npm run verify` all run the same check, and Phase 3 CI runs the same commands.
 
@@ -332,6 +332,36 @@ One font request was useless: Barlow Condensed has no peso sign (U+20B1, checked
 | `/contact` | 2120 | 2563, 2419 |
 
 The numbers move by 200 to 400 ms between runs of the same build on this shared machine, and the font requests of the four pages are the same before and after, so the two columns show noise and not a gain. FCP is 1970 to 2260 ms on every page and LCP follows it by 150 to 300 ms, so the limit is the first paint, which waits for the entry script, the CSS and about 100 KB of fonts on the simulated link. The next step that keeps the look is font subsetting, which needs a tool and the owner's yes (D-124).
+
+## Brand font files (Phase 14, plan 14-39, R-33, D-120)
+
+The app no longer imports the @fontsource stylesheets. `web/src/ui/base.css` (which `app.css` imports, D-33) declares one brand `@font-face` for each file in `web/src/assets/fonts/fonts.json`, in that order:
+
+- **The latin files are cut down.** For each face the app uses (Archivo Variable, and Barlow Condensed 600, 700, 800 and 800 italic), the latin file keeps the whole @fontsource latin range and drops the glyphs nothing can reach. Every kept glyph has the same outline, width and hinting as before (checked at seven weights for Archivo), so nothing on screen moves.
+- **The peso sign has its own small Archivo file.** Archivo's peso lives in its latin-ext file, so before this change a price made the browser download that whole file (32.6 KB) for one character. Now the peso comes from `archivo-peso-wght-normal.woff2` (1.3 KB). Barlow Condensed has no peso glyph, so no Barlow face claims U+20B1 and the peso falls through to Archivo, as before.
+- **The latin-ext and vietnamese files are unchanged.** `base.css` points at the @fontsource files in `node_modules` for them, with the peso left out of their ranges. A page downloads them only when its text has such a character, exactly as before.
+
+| File | @fontsource source | Cut file |
+|---|---|---|
+| Archivo Variable latin | 34,928 B | 32,800 B |
+| Archivo Variable peso sign | 32,608 B (latin-ext file) | 1,312 B |
+| Barlow Condensed 600 latin | 22,308 B | 21,208 B |
+| Barlow Condensed 700 latin | 22,444 B | 21,324 B |
+| Barlow Condensed 800 latin | 22,464 B | 21,284 B |
+| Barlow Condensed 800 italic latin | 23,780 B | 22,652 B |
+
+**Making the files again** (only on this PC, only when an @fontsource version changes): create the tool folder once with `python -m venv tools/fonts/.venv` and `tools/fonts/.venv/Scripts/python -m pip install --only-binary=:all: --require-hashes --no-deps -r tools/fonts/requirements.txt`, then run `tools/fonts/.venv/Scripts/python -I tools/fonts/subset_fonts.py`. It reads the installed @fontsource files, checks every kept glyph against its source and stops on any difference, and writes the cut files, `OFL.txt` and `fonts.json`. `--check` rebuilds in memory and compares with the committed files. `web/scripts/fonts-subset.test.ts` fails until `fonts.json`, the files and the `base.css` faces agree with the pinned @fontsource versions, so a font package bump cannot slip through with stale files. A different fontTools or brotli version needs the owner's yes first (D-120).
+
+**What the pages download, and Lighthouse** (`npm --prefix web run lighthouse` on seeded `CSPS_E2E`, mobile profile, this machine, 2026-12-02; font bytes are the transfer sizes Lighthouse records; LCP is report-only by D-29 and its target stays 2000 ms):
+
+| Page | Font bytes before | Font bytes after | Performance before | Performance after (2 runs) | LCP before | LCP after (2 runs) | CLS after |
+|---|---|---|---|---|---|---|---|
+| `/` | 103,936 B (4 files) | 98,380 B (4 files) | 0.94 | 0.95, 0.93 | 2409 ms | 2368, 2350 ms | 0.0043 |
+| `/products` | 137,371 B (5 files) | 100,509 B (5 files) | 0.97 | 0.95, 0.96 | 2271 ms | 2265, 2402 ms | 0.0409 |
+| `/gallery` | 81,448 B (3 files) | 77,093 B (3 files) | 0.97 | 0.97, 0.96 | 2272 ms | 2268, 2280 ms | 0.0125, 0.0186 |
+| `/contact` | 103,977 B (4 files) | 98,442 B (4 files) | 0.93 | 0.94, 0.93 | 2777 ms | 2666, 2766 ms | 0.0432 |
+
+Accessibility, best practices and SEO were 1 on every page in every run, and TBT stayed between 0 and 57 ms. `/products` downloads about 37 KB less, because its price no longer pulls Archivo's latin-ext file; the other pages download about 5 KB less. LCP did not move beyond the usual 200 to 400 ms noise, because the first paint still waits for the entry script and the CSS (FCP 1930 to 2290 ms). `/contact` stays under 0.95 on performance and `/` dips under it in some runs, as before this change (see the plan 14-36 note in the phase deferred items). Those are not fixed here, and no limit was moved.
 
 ## Chunk file names
 

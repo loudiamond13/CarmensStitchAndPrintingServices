@@ -7,7 +7,7 @@ Run by hand from the repository root with the pinned tool (tools/fonts/requireme
 
 For each face the app uses, the latin file keeps the whole @fontsource latin range and drops the glyphs nothing can
 reach. Archivo's peso sign moves out of its latin-ext file into a small file of its own, so a price no longer pulls
-the whole latin-ext file. The latin-ext and vietnamese files stay the unchanged @fontsource files (fonts.css points
+the whole latin-ext file. The latin-ext and vietnamese files stay the unchanged @fontsource files (base.css points
 at them), without the peso sign. Before anything is written, every kept glyph is compared with its source: the same
 outline, advance width and hinting at several weights. The output goes to web/src/assets/fonts with OFL.txt and the
 fonts.json manifest that web/scripts/fonts-subset.test.ts checks.
@@ -218,7 +218,7 @@ def build():
     manifest = {
         "description": "Cut-down brand fonts (R-33, 14 D-81, D-120). Made by tools/fonts/subset_fonts.py; "
                        "checked by web/scripts/fonts-subset.test.ts. A 'subset' file is in this folder; a 'source' "
-                       "file is the unchanged @fontsource file that web/src/ui/fonts.css points at.",
+                       "file is the unchanged @fontsource file that web/src/ui/base.css points at.",
         "ruling": "D-120",
         "tool": {"fonttools": fonttools_version, "brotli": brotli.__version__, "script": "tools/fonts/subset_fonts.py"},
         "license": "OFL.txt",

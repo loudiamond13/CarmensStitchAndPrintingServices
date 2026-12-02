@@ -1,6 +1,6 @@
 # Dependencies: what we use and why it costs nothing
 
-*Created: 2026-10-07T08:46:51-05:00 · Updated: 2026-12-01T18:16:00-06:00*
+*Created: 2026-10-07T08:46:51-05:00 · Updated: 2026-12-02T06:21:04-06:00*
 
 This page explains, in plain words, the outside software CSPS is built with and the rules for adding more. The machine-readable list is `docs/dependencies.json`. An automated test (`DependencyRegistryTests`) fails the build if that list and the project's actual pins ever disagree.
 
@@ -183,6 +183,20 @@ The tools that build, test and check the web app pull in a few packages under li
 | Python-2.0 | Free and permissive, like BSD | A command-line helper (argparse) of the API type generator |
 
 `node web/scripts/license-gate.mjs` (also part of `npm run verify`) checks this on every run. The shipped web packages may use only the five licenses above plus OFL-1.1 for the two fonts. The tool packages may also use the licenses in this table, each only for the kinds of tool it lists. The gate fails if anything else appears, and also if an entry here is no longer needed, so the list stays honest. When license-checker could only **guess** a package's license (it marks the guess with `*`, often taken from a README line), the gate fails unless `docs/license-guesses.json` lists that exact `name@version` with the license the owner read and confirmed (`package`, `license`, `checked` date, `note`); an entry for a package no longer installed with a guessed license fails as stale. The file is an empty list today. `web/THIRD-PARTY-NOTICES.txt` lists every shipped web package with its full license text; it stays in the repository and is not published on the site (D-35).
+
+## Phase 14 font tool: fontTools (approved 2026-12-02)
+
+The brand fonts are cut down to the characters the site uses (R-33). The owner approved the two Python packages below on **2026-12-02** (ruling 14 D-120, answer "fontTools (Recommended)"), after the exact-version check in the phase research. It is recorded under `approvals` in `docs/dependencies.json`.
+
+| Package | What it does for the shop | License |
+|---------|---------------------------|---------|
+| fonttools 4.68.0 | Cuts each brand font file down and checks that every kept letter has the same shape and width as before. | MIT |
+| brotli 1.2.1 | Lets fontTools write the woff2 font format the browsers download. | MIT |
+
+- **Free.** MIT means free to use in a business. The fonts themselves stay under the free OFL-1.1 license, and its text sits next to the cut files (`web/src/assets/fonts/OFL.txt`).
+- **This PC only.** They are installed with exact versions and file hashes (`tools/fonts/requirements.txt`) into the git-ignored folder `tools/fonts/.venv`, never into the system Python. The cut files are committed, so CI, the build and the live site need neither package, and neither ships.
+- **Old enough and clean.** fontTools 4.68.0 was published on 2026-10-27 and brotli 1.2.1 on 2026-10-22, both past the 14-day wait. Neither has a known security problem; brotli 1.2.1 is the version that fixes CVE-2026-111497.
+- **How to make the fonts again:** see "Brand font files" in `docs/web/budgets.md`.
 
 ## Adding a dependency
 

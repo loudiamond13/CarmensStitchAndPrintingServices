@@ -91,7 +91,7 @@ for (const pageCase of [PUBLIC, SHOWCASE]) {
 // D-28, D-46 (plan 11-36): the network log of the four real public pages at a phone and a desktop width. It lists the font
 // files each page requests (the lists go to the test annotations, for the record in docs/web/budgets.md), and proves two
 // things: the one preloaded font is a file the page uses, and a peso in display text no longer downloads the Barlow
-// latin-ext files, which have no peso sign (src/ui/fonts.css leaves U+20B1 out of their range).
+// latin-ext files, which have no peso sign (src/ui/base.css leaves U+20B1 out of their range).
 const PUBLIC_PATHS = ['/', '/products', '/gallery', '/contact'] as const;
 const WIDTHS = [390, 1440] as const;
 
@@ -140,7 +140,7 @@ for (const publicPath of PUBLIC_PATHS) {
 
 // The seeded public pages show no peso in display text, so this is the page that proves the peso rule: the showcase draws
 // ₱ in the display Money. The peso comes from Archivo's small peso file (R-33, D-120), not its latin-ext file; Barlow
-// Condensed's latin-ext files have no peso sign and are never fetched for it (src/ui/fonts.css).
+// Condensed's latin-ext files have no peso sign and are never fetched for it (src/ui/base.css).
 test('@fonts a peso in display text downloads the Archivo peso file and no latin-ext file', async ({ page }) => {
   if (SHOWCASE === undefined) {
     throw new Error('sweep.ts no longer lists /dev/components');
