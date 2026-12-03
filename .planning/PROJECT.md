@@ -1,6 +1,6 @@
 # CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-06T23:20:28-05:00 · Updated: 2026-11-19T09:00:00-06:00*
+*Created: 2026-10-06T23:20:28-05:00 · Updated: 2026-12-03T00:30:00-06:00*
 
 ## What This Is
 
@@ -165,6 +165,7 @@ None of it is product code. Phase 1 replaces it with the PRD §3.1 layout (`Csps
 | **Prime Directive 1 override** (owner, 2026-10-15): CSPS deploys to the live site and replaces the legacy app in Phase 3; the legacy site and database are retired then, not at the end of the project. There is no staging site (Basic plan, Phase 1 D-11) | The owner chose to surrender the legacy site now, accepting that staff have no order screens until the order phases ship. Legacy data is kept unchanged in a verified `.bak` (receipt confirmed before the delete) and imported in Phases 16 and 17. Until the owner accepts CSPS live, the legacy rollback kit (site files plus the `.bak`) can put the legacy site back | ✓ Owner decided (2026-10-15) |
 | Phase 6 owner rulings at UAT (2026-10-26, 06 D-54 to D-62): all UI-SPEC defaults confirmed; wording approved; expense notes readable by all staff; the live p95 check after release is a backlog follow-up, not a gate; every count uses the en-PH thousands format app-wide; required selects show the " *" mark; native date boxes show the friendly date beside them | Owner review of the review pack, UAT and the UI audit. Keeps the shipped screens consistent with the en-PH format rules and the spec | ✓ Owner decided (2026-10-26) |
 | Phase 8 owner rulings at UAT (2026-10-30, 08 D-90 to D-97): Delivered badge stays orange; Grid/Table keeps the page; 17/18/24/28 px figure sizes join the spec; chip Clear buttons stay 22 px (owner accepts the axe target-size failures) (superseded by D-98, 2026-10-31: now 24 px); the server sends each discount amount; money windows re-read the order before refusing a cap; the status menu re-reads the order on open; IN-08 and WR-03 left as built | The owner reviewed the parked UI items and the end-of-phase code review in UAT tests 4 and 5. Server-sent amounts and fresh reads keep the browser from showing stale money (Core Value) | ✓ Owner decided (2026-10-30) |
+| npm security fixes for PR #34 (owner, 2026-12-02 and 2026-12-03): react-router stays 8.4.0 with its 2 advisories accepted to 2026-12-16, and **Phase 14 bumps it and trims the Privacy page under its 150 KB budget** (8.5.2 measured 150.35 KB); tar 8.0.5 forced through overrides with the cool-down waived; cross-spawn 7.1.0 in the lock file with the cool-down waived; ws 7.5.14 and 8.23.0 in the lock file; the new glob and minimatch advisories accepted to 2026-12-14; BlueOak-1.0.0 (D-26) added to the registry policy and the CI dependency-review allow-list for tar | 17 advisories published 2026-12-01 and 2026-12-02 failed the npm audit gate on every branch. Only react-router ships to the browser, and its advisories hit server features this app does not use; the rest are dev tools. Detail in `docs/dependencies.md` | ✓ Owner decided (2026-12-02) |
 
 ## Open Owner Decisions (PRD §21: MUST be asked at the relevant phase's discuss step, never assumed)
 

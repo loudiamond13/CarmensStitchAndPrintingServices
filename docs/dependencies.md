@@ -1,6 +1,6 @@
 # Dependencies: what we use and why it costs nothing
 
-*Created: 2026-10-07T08:46:51-05:00 · Updated: 2026-12-02T06:21:04-06:00*
+*Created: 2026-10-07T08:46:51-05:00 · Updated: 2026-12-03T00:30:00-06:00*
 
 This page explains, in plain words, the outside software CSPS is built with and the rules for adding more. The machine-readable list is `docs/dependencies.json`. An automated test (`DependencyRegistryTests`) fails the build if that list and the project's actual pins ever disagree.
 
@@ -165,6 +165,16 @@ The web app in `web/` and the API type generator in `tools/openapi-gen/` use pac
 - **What reaches the visitor's browser** is only the `runtime` and `font` packages: React, React Router, TanStack Query, nuqs, clsx, lucide-react, react-hook-form, zod, @hookform/resolvers and the two @fontsource fonts. Everything marked `build`, `test` or `tool` stays on the developer machine and the build server.
 - **Cool-down exceptions are written down.** Five npm versions were adopted before they were 14 days old, each with the owner's approval and its reason in `coolDown`: vite 8.3.3 (it fixes three security problems, D-25), lucide-react 1.53.0 (the owner waived the wait for the icon package, D-11 and D-34), source-map-js 1.2.2 and http-cache-semantics 4.3.0 (security fixes for packages that other packages pull in, approved 2026-10-07), and zod 4.6.7 (a security fix, D-63, installed on 2026-10-26, a few hours before it turned 14 days old).
 - **nuqs is installed.** It was approved on 2026-10-07 and installed in Phase 2 at 2.10.1. A newer 2.10.2 came out on 2026-10-08, so it is not 14 days old until 2026-10-22, and switching to it needs the owner's OK.
+
+**npm security fixes (approved 2026-12-02, PR #34).** The npm audit on pull request 34 reported 17 new advisories, all published 2026-12-01 or 2026-12-02. The owner ruled each one:
+
+- **react-router stays at 8.4.0 for now** (ships to the browser). Its two high advisories are about server rendering and server data streaming, which this browser-only app does not use. The fix (8.5.1 or 8.5.2) adds about 1 KB and pushes the Privacy page past its 150 KB budget, so the owner accepted both advisories until 2026-12-16 and moved the bump, with a trim of the Privacy page, to Phase 14 (owner, 2026-12-03).
+- **tar 8.0.5** is forced through `overrides` for 11 advisories (10 high). It is a new major version that only the license tool pulls in (through pacote and node-gyp), and it was under 5 days old, so the owner waived the cool-down as a security fix. tar 8 drops the old callback and stream API, but the license check only reads `node_modules` and never unpacks an archive, and the license gate passes with it.
+- **cross-spawn 7.1.0** (ESLint only) fixes a critical Windows command-injection advisory. It moves only in the lock file, inside ESLint's own range, and the owner waived the cool-down as a security fix (it was 4 days old).
+- **ws 7.5.14 and 8.23.0** (Lighthouse only) fix one high advisory. They move only in the lock file and are past the cool-down.
+- **glob and minimatch** each have one new moderate advisory whose fix is a major version the tools do not support yet. The owner accepted both until 2026-12-14, the same review date as their earlier exceptions (`docs/audit-exceptions.json`).
+
+The tar and cross-spawn waivers are also written in `web/.npmrc`, next to the earlier ones. tar is licensed BlueOak-1.0.0, already approved for the web tools (D-26). Because tar is now pinned, the owner also added BlueOak-1.0.0 to the registry policy (scope tool) and to the CI dependency-review allow-list; the npm license gate still refuses it in the code that ships.
 
 There is no separate `planned` list any more: everything approved so far is installed and in the main list.
 

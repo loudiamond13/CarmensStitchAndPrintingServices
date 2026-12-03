@@ -10,10 +10,10 @@ last_activity_desc: Phase 14 execution started
 state_head: 2602dbe728aed3c116fb867f745c9388bf27405d
 progress:
   total_phases: 19
-  completed_phases: 10
+  completed_phases: 12
   total_plans: 458
   completed_plans: 451
-  percent: 53
+  percent: 63
 created: "2026-10-07T00:08:54-05:00"
 updated: "2026-12-02T09:25:00-06:00"
 ---
@@ -34,12 +34,12 @@ Plan: 35 of 41 (gap plans 14-31 to 14-41 run next, in waves 7 to 9)
 Status: Ready to execute
 Last activity: 2026-11-27 — Phase 14 execution started
 
-Progress: [█████░░░░░] 53%
+Progress: [██████░░░░] 63%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 318
+- Total plans completed: 384
 - Average duration: -
 - Total execution time: 0.0 hours
 
@@ -59,6 +59,8 @@ Progress: [█████░░░░░] 53%
 | 10 | 21 | - | - |
 | 12 | 32 | - | - |
 | 12.1 | 17 | - | - |
+| 13 | 27 | - | - |
+| 11 | 39 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -

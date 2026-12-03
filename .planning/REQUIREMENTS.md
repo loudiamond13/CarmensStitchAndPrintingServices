@@ -206,14 +206,14 @@ Added by the owner on 2026-10-07: "Every user can have money tied to them and us
 
 ### Inquiries (INQ)
 
-- [ ] **INQ-01**: Visitors can submit the "Get a Quote" inquiry form (name\*, team, PH mobile\*, email, product type, quantity range, message) with the UI-spec validation copy and success state ⚑ C-36
-- [ ] **INQ-02**: Visitors can attach reference files to an inquiry, within the owner-approved file types, size and count limits, validated by magic bytes and stored privately ⚑ C-36 (CWE-434)
-- [ ] **INQ-03**: The inquiry endpoint is protected by a honeypot, minimum time-to-submit and per-IP rate limits (no CAPTCHA)
-- [ ] **INQ-04**: Staff are emailed a notification for each new inquiry, without attachments. The inquiry is persisted before the email is sent ⚑ C-36 (recipient)
-- [ ] **INQ-05**: Staff can review inquiries in an admin inbox (unread badge, detail with attachments, status New → Contacted → Quoted → Converted / Closed / Spam, internal note). The inbox's filters and page live in the URL (WEB-10) ⚑ C-36 (visibility)
-- [ ] **INQ-06**: Staff can convert an inquiry into a new order with customer, team, contact and product type prefilled, and the two stay linked
-- [ ] **INQ-07**: Unconverted inquiries and their attachments are purged after the configured retention period ⚑ OD-10
-- [ ] **INQ-08**: The inquiry form shows a privacy notice at collection, linking to the Privacy Policy
+- [x] **INQ-01**: Visitors can submit the "Get a Quote" inquiry form (name\*, team, PH mobile\*, email, product type, quantity range, message) with the UI-spec validation copy and success state ⚑ C-36
+- [x] **INQ-02**: Visitors can attach reference files to an inquiry, within the owner-approved file types, size and count limits, validated by magic bytes and stored privately ⚑ C-36 (CWE-434)
+- [x] **INQ-03**: The inquiry endpoint is protected by a honeypot, minimum time-to-submit and per-IP rate limits (no CAPTCHA)
+- [x] **INQ-04**: Staff are emailed a notification for each new inquiry, without attachments. The inquiry is persisted before the email is sent ⚑ C-36 (recipient)
+- [x] **INQ-05**: Staff can review inquiries in an admin inbox (unread badge, detail with attachments, status New → Contacted → Quoted → Converted / Closed / Spam, internal note). The inbox's filters and page live in the URL (WEB-10) ⚑ C-36 (visibility)
+- [x] **INQ-06**: Staff can convert an inquiry into a new order with customer, team, contact and product type prefilled, and the two stay linked
+- [x] **INQ-07**: Unconverted inquiries and their attachments are purged after the configured retention period ⚑ OD-10
+- [x] **INQ-08**: The inquiry form shows a privacy notice at collection, linking to the Privacy Policy
 
 ### Consent & Analytics (ANL)
 
@@ -464,14 +464,14 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CONT-03 | Phase 11 | Complete |
 | CONT-04 | Phase 11 | Complete |
 | CONT-05 | Phase 11 | Complete |
-| INQ-01 | Phase 13 | Pending |
-| INQ-02 | Phase 13 | Pending |
-| INQ-03 | Phase 13 | Pending |
-| INQ-04 | Phase 13 | Pending |
-| INQ-05 | Phase 13 | Pending |
-| INQ-06 | Phase 13 | Pending |
-| INQ-07 | Phase 13 | Pending |
-| INQ-08 | Phase 13 | Pending |
+| INQ-01 | Phase 13 | Complete |
+| INQ-02 | Phase 13 | Complete |
+| INQ-03 | Phase 13 | Complete |
+| INQ-04 | Phase 13 | Complete |
+| INQ-05 | Phase 13 | Complete |
+| INQ-06 | Phase 13 | Complete |
+| INQ-07 | Phase 13 | Complete |
+| INQ-08 | Phase 13 | Complete |
 | ANL-01 | Phase 12 + 12.1 | Complete |
 | ANL-02 | Phase 12 + 12.1 | Complete |
 | ANL-03 | Phase 12 + 12.1 | Complete |
