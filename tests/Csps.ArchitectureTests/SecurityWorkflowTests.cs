@@ -185,7 +185,7 @@ public sealed class SecurityWorkflowTests
             $"docs/dependencies.json needs an owner approval naming dependency review {DependencyReviewVersion} at {DependencyReviewCommit}.");
     }
 
-    // The project allow-list: docs/dependencies.json policy, its two approved exceptions, and 0BSD (the web tools' extra, docs/dependencies.md).
+    // The project allow-list: docs/dependencies.json policy, its approved exceptions, and 0BSD (the web tools' extra, docs/dependencies.md).
     private static List<string> ProjectAllowList()
     {
         using var document = JsonDocument.Parse(File.ReadAllText(RepoRoot.PathOf("docs/dependencies.json")));

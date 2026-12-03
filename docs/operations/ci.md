@@ -1,6 +1,6 @@
 # Guide: what CI runs, and when
 
-*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-11-22T23:55:00-06:00*
+*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-12-02T20:45:00-06:00*
 
 GitHub Actions checks every pull request and every push to `main`. One workflow, `.github/workflows/ci.yml`, holds the whole pipeline (OPS-02). A small second workflow, `.github/workflows/weekly.yml`, runs the same pipeline once a week with every browser engine (D-15). This page says which checks run in which situation, how to read a failed run, how many of the free minutes it should use, and what to do when the minutes run out. The last section, "Workflows at a glance", describes every workflow file and Dependabot one by one, including when each runs, what rights it has and what every job and step checks.
 
@@ -298,7 +298,7 @@ Runs on pull requests and on pushes. zizmor looks for known workflow security mi
 
 #### `dependency review`
 
-Runs on pull requests only. It fails when a pull request adds or changes a package that has a known security problem of any severity (low and up), or that has a license outside the allow-list: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD, MPL-2.0 and OFL-1.1. A GitHub Action shows an unknown license, because GitHub cannot read it, and is let through (the pin tests in `CiWorkflowTests` cover actions). The summary is on the run page and is not posted as a comment. The job has no `checkout` step because it reads the pull request's changes from GitHub.
+Runs on pull requests only. It fails when a pull request adds or changes a package that has a known security problem of any severity (low and up), or that has a license outside the allow-list: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD, MPL-2.0, OFL-1.1 and BlueOak-1.0.0. BlueOak-1.0.0 was added on 2026-12-02 (owner, PR #34) for tar, a part of the license tool; this check cannot tell tool packages from shipped ones, so the npm license gate is what keeps BlueOak out of the code that ships. A GitHub Action shows an unknown license, because GitHub cannot read it, and is let through (the pin tests in `CiWorkflowTests` cover actions). The summary is on the run page and is not posted as a comment. The job has no `checkout` step because it reads the pull request's changes from GitHub.
 
 | Step | What it does and checks | If it fails |
 |---|---|---|

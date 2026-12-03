@@ -18,6 +18,11 @@
         "license": "OFL-1.1",
         "scope": "font",
         "reason": "@fontsource web fonts, which ship with the site (D-18)"
+      },
+      {
+        "license": "BlueOak-1.0.0",
+        "scope": "tool",
+        "reason": "tar, a part of the license tool forced through overrides for a security fix (PR #34). Free and permissive like MIT; already approved for the web test and tool packages in D-26; never shipped to the browser"
       }
     ]
   },
@@ -1187,6 +1192,20 @@
       "published": "2026-07-16",
       "adopted": "2026-10-08",
       "coolDown": "aged"
+    },
+    {
+      "id": "tar",
+      "version": "8.0.5",
+      "kind": "npm",
+      "manifest": "web",
+      "scope": "tool",
+      "purpose": "Transitive dependency of license-checker-rseidelsohn (through @npmcli/arborist: pacote and node-gyp), pinned through overrides to the version that fixes 11 advisories published 2026-12-02 (10 high). tar 8 is a new API (no callbacks or Node streams); the license check only reads node_modules and never unpacks an archive, so that code is never reached.",
+      "license": "BlueOak-1.0.0",
+      "publisher": "Isaac Z. Schlueter (npm owner isaacs)",
+      "legitimacy": "Core npm tooling package; source github.com/isaacs/node-tar; no install scripts; not deprecated; needs Node 22 or later (we run 24); no npm advisory at install (npm audit, 2026-12-02); pinned through package.json overrides",
+      "published": "2026-12-02",
+      "adopted": "2026-12-02",
+      "coolDown": "accepted: security fix for 11 tar advisories (10 high), owner-approved 2026-12-02 (PR #34) as a forced major-version transitive override; 14 days old on 2026-12-16."
     },
     {
       "id": "typescript",
