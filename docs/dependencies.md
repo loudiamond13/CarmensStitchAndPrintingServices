@@ -1,6 +1,6 @@
 # Dependencies: what we use and why it costs nothing
 
-*Created: 2026-10-07T08:46:51-05:00 · Updated: 2026-12-03T00:30:00-06:00*
+*Created: 2026-10-07T08:46:51-05:00 · Updated: 2026-12-03T09:45:00-06:00*
 
 This page explains, in plain words, the outside software CSPS is built with and the rules for adding more. The machine-readable list is `docs/dependencies.json`. An automated test (`DependencyRegistryTests`) fails the build if that list and the project's actual pins ever disagree.
 
@@ -174,7 +174,7 @@ The web app in `web/` and the API type generator in `tools/openapi-gen/` use pac
 - **ws 7.5.14 and 8.23.0** (Lighthouse only) fix one high advisory. They move only in the lock file and are past the cool-down.
 - **glob and minimatch** each have one new moderate advisory whose fix is a major version the tools do not support yet. The owner accepted both until 2026-12-14, the same review date as their earlier exceptions (`docs/audit-exceptions.json`).
 
-The tar and cross-spawn waivers are also written in `web/.npmrc`, next to the earlier ones. tar is licensed BlueOak-1.0.0, already approved for the web tools (D-26). Because tar is now pinned, the owner also added BlueOak-1.0.0 to the registry policy (scope tool) and to the CI dependency-review allow-list; the npm license gate still refuses it in the code that ships.
+On the Phase 14 branch, **terser 5.51.3** (build only, through vite and workbox-build) moves in the lock file only for GHSA-6jpm-p5cq-9q44 (moderate), with the last day of the cool-down waived (14 D-128, owner, 2026-12-03). The tar and cross-spawn waivers are also written in `web/.npmrc`, next to the earlier ones. tar is licensed BlueOak-1.0.0, already approved for the web tools (D-26). Because tar is now pinned, the owner also added BlueOak-1.0.0 to the registry policy (scope tool) and to the CI dependency-review allow-list; the npm license gate still refuses it in the code that ships.
 
 There is no separate `planned` list any more: everything approved so far is installed and in the main list.
 
