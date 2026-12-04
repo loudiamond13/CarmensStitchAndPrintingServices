@@ -1,6 +1,6 @@
 # Manual accessibility passes: keyboard, NVDA and VoiceOver
 
-*Created: 2026-11-27T21:18:50-06:00 · Updated: 2026-12-04T08:10:00-06:00*
+*Created: 2026-11-27T21:18:50-06:00 · Updated: 2026-12-04T13:30:00-06:00*
 
 This page is the script and the results record for the hand-run accessibility passes (A11Y-05, 14 D-08 to D-10). The automated checks (axe, Lighthouse, the keyboard tests) catch a lot. They cannot say what a screen reader actually speaks, so a person has to listen.
 
@@ -95,13 +95,13 @@ Dev or live, with your own staff account. Step 2.9 really changes your password,
 
 | Step | Do | NVDA should say | VoiceOver should say |
 |---|---|---|---|
-| 2.1 | On the sign-in page, Tab to the forgot link and press Enter. Phone: swipe to it and double-tap. Then find the heading (NVDA: H. Phone: rotor Headings). | "Forgot password?, link". The next page has the tab title "Reset your password · CSPS Admin". The first Tab stop is "Skip to main content, link". The heading is "Reset your password, heading level 1", then "Enter the email you sign in with. We'll send you a link to set a new password." | The same link, title, heading and line. |
+| 2.1 | On the sign-in page, Tab to the forgot link and press Enter. Phone: swipe to it and double-tap. Then find the heading (NVDA: H. Phone: rotor Headings). | "Forgot password?, link". The next page has the tab title "Reset your password · CSPS Admin". After the page changes, the first Tab goes to the Email field, not the skip link. The skip link is the first stop after a full page load (step 1.1). The heading is "Reset your password, heading level 1", then "Enter the email you sign in with. We'll send you a link to set a new password." | The same link, title, heading and line. |
 | 2.2 | Tab through the form. Phone: swipe right. | The form is named "Reset your password". Then "Email, edit, required", "Send Reset Link, button", "Back to sign in, link". | "Email, required, text field", "Send Reset Link, button", "Back to sign in, link". |
 | 2.3 | Leave Email empty. Press Send Reset Link. | Focus moves to Email: "Email, edit, invalid entry, required, Enter your email." | Focus moves to Email. The error "Enter your email." is read with the field. |
 | 2.4 | Type your own email. Press Send Reset Link. | The button reads "Sending". A new card opens and focus is on its heading: "Check your email, heading level 1". Then "If an account exists for", your email, and ", we sent a link to reset your password. It works for 30 minutes." Then "Didn't get it? Check your spam folder. The email can take a few minutes." | The same heading and text are read in the same order. |
 | 2.5 | Tab to "Use a Different Email" and press Enter. Phone: double-tap. | "Use a Different Email, button". Then "Back to sign in, link" follows it. After the press the form is back and focus is in the Email field: "Email, edit, required". | The same. |
 | 2.6 | Open the email you were sent. Follow its link. Wait for the page. | The heading is already "Set a new password". A polite status is read: "Checking your link…" and then "Link checked." Then the form: "Choose a new password for", your email, and ". You'll sign in again after this." The tab title is "Set a new password · CSPS Admin". | The same statuses and lines are read. |
-| 2.7 | Tab through the form. Type a short password in the first box and listen. | "New password, protected edit, required", then the hint "Use 8 to 64 characters with at least one number and one symbol. Don't use your name or email." As you type, the strength word (Weak, Fair, Good or Strong) is read politely. "Show password, toggle button, not pressed". "Confirm new password, protected edit, required". "Save Password, button". "Back to sign in, link". No unnamed extra field is read. | The same names and hint, with "secure text field". The strength word is read as you type. |
+| 2.7 | Tab through the form. Type a short password in the first box and listen. | "New password, protected edit, required", then the hint "Use 8 to 64 characters with at least one number and one symbol. Don't use your name or email." As you type, the strength word (Weak, Fair, Good or Strong) is read politely. "Show password, toggle button, not pressed". "Confirm new password, protected edit, required", then its own "Show password, toggle button, not pressed". "Save Password, button". "Back to sign in, link". No unnamed extra field is read. | The same names and hint, with "secure text field". The strength word is read as you type. |
 | 2.8 | Type a good password in the first box and a different one in Confirm. Press Save Password. | Focus is on Confirm: "Confirm new password, protected edit, invalid entry, required, Passwords don't match." | The error "Passwords don't match." is read with the Confirm field. |
 | 2.9 | Make both boxes match. Press Save Password. | The button reads "Saving". The sign-in page opens and a polite notice is read: "Your password was changed. Sign in with your new password." | The same notice is read. |
 | 2.10 | Open the same email link again. | Focus is on the heading: "This link has expired, heading level 1". Then "Reset links work for 30 minutes and only once. Ask for a new one and we'll email it to you." Then "Request a New Link, link" and "Back to sign in, link". | The same heading, line and links. |
@@ -114,12 +114,12 @@ Dev or live, with your own staff account. Name the customer TEST so the order ca
 |---|---|---|---|
 | 3.1 | Open Orders from the side menu. Tab to the New Order link and press Enter. Phone: the Orders tab in the bottom bar, then swipe to New Order and double-tap. | "Orders, link" (the name may carry a count). The page opens with "Orders, heading level 1". Then "New Order, link". The next page has the tab title "New Order · CSPS Admin". | The same. |
 | 3.2 | Find the heading. | "New Order, heading level 1". Then "Customer, dates, images and items. Payments, discounts and expenses are added on the order page after saving." The back link reads "Orders, link". | The same. |
-| 3.3 | Tab through the customer fields. Phone: swipe right. | "Customer name, edit, required". "Team / organization, edit", with "Shown as the order title". "Contact number, edit, required". "Email, edit". "Address (optional), edit, multi line". | The same names, as text fields. |
+| 3.3 | Tab through the customer fields. Phone: swipe right. | "Customer name, edit, required". "Team / organization, edit", with "Shown as the order title". "Contact number, edit, required". "Email, edit". "Address (optional), edit". Address is a one-line field. | The same names, as text fields. |
 | 3.4 | Tab through the order details. | "Order date, required" and the date parts as the browser reads them. "Due date, required". Once both dates are real, the due date is described as "N days from order date" or "Same day as the order date". "Status, combo box", with "Completed and Cancelled are set on the order page." "Notes, edit, multi line". | The same. |
 | 3.5 | With nothing filled in, press Save Order. | Focus moves to Customer name: "Customer name, edit, invalid entry, required, Enter the customer's name." The other fields show their own errors, for example "Enter a contact number." | Focus moves to Customer name. The error "Enter the customer's name." is read with the field. |
-| 3.6 | Type TEST as the customer name and any made-up contact number. Choose a due date. Tab to Add Item and press Enter. Fill the item: any product type, the description TEST jersey, Qty 2, Unit price 500. | "Add Item, button". The new row is "Item 1, group". Its fields: "Product type, combo box", "Description, edit, required", "Size / variant, edit", "Qty, edit, required", "Unit price, edit, required", then "Remove item 1, button". The summary shows "Items subtotal" marked "Preview". | The same. |
+| 3.6 | Type TEST as the customer name and any made-up contact number. Choose a due date. Item 1 is already on the form, empty. Fill it: any product type, the description TEST jersey, Qty 2, Unit price 500. To hear Add Item, Tab to it and press Enter. It adds an empty Item 2, which you remove with its "Remove item 2" button. | "Item 1, group" is already there. Its fields: "Product type, combo box", "Description, edit, required", "Size / variant, edit", "Qty, edit, required", "Unit price, edit, required", then "Remove item 1, button". "Add Item, button" adds "Item 2, group". The summary shows "Items subtotal". It has no "Preview" mark. | The same. |
 | 3.7 | Type a few letters in Notes. Press Cancel. Then press Keep Editing. | A dialog opens: "Discard changes?" with "Your changes to this order haven't been saved. If you leave now, they're lost." Buttons "Keep Editing" and "Discard Changes". Focus starts on "Keep Editing". Tab cannot reach the page behind. After Keep Editing, focus returns to the Cancel button. | The same. |
-| 3.8 | Press Save Order. | The button reads "Saving". The order page opens and its heading is the order number, for example "ORD-2026-0160, heading level 1". A polite message is read: "Order saved", the order number and TEST. The tabs are read as tabs: "Items, tab, selected, 1 of 5". | The same. |
+| 3.8 | Press Save Order. | The button reads "Saving". The order page opens and its heading is the order number, for example "ORD-2026-0160, heading level 1". A polite message is read: "Order saved", the order number and TEST. The tabs are read as tabs: "Items, tab, selected, 1 of 4". A new order has four tabs: Items, Payments, Discounts and Expenses. Refunds is a fifth tab only when the order has refunds or is overpaid. | The same. |
 
 ## Flow 4: Record a payment
 
@@ -136,7 +136,7 @@ Uses the TEST order from flow 3. The last two steps remove it. The payment is re
 | 4.7 | Press Add Payment. Type a few letters in Reference no. Press Escape. Phone: type, then double-tap Close at the top. | A second dialog opens over the first: "Discard changes?" with "What you typed in this window hasn't been saved. If you close it now, it's lost." Buttons "Keep Editing" and "Discard Changes". Focus starts on "Keep Editing". After Discard Changes both dialogs are closed and focus returns to "Add Payment, button". | The same. |
 | 4.8 | Find the payment row. Tab to its Delete button and press Enter. Phone: swipe to it and double-tap. | The button is named "Delete payment of ₱300.00," and the date. A dialog opens: "Delete payment of ₱300.00?" then "This removes it from" the order number "and updates the totals right away." Focus is on "Cancel". Buttons "Cancel" and "Delete Payment". After confirming, a polite "Payment deleted" is read and focus does not fall to the top of the page. | The same. |
 | 4.9 | Delete the TEST order. Tab to Delete Order in the order header and press Enter. | "Delete Order, button". A dialog opens: "Delete" the order number "?" Focus is on "Cancel". It says the order is "hidden from every list and total" and "A Manager can restore it." After "Delete Order": a polite message "Order" the number "deleted" and "A Manager can restore it from Deleted Orders." The Orders list opens. | The same. |
-| 4.10 | Manager only. On Orders, Tab to the Deleted Orders link and press Enter. Find the TEST order. Press its permanent delete button and confirm. If your account is not a Manager, skip this and say why in Outcome. | "Deleted Orders, link". The page opens with "Deleted Orders, heading level 1". The row button reads "Delete order" the number "permanently, button". A dialog opens: "Delete" the number "permanently?" Buttons "Cancel" and "Delete Order Permanently". After confirming: a polite "Order permanently deleted" and the number. | The same. |
+| 4.10 | Manager only. On Orders, Tab to the Deleted Orders link and press Enter. Find the TEST order. Press its permanent delete button and confirm. If your account is not a Manager, skip this and say why in Outcome. | "Deleted Orders, link". The page opens with "Deleted Orders, heading level 1". The row button reads "Delete order" the number "permanently, button". A dialog opens: "Delete" the number "permanently?" Focus starts in a box named "Type" the number "to confirm". Type the order number into it: the button "Delete Order Permanently" only works once the number matches. Buttons "Cancel" and "Delete Order Permanently". After confirming: a polite "Order permanently deleted" and the number. | The same. |
 
 ## Flow 5: Add an expense
 
@@ -146,7 +146,7 @@ Company expenses, not order expenses. Name the expense TEST. The last two steps 
 |---|---|---|---|
 | 5.1 | Open Company Expenses from the side menu. Phone: Expenses in the bottom bar. | "Company Expenses, link". The page opens with "Company Expenses, heading level 1" and "General business costs like rent, bills, payroll and supplies. Costs for a specific order go inside that order." The table is named "Company expenses". | The same. |
 | 5.2 | Tab to Add Expense and press Enter. Phone: swipe to it and double-tap. | "Add Expense, button". A dialog opens: "Add Expense, dialog", described by "A general business cost, not tied to any order." Focus is on the first field: "Date, required". | The same. |
-| 5.3 | Press Tab through the dialog, past the last button, and once more. | The order is: Date, Category, Description, Amount, Paid by, Notes, Cancel, Save Expense, then Close at the top, then Date again. "Date, required", with "Up to 30 days ahead is fine for a cost you'll pay soon." "Category, combo box", showing "Choose a category". "Description, edit, required". "Amount, edit, required". "Paid by, combo box", with "The staff member whose money paid for this." "Notes, edit, multi line", with "Optional. Shown only here. Search doesn't look in notes." Tab never reaches the page behind. | The same names. Swiping stays inside the dialog. |
+| 5.3 | Press Tab through the dialog, past the last button, and once more. | The order is: Date, Category, Description, Amount, Paid by, Notes, Cancel, Save Expense, then Close at the top, then Date again. When the window is short enough that the dialog body scrolls, there is one more stop between Close and Date: the body itself, "Add Expense, region", which lets the keyboard scroll it (14 D-144). On a tall window that stop is not there. "Date, required", with "Up to 30 days ahead is fine for a cost you'll pay soon." "Category, combo box", showing "Choose a category". "Description, edit, required". "Amount, edit, required". "Paid by, combo box", with "The staff member whose money paid for this." "Notes, edit, multi line", with "Optional. Shown only here. Search doesn't look in notes." Tab never reaches the page behind. | The same names. Swiping stays inside the dialog. |
 | 5.4 | Leave Category and Description empty. Press Save Expense. | Focus moves to the first field with an error: "Category, combo box, invalid entry, Choose a category." The other errors are read with their fields, for example "Add a short description so others know what this was for." | The same errors are read with their fields. |
 | 5.5 | Choose a category. Type TEST as Description and 640 as Amount. Press Save Expense. | The button reads "Saving". The dialog closes and focus returns to "Add Expense, button". A polite message is read: "Expense added", then "₱640.00" and the category. | The same. |
 | 5.6 | Find the new row. Move along the table. | The row's buttons are named "Edit TEST," with the date, and "Delete TEST," with the date. The table is read with its column names: Date, Category, Description, Amount, Paid by, Recorded by, Actions. | The same. |
@@ -155,7 +155,7 @@ Company expenses, not order expenses. Name the expense TEST. The last two steps 
 
 ## Flow 6: Get a Quote with photos on a phone
 
-Phone: the live site's Contact page in Safari, with VoiceOver on. PC: NVDA on the dev site, with the browser window made narrow, about 360 px wide, so the phone layout shows. Use made-up values and a harmless test picture. Never use a real customer's details or photos. The request this flow sends is used again in flow 8.
+Phone: the live site's Contact page in Safari, with VoiceOver on. PC: NVDA on the dev site, with the browser window made narrow, about 360 px wide, so the phone layout shows. The photo buttons follow the screen type, not the width: before the first pick every screen shows the one "Choose Photos" button, and after it a PC shows the drop zone with a "browse" button (steps 6.5 and 6.7). Use made-up values and a harmless test picture. Never use a real customer's details or photos. The request this flow sends is used again in flow 8.
 
 | Step | Do | NVDA should say | VoiceOver should say |
 |---|---|---|---|
@@ -163,9 +163,9 @@ Phone: the live site's Contact page in Safari, with VoiceOver on. PC: NVDA on th
 | 6.2 | Jump to the form by headings. | "Inquiry form, heading level 2". Then "Fields marked * are required." The form is named "Inquiry form". | The same. |
 | 6.3 | Move through the fields. Tab. Phone: swipe right. | In order: "Your name, edit, required". "Team / organization, edit". "Contact number, edit, required", with "We'll text or call about your mockup." "Email, edit". "Product type, combo box", showing "Choose a product". "Quantity (estimate), combo box", showing "How many pieces?" "Message, edit, multi line". The field "Leave this field empty" is never read and never reached. | The same names, as text fields and pop-up buttons. |
 | 6.4 | Reach the photo area and press the button. Phone: double-tap. Pick two small test pictures in the system picker. | "Reference photos (optional), group". Then "Choose Photos, button" and "JPG, PNG, WebP or HEIC photos, up to 10 MB each, up to 5. Have a PDF or AI file? Send it to us on Messenger." The system picker opens. | The same group, button and line. The iPhone photo picker opens. |
-| 6.5 | Listen after the pictures are chosen. | Focus is on the first photo's remove button: "Remove" and the file name, "button". The list is "Photos to send, list". Each row gives the file name and size. The count line reads "2 of 5 photos". Picture previews are not read. In the narrow window the buttons "Take Photo" and "Choose Photos" are shown. | The same. The buttons "Take Photo" and "Choose Photos" are shown. |
+| 6.5 | Listen after the pictures are chosen. | Focus is on the first photo's remove button: "Remove" and the file name, "button". The list is "Photos to send, list". Each row gives the file name and size. The count line reads "2 of 5 photos". Picture previews are not read. On a PC, even in a narrow window, the picker shows a drop zone with a "browse" button and the rules line instead. "Take Photo" and "Choose Photos" show only on touch screens (14 D-142). | The same, but on the phone the buttons "Take Photo" and "Choose Photos" are shown. |
 | 6.6 | Press the first Remove button. | The photo leaves the list. Focus moves to the next photo's Remove button, or to the add control when none is left. It does not drop to the top of the page. | The same. |
-| 6.7 | Try to add a file that is not a photo, such as a text file. PC: in the file window, switch the file type to all files. iPhone: if the phone will not offer a non-photo file, leave VoiceOver as Not run and say so in Outcome. | An alert is read at once: the file name, then "isn't a photo we can take. Use JPG, PNG, WebP or HEIC, or send it on Messenger." The file is not added. | The same alert is read at once. |
+| 6.7 | Try to add a file that is not a photo, such as a text file. PC: press the "browse" button in the drop zone, and in the file window switch the file type to all files. iPhone: if the phone will not offer a non-photo file, leave VoiceOver as Not run and say so in Outcome. | An alert is read at once: the file name, then "isn't a photo we can take. Use JPG, PNG, WebP or HEIC, or send it on Messenger." The file is not added. | The same alert is read at once. |
 | 6.8 | Move to the notice under the photos. | "We use your details only to reply to this request and prepare your quote. We keep requests that don't become orders for 6 months. See our", then "Privacy Policy, link", then "Send Inquiry, button". | The same. |
 | 6.9 | With the name empty, press Send Inquiry. | Focus moves to "Your name, edit, invalid entry, required, Enter your name." The contact number shows its own error, which starts "Enter a mobile number". | Focus moves to Your name. "Enter your name." is read with the field. |
 | 6.10 | Type TEST Quote as the name, any made-up mobile number, and keep one test picture. Turn the network off (PC: turn off Wi-Fi. Phone: Airplane mode). Press Send Inquiry. | The button reads "Sending" and then "Send Inquiry" again. An alert is read at once. It starts either "Couldn't send your inquiry. Check your internet connection and try again." or "We're not sure your inquiry went through. Press Send Inquiry again." What you typed is still there. | The same. |
@@ -233,24 +233,24 @@ Every result starts as "Not run". Fill in the Keyboard, NVDA and VoiceOver colum
 | Flow 1 | 1.15 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 1 | 1.16 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 1 | 1.17 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 2 | 2.1 | Pass | Not run | Not run | Keyboard walk: the first Tab after the page change lands on the Email field, not the skip link. Script to be corrected (14 D-142). | 2026-12-04 |
+| Flow 2 | 2.1 | Pass | Not run | Not run | Keyboard walk: the first Tab after the page change lands on the Email field, not the skip link. Script corrected (14 D-142). | 2026-12-04 |
 | Flow 2 | 2.2 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 2 | 2.3 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 2 | 2.4 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 2 | 2.5 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 2 | 2.6 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 2 | 2.7 | Pass | Not run | Not run | Keyboard walk: Confirm new password has its own Show password button after it, so there are two. Script to be corrected (14 D-142). | 2026-12-04 |
+| Flow 2 | 2.7 | Pass | Not run | Not run | Keyboard walk: Confirm new password has its own Show password button after it, so there are two. Script corrected (14 D-142). | 2026-12-04 |
 | Flow 2 | 2.8 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 2 | 2.9 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 2 | 2.10 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 3 | 3.1 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 3 | 3.2 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 3 | 3.3 | Pass | Not run | Not run | Keyboard walk: Address (optional) is a one-line field, not multi line. Script to be corrected (14 D-142). | 2026-12-04 |
+| Flow 3 | 3.3 | Pass | Not run | Not run | Keyboard walk: Address (optional) is a one-line field, not multi line. Script corrected (14 D-142). | 2026-12-04 |
 | Flow 3 | 3.4 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 3 | 3.5 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 3 | 3.6 | Pass | Not run | Not run | Keyboard walk: the form opens with an empty Item 1, so Add Item makes Item 2, and no Preview mark shows beside Items subtotal. Script to be corrected (14 D-142). | 2026-12-04 |
+| Flow 3 | 3.6 | Pass | Not run | Not run | Keyboard walk: the form opens with an empty Item 1, so Add Item makes Item 2, and no Preview mark shows beside Items subtotal. Script corrected (14 D-142). | 2026-12-04 |
 | Flow 3 | 3.7 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 3 | 3.8 | Pass | Not run | Not run | Keyboard walk: a new order has four tabs, so Items is 1 of 4. Refunds is a fifth tab only when the order has refunds or is overpaid. Script to be corrected (14 D-142). | 2026-12-04 |
+| Flow 3 | 3.8 | Pass | Not run | Not run | Keyboard walk: a new order has four tabs, so Items is 1 of 4. Refunds is a fifth tab only when the order has refunds or is overpaid. Script corrected (14 D-142). | 2026-12-04 |
 | Flow 4 | 4.1 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 4 | 4.2 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 4 | 4.3 | Pass | Not run | Not run |  | 2026-12-04 |
@@ -260,10 +260,10 @@ Every result starts as "Not run". Fill in the Keyboard, NVDA and VoiceOver colum
 | Flow 4 | 4.7 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 4 | 4.8 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 4 | 4.9 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 4 | 4.10 | Pass | Not run | Not run | Keyboard walk: focus starts in a box that asks for the order number before the delete button works. Script to be corrected (14 D-142). | 2026-12-04 |
+| Flow 4 | 4.10 | Pass | Not run | Not run | Keyboard walk: focus starts in a box that asks for the order number before the delete button works. Script corrected (14 D-142). | 2026-12-04 |
 | Flow 5 | 5.1 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 5 | 5.2 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 5 | 5.3 | Pass | Not run | Not run | Keyboard walk: one extra Tab stop between Close and Date, the dialog body (a scrollable area with tabindex 0). Not in the script. Parked as owner question C. | 2026-12-04 |
+| Flow 5 | 5.3 | Pass | Not run | Not run | Keyboard walk: one extra Tab stop between Close and Date, the dialog body (a scrollable area with tabindex 0). Shows only while the dialog body scrolls. Script corrected (14 D-144). | 2026-12-04 |
 | Flow 5 | 5.4 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 5 | 5.5 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 5 | 5.6 | Pass | Not run | Not run |  | 2026-12-04 |
@@ -272,10 +272,10 @@ Every result starts as "Not run". Fill in the Keyboard, NVDA and VoiceOver colum
 | Flow 6 | 6.1 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 6 | 6.2 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 6 | 6.3 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 6 | 6.4 | Pass | Not run | Not run | Keyboard walk: the photo rules line is not the button description, so a screen reader may not read it with the button. Fix ruled (14 D-143). | 2026-12-04 |
-| Flow 6 | 6.5 | Pass | Not run | Not run | Keyboard walk: Take Photo and Choose Photos show on touch screens only. A PC window shows the drop zone with a browse button. Script to be corrected (14 D-142). | 2026-12-04 |
+| Flow 6 | 6.4 | Pass | Not run | Not run | Keyboard walk: the photo rules line was not the button's description. It is now linked with aria-describedby and the walk checks it (14 D-143). | 2026-12-04 |
+| Flow 6 | 6.5 | Pass | Not run | Not run | Keyboard walk: Take Photo and Choose Photos show on touch screens only. A PC window shows the drop zone with a browse button. Script corrected (14 D-142). | 2026-12-04 |
 | Flow 6 | 6.6 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 6 | 6.7 | Pass | Not run | Not run | Keyboard walk: the file picker is the browse button on a PC (see 6.5). Script to be corrected (14 D-142). | 2026-12-04 |
+| Flow 6 | 6.7 | Pass | Not run | Not run | Keyboard walk: the file picker is the browse button on a PC (see 6.5). Script corrected (14 D-142). | 2026-12-04 |
 | Flow 6 | 6.8 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 6 | 6.9 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 6 | 6.10 | Pass | Not run | Not run |  | 2026-12-04 |
@@ -298,7 +298,7 @@ Every result starts as "Not run". Fill in the Keyboard, NVDA and VoiceOver colum
 | Flow 8 | 8.4 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 8 | 8.5 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 8 | 8.6 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 8 | 8.7 | Pass | Not run | Not run | Keyboard walk: the Internal notes hint is the card subtitle, not the note box description, so a screen reader may not read it with the box. Fix ruled (14 D-143). | 2026-12-04 |
+| Flow 8 | 8.7 | Pass | Not run | Not run | Keyboard walk: the Internal notes hint was not the note box's description. It is now linked with aria-describedby and the walk checks it (14 D-143). | 2026-12-04 |
 | Flow 8 | 8.8 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 8 | 8.9 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 8 | 8.10 | Pass | Not run | Not run |  | 2026-12-04 |
