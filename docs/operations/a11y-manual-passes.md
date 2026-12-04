@@ -1,6 +1,6 @@
 # Manual accessibility passes: keyboard, NVDA and VoiceOver
 
-*Created: 2026-11-27T21:18:50-06:00 · Updated: 2026-12-01T19:17:13-06:00*
+*Created: 2026-11-27T21:18:50-06:00 · Updated: 2026-12-03T20:05:00-06:00*
 
 This page is the script and the results record for the hand-run accessibility passes (A11Y-05, 14 D-08 to D-10). The automated checks (axe, Lighthouse, the keyboard tests) catch a lot. They cannot say what a screen reader actually speaks, so a person has to listen.
 
@@ -306,8 +306,18 @@ Every result starts as "Not run". Fill in the Keyboard, NVDA and VoiceOver colum
 | Flow 8 | 8.12 | Not run | Not run | Not run |  |  |
 | Flow 8 | 8.13 | Not run | Not run | Not run |  |  |
 
+## Device checks (real phones)
+
+These three photo checks need a real phone, so only the owner can run them (14 D-76, A11Y-05). Run them in plan 14-28, with the NVDA and VoiceOver passes, on the live site. Use a TEST order, as in How to run the passes, and delete it afterwards as in flow 4. Use a harmless test picture, never a real customer's photo. Write the result as Pass, Fail or Not run, the date as `yyyy-MM-dd`, and for a Fail what happened. A Not run needs a reason in Outcome in a signed record.
+
+| Check | Do this | Pass when | Result | Date | Outcome |
+|---|---|---|---|---|---|
+| D.1 | On an iPhone, take or pick a HEIC photo that has a location. On the TEST order, press Choose Photos and add it. Save the order. Then open the photo on the order and save it to the phone. | The photo shows upright on the order. In the phone's Photos app, the info for the saved copy shows no location. | Not run |  |  |
+| D.2 | On a phone, open the TEST order, press Take Photo and take a 12 MP photo (the phone's normal photo size, not a lower setting). Add it and save the order. | The camera opens, the 12 MP photo uploads and shows on the order, and no error appears. | Not run |  |  |
+| D.3 | On an Android phone, add a JPEG photo that has a location to the TEST order. Save the order. Then open the photo on the order and save it to the phone. | The photo uploads. The saved copy has no location in the phone's file or gallery details. | Not run |  |  |
+
 ## Sign-off
 
-When every step has a result and every Fail has an outcome, read this page and reply "signed" in chat. Claude then adds one line at the end of this section, in the form `Signed: owner, yyyy-MM-dd`, with no name, email or device id (14 D-22).
+When every step and every device check has a result and every Fail has an outcome, read this page and reply "signed" in chat. Claude then adds one line at the end of this section, in the form `Signed: owner, yyyy-MM-dd`, with no name, email or device id (14 D-22). The three device checks count like the flow steps: a Fail needs an outcome, and a Not run needs a reason.
 
 Not signed yet.

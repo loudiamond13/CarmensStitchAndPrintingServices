@@ -34,6 +34,10 @@ public sealed partial class A11yManualRecordTests
 
     private static readonly string[] ResultColumns = ["Flow", "Step", "Keyboard", "NVDA", "VoiceOver", "Outcome", "Date"];
 
+    private const string DeviceHeading = "Device checks (real phones)";
+
+    private static readonly string[] DeviceColumns = ["Check", "Do this", "Pass when", "Result", "Date", "Outcome"];
+
     private static readonly string[] ValidResults = ["Pass", "Fail", "Not run"];
 
     private static readonly string[] ToolLines = ["NVDA version:", "Windows browser and version:", "iPhone model and iOS version:"];
@@ -256,6 +260,91 @@ public sealed partial class A11yManualRecordTests
         problems.ShouldBeEmpty();
     }
 
+    // 14 D-76 (R-28): the real-phone photo checks of plan 14-28 sit between Results and Sign-off.
+    [Fact]
+    public void TheDeviceChecksSitBetweenResultsAndSignOff()
+    {
+        var headings = ReadRecord().ReplaceLineEndings("\n").Split('\n').Where(line => line.StartsWith("## ", StringComparison.Ordinal)).ToList();
+
+        var device = headings.IndexOf($"## {DeviceHeading}");
+        device.ShouldBeGreaterThanOrEqualTo(0, $"The record needs a '{DeviceHeading}' section (14 D-76).");
+        device.ShouldBe(headings.IndexOf("## Results") + 1, "The device checks follow the Results table.");
+        device.ShouldBe(headings.IndexOf("## Sign-off") - 1, "The device checks come right before Sign-off.");
+    }
+
+    [Fact]
+    public void TheDeviceChecksNameTheThreePhotoChecks()
+    {
+        var table = DeviceTable();
+
+        string.Join(" | ", table.Header).ShouldBe(string.Join(" | ", DeviceColumns), "The device table columns must be: Check | Do this | Pass when | Result | Date | Outcome.");
+        table.Rows.Select(row => row[0]).ShouldBe(["D.1", "D.2", "D.3"]);
+        table.Rows.All(row => row.Count == DeviceColumns.Length && row.Take(3).All(cell => !string.IsNullOrWhiteSpace(cell))).ShouldBeTrue("Every device row fills Check, Do this and Pass when.");
+
+        var rows = table.Rows.Select(row => string.Join(' ', row.Take(3))).ToList();
+        foreach (var word in new[] { "HEIC", "upright", "location" })
+        {
+            rows[0].ShouldContain(word, Case.Sensitive, $"D.1 must name '{word}'.");
+        }
+
+        foreach (var word in new[] { "Take Photo", "12 MP" })
+        {
+            rows[1].ShouldContain(word, Case.Sensitive, $"D.2 must name '{word}'.");
+        }
+
+        foreach (var word in new[] { "Android", "JPEG", "location" })
+        {
+            rows[2].ShouldContain(word, Case.Sensitive, $"D.3 must name '{word}'.");
+        }
+    }
+
+    [Fact]
+    public void TheDeviceResultsUseOnlyPassFailOrNotRunAndFollowTheShapeRules()
+    {
+        var problems = new List<string>();
+        foreach (var row in DeviceTable().Rows)
+        {
+            var (result, date, outcome) = (row[3], row[4], row[5]);
+            if (!ValidResults.Contains(result, StringComparer.Ordinal))
+            {
+                problems.Add($"{row[0]} has '{result}'; use Pass, Fail or Not run.");
+            }
+
+            if (result == "Fail" && string.IsNullOrWhiteSpace(outcome))
+            {
+                problems.Add($"{row[0]} is a Fail without an outcome.");
+            }
+
+            if (result is "Pass" or "Fail" && !IsRealDate(date))
+            {
+                problems.Add($"{row[0]} was run but has no yyyy-MM-dd date (got '{date}').");
+            }
+
+            if (result == "Not run" && !string.IsNullOrWhiteSpace(date))
+            {
+                problems.Add($"{row[0]} is Not run but has a date ('{date}').");
+            }
+
+            if (SignedLines(ReadRecord()).Count > 0 && result == "Not run" && string.IsNullOrWhiteSpace(outcome))
+            {
+                problems.Add($"{row[0]} is Not run in a signed record without a reason in Outcome.");
+            }
+        }
+
+        problems.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void TheDeviceChecksAreRunOnALiveTestOrderAndCountAtSignOff()
+    {
+        var text = string.Join('\n', FindSection(ReadRecord(), DeviceHeading) ?? []);
+        var signOff = string.Join('\n', FindSection(ReadRecord(), "Sign-off") ?? []);
+
+        text.ShouldContain("plan 14-28", Case.Sensitive);
+        text.ShouldContain("TEST", Case.Sensitive);
+        signOff.ShouldContain("device", Case.Insensitive, "The sign-off counts the device rows like the flow steps.");
+    }
+
     [Fact]
     public void ResultsHaveTheAgreedColumns()
     {
@@ -336,6 +425,15 @@ public sealed partial class A11yManualRecordTests
         var section = FindSection(ReadRecord(), FlowTitles[flow - 1]);
         section.ShouldNotBeNull($"Flow {flow} has no section.");
         return string.Join('\n', section);
+    }
+
+    private static (List<string> Header, List<List<string>> Rows) DeviceTable()
+    {
+        var section = FindSection(ReadRecord(), DeviceHeading);
+        section.ShouldNotBeNull($"The record needs a '{DeviceHeading}' section (14 D-76).");
+        var table = ParseTable(section);
+        table.Rows.ShouldNotBeEmpty("The device checks table has no rows.");
+        return table;
     }
 
     private static List<List<string>> ResultsRows()
