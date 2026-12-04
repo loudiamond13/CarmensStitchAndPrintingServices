@@ -4,7 +4,7 @@ current_phase: 14
 current_phase_name: Hardening & Release Readiness
 status: executing
 stopped_at: Completed 14-26-PLAN.md; owner question D open
-last_updated: "2026-12-04T18:32:22.821Z"
+last_updated: "2026-12-04T19:50:00.000Z"
 last_activity: 2026-11-27
 last_activity_desc: Phase 14 execution started
 state_head: 799c2f80b67ac760281421e7173965b5f5bbaa4a
@@ -998,7 +998,9 @@ Decisions are logged in the PROJECT.md Key Decisions table. Recent decisions tha
 - [Phase 14]: D-120 (owner, 2026-12-02): the brand fonts are cut down with fontTools 4.68.0 and brotli 1.2.1, hashed pins, git-ignored tools/fonts/.venv on this PC only; cut files committed with OFL.txt and fonts.json. 14-39 put the brand @font-face rules in base.css (D-33 stylesheet contract), and the peso sign has its own 1.3 KB Archivo file. Next free ruling number: D-121.
 - [Phase 14]: 14-41: D-121 applied. The Barlow Condensed fallback face uses Arial only; CLS /products 0.0409 to 0.0011, /contact 0.0432 to 0.0009; @layout-shift guards it
 - [Phase 14]: 14-42: staff-only icon drawings load with the admin route table; only the 31 public icons ship in the entry chunk (D-130). Public pages now 137.97 to 146.91 KB with react-router 8.5.2 (D-127)
-- [Phase 14]: 14 D-142 and D-143 (owner, 2026-12-04): correct the a11y record scripts to the built screens; link the 6.4 and 8.7 hints with aria-describedby. Follow-up work after plan 14-26.
+- [Phase 14]: 14 D-142 and D-143 (owner, 2026-12-04): correct the a11y record scripts to the built screens; link the 6.4 and 8.7 hints with aria-describedby. Follow-up work after plan 14-26. Done 2026-12-04.
+- [Phase 14]: 14 D-144 (owner, 2026-12-04): the Add Expense dialog's scrolling body is added to step 5.3 of the a11y record. Done.
+- [Phase 14]: 14 D-145 (owner, 2026-12-04): the e2e guard ignores Firefox's "Layout was forced before the page was fully loaded" warning only when its file is `debugger eval code`, with self-tests and a docs/web/e2e.md row. Done. Owner questions E and F (browse button description, scrolling body stop in other dialogs) are open in deferred-items.md.
 
 ### Pending Todos
 
