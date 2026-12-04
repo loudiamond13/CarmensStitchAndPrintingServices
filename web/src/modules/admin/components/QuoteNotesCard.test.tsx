@@ -110,6 +110,25 @@ describe('the list (UI-SPEC R2 empty and zero-one-many)', () => {
     expect(within(card).queryByRole('list')).toBeNull();
   });
 
+  it('describes the Add a note box with the hint under the title (14 D-143)', () => {
+    renderCard();
+
+    expect(box()).toHaveAccessibleDescription(
+      "Only staff see these. A note can't be changed or removed after it's added.",
+    );
+  });
+
+  it('reads the hint and then the error when the note is empty (14 D-143)', async () => {
+    const { user } = renderCard();
+
+    await user.click(screen.getByRole('button', { name: 'Add Note' }));
+
+    expect(await screen.findByText('Write a note first.')).toBeVisible();
+    expect(box()).toHaveAccessibleDescription(
+      "Only staff see these. A note can't be changed or removed after it's added. Write a note first.",
+    );
+  });
+
   it('lists one note with its author, the time and the text', () => {
     renderCard(quoteRequestDetail(ID, { notes: [note(1, 'Asked for the size chart.', '2026-11-21T08:05:00Z')] }));
 
