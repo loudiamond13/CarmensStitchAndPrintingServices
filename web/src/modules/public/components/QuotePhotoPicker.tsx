@@ -237,6 +237,7 @@ export function QuotePhotoPicker({
 
   const hint = COPY.hint(sizeText(rules.maxBytes), rules.maxPhotos);
   const touchHintId = `${labelId}-touch-hint`;
+  const dropHintId = `${labelId}-drop-hint`;
 
   return (
     <div role="group" aria-labelledby={labelId} className={photoPickerClasses}>
@@ -277,6 +278,7 @@ export function QuotePhotoPicker({
                 type="button"
                 className={linkButtonClasses}
                 aria-disabled={disabled || undefined}
+                aria-describedby={dropHintId}
                 onClick={() => {
                   if (!disabled) galleryRef.current?.click();
                 }}
@@ -284,7 +286,9 @@ export function QuotePhotoPicker({
                 {COPY.browse}
               </button>
             </p>
-            <p className={dropHintClasses}>{hint}</p>
+            <p id={dropHintId} className={dropHintClasses}>
+              {hint}
+            </p>
           </div>
           <div className={touchAddClasses}>
             <div className={touchRowClasses}>

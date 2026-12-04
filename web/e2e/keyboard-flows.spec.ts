@@ -959,7 +959,10 @@ test('@keyboard-flows Flow 6: Get a Quote with photos at 390 px', async ({ page,
         '6.5',
         'Take Photo and Choose Photos show on touch screens only; the narrow PC window shows the drop zone with a "browse" button',
       );
-      await expect(form.getByRole('button', { name: 'browse' })).toBeVisible();
+      const browse = form.getByRole('button', { name: 'browse' });
+      await expect(browse).toBeVisible();
+      // Linked with aria-describedby (14 D-146), so a screen reader reads the rules line with the button.
+      await expect(browse).toHaveAccessibleDescription(/^JPG, PNG, WebP or HEIC photos, up to 10 MB each, up to 5\./);
     });
 
     await test.step('Flow 6 step 6.6', async () => {

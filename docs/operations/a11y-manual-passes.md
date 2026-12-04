@@ -1,6 +1,6 @@
 # Manual accessibility passes: keyboard, NVDA and VoiceOver
 
-*Created: 2026-11-27T21:18:50-06:00 · Updated: 2026-12-04T13:30:00-06:00*
+*Created: 2026-11-27T21:18:50-06:00 · Updated: 2026-12-04T17:11:46-06:00*
 
 This page is the script and the results record for the hand-run accessibility passes (A11Y-05, 14 D-08 to D-10). The automated checks (axe, Lighthouse, the keyboard tests) catch a lot. They cannot say what a screen reader actually speaks, so a person has to listen.
 
@@ -163,7 +163,7 @@ Phone: the live site's Contact page in Safari, with VoiceOver on. PC: NVDA on th
 | 6.2 | Jump to the form by headings. | "Inquiry form, heading level 2". Then "Fields marked * are required." The form is named "Inquiry form". | The same. |
 | 6.3 | Move through the fields. Tab. Phone: swipe right. | In order: "Your name, edit, required". "Team / organization, edit". "Contact number, edit, required", with "We'll text or call about your mockup." "Email, edit". "Product type, combo box", showing "Choose a product". "Quantity (estimate), combo box", showing "How many pieces?" "Message, edit, multi line". The field "Leave this field empty" is never read and never reached. | The same names, as text fields and pop-up buttons. |
 | 6.4 | Reach the photo area and press the button. Phone: double-tap. Pick two small test pictures in the system picker. | "Reference photos (optional), group". Then "Choose Photos, button" and "JPG, PNG, WebP or HEIC photos, up to 10 MB each, up to 5. Have a PDF or AI file? Send it to us on Messenger." The system picker opens. | The same group, button and line. The iPhone photo picker opens. |
-| 6.5 | Listen after the pictures are chosen. | Focus is on the first photo's remove button: "Remove" and the file name, "button". The list is "Photos to send, list". Each row gives the file name and size. The count line reads "2 of 5 photos". Picture previews are not read. On a PC, even in a narrow window, the picker shows a drop zone with a "browse" button and the rules line instead. "Take Photo" and "Choose Photos" show only on touch screens (14 D-142). | The same, but on the phone the buttons "Take Photo" and "Choose Photos" are shown. |
+| 6.5 | Listen after the pictures are chosen. | Focus is on the first photo's remove button: "Remove" and the file name, "button". The list is "Photos to send, list". Each row gives the file name and size. The count line reads "2 of 5 photos". Picture previews are not read. On a PC, even in a narrow window, the picker shows a drop zone with a "browse" button and the rules line instead. "Browse, button" is read with the rules line, "JPG, PNG, WebP or HEIC photos, up to 10 MB each, up to 5. Have a PDF or AI file? Send it to us on Messenger." (14 D-146). "Take Photo" and "Choose Photos" show only on touch screens (14 D-142). | The same, but on the phone the buttons "Take Photo" and "Choose Photos" are shown. |
 | 6.6 | Press the first Remove button. | The photo leaves the list. Focus moves to the next photo's Remove button, or to the add control when none is left. It does not drop to the top of the page. | The same. |
 | 6.7 | Try to add a file that is not a photo, such as a text file. PC: press the "browse" button in the drop zone, and in the file window switch the file type to all files. iPhone: if the phone will not offer a non-photo file, leave VoiceOver as Not run and say so in Outcome. | An alert is read at once: the file name, then "isn't a photo we can take. Use JPG, PNG, WebP or HEIC, or send it on Messenger." The file is not added. | The same alert is read at once. |
 | 6.8 | Move to the notice under the photos. | "We use your details only to reply to this request and prepare your quote. We keep requests that don't become orders for 6 months. See our", then "Privacy Policy, link", then "Send Inquiry, button". | The same. |
@@ -273,7 +273,7 @@ Every result starts as "Not run". Fill in the Keyboard, NVDA and VoiceOver colum
 | Flow 6 | 6.2 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 6 | 6.3 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 6 | 6.4 | Pass | Not run | Not run | Keyboard walk: the photo rules line was not the button's description. It is now linked with aria-describedby and the walk checks it (14 D-143). | 2026-12-04 |
-| Flow 6 | 6.5 | Pass | Not run | Not run | Keyboard walk: Take Photo and Choose Photos show on touch screens only. A PC window shows the drop zone with a browse button. Script corrected (14 D-142). | 2026-12-04 |
+| Flow 6 | 6.5 | Pass | Not run | Not run | Keyboard walk: Take Photo and Choose Photos show on touch screens only. A PC window shows the drop zone with a browse button. Script corrected (14 D-142). The browse button is described by the rules line (14 D-146). | 2026-12-04 |
 | Flow 6 | 6.6 | Pass | Not run | Not run |  | 2026-12-04 |
 | Flow 6 | 6.7 | Pass | Not run | Not run | Keyboard walk: the file picker is the browse button on a PC (see 6.5). Script corrected (14 D-142). | 2026-12-04 |
 | Flow 6 | 6.8 | Pass | Not run | Not run |  | 2026-12-04 |
