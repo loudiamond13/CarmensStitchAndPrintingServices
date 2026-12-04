@@ -83,6 +83,12 @@ const WORKER_PRELOAD_MISMATCH =
   /^A preload for 'https?:\/\/[^\s/]+\/assets\/[\w.-]+\.js' is found, but is not used because it is a cross-world service worker resource mismatch\.$/;
 const WORKER_PRELOAD_UNUSED =
   /^The resource https?:\/\/[^\s/]+\/assets\/[\w.-]+\.js was preloaded using link preload but not used within a few seconds from the window's load event\. Please make sure it has an appropriate `as` value and it is preloaded intentionally\.$/;
+// Firefox's warning when a script measures layout before the page has fully loaded. The @layout-shift cases hold every font file
+// so the page stays unloaded while a script run through page.evaluate measures a block's top, and Firefox names that script's
+// file "debugger eval code": the test's own script, not the app's. Only that file counts (14 D-145). It is matched exactly: the
+// whole line with Firefox's wording, a console warning, Firefox only. The same words from any other file still fail the test.
+const TEST_FORCED_LAYOUT =
+  /^\[JavaScript Warning: "Layout was forced before the page was fully loaded\. If stylesheets are not yet loaded this may cause a flash of unstyled content\." \{file: "debugger eval code" line: \d+\}\]$/;
 // Playwright's own console note when a page asks to register a worker and the context blocks service workers (the shared
 // setting, 14 D-41). It is Playwright's text, not the app's, and it is matched exactly: the whole message and nothing else.
 const WORKER_BLOCKED_NOTE = /^Service Worker registration blocked by Playwright$/;
@@ -204,6 +210,9 @@ export async function guardContext(context: BrowserContext, baseURL: string | un
           WORKER_PRELOAD_UNUSED.test(text) ||
           WORKER_BLOCKED_NOTE.test(text))
       ) {
+        return;
+      }
+      if (type === 'warning' && browserName === 'firefox' && TEST_FORCED_LAYOUT.test(text)) {
         return;
       }
       if (isAbortedSelfHostedFontLine(type, text)) {
