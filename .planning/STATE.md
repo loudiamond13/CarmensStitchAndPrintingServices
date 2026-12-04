@@ -3,19 +3,19 @@ gsd_state_version: "1.0"
 current_phase: 14
 current_phase_name: Hardening & Release Readiness
 status: executing
-stopped_at: Completed 14-37-PLAN.md
-last_updated: "2026-12-02T15:24:57.968Z"
+stopped_at: Completed 14-38-PLAN.md; 14-17 waits on the owner's backup
+last_updated: "2026-12-04T01:40:06.567Z"
 last_activity: 2026-11-27
 last_activity_desc: Phase 14 execution started
-state_head: 2602dbe728aed3c116fb867f745c9388bf27405d
+state_head: 5383007f08f4dfea4ac43a977f4c45c317896a4e
 progress:
   total_phases: 19
   completed_phases: 12
-  total_plans: 458
-  completed_plans: 451
+  total_plans: 459
+  completed_plans: 453
   percent: 63
 created: "2026-10-07T00:08:54-05:00"
-updated: "2026-12-02T09:25:00-06:00"
+updated: "2026-12-03T19:45:00-06:00"
 ---
 
 # Project State
@@ -357,6 +357,8 @@ Progress: [██████░░░░] 63%
 | Phase 14 P39 | 110min | 3 tasks | 26 files |
 | Phase 14 P41 | 75min | 2 tasks | 5 files |
 | Phase 14 P37 | 35min | 3 tasks | 12 files |
+| Phase 14 P42 | 45 min | 2 tasks | 14 files |
+| Phase 14 P38 | 10 min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -994,6 +996,7 @@ Decisions are logged in the PROJECT.md Key Decisions table. Recent decisions tha
 - [Phase 14]: D-118 (owner, 2026-12-01): the owner-review item removed-line is marked settled by D-60 and built by plan 14-33
 - [Phase 14]: D-120 (owner, 2026-12-02): the brand fonts are cut down with fontTools 4.68.0 and brotli 1.2.1, hashed pins, git-ignored tools/fonts/.venv on this PC only; cut files committed with OFL.txt and fonts.json. 14-39 put the brand @font-face rules in base.css (D-33 stylesheet contract), and the peso sign has its own 1.3 KB Archivo file. Next free ruling number: D-121.
 - [Phase 14]: 14-41: D-121 applied. The Barlow Condensed fallback face uses Arial only; CLS /products 0.0409 to 0.0011, /contact 0.0432 to 0.0009; @layout-shift guards it
+- [Phase 14]: 14-42: staff-only icon drawings load with the admin route table; only the 31 public icons ship in the entry chunk (D-130). Public pages now 137.97 to 146.91 KB with react-router 8.5.2 (D-127)
 
 ### Pending Todos
 
@@ -1268,8 +1271,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-02T15:24:51.524Z
-Stopped at: Completed 14-37-PLAN.md
+Last session: 2026-12-04T01:39:57.347Z
+Stopped at: Completed 14-38-PLAN.md; 14-17 waits on the owner's backup
 Resume file: None
 
 Handoff for the next `/gsd-execute-phase 9` run (2026-11-04):
