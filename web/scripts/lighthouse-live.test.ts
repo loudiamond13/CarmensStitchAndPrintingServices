@@ -118,17 +118,20 @@ describe('runLiveLighthouse (lighthouse-live.mjs)', () => {
 
   it('uses the CI limit: 0.95 passes and 0.949 fails', async () => {
     expect(
-      await runLiveLighthouse(
-        ORIGIN,
-        fakeDeps({ reports: { 'report.json': report(1500, { performance: 0.95 }) } }).deps,
-      ),
+      await runLiveLighthouse(ORIGIN, fakeDeps({ reports: { 'report.json': report(1500, { seo: 0.95 }) } }).deps),
     ).toBe(0);
+    expect(
+      await runLiveLighthouse(ORIGIN, fakeDeps({ reports: { 'report.json': report(1500, { seo: 0.949 }) } }).deps),
+    ).toBe(1);
+  });
+
+  it('passes when only the waived Performance score misses (14 D-133)', async () => {
     expect(
       await runLiveLighthouse(
         ORIGIN,
-        fakeDeps({ reports: { 'report.json': report(1500, { performance: 0.949 }) } }).deps,
+        fakeDeps({ reports: { 'report.json': report(1500, { performance: 0.92 }) } }).deps,
       ),
-    ).toBe(1);
+    ).toBe(0);
   });
 
   it('passes when only a waived LCP misses, on any page (11 D-29)', async () => {

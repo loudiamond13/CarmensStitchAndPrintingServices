@@ -1,6 +1,6 @@
 # Guide: what CI runs, and when
 
-*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-12-02T20:45:00-06:00*
+*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-12-03T22:40:00-06:00*
 
 GitHub Actions checks every pull request and every push to `main`. One workflow, `.github/workflows/ci.yml`, holds the whole pipeline (OPS-02). A small second workflow, `.github/workflows/weekly.yml`, runs the same pipeline once a week with every browser engine (D-15). This page says which checks run in which situation, how to read a failed run, how many of the free minutes it should use, and what to do when the minutes run out. The last section, "Workflows at a glance", describes every workflow file and Dependabot one by one, including when each runs, what rights it has and what every job and step checks.
 
@@ -18,7 +18,7 @@ The `gate` job runs these stages one after another and stops at the first failur
 | 6 | Coverage gates, web license check, web notices check, NuGet license and notices drift check (full mode only) |
 | 7 | Deploy package: web build, publish, idempotent database script, package check, gitleaks scan (full and package mode, so also on a ready pull request). Only a push to `main` then uploads the package as `csps-package-<commit sha>` |
 
-In stage 5, Lighthouse scores the four public pages (`/`, `/products`, `/gallery`, `/contact`) and reports LCP for each on every run, but an LCP miss does not fail the step (owner decision 2026-10-16, kept after Phase 11 by D-29, `.planning/WINDOWS.md` entry 1); every other Lighthouse limit on every page still fails it. See `docs/web/release-gates.md`.
+In stage 5, Lighthouse scores the four public pages (`/`, `/products`, `/gallery`, `/contact`) and reports LCP for each on every run, but an LCP miss does not fail the step (owner decision 2026-10-16, kept after Phase 11 by D-29, `.planning/WINDOWS.md` entry 1), and the same goes for the Performance score (14 D-133); every other Lighthouse limit on every page still fails it. See `docs/web/release-gates.md`.
 
 Stages 5 and 6 and the integration tests need a database and a lot of time, so they run only in `full` mode. Stages 1 to 4 (without the integration tests) are the "fast part".
 
@@ -309,7 +309,7 @@ It runs the whole of `zap.yml` (see [ZAP scan](#zap-scan)). It passes no input a
 |---|---|---|
 | `checkout`, `setup node`, `npm ci`, `playwright chromium` | The code, Node, the web packages without install scripts, and the pinned Playwright Chromium that the CI Lighthouse gate uses | A download problem can be re-run once |
 | `live checks` | Three GET requests: `/openapi/v1.json` and `/scalar` must answer 404, and the home page must send one `X-Frame-Options: DENY` and the strict CSP (14 D-23). It first checks that `SITE_ORIGIN` is written exactly as an origin: `https://` and the host in lower case, an optional port other than 443, and no slash at the end. Lighthouse and the ZAP step use the same rule | The step prints which check failed. Fix the host or the app, never the check. If it says the address is wrong, fix the variable |
-| `lighthouse` | Mobile Lighthouse on the seven public pages with the CI limits: every category 0.95 or more, LCP reported only (14 D-05, D-44). It runs after a failed check too | A page under 0.95 is re-run from your PC before it is put down to the host (14 D-44) |
+| `lighthouse` | Mobile Lighthouse on the seven public pages with the CI limits: every category 0.95 or more, with the Performance score and LCP reported only (14 D-05, D-44, D-133). It runs after a failed check too | A page under 0.95 is re-run from your PC before it is put down to the host (14 D-44) |
 | `zap scan` | The approved ZAP image by digest (14 D-45), signed out, passive, GET only, from `.github/zap/live-plan.yaml`. It never signs in or submits a form | Read the ZAP log in the step. The scanner does not start unless `SITE_ORIGIN` passes the same address check as `live checks` |
 | `triage` | Checks every alert against `.github/zap/rules.tsv` (14 D-03) | Add a row, or fix the cause. See [ZAP scan](#zap-scan) |
 | `collect reports` | Puts the Lighthouse reports next to the ZAP report | None |

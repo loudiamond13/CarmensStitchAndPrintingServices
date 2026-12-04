@@ -17,7 +17,8 @@
 //      (report.json for /, report-<page>.json for the others) and is never uploaded.
 //   8. Stops the host it started (that child and its own children, nothing else) and checks every report with
 //      assertReport (scripts/lighthouse-assert.mjs): every category >= 0.95, LCP < 2000 ms, CLS < 0.05, TBT < 200 ms. LCP
-//      is report-only (D-29): it prints for every page but a miss does not fail the run; any other miss on any page does.
+//      and the Performance score are report-only (D-29, 14 D-133): they print for every page but a miss does not fail the run;
+//      any other miss on any page does.
 // Node tools run on this Node binary with their JS entry, because Windows cannot spawn .cmd shims without a shell (L-22).
 // Lighthouse drives the Chromium build of the pinned Playwright version when it is installed (CHROME_PATH on that child
 // only), so the score does not move with the machine's own Chrome updates. Guide: docs/web/release-gates.md.

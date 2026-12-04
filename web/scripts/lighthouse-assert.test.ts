@@ -13,6 +13,7 @@ import {
   assertReport,
   layoutShiftCulprits,
   lcpMilliseconds,
+  REPORT_ONLY_CATEGORIES,
   REPORT_ONLY_METRICS,
   THRESHOLDS,
 } from './lighthouse-assert.mjs';
@@ -274,12 +275,15 @@ describe('LCP is report-only (D-29, WINDOWS.md entry 1)', () => {
     expect(assertReport(missLcp).warnings).toEqual([]);
   });
 
-  it.each(THRESHOLDS.categories.map((id) => [id]))('keeps category %s a hard failure', (id) => {
-    const result = assertGateReport(lighthouseReport({ scores: { [id]: 0.5 } }));
+  it.each(THRESHOLDS.categories.filter((id) => !REPORT_ONLY_CATEGORIES.includes(id)).map((id) => [id]))(
+    'keeps category %s a hard failure',
+    (id) => {
+      const result = assertGateReport(lighthouseReport({ scores: { [id]: 0.5 } }));
 
-    expect(result.passed).toBe(false);
-    expect(result.failures).toEqual([`category ${id}: score 0.5 is below 0.95`]);
-  });
+      expect(result.passed).toBe(false);
+      expect(result.failures).toEqual([`category ${id}: score 0.5 is below 0.95`]);
+    },
+  );
 
   it.each(
     THRESHOLDS.metrics
@@ -306,6 +310,31 @@ describe('LCP is report-only (D-29, WINDOWS.md entry 1)', () => {
     expect(result.passed).toBe(false);
     expect(result.failures).toEqual(['metric CLS (cumulative-layout-shift): 0.06 is not below 0.05']);
     expect(result.warnings).toHaveLength(1);
+  });
+});
+
+describe('Performance is report-only (14 D-133)', () => {
+  it('waives exactly one category, performance, and keeps its 0.95 target', () => {
+    expect([...REPORT_ONLY_CATEGORIES]).toEqual(['performance']);
+    expect(Object.isFrozen(REPORT_ONLY_CATEGORIES)).toBe(true);
+    expect(THRESHOLDS.minCategoryScore).toBe(0.95);
+  });
+
+  it('passes a performance-only miss for the gate, with a warning and a WAIVED line', () => {
+    const result = assertGateReport(lighthouseReport({ scores: { performance: 0.92 } }));
+
+    expect(result.passed).toBe(true);
+    expect(result.failures).toEqual([]);
+    expect(result.warnings).toEqual(['category performance: score 0.92 is below 0.95 (report only, 14 D-133)']);
+    expect(result.lines).toContain('category performance: 0.92 (needs >= 0.95) WAIVED');
+  });
+
+  it('still fails a performance miss when no waiver is passed (assertReport stays strict)', () => {
+    expect(assertReport(lighthouseReport({ scores: { performance: 0.92 } })).passed).toBe(false);
+  });
+
+  it('still fails a missing or empty performance score, so only a score miss is waived', () => {
+    expect(assertGateReport(lighthouseReport({ scores: { performance: null } })).passed).toBe(false);
   });
 });
 

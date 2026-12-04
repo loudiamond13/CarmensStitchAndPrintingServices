@@ -59,9 +59,9 @@ jobs:
       - name: live checks
         run: node web/scripts/live-checks.mjs --origin "$SITE_ORIGIN"
 
-      # 14 D-05, D-44: Lighthouse mobile on the seven public pages with the CI limits (every category 0.95 or more, LCP report
-      # only). No host is started: the site is already live. The script finds the browser above and sets its path on its own
-      # child only. A page under 0.95 here is re-run on the owner's PC before it counts as a real miss (14 D-44). It runs after
+      # 14 D-05, D-44: Lighthouse mobile on the seven public pages with the CI limits (every category 0.95 or more; LCP and the
+      # Performance score report only, 14 D-133). No host is started: the site is already live. The script finds the browser
+      # above and sets its path on its own child only. A page under 0.95 here is re-run on the owner's PC before it counts as a real miss (14 D-44). It runs after
       # a failed check too, so one run shows every result.
       - name: lighthouse
         if: ${{ !cancelled() }}
