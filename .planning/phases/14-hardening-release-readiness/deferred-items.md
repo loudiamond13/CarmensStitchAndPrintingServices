@@ -1,6 +1,6 @@
 # Phase 14 deferred items
 
-*Created: 2026-11-28T23:41:00-06:00 · Updated: 2026-12-04T06:25:00-06:00*
+*Created: 2026-11-28T23:41:00-06:00 · Updated: 2026-12-04T07:30:00-06:00*
 
 Out-of-scope findings logged by executors. Nothing here was fixed by the plan that found it.
 
@@ -34,7 +34,7 @@ Out-of-scope findings logged by executors. Nothing here was fixed by the plan th
 
 ## Found by plan 14-26 (keyboard pass; owner away, so parked for the owner)
 
-- **Owner question A: the a11y record's script differs from the built screens in nine steps.** The keyboard walk (`web/e2e/keyboard-flows.spec.ts`, tag `@keyboard-flows`) passes every step by keyboard alone. It records each difference as a note instead of failing, because none of them stops a keyboard user. The NVDA and VoiceOver passes in plan 14-28 use the same script, so in these steps the tester will hear something other than what the record says:
+- **Owner question A (RULED: option 1, 14 D-142, owner 2026-12-04; follow-up work after plan 14-26, not done yet): the a11y record record's script differs from the built screens in nine steps.** The keyboard walk (`web/e2e/keyboard-flows.spec.ts`, tag `@keyboard-flows`) passes every step by keyboard alone. It records each difference as a note instead of failing, because none of them stops a keyboard user. The NVDA and VoiceOver passes in plan 14-28 use the same script, so in these steps the tester will hear something other than what the record says:
   - 1.14 and 2.1: the record says the first Tab stop on the new page is "Skip to main content". The walk notes where the first Tab really lands.
   - 2.7: the Confirm new password box has its own Show password button after it. The record lists one.
   - 3.3: Address (optional) is a one-line field. The record says "multi line".
@@ -43,5 +43,5 @@ Out-of-scope findings logged by executors. Nothing here was fixed by the plan th
   - 3.8: a new order has four tabs (Items, Payments, Discounts, Expenses), so Items is read as "1 of 4". Refunds is a fifth tab only when the order has refunds or is overpaid. The record says "1 of 5".
   - 6.5 and 6.7: Take Photo and Choose Photos show only on touch screens. After the first pick, a PC window (even a narrow one) shows the drop zone with a "browse" button instead, and more photos are added through it.
   - Options: (1) **recommended:** correct the record's script to match the built screens before plan 14-28, so the screen reader passes are judged against what was built; no app change. (2) Change the screens to match the script (for example a multi-line Address box or a Preview mark). That changes the UI, so it needs its own plan. (3) Leave both, and the plan 14-28 tester notes each difference.
-- **Owner question B: two hints are on screen but not linked to their control, so a screen reader may not read them with it.** 6.4: the photo rules line under Choose Photos is not the button's description. 8.7: the hint "Only staff see these. A note can't be changed or removed after it's added." is the Internal notes card subtitle, not the note box's description. The record expects each to be read with its control. Keyboard use is not affected, so both keyboard cells pass.
+- **Owner question B (RULED: option 1, 14 D-143, owner 2026-12-04; follow-up work after plan 14-26, not done yet): two hints are on screen but not linked to their control, so a screen reader may not read them with it.** 6.4: the photo rules line under Choose Photos is not the button's description. 8.7: the hint "Only staff see these. A note can't be changed or removed after it's added." is the Internal notes card subtitle, not the note box's description. The record expects each to be read with its control. Keyboard use is not affected, so both keyboard cells pass.
   - Options: (1) **recommended:** link each hint to its control with `aria-describedby` in a small fix plan, failing test first; nothing changes on screen. (2) Keep the screens and change the record's expected words. (3) Decide after the plan 14-28 NVDA and VoiceOver passes.
