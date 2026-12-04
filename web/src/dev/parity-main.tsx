@@ -11,11 +11,15 @@ import '@/ui/app.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
+import { registerAllIcons } from '@/components/brand/allIcons';
 import { pageRootClasses } from '@/components/layout/layout.recipe';
 import { selectScenarios } from '../../visual/reference/select';
 import { kit } from './kit';
 import { renderNode } from './renderScenario';
 import { scenarios } from './scenarios';
+
+// The scenarios draw staff icons too (14 D-130).
+registerAllIcons();
 
 const rootElement = document.getElementById('root');
 if (rootElement === null) {

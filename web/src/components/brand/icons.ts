@@ -1,165 +1,102 @@
-// SPEC-DEVIATION: D-10 lucide-react wrapper (lucide-react 1.53.0, D-34); drawings approved D-32
-// App. D.5 shipped Lucide 0.460.0 node data for these icons; the design system draws them with lucide-react's own
-// components instead (per-icon named imports, so unused icons are tree-shaken). The keys are the 56 App. D.5 names (the
-// spec prose says 57; its ICONS object holds 56), then `minus`, the owner's empty-value icon (OR-4), the six Phase 5 icons (copy, lock-open, key-round, user-x,
-// user-check, history; UI-SPEC OQ-9) and the five Phase 6 icons (settings, rotate-ccw, archive, archive-restore, eraser; UI-SPEC OQ-12) and the Phase 9 camera icon (D-26, "Take Photo") and the two Phase 11 icons (D-37: the Site Content globe and the move-up chevron) and the two Phase 12 icons (D-32: chart-column, download) and the Phase 13 icon 'inbox' (D-29: Quote Requests). The 20 redrawn icons are owner-approved as the new
-// drawing (D-32). Two spec names are lucide aliases and keep their spec name here: `trash-2` draws lucide's Trash
-// and `filter` draws lucide's Funnel (D-32).
+// The icons public pages draw, and the lookup Icon uses (14 D-130). Only these drawings ship in the entry chunk every
+// page loads. The staff-only drawings are in allIcons.ts, which the admin route table registers before any staff
+// screen renders. The names and drawings are the App. D.5 set (allIcons.ts holds the full list and its history).
 import {
-  Archive,
-  ArchiveRestore,
   ArrowRight,
   ArrowUpRight,
-  Calendar,
   Camera,
-  ChartColumn,
-  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
   CircleCheck,
   ClipboardList,
   Clock,
   CloudUpload,
-  Copy,
-  Download,
-  Ellipsis,
-  Eraser,
-  Eye,
-  EyeOff,
-  Funnel,
-  Globe,
-  GripVertical,
-  History,
   Image,
-  Inbox,
   Info,
-  KeyRound,
-  LayoutDashboard,
   LayoutGrid,
-  List,
   LoaderCircle,
   Lock,
-  LockOpen,
-  LogOut,
-  Mail,
   MapPin,
   Menu,
   MessageCircle,
-  Minus,
-  Moon,
-  Package,
   Palette,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Pencil,
   Phone,
-  Plus,
   Printer,
-  Quote,
-  Receipt,
-  RotateCcw,
   Ruler,
   Scissors,
-  Search,
-  Settings,
   ShieldCheck,
   Shirt,
   Star,
-  Sun,
-  Trash,
-  TrendingDown,
-  TrendingUp,
   TriangleAlert,
   Truck,
-  UserCheck,
-  UserRound,
   Users,
-  UserX,
-  Wallet,
   X,
   Zap,
   type LucideIcon,
 } from 'lucide-react';
-
-/** Spec icon name → lucide-react component, in App. D.5 order. */
-export const ICONS = {
-  plus: Plus,
-  x: X,
-  eye: Eye,
-  'eye-off': EyeOff,
-  search: Search,
-  'trash-2': Trash,
-  pencil: Pencil,
-  'cloud-upload': CloudUpload,
-  image: Image,
-  'grip-vertical': GripVertical,
-  'chevron-down': ChevronDown,
-  'chevron-left': ChevronLeft,
-  'chevron-right': ChevronRight,
-  'layout-dashboard': LayoutDashboard,
-  'clipboard-list': ClipboardList,
-  receipt: Receipt,
-  users: Users,
-  'user-round': UserRound,
-  'log-out': LogOut,
-  menu: Menu,
-  phone: Phone,
-  'message-circle': MessageCircle,
-  mail: Mail,
-  'map-pin': MapPin,
-  clock: Clock,
-  check: Check,
-  'circle-check': CircleCheck,
-  'triangle-alert': TriangleAlert,
-  info: Info,
-  'layout-grid': LayoutGrid,
-  list: List,
-  filter: Funnel,
-  calendar: Calendar,
-  'arrow-right': ArrowRight,
-  'arrow-up-right': ArrowUpRight,
-  star: Star,
-  shirt: Shirt,
-  scissors: Scissors,
-  palette: Palette,
-  zap: Zap,
-  truck: Truck,
-  wallet: Wallet,
-  'trending-up': TrendingUp,
-  'trending-down': TrendingDown,
-  quote: Quote,
-  package: Package,
-  ellipsis: Ellipsis,
-  sun: Sun,
-  moon: Moon,
-  'loader-circle': LoaderCircle,
-  lock: Lock,
-  'panel-left-close': PanelLeftClose,
-  'panel-left-open': PanelLeftOpen,
-  'shield-check': ShieldCheck,
-  ruler: Ruler,
-  printer: Printer,
-  minus: Minus,
-  copy: Copy,
-  'lock-open': LockOpen,
-  'key-round': KeyRound,
-  'user-x': UserX,
-  'user-check': UserCheck,
-  history: History,
-  settings: Settings,
-  'rotate-ccw': RotateCcw,
-  archive: Archive,
-  'archive-restore': ArchiveRestore,
-  eraser: Eraser,
-  camera: Camera,
-  'chevron-up': ChevronUp,
-  globe: Globe,
-  'chart-column': ChartColumn,
-  download: Download,
-  inbox: Inbox,
-} as const satisfies Record<string, LucideIcon>;
+import type { ICONS } from './allIcons';
 
 /** The icon names the design uses; `<Icon name="trahs-2" />` is a compile error. */
 export type IconName = keyof typeof ICONS;
+
+/** The drawings public pages use. A test pins the list (iconRegistry.test.tsx). */
+export const PUBLIC_ICONS = {
+  'arrow-right': ArrowRight,
+  'arrow-up-right': ArrowUpRight,
+  camera: Camera,
+  'chevron-down': ChevronDown,
+  'chevron-left': ChevronLeft,
+  'chevron-right': ChevronRight,
+  'circle-check': CircleCheck,
+  'clipboard-list': ClipboardList,
+  clock: Clock,
+  'cloud-upload': CloudUpload,
+  image: Image,
+  info: Info,
+  'layout-grid': LayoutGrid,
+  'loader-circle': LoaderCircle,
+  lock: Lock,
+  'map-pin': MapPin,
+  menu: Menu,
+  'message-circle': MessageCircle,
+  palette: Palette,
+  phone: Phone,
+  printer: Printer,
+  ruler: Ruler,
+  scissors: Scissors,
+  'shield-check': ShieldCheck,
+  shirt: Shirt,
+  star: Star,
+  'triangle-alert': TriangleAlert,
+  truck: Truck,
+  users: Users,
+  x: X,
+  zap: Zap,
+} as const satisfies Partial<Record<IconName, LucideIcon>>;
+
+const registered = new Map<string, LucideIcon>();
+
+/** Adds drawings Icon can draw (registerAllIcons in allIcons.ts). */
+export function registerIcons(icons: Readonly<Record<string, LucideIcon>>): void {
+  for (const [name, drawing] of Object.entries(icons)) {
+    registered.set(name, drawing);
+  }
+}
+
+/** Forgets every registered drawing, so a test can check what draws with the public set alone. */
+export function clearRegisteredIcons(): void {
+  registered.clear();
+}
+
+/**
+ * The drawing for a name. A staff-only name asked for before the staff set loads is a bug: it throws outside
+ * production so a test catches it, and gives undefined in production so the page still shows (Icon draws an empty box).
+ */
+export function findIcon(name: IconName): LucideIcon | undefined {
+  const drawing = (PUBLIC_ICONS as Partial<Record<IconName, LucideIcon>>)[name] ?? registered.get(name);
+  if (drawing === undefined && !import.meta.env.PROD) {
+    throw new Error(`Icon "${name}" is staff-only and was drawn before the staff icons loaded (14 D-130).`);
+  }
+  return drawing;
+}

@@ -1,6 +1,6 @@
 # Bundle budgets: what the build measures and what to do when it fails
 
-*Created: 2026-10-09T03:15:00-05:00 · Updated: 2026-12-02T16:48:00-06:00*
+*Created: 2026-10-09T03:15:00-05:00 · Updated: 2026-12-03T19:05:00-06:00*
 
 Every `vite build` measures how much JavaScript and CSS a visitor's phone has to download before the first page appears, and the build **fails** when a number passes its limit (requirement PERF-01, plan 02-33). Nobody has to remember to check: `npm run build`, `npm run build:budget` and `npm run verify` all run the same check, and Phase 3 CI runs the same commands.
 
@@ -273,6 +273,17 @@ The motion audit (plan 14-16) changed one class string and added tests, so it mo
 | Quote form | 44.46 KB | 45 KB | 0.54 KB |
 
 Privacy is the tightest row, with 0.05 KB left. Any later public change, even a few bytes, can fail the budget build, so plan the room first (the D-100 ruling asks for about 0.3 KB). Any change that touches the public entry chunk must run `npm --prefix web run build:budget` before and after, and the limit stays at 150 KB (D-42). CSS-only changes, such as a reduced-motion rule, do not touch the JS rows.
+
+## Staff-only icons stay out of public pages (Phase 14, plan 14-42, D-127, D-130)
+
+react-router 8.5.2 (the 14 D-127 security bump) grew the entry chunk every page loads by about 1.1 KB and put Privacy and Contact over 150 KB. All 73 icon drawings used to ship in that entry chunk, because `Icon` looked names up in one map.
+
+- `web/src/components/brand/icons.ts` holds only the drawings public pages use (`PUBLIC_ICONS`, 31 icons) and the lookup `findIcon`. `iconRegistry.test.tsx` pins the list.
+- `web/src/components/brand/allIcons.ts` holds the full set in App. D.5 order. `modules/admin/routes.tsx` (and the dev-only `parity-main.tsx`) call `registerAllIcons()` before any staff screen renders, so the staff drawings ship with the admin route chunk.
+- A staff-only icon drawn before that throws outside production. The test setup registers the full set for every test file except the public page and public layout tests (`src/modules/public/`, `src/layouts/PublicLayout`), so a public page that draws a staff icon fails its test. The shipped build draws an empty box of the same size instead of crashing.
+- To use a new icon on a public page, add it to `PUBLIC_ICONS` and to the pinned list.
+
+Figures after plan 14-42 (production build): Home 145.37 KB, Products 142.27, Gallery 143.22, Contact 146.91, Privacy 146.54, Terms 144.67, Accessibility 144.23, Not found 137.97; admin 232.98 of 250; Quote form 43.92 of 45 (44.48 in the budget build).
 
 ## Lighthouse first visit with the consent bar (Phase 12, plan 12-24)
 

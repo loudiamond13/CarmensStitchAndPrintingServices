@@ -7,7 +7,7 @@ import { expectNoAxeViolations } from '@/test/axe';
 import * as brand from '@/components/brand';
 import { Logo, Mark, type IconName } from '@/components/brand';
 import type { ScenarioNode, ScenarioValue } from '@/dev/scenarios/types';
-import { ICONS } from './icons';
+import { ICONS } from './allIcons';
 
 // The converted App. D.3 Mark and Logo (plan 02-18). The look itself is proven by the parity suite (web/visual,
 // `--grep @brand`); these tests pin the markup, the JSX drawing (no raw HTML string, WEB-02), the theme colour hooks,

@@ -11,7 +11,7 @@ import { devRoutes } from '@/modules/admin/devRoutes';
 import { queryBranch, routes } from '@/core/routes/router';
 import { expectNoAxeViolations } from '@/test/axe';
 import { ToastProvider } from '@/components';
-import { ICONS } from '@/components/brand/icons';
+import { ICONS } from '@/components/brand/allIcons';
 import type { ShowcaseSectionId } from '@/modules/admin/components/showcase/showcaseSections';
 import { ComponentShowcaseRoute, ShowcaseSection } from './ComponentShowcasePage';
 import { scenarios } from '@/dev/scenarios';

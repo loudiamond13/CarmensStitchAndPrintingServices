@@ -19,9 +19,13 @@
 // Every lazy loader goes through lazyRoute() (plan 02-29). The loaders are created at module load, so they carry
 // `@__PURE__` marks: an unused tree is then dropped whole, and its dynamic imports never become chunks.
 import type { LoaderFunction, RouteObject } from 'react-router';
+import { registerAllIcons } from '@/components/brand/allIcons';
 import { AdminRouteErrorBoundary } from '@/core/routes/ErrorBoundary';
 import { lazyRoute } from '@/core/routes/lazyRoute';
 import { AdminBootErrorBoundary } from '@/modules/admin/components/OfflineCard';
+
+// The staff-only icon drawings load with this table, before any staff screen renders (14 D-130).
+registerAllIcons();
 
 const adminLayout = /* @__PURE__ */ lazyRoute(async () => ({
   Component: (await import('@/layouts/AdminLayout')).default,

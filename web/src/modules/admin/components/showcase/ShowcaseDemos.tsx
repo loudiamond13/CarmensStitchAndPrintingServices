@@ -24,7 +24,7 @@ import {
   type ToastInput,
   type ToastTone,
 } from '@/components';
-import { ICONS, type IconName } from '@/components/brand/icons';
+import { ICONS, type IconName } from '@/components/brand/allIcons';
 import { AUTH_COPY } from '@/modules/admin/authCopy';
 import { SignOutDeviceDialog } from '@/modules/admin/components/SignOutDeviceDialog';
 import { SignOutDialog } from '@/modules/admin/components/SignOutDialog';

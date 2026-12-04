@@ -24,7 +24,7 @@ import {
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { expectNoAxeViolations } from '@/test/axe';
 import { Icon, type IconName } from '@/components/brand';
-import { ICONS } from './icons';
+import { ICONS } from './allIcons';
 
 // The 56 icon names of CSPS-UI-SPEC.md Appendix D.5 (the keys of its ICONS object, line 3899), sorted. The App. D.5
 // prose says 57; the object holds 56.
