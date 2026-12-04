@@ -4,7 +4,7 @@ plan: 26
 subsystem: release gates, e2e, accessibility record
 tags: [phase-gate, e2e, keyboard-pass, a11y-05, d-08, d-25, d-26, d-133]
 created: "2026-12-04T12:45:00-06:00"
-updated: "2026-12-04T12:45:00-06:00"
+updated: "2026-12-04T13:50:00-06:00"
 status: complete
 requires:
   - phase: 14-hardening-release-readiness
@@ -109,8 +109,8 @@ The three STATE items that this plan's full e2e was meant to close stay open (th
 
 - **A (RULED, 14 D-142, owner 2026-12-04, option 1):** correct the record's scripts to match the built screens. Not done here, by instruction. Note: the walk found step 1.14 does match the script (first Tab lands on the skip link); only 2.1 differs of that pair.
 - **B (RULED, 14 D-143, owner 2026-12-04, option 1):** link the 6.4 and 8.7 hints to their control with `aria-describedby`, failing test first. Not done here, by instruction.
-- **C (OPEN):** Flow 5 step 5.3 has one Tab stop the record does not list: the Add Expense dialog's scrollable body (`tabindex="0"`). Recommended: add it to the script when D-142 is carried out.
-- **D (OPEN):** the four Firefox `@layout-shift` cases fail on a console warning caused by the test's own measuring. Recommended: allow exactly that one Firefox line (only when the file is `debugger eval code`) in the guard, with a self-test and a row in `docs/web/e2e.md`. Options are in `deferred-items.md`.
+- **C (RULED, 14 D-144, owner 2026-12-04; done after the plan, see Follow-up fixes below):** Flow 5 step 5.3 has one Tab stop the record does not list: the Add Expense dialog's scrollable body (`tabindex="0"`). Recommended: add it to the script when D-142 is carried out.
+- **D (RULED, 14 D-145, owner 2026-12-04; done after the plan, see Follow-up fixes below):** the four Firefox `@layout-shift` cases fail on a console warning caused by the test's own measuring. Recommended: allow exactly that one Firefox line (only when the file is `debugger eval code`) in the guard, with a self-test and a row in `docs/web/e2e.md`. Options are in `deferred-items.md`.
 - **Also worth the owner's eye:** the one SQL deadlock-victim 500 on `GET /api/v1/orders` under load (`deferred-items.md`). It passed alone three times, but a staff list could show a 500 under the same load.
 
 ## Deviations from Plan
@@ -169,3 +169,41 @@ Decide owner question D (and C), run the two follow-ups for D-142 and D-143, and
 - web/e2e/keyboard-flows.spec.ts: FOUND (contains `@keyboard-flows`)
 - web/src/modules/admin/devRoutes.test.ts: FOUND
 - Commits 483ee10d, d1bbe4ae, 07995a28, f4f900a0, 4c94acc3, 0942dfa6, c793bfcd, 3db58edc: all reachable from HEAD
+
+## Follow-up fixes (owner rulings 2026-12-04)
+
+*Added 2026-12-04T13:40:00-06:00 after plan 14-26 closed, before the plan 14-28 screen reader passes. The plan's own commits and its `actuals` above are unchanged.*
+
+The owner ruled the four parked keyboard pass questions. D-142 and D-143 were already written (questions A and B). The new rulings are **14 D-144** (question C) and **14 D-145** (question D). Both numbers were free on every branch and in every file under `.planning` (checked with `git for-each-ref` and `git grep` before use).
+
+| Question | Ruling | What changed | Commits |
+|---|---|---|---|
+| A | D-142 | The a11y record's scripts match the built screens in 2.1, 2.7, 3.3, 3.6, 3.8, 4.10, 6.5 and 6.7. Step 1.14 already matched (first Tab lands on the skip link) and is unchanged. Step 6.4 and the Flow 6 intro are worded exactly, because the single Choose Photos button shows on every screen before the first pick and the drop zone with "browse" shows on a PC after it. Results outcomes read "Script corrected". No app change. | `8dca93c4` |
+| B | D-143 | The photo rules line is the description of Choose Photos (`QuotePhotoSlot`, the button every visitor meets first, and the touch button in `QuotePhotoPicker`). The Internal notes hint is the description of the Add a note box, read before its error. `Field` now merges a caller `aria-describedby` with its own message. Nothing changes on screen. The keyboard walk checks both descriptions. | `7b7c5f13` (failing tests), `0b132b52` (fix) |
+| C | D-144 | Step 5.3 lists the Add Expense dialog body as one more Tab stop between Close and Date. It shows only while the body scrolls (`Modal.tsx`), so the record says it appears on a short window. No app change. | `8dca93c4` |
+| D | D-145 | `web/e2e/fixtures.ts` ignores exactly Firefox's "Layout was forced before the page was fully loaded" warning, in Firefox only, only when its file is `debugger eval code`. Two `@fixture` self-tests prove both sides. A row in "What the guard ignores" in `docs/web/e2e.md` cites D-145. No app change. | `2e3a241e` (failing self-tests), `9ce2593f` (fix) |
+
+Records: D-144 and D-145 are in `14-CONTEXT.md` ("owner, 2026-12-04"), and A to D are marked ruled and done in `deferred-items.md` with the D-numbers and commits.
+
+### Deviations
+
+- **[Rule 1 - Bug in the plan's reading] Choose Photos on the real page is not the picker's button.** The first failing walk run showed the Contact page's first Choose Photos is `QuotePhotoSlot`, not `QuotePhotoPicker`. The slot got the same link, with its own failing test written first (`QuoteFormPhotos.test.tsx`, folded into commit `0b132b52`). The picker's touch button was linked too, so the 6.5 phone view is right.
+- **Walk note wording.** Notes in `keyboard-flows.spec.ts` that said "the script does not mention it" now describe the screen only, because the script was corrected. This sits inside commit `0b132b52`.
+- **Fix B changes a shared component (`Field`).** No caller passed `aria-describedby` before, so nothing else reads differently. The two new `Field` tests pin the merge.
+
+### Evidence
+
+- `npm --prefix web run verify`: exit 0, zero lint warnings (`--max-warnings 0`), 479 test files and 12,797 tests passed, coverage 95.48% statements, 90.19% branches, 97.6% functions, 98.15% lines (thresholds met), license gate and notices passed. Public JS budgets still under 150 KB (Contact 146.88, Privacy 146.52, Home 145.37).
+- Failing first (red): 4 of the new unit tests failed before the fix (1 Choose Photos in the picker, 2 notes card, 1 Field merge), plus 1 for the slot; 77 of 77 and then 67 of 67 passed after.
+- `A11yManualRecordTests`: 21 of 21 passed on the corrected record.
+- `@keyboard-flows` on Chromium and Firefox, final run: 16 of 16 passed (8 flows each). Flow 6 and Flow 8 now assert the two descriptions.
+- `@layout-shift`: Firefox 4 of 4 pass (before the fix, 4 of 4 failed on this run), Chromium 4 of 4, WebKit 4 of 4.
+- `@fixture` forced-layout self-tests: 6 of 6 across Chromium, Firefox and WebKit (the Firefox ignore test failed before the fix, as designed).
+- `@quote` on Chromium (the quote form, its photo picker and the Internal notes card): 30 of 30.
+- `@fixture` on Chromium, Firefox and WebKit: 57 of 57.
+- Not run: the full e2e suite again, other projects (Pixel, iPhone, tablet) and the parity run. The changes touch only description links, the guard and the record.
+
+### New owner questions (parked in `deferred-items.md`, not decided)
+
+- **E:** on a PC the "browse" button is not linked to the drop zone's rules line (D-143 named Choose Photos only). Recommended: link it the same way.
+- **F:** the scrolling dialog body stop is in the record for Add Expense only (D-144), but `Modal.tsx` does it for every dialog on a short window (not walked in a browser). Recommended: one general sentence in the record.
