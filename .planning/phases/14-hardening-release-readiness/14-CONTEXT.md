@@ -1,5 +1,5 @@
 # Phase 14: Hardening & Release Readiness - Context
-*Created: 2026-11-26T13:45:00-06:00 · Updated: 2026-12-03T22:40:00-06:00*
+*Created: 2026-11-26T13:45:00-06:00 · Updated: 2026-12-03T23:10:00-06:00*
 
 **Gathered:** 2026-11-26
 **Status:** Ready for planning
@@ -190,7 +190,7 @@ These answer the open questions in `14-RESEARCH.md` § Open Questions (numbers i
 - **Doc fixes, no ruling (Q13):** D-05's "D-27 review pack" means the D-26 pack; the `legalPrivacy.ts` header comment that calls the policy a draft is corrected.
 
 ### Execution rulings (Phase 14)
-The D-26 review pack rulings (plan 14-10). The owner answered the whole pack on 2026-11-28 with "Approve all (Recommended)", so every item R-01 to R-50 takes option A. Full wording, states and the build list are in `14-REVIEW-PACK.md` (Rulings, Builds chosen). All builds are planned in Phase 14 before release. D-45 to D-48 are first written in their plan SUMMARYs and are added here by plan 14-26.
+The D-26 review pack rulings (plan 14-10). The owner answered the whole pack on 2026-11-28 with "Approve all (Recommended)", so every item R-01 to R-50 takes option A. Full wording, states and the build list are in `14-REVIEW-PACK.md` (Rulings, Builds chosen). All builds are planned in Phase 14 before release. D-45 to D-48 were first written in their plan SUMMARYs and were added here by plan 14-26.
 - **D-49 (R-01):** keep the order photo list points 1 to 4 as built; the owner looks at 390, 820 and 1440 px on the dev site. (owner, 2026-11-28)
 - **D-50 (R-02):** add an "inserted element" exception kind to the look-equality test. (owner, 2026-11-28)
 - **D-51 (R-03):** measure the Staff Login link at 390 px; give it `hitAreaClasses` only if under 44 px. (owner, 2026-11-28)
@@ -242,7 +242,10 @@ The D-26 review pack rulings (plan 14-10). The owner answered the whole pack on 
 - **D-97 (R-49):** confirm the drill counting rule on the first run, then tighten `backup-restore.md`. (owner, 2026-11-28)
 - **D-98 (R-50):** keep (g) and (j); do (i) and (k) in plan 14-28; skip step 2.9 on live unless asked. (owner, 2026-11-28)
 - **D-99 (14-13 lock-file bump approval):** the 14 dev and build only packages that installing vite-plugin-pwa 2.0.0 moved to newer patch versions within range are accepted (Babel 7.29.13 and 7.29.14 parts, @types/estree 1.0.10, baseline-browser-mapping 2.11.37, browserslist 4.29.5, caniuse-lite 1.0.30001826, electron-to-chromium 1.5.485, node-releases 2.0.64, update-browserslist-db 1.3.4; full list in `14-13-SUMMARY.md`). Owner answer: "Accept the bumps (Recommended)". (owner, 2026-11-28)
+- **D-45 (14-01 ZAP image):** the ZAP container `ghcr.io/zaproxy/zaproxy:2.17.0@sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af` is approved, pinned by its digest. It runs only on GitHub runners (the CI scan and the owner-started live audit), never on this PC, and any later ZAP version needs a new owner yes. Owner answer: "Approve 2.17.0 (Recommended)". Copied from `14-01-SUMMARY.md`. (owner, 2026-11-27)
+- **D-46 (14-02 vite-plugin-pwa):** vite-plugin-pwa 2.0.0 is approved as an exact-pinned dev dependency, including its prerelease transitive @trickfilm400/rollup-plugin-off-main-thread 3.0.0-pre1 (installed by plan 14-13). Copied from `14-02-SUMMARY.md`. (owner, 2026-11-27)
 - **D-47 (14-14 audit exceptions):** audit exceptions for GHSA-3g3m-2fjr-6pw4 (glob) and GHSA-g3hv-75wg-m249 (minimatch) renewed 30 days to 2026-12-28; Dependabot alert 6 dismissed as tolerable risk. Owner answers: "Renew 30 days (Recommended)" and "Dismiss after renewal (Recommended)". (owner, 2026-11-28)
+- **D-48 (14-06 page-fade guard):** page fades never run for Back/Forward or under reduced motion (a guard at router creation), and run only in Chromium-engine browsers; Safari and iPhone get no fade. Copied from `14-06-SUMMARY.md`. (owner, 2026-11-27)
 - **D-100 (14-15 header button):** "Get a Quote" in the site header stays a plain navigate, no fade, because of the public JS budget (the Privacy row was 149.94 of 150 KB, and switching it gave 150.25 KB). Switch it in a later plan once there is about 0.3 KB of room. Owner answer: "Leave it plain (Recommended)". (owner, 2026-11-28)
 - **D-101 (14-15 session redirects):** redirects when a session ends on its own (the AdminLayout and AuthLayout session navigators) change the page instantly, no fade. Fades are only for moves the person starts (UI-SPEC W4). Owner answer: "Instant, no fade (Recommended)". (owner, 2026-11-28)
 - **D-102 (14-19 CI scan database):** the bootstrap-manager guard allows CSPS_Zap only on a loopback server with an explicit port (`127.0.0.1,<port>` or `localhost,<port>`) and still requires `--confirm-database CSPS_Zap`; LocalDB and every other name stay refused. Owner answer: "Allow CSPS_Zap narrowly (Recommended)". (owner, 2026-11-28)
