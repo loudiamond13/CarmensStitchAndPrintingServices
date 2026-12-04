@@ -1,6 +1,6 @@
 # Manual accessibility passes: keyboard, NVDA and VoiceOver
 
-*Created: 2026-11-27T21:18:50-06:00 · Updated: 2026-12-04T17:11:46-06:00*
+*Created: 2026-11-27T21:18:50-06:00 · Updated: 2026-12-04T17:18:16-06:00*
 
 This page is the script and the results record for the hand-run accessibility passes (A11Y-05, 14 D-08 to D-10). The automated checks (axe, Lighthouse, the keyboard tests) catch a lot. They cannot say what a screen reader actually speaks, so a person has to listen.
 
@@ -52,6 +52,7 @@ Be careful with the sign-in code (flow 1). Ten wrong codes in an hour, counted a
 - The two **should say** columns give what the reader should speak: the name, the kind of control and its state. The words in quotes come from the screen.
 - Readers word things a little differently, and a verbosity setting changes the order. Do not fail a step for small wording or order differences, or for extras such as "clickable".
 - Fail a step when a name is missing or wrong, the kind of control is wrong, a state is not spoken (required, invalid, pressed, unavailable), focus goes somewhere unexpected or is lost, something important is read twice, or something that should be read is silent.
+- On a short window, the body of any dialog that scrolls is one more Tab stop, a region named after the dialog (for example "Add Payment, region"). It sits just after Close and shows only while the body scrolls, so on a tall window it is not there. This comes from the dialog itself (14 D-147). Step 5.3 lists it for Add Expense (14 D-144).
 - Steps 1.15 to 1.17 follow the Phase 14 UI design contract for the update banner and the offline screen. Those screens are built by later plans (14-23 and 14-24). Check the steps against the built screens before the passes are run.
 
 ## Tools
