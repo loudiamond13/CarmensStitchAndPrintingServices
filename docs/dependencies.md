@@ -1,6 +1,6 @@
 # Dependencies: what we use and why it costs nothing
 
-*Created: 2026-10-07T08:46:51-05:00 · Updated: 2026-12-03T09:45:00-06:00*
+*Created: 2026-10-07T08:46:51-05:00 · Updated: 2026-12-03T18:10:00-06:00*
 
 This page explains, in plain words, the outside software CSPS is built with and the rules for adding more. The machine-readable list is `docs/dependencies.json`. An automated test (`DependencyRegistryTests`) fails the build if that list and the project's actual pins ever disagree.
 
@@ -168,7 +168,7 @@ The web app in `web/` and the API type generator in `tools/openapi-gen/` use pac
 
 **npm security fixes (approved 2026-12-02, PR #34).** The npm audit on pull request 34 reported 17 new advisories, all published 2026-12-01 or 2026-12-02. The owner ruled each one:
 
-- **react-router stays at 8.4.0 for now** (ships to the browser). Its two high advisories are about server rendering and server data streaming, which this browser-only app does not use. The fix (8.5.1 or 8.5.2) adds about 1 KB and pushes the Privacy page past its 150 KB budget, so the owner accepted both advisories until 2026-12-16 and moved the bump, with a trim of the Privacy page, to Phase 14 (owner, 2026-12-03).
+- **react-router stayed at 8.4.0 for PR #34** (ships to the browser). Its two high advisories are about server rendering and server data streaming, which this browser-only app does not use. The fix (8.5.1 or 8.5.2) adds about 1 KB and pushed the Privacy page past its 150 KB budget, so the owner accepted both advisories until 2026-12-16 and moved the bump, with a trim of the Privacy page, to Phase 14 (owner, 2026-12-03). **Done in Phase 14 on 2026-12-03:** react-router is at 8.5.2, the two exceptions are gone, and the public pages load less code: the staff-only icon drawings load with the staff screens only (14 D-130), and the legal pages skip the money formatters and loading regions. Privacy is now 146.54 KB and Contact 146.91 KB.
 - **tar 8.0.5** is forced through `overrides` for 11 advisories (10 high). It is a new major version that only the license tool pulls in (through pacote and node-gyp), and it was under 5 days old, so the owner waived the cool-down as a security fix. tar 8 drops the old callback and stream API, but the license check only reads `node_modules` and never unpacks an archive, and the license gate passes with it.
 - **cross-spawn 7.1.0** (ESLint only) fixes a critical Windows command-injection advisory. It moves only in the lock file, inside ESLint's own range, and the owner waived the cool-down as a security fix (it was 4 days old).
 - **ws 7.5.14 and 8.23.0** (Lighthouse only) fix one high advisory. They move only in the lock file and are past the cool-down.

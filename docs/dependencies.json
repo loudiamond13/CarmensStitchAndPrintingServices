@@ -1207,16 +1207,16 @@
     },
     {
       "id": "react-router",
-      "version": "8.4.0",
+      "version": "8.5.2",
       "kind": "npm",
       "manifest": "web",
       "scope": "runtime",
       "purpose": "Data router with lazy route splitting; RouterProvider comes from react-router/dom (v8 dropped react-router-dom).",
       "license": "MIT",
       "publisher": "Remix / Shopify (npm owners brophdawg11, mjackson)",
-      "legitimacy": "68.7M weekly downloads; source github.com/remix-run/react-router; npm provenance attested; no install scripts; not deprecated; no npm advisory at install (npm audit 0, 2026-10-08)",
-      "published": "2026-09-15",
-      "adopted": "2026-10-08",
+      "legitimacy": "68.7M weekly downloads; source github.com/remix-run/react-router; npm provenance attested; no install scripts; not deprecated; 8.5.2 fixes GHSA-2rq8-3rm6-2w8f and GHSA-qhgm-jj2j-75wj (owner-approved bump, 14 D-127) with the same two dependencies as 8.4.0; no react-router advisory after the bump (npm audit, 2026-12-03)",
+      "published": "2026-11-18",
+      "adopted": "2026-12-03",
       "coolDown": "aged"
     },
     {

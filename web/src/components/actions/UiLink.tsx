@@ -108,6 +108,7 @@ function AppLink({
     <Link
       ref={ref}
       to={to}
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- the router fade still works in v8; move to React <ViewTransition> before v9 (14 D-129)
       viewTransition={fade}
       className={className}
       id={id}

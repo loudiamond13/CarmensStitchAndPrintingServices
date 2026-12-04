@@ -1,7 +1,7 @@
 ---
 phase: "14"
 created: "2026-11-28T03:01:45-06:00"
-updated: "2026-12-02T18:05:00-06:00"
+updated: "2026-12-03T18:45:00-06:00"
 ---
 
 # Phase 14: Wave gate results
@@ -142,6 +142,7 @@ Plans run one at a time in this worktree: 14-39 (cut-down brand fonts, owner rul
 
 | Test | Seen | Alone | Outcome |
 |------|------|-------|---------|
+| `OrderItemModal.test.tsx` "sends one request for a double click" (2 writes, expected 1) | react-router 8.5.2 bump verify (14 D-127), full suite, 2026-12-03 | 3 of 3 pass (33 of 33) | Load flake, first sighting, recorded. Fix only if it repeats (D-68) |
 | `GalleryPage.test.tsx` "shows more tiles first when the last item shown was beyond the first 24, then focuses its tile" | wave 8 gate first run, full suite | 3 of 3 pass (28 of 28) | Load flake, first sighting, recorded. Fix only if it repeats (D-68) |
 | `AuthorizationMatrixTests.ParallelCallersEachGetTheirOwnStatus` | wave 1 gate, full suite | 3 of 3 pass | Load flake, recorded; watch in later gates. If it repeats, give it to plan 14-18 or a gap plan (owner ruling 14 D-68, R-20). Not seen in the wave 2 to wave 5 gates. Seen again in the wave 6 gate (1 of 3 alone): fixed as G-06 (acb23cf2); 6 of 6 alone after, and passed in the wave 6 re-run |
 | Playwright showcase and sweep cases near their time limit (expenses-sweep Phase 6 showcase at 1440 px, dashboard showcase at 1440 px Blush, orders-sweep UIC-70, and others; see `14-18-SUMMARY.md`) | 14-18 full Firefox and iPhone runs, under load | each passed alone | Load flakes, recorded. The expenses-sweep case takes 2.3 to 3.0 of its 4 minutes alone. Follow-up: a longer time limit or a split, in a later plan |

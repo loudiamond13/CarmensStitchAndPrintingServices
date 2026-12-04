@@ -9,6 +9,7 @@ type ReactRouter = typeof import('react-router');
 /** react-router with Link wrapped to mark its anchor with the viewTransition value it received. */
 export function withTransitionAttribute(actual: ReactRouter): ReactRouter {
   const Link = (props: ComponentProps<ReactRouter['Link']>) => (
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- the router fade still works in v8; move to React <ViewTransition> before v9 (14 D-129)
     <actual.Link {...props} data-view-transition={String(props.viewTransition ?? false)} />
   );
   return { ...actual, Link: Link as ReactRouter['Link'] };

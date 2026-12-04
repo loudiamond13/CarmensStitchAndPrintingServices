@@ -4,13 +4,10 @@
 // limit (PERF-01). Only parts the page already uses are imported. The Home page uses the same two parts: its categories fail
 // with the same words, and its region announces "Loading the page…".
 import { useState, type ReactNode } from 'react';
-import { buttonClasses } from '@/components/actions/button.recipe';
-import { Icon } from '@/components/brand/Icon';
 import { srOnlyClasses } from '@/components/layout/layout.recipe';
-import { bannerStartClasses, bannerTextClasses } from '@/components/states/states.recipe';
 import { PUBLIC_COPY } from '../copy';
 
-const { errors, loading: LOADING, loaded: LOADED } = PUBLIC_COPY.states;
+const { loading: LOADING, loaded: LOADED } = PUBLIC_COPY.states;
 
 /** The two polite announcements of a loading region. */
 export interface LoadingMessages {
@@ -64,28 +61,5 @@ export function ProductsLoadingRegion({ loading, children }: ProductsLoadingRegi
     <PublicLoadingRegion loading={loading} messages={PRODUCT_MESSAGES}>
       {children}
     </PublicLoadingRegion>
-  );
-}
-
-export interface ProductsErrorProps {
-  /** Reads the data again. */
-  onRetry: () => void;
-  /** What could not be loaded, as the banner says it; the product lines by default. */
-  title?: string;
-}
-
-/** "Couldn't load the product lines." (or the given title) over the reassurance line, with Try Again. */
-export function ProductsError({ onRetry, title = errors.products }: ProductsErrorProps) {
-  return (
-    <div className={bannerStartClasses} role="alert">
-      <Icon name="triangle-alert" size={20} />
-      <div className={bannerTextClasses}>
-        <strong>{title}</strong>
-        <span>{errors.body}</span>
-      </div>
-      <button type="button" className={buttonClasses({ variant: 'secondary', size: 'sm' })} onClick={onRetry}>
-        {errors.retry}
-      </button>
-    </div>
   );
 }

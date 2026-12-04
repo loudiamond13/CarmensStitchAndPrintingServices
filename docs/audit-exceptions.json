@@ -32,22 +32,6 @@
       "approved": "2026-12-02",
       "approvedBy": "owner",
       "reviewBy": "2026-12-14"
-    },
-    {
-      "id": "GHSA-2rq8-3rm6-2w8f",
-      "packages": ["react-router"],
-      "reason": "High: denial of service during server-side document rendering. react-router 8.4.0 ships to the browser, but this app runs the router in the browser only and uses neither server rendering nor server data streaming, which is where the problem is. The fix (8.5.1 or 8.5.2) pushes the Privacy page past its 150 KB budget, so the owner moved the bump and the Privacy page trim to Phase 14 (owner ruling 2026-12-03, 14 D-127, PR #34). Published 2026-12-01.",
-      "approved": "2026-12-03",
-      "approvedBy": "owner",
-      "reviewBy": "2026-12-16"
-    },
-    {
-      "id": "GHSA-qhgm-jj2j-75wj",
-      "packages": ["react-router"],
-      "reason": "High: prototype pollution in the server data deserializer (turbo-stream). react-router 8.4.0 ships to the browser, but this app runs the router in the browser only and uses neither server rendering nor server data streaming, which is where the problem is. The fix (8.5.1 or 8.5.2) pushes the Privacy page past its 150 KB budget, so the owner moved the bump and the Privacy page trim to Phase 14 (owner ruling 2026-12-03, 14 D-127, PR #34). Published 2026-12-01.",
-      "approved": "2026-12-03",
-      "approvedBy": "owner",
-      "reviewBy": "2026-12-16"
     }
   ]
 }

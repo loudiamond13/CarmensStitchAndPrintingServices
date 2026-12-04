@@ -20,6 +20,7 @@ vi.mock('react-router', async (importOriginal) => {
   return {
     ...actual,
     Link: (props: ComponentProps<typeof actual.Link>) => {
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- the router fade still works in v8; move to React <ViewTransition> before v9 (14 D-129)
       seenTransition.values.push(props.viewTransition);
       return <actual.Link {...props} />;
     },
