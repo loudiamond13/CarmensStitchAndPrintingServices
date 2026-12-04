@@ -1338,7 +1338,11 @@ describe('AdminLayout page fade (PERF-07, 14 D-33)', () => {
     const { router } = await renderAt('/admin/orders');
     const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
 
-    const registered = vi.mocked(setNavigator).mock.lastCall?.[0];
+    const registered = await waitFor(() => {
+      const send = vi.mocked(setNavigator).mock.lastCall?.[0];
+      expect(send).toBeTypeOf('function');
+      return send;
+    });
     act(() => {
       registered?.('/admin/login');
     });
