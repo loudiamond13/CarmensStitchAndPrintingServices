@@ -1,6 +1,6 @@
 # Release gates: every check the web app must pass, and the order to run them
 
-*Created: 2026-10-09T04:45:00-05:00 · Updated: 2026-12-01T22:58:14-06:00*
+*Created: 2026-10-09T04:45:00-05:00 · Updated: 2026-12-03T19:50:00-06:00*
 
 This page lists every automated gate for the web app (Phase 2, plan 02-35), the command that runs it and the rule it passes on. Run them in the order of section 3 before `/gsd-verify-work`. A gate that fails is fixed in the code. **No gate is ever passed by loosening a limit, adding a tolerance or skipping a check.** If the only fix would change how an approved screen looks, its words or its accessibility structure, stop and take it to the owner (decision D-08).
 
@@ -81,7 +81,7 @@ Run them one after another, not in parallel: they share CPU, and the E2E and Lig
 5. `npm --prefix web run parity`, the full matrix in three engines (452 rows). This is the slowest gate, at about 30 minutes on this machine.
 6. `npm --prefix web run lighthouse` on an otherwise idle machine. The performance score is measured on this computer, so a busy CPU lowers it.
 
-7. Before a release: the CI ZAP scan on the release commit and CodeQL with zero open alerts. After the deploy's smoke test: the live audit. The order of the release itself is in [deploy.md](../operations/deploy.md).
+7. Before a release: the CI ZAP scan on the release commit and CodeQL with zero open alerts. After the deploy's smoke test: the live audit. The order of the release itself is in [deploy.md](../operations/deploy.md). After the live audit, do the owner's live setup and checks in section 5.
 
 If any gate fails, fix the cause, then re-run that gate and every gate after it.
 
@@ -94,3 +94,16 @@ These are open questions or follow-ups, logged in `.planning/phases/02-web-found
 - **Footer headings h1 → h4 (owner item).** Lighthouse's best-practice audit "heading order" flags the approved footer column titles; the accessibility score is 0.98, above the 0.95 gate.
 - **Dialogs on phones.** `@keyboard` runs axe over the open dialog only: the page behind a phone bottom sheet is not `inert`, so axe measures the half-covered buttons behind it (`target-size`). Follow-up for Phase 4.
 - **Lighthouse LCP is over the limit (open since plan 03-09).** LCP measured 1958–1965 ms in Phase 2. On 2026-10-16 `npm run lighthouse` measures about 2187 ms against the 2000 ms limit, with FCP about 1960 ms. Quick task 261016 moved TanStack Query out of the public entry (public initial JS 128.79 KB to 119.56 KB gzip) and the number did not move: JavaScript costs about 5 ms per gzip KB here, and the web fonts the first paint needs (about 81 KB, Archivo alone about 230 ms) are the larger part. The measurements and the options are in `.planning/phases/03-ci-cd-staging-deploy/deferred-items.md`. Never raise the limit.
+
+## 5. After the release deploy: live setup and checks
+
+These steps are the owner's. Nobody else can do them: they use the GitHub settings, the live host, the live site and real phones (14 D-76). Do them once, after the release is deployed and the live audit has run, in this order. Tell Claude what you saw after each step. Claude writes the result in the last column as `Not run`, `Done yyyy-MM-dd` or `Fail: <reason>`, and never fills one in without your word. Until all six read Done, the live setup row of the [security checklist](../operations/security-checklist.md) stays Pending. Never write a real address, key or site name in this table.
+
+| Step | What to do | Where it is explained | Result |
+|---|---|---|---|
+| 1 | Put the maintenance key in its own place. In GitHub, make the `maintenance` environment limited to `main` and put `MAINTENANCE_KEY` in it, with the same value as the host's `Maintenance__Key`. Check that the repository variable `SITE_ORIGIN` is the live site's `https` address with no path. Do only steps 1 to 3 and 6 of that list now. Its Run now and the secret delete come in step 3 here. | [maintenance.md, What the workflow needs in GitHub](../operations/maintenance.md#what-the-workflow-needs-in-github) (14 D-79) | Not run |
+| 2 | Count the stuck photo removals before any run. Run the read-only query on the live database. It counts the queued photo removals marked `outside-folder`, by folder. Write down the count for orders, content and quotes. Do this before the first Run now, because the first run removes those photos for good (14 D-84). | [maintenance.md, Count the stuck photo removals before the first live run](../operations/maintenance.md#count-the-stuck-photo-removals-before-the-first-live-run-14-d-84) | Not run |
+| 3 | Press Run now once on the Maintenance workflow (Actions, Maintenance, Run workflow, branch `main`) and check that the run is green. Then delete the old repository secret `MAINTENANCE_KEY`. Afterwards check that "Photos removed from storage" roughly matches your count from step 2. | [maintenance.md, The daily schedule and Run now](../operations/maintenance.md#the-daily-schedule-and-run-now) | Not run |
+| 4 | Run the Cloudinary setup command once. Look first with `dotnet run --project tools/Csps.CloudinarySetup -- --check`, which changes nothing. Then run it without `--check`, then run `--check` again. It adds the 21 Phase 11 picture sizes and the 15 centre-cut sizes, and the last line must say `49 exist`. If it does not, stop and tell Claude. | [cloudinary-setup.md](../operations/cloudinary-setup.md) and [go-live-public-site.md, step 6](../operations/go-live-public-site.md) | Not run |
+| 5 | Do the four Phase 13 live checks. (a) Sign in as a Manager, open Site Content, Business info, type the shop's Quote alerts address in the Quote alerts card and press Save Business Info. (b) Press Send Test Email and check that "Test: quote alerts work" arrives within a few minutes, spam folder too. (c) Add the first public Gallery photo in Site Content, Gallery. (d) On a phone open the public Gallery page and check that the photo shows and the browser shows no CSP error. Tell Claude what you saw for (b) and (d). | [13-26-SUMMARY.md](../../.planning/phases/13-quote-inquiries/13-26-SUMMARY.md) has the full steps and what counts as a pass | Not run |
+| 6 | Do the real-phone photo checks D.1 to D.3: an iPhone HEIC photo with a location, Take Photo with a 12 MP photo, and an Android JPEG with a location. Use a TEST order and delete it afterwards. Write each result in the Device checks table. This step is Done here when D.1 to D.3 all read Pass there. | [a11y-manual-passes.md, Device checks (real phones)](../operations/a11y-manual-passes.md#device-checks-real-phones), run in plan 14-28 | Not run |
