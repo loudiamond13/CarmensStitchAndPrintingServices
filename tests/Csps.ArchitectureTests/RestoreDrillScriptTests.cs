@@ -218,6 +218,17 @@ public sealed partial class RestoreDrillScriptTests
         code.ShouldContain("PSBoundParameters.ContainsKey('ExpectedMigration')");
     }
 
+    // The Users page never lists the seeded "Legacy / unassigned" holder row (D-37), but dbo.AspNetUsers holds it, so the
+    // owner's count gets that one row added (found in the plan 14-17 drill).
+    [Fact]
+    public void ScriptAddsTheLegacyHolderRowToTheOwnersUsersCount()
+    {
+        var code = CodeOnly(ReadScript());
+
+        code.ShouldContain("$legacyHolderRows = 1");
+        code.ShouldContain("($ExpectedUsers + $legacyHolderRows) 'dbo.AspNetUsers'");
+    }
+
     [Fact]
     public void ScriptWritesTheReceiptOnlyUnderTheGitIgnoredLocalFolder()
     {

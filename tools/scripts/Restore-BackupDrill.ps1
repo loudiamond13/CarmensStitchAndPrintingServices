@@ -50,7 +50,7 @@
     The Orders count the live admin showed at backup time.
 
 .PARAMETER ExpectedUsers
-    The Users count the live admin showed at backup time.
+    The Users count the live admin showed at backup time (All statuses). The script adds the hidden holder row itself.
 
 .PARAMETER ExpectedQuoteRequests
     The Quote Requests count the live admin showed at backup time.
@@ -400,7 +400,9 @@ function New-CountComparison([string]$label, [bool]$given, [int64]$expected, [st
 }
 
 $comparisons.Add((New-CountComparison 'Orders' ($PSBoundParameters.ContainsKey('ExpectedOrders')) $ExpectedOrders 'dbo.Orders'))
-$comparisons.Add((New-CountComparison 'Users' ($PSBoundParameters.ContainsKey('ExpectedUsers')) $ExpectedUsers 'dbo.AspNetUsers'))
+# The Users page never lists the seeded "Legacy / unassigned" holder row (D-37), but the table holds it.
+$legacyHolderRows = 1
+$comparisons.Add((New-CountComparison 'Users' ($PSBoundParameters.ContainsKey('ExpectedUsers')) ($ExpectedUsers + $legacyHolderRows) 'dbo.AspNetUsers'))
 $comparisons.Add((New-CountComparison 'Quote Requests' ($PSBoundParameters.ContainsKey('ExpectedQuoteRequests')) $ExpectedQuoteRequests 'dbo.QuoteRequests'))
 
 $migrationFound = if ($null -eq $latestMigration) { 'No migration found' } else { $latestMigration }
