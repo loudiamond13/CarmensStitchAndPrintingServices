@@ -465,6 +465,89 @@ test('@fixture the Firefox font wording is still a finding for another host, pat
   }).toThrow(FIREFOX_FONT_ABORT);
 });
 
+// Firefox's console warning when a script measures layout before the page has fully loaded, word for word as Firefox writes
+// it (14 D-145). `file` names the script that did the measuring: `debugger eval code` is a script the test ran through
+// page.evaluate (the @layout-shift cases), anything else is the app's own file.
+const FORCED_LAYOUT_WORDS =
+  'Layout was forced before the page was fully loaded. If stylesheets are not yet loaded this may cause a flash of unstyled content.';
+const forcedLayoutLine = (file = 'debugger eval code', words = FORCED_LAYOUT_WORDS): string =>
+  `[JavaScript Warning: "${words}" {file: "${file}" line: 393}]`;
+
+/** Writes each line with console.warn in the page, then a sentinel error line, and waits until the guard has the sentinel. */
+async function warnInOrder(page: Page, guard: Guard, lines: readonly string[]): Promise<void> {
+  await page.evaluate(
+    (all) => {
+      for (const line of all.slice(0, -1)) {
+        console.warn(line);
+      }
+      console.error(all.at(-1));
+    },
+    [...lines, DELIBERATE],
+  );
+  await expect.poll(async () => (await guard.peek()).console.some((line) => line.includes(DELIBERATE))).toBe(true);
+}
+
+test("@fixture Firefox's forced-layout warning from the test's own script (debugger eval code) is ignored in Firefox only", async ({
+  page,
+  guard,
+  browserName,
+}) => {
+  await page.goto('/');
+  const line = forcedLayoutLine();
+
+  await warnInOrder(page, guard, [line]);
+  const record = await guard.take();
+
+  if (browserName === 'firefox') {
+    expect(record.console).toEqual([expect.stringContaining(DELIBERATE)]);
+  } else {
+    expect(record.console).toEqual([
+      expect.stringContaining(`console.warning: ${line}`),
+      expect.stringContaining(DELIBERATE),
+    ]);
+  }
+});
+
+test("@fixture Firefox's forced-layout warning is still a finding for another file, other words, extra text or a console error, in every engine", async ({
+  page,
+  guard,
+  baseURL,
+}) => {
+  await page.goto('/');
+  const own = String(baseURL);
+  const warnings = [
+    forcedLayoutLine(`${own}/assets/index-C4zznr8T.js`),
+    forcedLayoutLine('debugger eval code and more'),
+    forcedLayoutLine('Debugger eval code'),
+    forcedLayoutLine('debugger eval code', `${FORCED_LAYOUT_WORDS} Extra.`),
+    forcedLayoutLine('debugger eval code', 'Layout was forced.'),
+    `${forcedLayoutLine()} Extra.`,
+    `Note: ${forcedLayoutLine()}`,
+    `[JavaScript Warning: "Some other warning." {file: "debugger eval code" line: 393}]`,
+  ];
+
+  await warnInOrder(page, guard, warnings);
+  // The right words and file, but as a console error, are a finding too.
+  await page.evaluate((line) => {
+    console.error(line);
+  }, forcedLayoutLine());
+  await expect
+    .poll(async () =>
+      (await guard.peek()).console.some((entry) => entry.startsWith(`console.error: ${forcedLayoutLine()}`)),
+    )
+    .toBe(true);
+  const record = await guard.take();
+
+  expect(record.console).toEqual([
+    ...warnings.map((line) => expect.stringContaining(`console.warning: ${line}`)),
+    expect.stringContaining(DELIBERATE),
+    expect.stringContaining(`console.error: ${forcedLayoutLine()}`),
+  ]);
+  expect(() => {
+    assertNoFindings(record);
+  }).toThrow('Layout was forced');
+});
+
 // A real cut-off download: the latin-ext Archivo file is held back, text that needs it is drawn, and the page moves on.
 test('@fixture a font download a navigation cuts off is no finding, and Firefox really wrote its line', async ({
   page,
