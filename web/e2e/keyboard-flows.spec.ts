@@ -124,8 +124,8 @@ function note(step: string, text: string): void {
 }
 
 /**
- * The first Tab after an in-app page change. The script expects the skip link; a browser continues from where the
- * pressed control was, so the first field of the new page is also a logical stop (WCAG 2.4.3). Which one is noted.
+ * The first Tab after an in-app page change: the skip link (step 1.14) or the first field of the new page (step 2.1).
+ * A browser continues from where the pressed control was, so the field is a logical stop too (WCAG 2.4.3). Which one is noted.
  */
 async function firstTabAfterPageChange(page: Page, step: string, field: Locator): Promise<void> {
   await page.keyboard.press('Tab');
@@ -433,10 +433,10 @@ test('@keyboard-flows Flow 2: forgot password', async ({ page, request, guard })
     await page.keyboard.press('Tab');
     await expect(confirm).toBeFocused();
     await expectRequired(confirm);
-    // The Confirm box has its own Show password button, which the script does not list.
+    // The Confirm box has its own Show password button; the script lists it too (14 D-142).
     await page.keyboard.press('Tab');
     if (await hasFocus(page.getByRole('button', { name: 'Show password' }).nth(1))) {
-      note('2.7', 'Confirm new password has its own Show password button after it; the script lists one');
+      note('2.7', 'Confirm new password has its own Show password button after it');
       await page.keyboard.press('Tab');
     }
     await expectFocus(page, 'button', 'Save Password');
@@ -513,7 +513,7 @@ test('@keyboard-flows Flow 3: create an order', async ({ page, request, guard })
       await expectRequired(focused(page));
       await nextStop(page, 'textbox', /^Email/);
       await nextStop(page, 'textbox', /^Address \(optional\)/);
-      note('3.3', 'Address (optional) is a one-line field; the script says multi line');
+      note('3.3', 'Address (optional) is a one-line field');
     });
 
     await test.step('Flow 3 step 3.4', async () => {
@@ -569,10 +569,7 @@ test('@keyboard-flows Flow 3: create an order', async ({ page, request, guard })
       await typeOver(page, '500');
       await nextStop(page, 'button', 'Remove item 1');
       await expect(page.getByText('Items subtotal').first()).toBeVisible();
-      note(
-        '3.6',
-        'no Preview mark is shown beside Items subtotal; the copy has the word but the screen does not use it',
-      );
+      note('3.6', 'no Preview mark is shown beside Items subtotal');
     });
 
     await test.step('Flow 3 step 3.7', async () => {
@@ -606,10 +603,7 @@ test('@keyboard-flows Flow 3: create an order', async ({ page, request, guard })
       await expect(items).toHaveAttribute('aria-selected', 'true');
       // Refunds is a fifth tab only when the order has refunds or is overpaid.
       await expect(page.getByRole('tab')).toHaveCount(4);
-      note(
-        '3.8',
-        'a new order has four tabs (Items, Payments, Discounts, Expenses), so Items is 1 of 4; the script says 1 of 5',
-      );
+      note('3.8', 'a new order has four tabs (Items, Payments, Discounts, Expenses), so Items is 1 of 4');
       await expectNoAxeViolations(page);
     });
   } finally {
@@ -756,12 +750,12 @@ test('@keyboard-flows Flow 4: record a payment', async ({ page, request, guard }
     await page.keyboard.press('Enter');
     const confirm = page.getByRole('dialog', { name: `Delete ${number} permanently?` });
     await expect(confirm.getByRole('button', { name: 'Cancel' })).toBeVisible();
-    // The dialog asks for the order number before the button works; the script does not mention it.
+    // The dialog asks for the order number before the button works; the script says so (14 D-142).
     const typed = confirm.getByRole('textbox');
     await expect(typed).toBeFocused();
     note(
       '4.10',
-      `focus starts in a box that asks for the order number ("${(await typed.getAttribute('aria-label')) ?? ''}"); the script does not mention it`,
+      `focus starts in a box that asks for the order number ("${(await typed.getAttribute('aria-label')) ?? ''}")`,
     );
     await page.keyboard.type(number);
     await tabTo(page, confirm.getByRole('button', { name: 'Delete Order Permanently' }));
@@ -948,10 +942,8 @@ test('@keyboard-flows Flow 6: Get a Quote with photos at 390 px', async ({ page,
       await expect(
         form.getByText('JPG, PNG, WebP or HEIC photos, up to 10 MB each, up to 5.', { exact: false }),
       ).toBeVisible();
-      note(
-        '6.4',
-        'the photo rules line is shown under the button but is not its description, so NVDA may not read it with the button',
-      );
+      // Linked with aria-describedby (14 D-143), so a screen reader reads the rules line with the button.
+      await expect(choose).toHaveAccessibleDescription(/^JPG, PNG, WebP or HEIC photos, up to 10 MB each, up to 5\./);
       const chooser = page.waitForEvent('filechooser');
       await page.keyboard.press('Enter');
       await (await chooser).setFiles([photoA, photoB]);
@@ -1284,12 +1276,13 @@ test('@keyboard-flows Flow 8: quote inbox to order', async ({ page, request, gua
 
   await test.step('Flow 8 step 8.7', async () => {
     const box = page.getByRole('textbox', { name: 'Add a note' });
-    // The hint is the card's subtitle, shown above the box but not tied to it, so a screen reader in forms mode may not
-    // read it with the field. The keyboard pass sees it; the gap is noted for the NVDA pass.
+    // The card's hint is linked to the box with aria-describedby (14 D-143), so a screen reader reads it with the field.
     await expect(
       page.getByText("Only staff see these. A note can't be changed or removed after it's added."),
     ).toBeVisible();
-    note('8.7', 'the hint "Only staff see these..." is the card subtitle, not the box description');
+    await expect(box).toHaveAccessibleDescription(
+      "Only staff see these. A note can't be changed or removed after it's added.",
+    );
     await tabTo(page, page.getByRole('button', { name: 'Add Note' }));
     await page.keyboard.press('Enter');
     await expect(box).toHaveAccessibleDescription(/Write a note first\./);

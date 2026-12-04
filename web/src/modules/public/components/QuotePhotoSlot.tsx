@@ -36,6 +36,7 @@ interface Loaded extends FirstPick {
 
 export function QuotePhotoSlot({ photos, onChange, disabled, limits, handleRef }: QuotePhotoSlotProps) {
   const labelId = useId();
+  const hintId = useId();
   const input = useRef<HTMLInputElement>(null);
   const chooseRef = useRef<HTMLButtonElement>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -100,6 +101,7 @@ export function QuotePhotoSlot({ photos, onChange, disabled, limits, handleRef }
           variant="secondary"
           icon="image"
           aria-disabled={disabled}
+          aria-describedby={hintId}
           pending={status === 'loading'}
           onClick={() => {
             input.current?.click();
@@ -108,7 +110,9 @@ export function QuotePhotoSlot({ photos, onChange, disabled, limits, handleRef }
           {COPY.choosePhotos}
         </Button>
       </div>
-      <p className={photoCountClasses}>{COPY.hint('10 MB', 5)}</p>
+      <p id={hintId} className={photoCountClasses}>
+        {COPY.hint('10 MB', 5)}
+      </p>
       {status === 'failed' && (
         <p role="alert" className={photoCountClasses}>
           {PUBLIC_COPY.contact.formLoadFailed.body}
