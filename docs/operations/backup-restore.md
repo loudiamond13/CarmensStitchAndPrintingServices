@@ -1,6 +1,6 @@
 # Runbook: make a backup and prove it can be restored
 
-*Created: 2026-11-27T21:09:00-06:00 · Updated: 2026-12-03T21:55:00-06:00*
+*Created: 2026-11-27T21:09:00-06:00 · Updated: 2026-12-03T22:15:00-06:00*
 
 A backup you have never restored is only a hope. This page takes the owner from a fresh backup of the live database to a checked copy on this PC, and then drops the copy (SEC-05, 14 D-07, D-40). Nothing here changes the live site or runs anything on the live database.
 
@@ -16,7 +16,7 @@ Rules for the whole drill:
 ## Make the backup
 
 1. In the hosting control panel, make a backup of the live database and download it by FTP into this project's `_local` folder, for example as `_local\drill-20261127.bak`. Use the control panel's own backup tool.
-2. At the same moment, write down what the live admin shows: how many Orders, how many Users (the Users page with Status set to All statuses; the script adds the hidden "Legacy / unassigned" holder row itself) and how many Quote Requests (count them all, not a filtered view). These are the numbers the copy must match.
+2. At the same moment, write down what the live admin shows. The script counts every row of each table, so read screens that add up to every row too (14 D-97, D-132): **Orders** is the Orders page plus the Deleted Orders list (Manager only), added together. **Users** is the Users page with Status set to All statuses; the script adds the hidden "Legacy / unassigned" holder row itself. **Quote Requests** is the Quote Requests page with each Status filter in turn, Open, Converted, Closed and Spam, added together (Open is the default, and there is no All filter). These are the numbers the copy must match.
 3. Write down the release you have deployed, and its last migration. In a checkout of that release, the last line of this command is the last migration. Only the name after the date is needed.
 
    ```powershell

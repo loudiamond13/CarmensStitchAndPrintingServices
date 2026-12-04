@@ -58,6 +58,26 @@ public sealed partial class RestoreDrillScriptTests
         clashes.ShouldBeEmpty("A variable that differs from a parameter only in case is that parameter; give it its own name.");
     }
 
+    // 14 D-97 and D-132: the owner reads screens that add up to every row the script counts.
+    [Fact]
+    public void RunbookNamesTheScreensThatGiveEachFullCount()
+    {
+        var step = Regex.Match(Section(ReadRunbook(), "Make the backup"), @"^2\. .*$", RegexOptions.Multiline | RegexOptions.CultureInvariant);
+        step.Success.ShouldBeTrue("'Make the backup' has no step 2.");
+        var text = step.Value;
+
+        foreach (var phrase in new[] { "Deleted Orders", "All statuses", "Open, Converted, Closed and Spam", "every row", "14 D-97" })
+        {
+            text.ShouldContain(phrase, Case.Sensitive, $"Step 2 must say '{phrase}'.");
+        }
+
+        text.ShouldNotContain("unconfirmed", Case.Insensitive);
+        Regex.Matches(text[3..], @"\d+", RegexOptions.CultureInvariant)
+            .Select(match => match.Value)
+            .Where(number => number is not "14" and not "97" and not "132")
+            .ShouldBeEmpty("Step 2 names screens and rules only, never a count.");
+    }
+
     [Fact]
     public void ScriptNeverNamesAnotherDatabaseAsATarget()
     {
