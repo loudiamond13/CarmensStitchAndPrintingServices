@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 14
 current_phase_name: Hardening & Release Readiness
 status: executing
-stopped_at: Completed 14-38-PLAN.md; 14-17 waits on the owner's backup
-last_updated: "2026-12-04T01:40:06.567Z"
+stopped_at: Completed 14-26-PLAN.md; owner question D open
+last_updated: "2026-12-04T18:32:22.821Z"
 last_activity: 2026-11-27
 last_activity_desc: Phase 14 execution started
-state_head: 5383007f08f4dfea4ac43a977f4c45c317896a4e
+state_head: 799c2f80b67ac760281421e7173965b5f5bbaa4a
 progress:
   total_phases: 19
   completed_phases: 12
   total_plans: 459
-  completed_plans: 453
+  completed_plans: 456
   percent: 63
 created: "2026-10-07T00:08:54-05:00"
 updated: "2026-12-03T23:10:00-06:00"
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 ## Current Position
 
 Phase: 14 (Hardening & Release Readiness) — EXECUTING
-Plan: 35 of 41 (gap plans 14-31 to 14-41 run next, in waves 7 to 9)
+Plan: 36 of 41 (gap plans 14-31 to 14-41 run next, in waves 7 to 9)
 Status: Ready to execute
 Last activity: 2026-11-27 — Phase 14 execution started
 
@@ -359,6 +359,7 @@ Progress: [██████░░░░] 63%
 | Phase 14 P37 | 35min | 3 tasks | 12 files |
 | Phase 14 P42 | 45 min | 2 tasks | 14 files |
 | Phase 14 P38 | 10 min | 3 tasks | 6 files |
+| Phase 14 P26 | restart session ~6h (3.6h full e2e) | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -997,6 +998,7 @@ Decisions are logged in the PROJECT.md Key Decisions table. Recent decisions tha
 - [Phase 14]: D-120 (owner, 2026-12-02): the brand fonts are cut down with fontTools 4.68.0 and brotli 1.2.1, hashed pins, git-ignored tools/fonts/.venv on this PC only; cut files committed with OFL.txt and fonts.json. 14-39 put the brand @font-face rules in base.css (D-33 stylesheet contract), and the peso sign has its own 1.3 KB Archivo file. Next free ruling number: D-121.
 - [Phase 14]: 14-41: D-121 applied. The Barlow Condensed fallback face uses Arial only; CLS /products 0.0409 to 0.0011, /contact 0.0432 to 0.0009; @layout-shift guards it
 - [Phase 14]: 14-42: staff-only icon drawings load with the admin route table; only the 31 public icons ship in the entry chunk (D-130). Public pages now 137.97 to 146.91 KB with react-router 8.5.2 (D-127)
+- [Phase 14]: 14 D-142 and D-143 (owner, 2026-12-04): correct the a11y record scripts to the built screens; link the 6.4 and 8.7 hints with aria-describedby. Follow-up work after plan 14-26.
 
 ### Pending Todos
 
@@ -1202,6 +1204,7 @@ Phase 12.1 execution backlog (2026-11-18):
 - [Phase 13]: The C-36 ruling may defer the whole phase to v2.
 - Resolved (2026-10-31, PR #19): chip Clear buttons draw at 24 px (D-98). The Delete Order dialog height (559 px where @dialog-fit allows 553) came from the sixth refunds tile (08-02) wrapping the 5-column tally, not from #15 or #16; the desktop tally now has one column per tile and @dialog-fit passes on chromium, firefox and webkit. What the dialog shows is unchanged (six tiles, 08 UI-SPEC).
 - [Phase 8 → ship]: One unexplained 120 s chromium timeout in `@orders-refunds` (Save Refund, over-cap read from 08-28). It passed alone 3 times and in 2 later full runs; owner chose to close the phase without a traced re-run (2026-10-31). Re-run it traced if it shows up again.
+- Plan 14-26: four Firefox @layout-shift e2e cases fail on a test-caused console warning; owner question D in deferred-items.md (gate not green until ruled)
 
 ### Quick Tasks Completed
 
@@ -1271,8 +1274,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-04T01:39:57.347Z
-Stopped at: Completed 14-38-PLAN.md; 14-17 waits on the owner's backup
+Last session: 2026-12-04T18:32:16.822Z
+Stopped at: Completed 14-26-PLAN.md; owner question D open
 Resume file: None
 
 Handoff for the next `/gsd-execute-phase 9` run (2026-11-04):
