@@ -13,6 +13,7 @@ namespace Csps.ArchitectureTests;
 public sealed partial class ReleaseChecklistDocTests
 {
     private const string GatesPath = "docs/web/release-gates.md";
+    private const string ChecklistPath = "docs/operations/security-checklist.md";
     private const string MaintenancePath = "docs/operations/maintenance.md";
     private const string SectionHeading = "## 5. After the release deploy: live setup and checks";
     private const string CountHeading = "### Count the stuck photo removals before the first live run (14 D-84)";
@@ -132,6 +133,61 @@ public sealed partial class ReleaseChecklistDocTests
         var section = string.Join('\n', SectionAfter(Gates(), SectionHeading));
         section.Where(character => character is '\u2014' or '\u2013').ShouldBeEmpty("Plain punctuation only in the new section: no em dash or en dash.");
     }
+
+    [Fact]
+    public void TheSecurityChecklistHasAMaintenanceKeyRowThatStaysPendingUntilPlan1427()
+    {
+        var row = ChecklistRow("14 D-79");
+
+        row[1].ShouldContain("`.github/workflows/maintenance.yml#run`", Case.Sensitive, "The key row cites the maintenance job.");
+        row[1].ShouldContain("Plan 14-27", Case.Sensitive);
+        row[2].ShouldBeOneOf("Pending", "Done");
+        if (row[2] == "Done")
+        {
+            LiveStepsDone(3).ShouldBeTrue("The key row is Done only when steps 1 to 3 of release-gates.md section 5 read Done.");
+        }
+    }
+
+    [Fact]
+    public void TheSecurityChecklistHasALiveSetupRowThatStaysPendingUntilEveryStepIsDone()
+    {
+        var row = ChecklistRow("14 D-76");
+
+        row[1].ShouldContain("`docs/web/release-gates.md`", Case.Sensitive, "The live setup row cites the release checklist.");
+        row[1].ShouldContain("Plan 14-28", Case.Sensitive);
+        row[2].ShouldBeOneOf("Pending", "Done");
+        if (row[2] == "Done")
+        {
+            LiveStepsDone(6).ShouldBeTrue("The live setup row is Done only when all six steps read Done and D.1 to D.3 read Pass.");
+            DeviceResults().ShouldAllBe(result => result == "Pass");
+        }
+    }
+
+    [Fact]
+    public void NothingIsMarkedDoneWithoutTheOwnersReportedResult()
+    {
+        // Today nothing is recorded, so both rows must still be Pending (the owner's reported result is needed to finish them).
+        var anyDone = TableAfter(Gates(), SectionHeading).Rows.Any(row => row[3].StartsWith("Done", StringComparison.Ordinal))
+            || DeviceResults().Any(result => result == "Pass");
+        if (!anyDone)
+        {
+            ChecklistRow("14 D-79")[2].ShouldBe("Pending");
+            ChecklistRow("14 D-76")[2].ShouldBe("Pending");
+        }
+    }
+
+    private static List<string> ChecklistRow(string ruling)
+    {
+        var rows = TableAfter(Read(ChecklistPath), "## Checks").Rows.Where(row => row[0].Contains(ruling, StringComparison.Ordinal)).ToList();
+        rows.Count.ShouldBe(1, $"The security checklist needs exactly one row that names {ruling}.");
+        return rows[0];
+    }
+
+    private static bool LiveStepsDone(int firstSteps) =>
+        TableAfter(Gates(), SectionHeading).Rows.Take(firstSteps).All(row => row[3].StartsWith("Done ", StringComparison.Ordinal));
+
+    private static List<string> DeviceResults() =>
+        TableAfter(Read("docs/operations/a11y-manual-passes.md"), "## Device checks (real phones)").Rows.Select(row => row[3]).ToList();
 
     // GitHub's heading anchor: lower case, punctuation dropped (hyphens kept), spaces turned into hyphens.
     private static string Anchor(string heading) =>
