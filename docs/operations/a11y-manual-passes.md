@@ -1,6 +1,6 @@
 # Manual accessibility passes: keyboard, NVDA and VoiceOver
 
-*Created: 2026-11-27T21:18:50-06:00 · Updated: 2026-12-03T20:05:00-06:00*
+*Created: 2026-11-27T21:18:50-06:00 · Updated: 2026-12-04T08:10:00-06:00*
 
 This page is the script and the results record for the hand-run accessibility passes (A11Y-05, 14 D-08 to D-10). The automated checks (axe, Lighthouse, the keyboard tests) catch a lot. They cannot say what a screen reader actually speaks, so a person has to listen.
 
@@ -60,7 +60,7 @@ Be careful with the sign-in code (flow 1). Ten wrong codes in an hour, counted a
 - **VoiceOver** is built into the iPhone. Turn it on in Settings, Accessibility.
 - Results depend on the exact versions, so write each version here when you run the passes.
 
-- Keyboard pass browser and version: (write at run time)
+- Keyboard pass browser and version: Chromium 153.0.8010.12 and Firefox 155.0 (Playwright), 2026-12-04
 - NVDA version: (write at run time)
 - Windows browser and version: (write at run time)
 - iPhone model and iOS version: (write at run time)
@@ -216,95 +216,95 @@ Every result starts as "Not run". Fill in the Keyboard, NVDA and VoiceOver colum
 
 | Flow | Step | Keyboard | NVDA | VoiceOver | Outcome | Date |
 |---|---|---|---|---|---|---|
-| Flow 1 | 1.1 | Not run | Not run | Not run |  |  |
-| Flow 1 | 1.2 | Not run | Not run | Not run |  |  |
-| Flow 1 | 1.3 | Not run | Not run | Not run |  |  |
-| Flow 1 | 1.4 | Not run | Not run | Not run |  |  |
-| Flow 1 | 1.5 | Not run | Not run | Not run |  |  |
-| Flow 1 | 1.6 | Not run | Not run | Not run |  |  |
-| Flow 1 | 1.7 | Not run | Not run | Not run |  |  |
-| Flow 1 | 1.8 | Not run | Not run | Not run |  |  |
-| Flow 1 | 1.9 | Not run | Not run | Not run |  |  |
-| Flow 1 | 1.10 | Not run | Not run | Not run |  |  |
-| Flow 1 | 1.11 | Not run | Not run | Not run |  |  |
-| Flow 1 | 1.12 | Not run | Not run | Not run |  |  |
-| Flow 1 | 1.13 | Not run | Not run | Not run |  |  |
-| Flow 1 | 1.14 | Not run | Not run | Not run |  |  |
-| Flow 1 | 1.15 | Not run | Not run | Not run |  |  |
-| Flow 1 | 1.16 | Not run | Not run | Not run |  |  |
-| Flow 1 | 1.17 | Not run | Not run | Not run |  |  |
-| Flow 2 | 2.1 | Not run | Not run | Not run |  |  |
-| Flow 2 | 2.2 | Not run | Not run | Not run |  |  |
-| Flow 2 | 2.3 | Not run | Not run | Not run |  |  |
-| Flow 2 | 2.4 | Not run | Not run | Not run |  |  |
-| Flow 2 | 2.5 | Not run | Not run | Not run |  |  |
-| Flow 2 | 2.6 | Not run | Not run | Not run |  |  |
-| Flow 2 | 2.7 | Not run | Not run | Not run |  |  |
-| Flow 2 | 2.8 | Not run | Not run | Not run |  |  |
-| Flow 2 | 2.9 | Not run | Not run | Not run |  |  |
-| Flow 2 | 2.10 | Not run | Not run | Not run |  |  |
-| Flow 3 | 3.1 | Not run | Not run | Not run |  |  |
-| Flow 3 | 3.2 | Not run | Not run | Not run |  |  |
-| Flow 3 | 3.3 | Not run | Not run | Not run |  |  |
-| Flow 3 | 3.4 | Not run | Not run | Not run |  |  |
-| Flow 3 | 3.5 | Not run | Not run | Not run |  |  |
-| Flow 3 | 3.6 | Not run | Not run | Not run |  |  |
-| Flow 3 | 3.7 | Not run | Not run | Not run |  |  |
-| Flow 3 | 3.8 | Not run | Not run | Not run |  |  |
-| Flow 4 | 4.1 | Not run | Not run | Not run |  |  |
-| Flow 4 | 4.2 | Not run | Not run | Not run |  |  |
-| Flow 4 | 4.3 | Not run | Not run | Not run |  |  |
-| Flow 4 | 4.4 | Not run | Not run | Not run |  |  |
-| Flow 4 | 4.5 | Not run | Not run | Not run |  |  |
-| Flow 4 | 4.6 | Not run | Not run | Not run |  |  |
-| Flow 4 | 4.7 | Not run | Not run | Not run |  |  |
-| Flow 4 | 4.8 | Not run | Not run | Not run |  |  |
-| Flow 4 | 4.9 | Not run | Not run | Not run |  |  |
-| Flow 4 | 4.10 | Not run | Not run | Not run |  |  |
-| Flow 5 | 5.1 | Not run | Not run | Not run |  |  |
-| Flow 5 | 5.2 | Not run | Not run | Not run |  |  |
-| Flow 5 | 5.3 | Not run | Not run | Not run |  |  |
-| Flow 5 | 5.4 | Not run | Not run | Not run |  |  |
-| Flow 5 | 5.5 | Not run | Not run | Not run |  |  |
-| Flow 5 | 5.6 | Not run | Not run | Not run |  |  |
-| Flow 5 | 5.7 | Not run | Not run | Not run |  |  |
-| Flow 5 | 5.8 | Not run | Not run | Not run |  |  |
-| Flow 6 | 6.1 | Not run | Not run | Not run |  |  |
-| Flow 6 | 6.2 | Not run | Not run | Not run |  |  |
-| Flow 6 | 6.3 | Not run | Not run | Not run |  |  |
-| Flow 6 | 6.4 | Not run | Not run | Not run |  |  |
-| Flow 6 | 6.5 | Not run | Not run | Not run |  |  |
-| Flow 6 | 6.6 | Not run | Not run | Not run |  |  |
-| Flow 6 | 6.7 | Not run | Not run | Not run |  |  |
-| Flow 6 | 6.8 | Not run | Not run | Not run |  |  |
-| Flow 6 | 6.9 | Not run | Not run | Not run |  |  |
-| Flow 6 | 6.10 | Not run | Not run | Not run |  |  |
-| Flow 6 | 6.11 | Not run | Not run | Not run |  |  |
-| Flow 6 | 6.12 | Not run | Not run | Not run |  |  |
-| Flow 7 | 7.1 | Not run | Not run | Not run |  |  |
-| Flow 7 | 7.2 | Not run | Not run | Not run |  |  |
-| Flow 7 | 7.3 | Not run | Not run | Not run |  |  |
-| Flow 7 | 7.4 | Not run | Not run | Not run |  |  |
-| Flow 7 | 7.5 | Not run | Not run | Not run |  |  |
-| Flow 7 | 7.6 | Not run | Not run | Not run |  |  |
-| Flow 7 | 7.7 | Not run | Not run | Not run |  |  |
-| Flow 7 | 7.8 | Not run | Not run | Not run |  |  |
-| Flow 7 | 7.9 | Not run | Not run | Not run |  |  |
-| Flow 7 | 7.10 | Not run | Not run | Not run |  |  |
-| Flow 7 | 7.11 | Not run | Not run | Not run |  |  |
-| Flow 8 | 8.1 | Not run | Not run | Not run |  |  |
-| Flow 8 | 8.2 | Not run | Not run | Not run |  |  |
-| Flow 8 | 8.3 | Not run | Not run | Not run |  |  |
-| Flow 8 | 8.4 | Not run | Not run | Not run |  |  |
-| Flow 8 | 8.5 | Not run | Not run | Not run |  |  |
-| Flow 8 | 8.6 | Not run | Not run | Not run |  |  |
-| Flow 8 | 8.7 | Not run | Not run | Not run |  |  |
-| Flow 8 | 8.8 | Not run | Not run | Not run |  |  |
-| Flow 8 | 8.9 | Not run | Not run | Not run |  |  |
-| Flow 8 | 8.10 | Not run | Not run | Not run |  |  |
-| Flow 8 | 8.11 | Not run | Not run | Not run |  |  |
-| Flow 8 | 8.12 | Not run | Not run | Not run |  |  |
-| Flow 8 | 8.13 | Not run | Not run | Not run |  |  |
+| Flow 1 | 1.1 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 1 | 1.2 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 1 | 1.3 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 1 | 1.4 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 1 | 1.5 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 1 | 1.6 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 1 | 1.7 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 1 | 1.8 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 1 | 1.9 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 1 | 1.10 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 1 | 1.11 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 1 | 1.12 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 1 | 1.13 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 1 | 1.14 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 1 | 1.15 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 1 | 1.16 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 1 | 1.17 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 2 | 2.1 | Pass | Not run | Not run | Keyboard walk: the first Tab after the page change lands on the Email field, not the skip link. Script to be corrected (14 D-142). | 2026-12-04 |
+| Flow 2 | 2.2 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 2 | 2.3 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 2 | 2.4 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 2 | 2.5 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 2 | 2.6 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 2 | 2.7 | Pass | Not run | Not run | Keyboard walk: Confirm new password has its own Show password button after it, so there are two. Script to be corrected (14 D-142). | 2026-12-04 |
+| Flow 2 | 2.8 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 2 | 2.9 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 2 | 2.10 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 3 | 3.1 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 3 | 3.2 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 3 | 3.3 | Pass | Not run | Not run | Keyboard walk: Address (optional) is a one-line field, not multi line. Script to be corrected (14 D-142). | 2026-12-04 |
+| Flow 3 | 3.4 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 3 | 3.5 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 3 | 3.6 | Pass | Not run | Not run | Keyboard walk: the form opens with an empty Item 1, so Add Item makes Item 2, and no Preview mark shows beside Items subtotal. Script to be corrected (14 D-142). | 2026-12-04 |
+| Flow 3 | 3.7 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 3 | 3.8 | Pass | Not run | Not run | Keyboard walk: a new order has four tabs, so Items is 1 of 4. Refunds is a fifth tab only when the order has refunds or is overpaid. Script to be corrected (14 D-142). | 2026-12-04 |
+| Flow 4 | 4.1 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 4 | 4.2 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 4 | 4.3 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 4 | 4.4 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 4 | 4.5 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 4 | 4.6 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 4 | 4.7 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 4 | 4.8 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 4 | 4.9 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 4 | 4.10 | Pass | Not run | Not run | Keyboard walk: focus starts in a box that asks for the order number before the delete button works. Script to be corrected (14 D-142). | 2026-12-04 |
+| Flow 5 | 5.1 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 5 | 5.2 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 5 | 5.3 | Pass | Not run | Not run | Keyboard walk: one extra Tab stop between Close and Date, the dialog body (a scrollable area with tabindex 0). Not in the script. Parked as owner question C. | 2026-12-04 |
+| Flow 5 | 5.4 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 5 | 5.5 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 5 | 5.6 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 5 | 5.7 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 5 | 5.8 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 6 | 6.1 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 6 | 6.2 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 6 | 6.3 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 6 | 6.4 | Pass | Not run | Not run | Keyboard walk: the photo rules line is not the button description, so a screen reader may not read it with the button. Fix ruled (14 D-143). | 2026-12-04 |
+| Flow 6 | 6.5 | Pass | Not run | Not run | Keyboard walk: Take Photo and Choose Photos show on touch screens only. A PC window shows the drop zone with a browse button. Script to be corrected (14 D-142). | 2026-12-04 |
+| Flow 6 | 6.6 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 6 | 6.7 | Pass | Not run | Not run | Keyboard walk: the file picker is the browse button on a PC (see 6.5). Script to be corrected (14 D-142). | 2026-12-04 |
+| Flow 6 | 6.8 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 6 | 6.9 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 6 | 6.10 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 6 | 6.11 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 6 | 6.12 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 7 | 7.1 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 7 | 7.2 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 7 | 7.3 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 7 | 7.4 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 7 | 7.5 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 7 | 7.6 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 7 | 7.7 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 7 | 7.8 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 7 | 7.9 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 7 | 7.10 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 7 | 7.11 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 8 | 8.1 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 8 | 8.2 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 8 | 8.3 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 8 | 8.4 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 8 | 8.5 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 8 | 8.6 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 8 | 8.7 | Pass | Not run | Not run | Keyboard walk: the Internal notes hint is the card subtitle, not the note box description, so a screen reader may not read it with the box. Fix ruled (14 D-143). | 2026-12-04 |
+| Flow 8 | 8.8 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 8 | 8.9 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 8 | 8.10 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 8 | 8.11 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 8 | 8.12 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 8 | 8.13 | Pass | Not run | Not run |  | 2026-12-04 |
 
 ## Device checks (real phones)
 

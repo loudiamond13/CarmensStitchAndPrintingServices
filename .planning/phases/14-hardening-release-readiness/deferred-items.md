@@ -1,6 +1,6 @@
 # Phase 14 deferred items
 
-*Created: 2026-11-28T23:41:00-06:00 · Updated: 2026-12-04T07:30:00-06:00*
+*Created: 2026-11-28T23:41:00-06:00 · Updated: 2026-12-04T08:15:00-06:00*
 
 Out-of-scope findings logged by executors. Nothing here was fixed by the plan that found it.
 
@@ -45,3 +45,6 @@ Out-of-scope findings logged by executors. Nothing here was fixed by the plan th
   - Options: (1) **recommended:** correct the record's script to match the built screens before plan 14-28, so the screen reader passes are judged against what was built; no app change. (2) Change the screens to match the script (for example a multi-line Address box or a Preview mark). That changes the UI, so it needs its own plan. (3) Leave both, and the plan 14-28 tester notes each difference.
 - **Owner question B (RULED: option 1, 14 D-143, owner 2026-12-04; follow-up work after plan 14-26, not done yet): two hints are on screen but not linked to their control, so a screen reader may not read them with it.** 6.4: the photo rules line under Choose Photos is not the button's description. 8.7: the hint "Only staff see these. A note can't be changed or removed after it's added." is the Internal notes card subtitle, not the note box's description. The record expects each to be read with its control. Keyboard use is not affected, so both keyboard cells pass.
   - Options: (1) **recommended:** link each hint to its control with `aria-describedby` in a small fix plan, failing test first; nothing changes on screen. (2) Keep the screens and change the record's expected words. (3) Decide after the plan 14-28 NVDA and VoiceOver passes.
+- **Owner question C (new, open): flow 5 step 5.3 has one Tab stop the record does not list.** Between Close and Date in the Add Expense dialog, the dialog body is a scrollable area that takes focus (a div with `tabindex="0"`, so a keyboard user can scroll it). The script's order (Date, Category, Description, Amount, Paid by, Notes, Cancel, Save Expense, Close, Date) leaves it out, so the NVDA tester will hear one extra stop. The keyboard cell passes. Also note: the walk found step 1.14 matches the script on Chromium and Firefox (the first Tab lands on the skip link), so only 2.1 of the pair in question A differs.
+  - Options: (1) **recommended:** add this stop to the script when the 14 D-142 corrections are made; no app change. (2) Remove the tab stop (this changes the screen and loses keyboard scrolling, so it needs its own plan). (3) Leave both and note it at the plan 14-28 pass.
+
