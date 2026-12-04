@@ -5,8 +5,12 @@
 // It holds no /admin entry, so no build shows a fake signed-in user at the dashboard (T-10-10). Nothing here ships.
 // The loaders carry `@__PURE__` marks like the admin table's, so an unused table drops out whole.
 import type { LoaderFunction, RouteObject } from 'react-router';
+import { registerAllIcons } from '@/components/brand/allIcons';
 import { AdminRootErrorBoundary, AdminRouteErrorBoundary } from '@/core/routes/ErrorBoundary';
 import { lazyRoute } from '@/core/routes/lazyRoute';
+
+// The /dev screens draw staff icons, so this table registers the full set when it loads (14 D-130).
+registerAllIcons();
 
 /** The placeholder user of the dev routes, loaded on demand so no admin navigation code joins the public entry. */
 const devUser: LoaderFunction = async () => (await import('@/modules/admin/sections')).DEV_USER;
