@@ -40,6 +40,24 @@ public sealed partial class RestoreDrillScriptTests
             ignoreOrder: true);
     }
 
+    // PowerShell names ignore case, so $drop is the [switch]$Drop parameter: assigning a SQL command to it broke -Drop and
+    // -Replace (found in the plan 14-17 drill). Every variable must be spelled exactly like the parameter it matches.
+    [Fact]
+    public void ScriptNeverReusesAParameterNameInAnotherCase()
+    {
+        var script = ReadScript();
+        var parameters = ParameterName().Matches(ParamBlock(script)).Select(match => match.Groups["name"].Value).ToList();
+
+        var clashes = VariableName().Matches(CodeOnly(script))
+            .Select(match => match.Groups["name"].Value)
+            .Where(name => parameters.Exists(parameter =>
+                string.Equals(parameter, name, StringComparison.OrdinalIgnoreCase) && !string.Equals(parameter, name, StringComparison.Ordinal)))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        clashes.ShouldBeEmpty("A variable that differs from a parameter only in case is that parameter; give it its own name.");
+    }
+
     [Fact]
     public void ScriptNeverNamesAnotherDatabaseAsATarget()
     {
@@ -379,6 +397,9 @@ public sealed partial class RestoreDrillScriptTests
 
     [GeneratedRegex(@"^\s*(?:\[[^\]]+\])*\$(?<name>\w+)", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
     private static partial Regex ParameterName();
+
+    [GeneratedRegex(@"\$(?<name>\w+)", RegexOptions.CultureInvariant)]
+    private static partial Regex VariableName();
 
     [GeneratedRegex(@"\$(Server|Database|ConnectionString|Instance|DataSource)\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex ForbiddenParameter();

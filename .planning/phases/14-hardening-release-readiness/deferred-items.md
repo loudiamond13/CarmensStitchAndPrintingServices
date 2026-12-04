@@ -1,6 +1,6 @@
 # Phase 14 deferred items
 
-*Created: 2026-11-28T23:41:00-06:00 · Updated: 2026-12-03T18:30:00-06:00*
+*Created: 2026-11-28T23:41:00-06:00 · Updated: 2026-12-03T21:40:00-06:00*
 
 Out-of-scope findings logged by executors. Nothing here was fixed by the plan that found it.
 
@@ -21,6 +21,11 @@ Out-of-scope findings logged by executors. Nothing here was fixed by the plan th
 
 - **The Chromium `@money` parity rows fail on the `kpi-loading` case, before and after the font change.** `npm --prefix web run parity -- --grep @money --project chromium` fails 6 rows (light and dark, 390 and 1440 px, rest and the @motion pass) on `kpi-loading: pixels`: 488, 2116, 349 and 1453 differing pixels, all inside the skeleton shimmer's gradient band, none in any text. The same command with the three app files put back to the @fontsource imports (2026-12-02) fails the same 6 rows with exactly the same pixel counts, so the cut-down fonts did not cause it. Firefox and WebKit pass the same rows, and every other row in the six public groups passes. Recommendation: a later fix pass checks why Chromium rasterises the paused shimmer gradient differently on the two sides (the FREEZE and repaint steps in `visual/parity.spec.ts`); no exception is added without the owner.
 - **Known load flake seen again:** in the full public-groups run (4 workers) the Firefox `@layouts-auth @brand` 390 px test failed on Firefox's "preloaded with link preload was not used within a few seconds" warning for the Archivo latin file (the Phase 5 note in `05-profile-user-management/deferred-items.md`). It passed alone (8 of 8). The visual guard has no allowance for that warning, unlike `web/e2e/fixtures.ts`.
+
+## Found by the restore drill (plan 14-17, 14 D-131)
+
+- **Repeat the restore drill after the legacy data import, before go-live (D-131, backlog).** The 2026-12-03 drill ran on a live database with no orders or quote requests, so it proved the backup restores, passes its checks, carries the deployed schema and opens the app, but not that real data survives. Run `tools/scripts/Restore-BackupDrill.ps1` again on a fresh control-panel backup once the legacy data is in, with the owner's live counts.
+- **Fixed in plan 14-17: `-Drop` and `-Replace` failed in the drill script.** A variable named `$drop` was the `[switch]$Drop` parameter (PowerShell names ignore case), so dropping the copy threw. Renamed to `$dropCommand`; `RestoreDrillScriptTests.ScriptNeverReusesAParameterNameInAnotherCase` guards it.
 
 ## Found by the react-router bump (14 D-127, D-129)
 

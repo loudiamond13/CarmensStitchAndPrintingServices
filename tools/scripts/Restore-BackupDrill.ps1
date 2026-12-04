@@ -270,9 +270,9 @@ try {
     }
 
     if ($present) {
-        $drop = $connection.CreateCommand()
-        $drop.CommandText = 'ALTER DATABASE [CSPS_RestoreDrill] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [CSPS_RestoreDrill];'
-        [void]$drop.ExecuteNonQuery()
+        $dropCommand = $connection.CreateCommand()
+        $dropCommand.CommandText = 'ALTER DATABASE [CSPS_RestoreDrill] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [CSPS_RestoreDrill];'
+        [void]$dropCommand.ExecuteNonQuery()
         Write-Host 'Dropped CSPS_RestoreDrill.'
     }
     if ($Drop) {
