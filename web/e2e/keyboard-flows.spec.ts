@@ -11,7 +11,7 @@ import { codeFromEmail } from './auth.ts';
 import { expect, expectNoAxeViolations, test, type Guard } from './fixtures.ts';
 import { freshMobile, manilaDate, uniqueWord } from './helpers.ts';
 import { withPhotoHost } from './photo-host-lock.ts';
-import { deleteOrderQuietly, drawJpeg } from './photos.ts';
+import { apiToken, deleteOrderQuietly, drawJpeg } from './photos.ts';
 import { withSiteContentLock } from './site-content-lock.ts';
 import {
   BASKETBALL_JERSEY_ID,
@@ -54,6 +54,43 @@ async function expectFocus(page: Page, role: Parameters<Page['getByRole']>[0], n
 /** Whether `target` (one element) has focus. */
 async function hasFocus(target: Locator): Promise<boolean> {
   return (await target.and(target.page().locator('*:focus')).count()) === 1;
+}
+
+/** Notes a clean-up that failed as a `cleanup` annotation, so it cannot replace the failure the test reports. */
+function noteCleanupFailure(what: string, error: unknown): void {
+  const reason = error instanceof Error ? error.message : String(error);
+  test.info().annotations.push({ type: 'cleanup', description: `${what} was not removed: ${reason}` });
+}
+
+/** Removes a TEST order for good in a `finally`, whatever step it reached; one already gone is fine. */
+async function removeOrderQuietly(page: Page, id: string, number: string): Promise<void> {
+  try {
+    const removed = await page.request.delete(`/api/v1/orders/${id}/permanent`, {
+      headers: { 'X-CSPS-CSRF': '1', Authorization: `Bearer ${await apiToken(page)}` },
+      params: { confirm: number },
+    });
+    expect([204, 404], `DELETE /api/v1/orders/${id}/permanent`).toContain(removed.status());
+  } catch (error) {
+    noteCleanupFailure(`Order ${number}`, error);
+  }
+}
+
+/** Removes the TEST expense with this description for good in a `finally`, whether it is listed, deleted or gone. */
+async function deleteExpenseQuietly(page: Page, description: string): Promise<void> {
+  try {
+    const headers = { 'X-CSPS-CSRF': '1', Authorization: `Bearer ${await apiToken(page)}` };
+    for (const list of ['/api/v1/company-expenses', '/api/v1/company-expenses/deleted']) {
+      const found = await page.request.get(list, { headers, params: { q: description } });
+      expect(found.status(), `GET ${list}`).toBe(200);
+      const { items } = (await found.json()) as { items: { id: string; description: string }[] };
+      for (const item of items.filter((row) => row.description === description)) {
+        const removed = await page.request.delete(`/api/v1/company-expenses/${item.id}/permanent`, { headers });
+        expect([204, 404], `DELETE /api/v1/company-expenses/${item.id}/permanent`).toContain(removed.status());
+      }
+    }
+  } catch (error) {
+    noteCleanupFailure(`Expense ${description}`, error);
+  }
 }
 
 /** How long step 1.12 watches for a resend request or email that must not come. */
@@ -652,145 +689,150 @@ test('@keyboard-flows Flow 4: record a payment', async ({ page, request, guard }
     dueDate: manilaDate(5),
     items: [{ productTypeId: BASKETBALL_JERSEY_ID, description: 'TEST jersey', quantity: 2, unitPrice: 500 }],
   });
-  await page.goto(`/admin/orders/${id}`);
-  await expect(page.getByRole('heading', { level: 1, name: number })).toBeVisible();
-  const addPayment = page.getByRole('button', { name: 'Add Payment' });
-  const dialog = page.getByRole('dialog', { name: 'Add Payment' });
-  const amount = dialog.getByRole('textbox', { name: /^Amount/ });
 
-  await test.step('Flow 4 step 4.1', async () => {
-    await tabTo(page, page.getByRole('tab', { selected: true }));
-    for (let press = 0; press < 5 && !(await hasFocus(page.getByRole('tab', { name: /^Payments/ }))); press += 1) {
-      await page.keyboard.press('ArrowRight');
-    }
-    await expectFocus(page, 'tab', /^Payments/);
-    await expect(focused(page)).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('[role="tab"][tabindex="0"]')).toHaveCount(1);
-    await expect(page.getByText(/^Downpayments and settlements\./).first()).toBeVisible();
-  });
+  try {
+    await page.goto(`/admin/orders/${id}`);
+    await expect(page.getByRole('heading', { level: 1, name: number })).toBeVisible();
+    const addPayment = page.getByRole('button', { name: 'Add Payment' });
+    const dialog = page.getByRole('dialog', { name: 'Add Payment' });
+    const amount = dialog.getByRole('textbox', { name: /^Amount/ });
 
-  await test.step('Flow 4 step 4.2', async () => {
-    await tabTo(page, addPayment);
-    await expectFocus(page, 'button', 'Add Payment');
-    await page.keyboard.press('Enter');
-    await expect(dialog).toBeVisible();
-    await expect(dialog).toHaveAccessibleDescription(new RegExp(`${number}.*${customer}|${customer}.*${number}`));
-    await expect(dialog.getByLabel(/^Date/)).toBeFocused();
-  });
+    await test.step('Flow 4 step 4.1', async () => {
+      await tabTo(page, page.getByRole('tab', { selected: true }));
+      for (let press = 0; press < 5 && !(await hasFocus(page.getByRole('tab', { name: /^Payments/ }))); press += 1) {
+        await page.keyboard.press('ArrowRight');
+      }
+      await expectFocus(page, 'tab', /^Payments/);
+      await expect(focused(page)).toHaveAttribute('aria-selected', 'true');
+      await expect(page.locator('[role="tab"][tabindex="0"]')).toHaveCount(1);
+      await expect(page.getByText(/^Downpayments and settlements\./).first()).toBeVisible();
+    });
 
-  await test.step('Flow 4 step 4.3', async () => {
-    // A native date field takes one Tab per part (month, day, year) before the next field.
-    await tabTo(page, amount, { max: 4 });
-    await expectFocus(page, 'textbox', /^Amount/);
-    await expect(focused(page)).toHaveAccessibleDescription(/Balance due:/);
-    await nextStop(page, 'combobox', /^Method/);
-    await nextStop(page, 'textbox', /^Reference no\./);
-    await nextStop(page, 'combobox', /^Received by/);
-    await expect(focused(page)).toHaveAccessibleDescription(/The staff member who took the money\./);
-    await nextStop(page, 'textbox', /^Notes/);
-    await nextStop(page, 'button', 'Cancel');
-    await nextStop(page, 'button', 'Save Payment');
-    await nextStop(page, 'button', /^Close/);
-    await page.keyboard.press('Tab');
-    await expect(dialog.getByLabel(/^Date/)).toBeFocused();
-  });
+    await test.step('Flow 4 step 4.2', async () => {
+      await tabTo(page, addPayment);
+      await expectFocus(page, 'button', 'Add Payment');
+      await page.keyboard.press('Enter');
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toHaveAccessibleDescription(new RegExp(`${number}.*${customer}|${customer}.*${number}`));
+      await expect(dialog.getByLabel(/^Date/)).toBeFocused();
+    });
 
-  await test.step('Flow 4 step 4.4', async () => {
-    await tabTo(page, dialog.getByRole('button', { name: 'Save Payment' }));
-    await page.keyboard.press('Enter');
-    await expect(amount).toBeFocused();
-    await expect(amount).toHaveAttribute('aria-invalid', 'true');
-    await expect(amount).toHaveAccessibleDescription(/Enter the amount\./);
-    await expect(dialog.getByText('Choose a payment method.')).toBeVisible();
-  });
+    await test.step('Flow 4 step 4.3', async () => {
+      // A native date field takes one Tab per part (month, day, year) before the next field.
+      await tabTo(page, amount, { max: 4 });
+      await expectFocus(page, 'textbox', /^Amount/);
+      await expect(focused(page)).toHaveAccessibleDescription(/Balance due:/);
+      await nextStop(page, 'combobox', /^Method/);
+      await nextStop(page, 'textbox', /^Reference no\./);
+      await nextStop(page, 'combobox', /^Received by/);
+      await expect(focused(page)).toHaveAccessibleDescription(/The staff member who took the money\./);
+      await nextStop(page, 'textbox', /^Notes/);
+      await nextStop(page, 'button', 'Cancel');
+      await nextStop(page, 'button', 'Save Payment');
+      await nextStop(page, 'button', /^Close/);
+      await page.keyboard.press('Tab');
+      await expect(dialog.getByLabel(/^Date/)).toBeFocused();
+    });
 
-  await test.step('Flow 4 step 4.5', async () => {
-    await page.keyboard.type('99999');
-    await page.keyboard.press('Tab');
-    await page.keyboard.type('Cash');
-    await tabTo(page, dialog.getByRole('button', { name: 'Save Payment' }));
-    await page.keyboard.press('Enter');
-    await expect(amount).toBeFocused();
-    await expect(amount).toHaveAccessibleDescription(/This is more than the balance\. Enter .+ or less\./);
-  });
+    await test.step('Flow 4 step 4.4', async () => {
+      await tabTo(page, dialog.getByRole('button', { name: 'Save Payment' }));
+      await page.keyboard.press('Enter');
+      await expect(amount).toBeFocused();
+      await expect(amount).toHaveAttribute('aria-invalid', 'true');
+      await expect(amount).toHaveAccessibleDescription(/Enter the amount\./);
+      await expect(dialog.getByText('Choose a payment method.')).toBeVisible();
+    });
 
-  await test.step('Flow 4 step 4.6', async () => {
-    await typeOver(page, '300');
-    await tabTo(page, dialog.getByRole('button', { name: 'Save Payment' }));
-    await page.keyboard.press('Enter');
-    await expect(dialog).toHaveCount(0);
-    await expect(addPayment).toBeFocused();
-    await expect(page.getByText('Payment added').first()).toBeVisible();
-    await expect(page.getByText(/Balance now ₱/).first()).toBeVisible();
-  });
+    await test.step('Flow 4 step 4.5', async () => {
+      await page.keyboard.type('99999');
+      await page.keyboard.press('Tab');
+      await page.keyboard.type('Cash');
+      await tabTo(page, dialog.getByRole('button', { name: 'Save Payment' }));
+      await page.keyboard.press('Enter');
+      await expect(amount).toBeFocused();
+      await expect(amount).toHaveAccessibleDescription(/This is more than the balance\. Enter .+ or less\./);
+    });
 
-  await test.step('Flow 4 step 4.7', async () => {
-    await page.keyboard.press('Enter');
-    await expect(dialog).toBeVisible();
-    await tabTo(page, dialog.getByRole('textbox', { name: /^Reference no\./ }));
-    await page.keyboard.type('abc');
-    await page.keyboard.press('Escape');
-    const discard = page.getByRole('dialog', { name: 'Discard changes?' });
-    await expect(discard).toContainText(
-      "What you typed in this window hasn't been saved. If you close it now, it's lost.",
-    );
-    await expectFocus(page, 'button', 'Keep Editing');
-    await tabTo(page, discard.getByRole('button', { name: 'Discard Changes' }));
-    await page.keyboard.press('Enter');
-    await expect(discard).toHaveCount(0);
-    await expect(dialog).toHaveCount(0);
-    await expect(addPayment).toBeFocused();
-  });
+    await test.step('Flow 4 step 4.6', async () => {
+      await typeOver(page, '300');
+      await tabTo(page, dialog.getByRole('button', { name: 'Save Payment' }));
+      await page.keyboard.press('Enter');
+      await expect(dialog).toHaveCount(0);
+      await expect(addPayment).toBeFocused();
+      await expect(page.getByText('Payment added').first()).toBeVisible();
+      await expect(page.getByText(/Balance now ₱/).first()).toBeVisible();
+    });
 
-  await test.step('Flow 4 step 4.8', async () => {
-    await tabTo(page, page.getByRole('button', { name: /^Delete payment of ₱300\.00, / }));
-    await page.keyboard.press('Enter');
-    const confirm = page.getByRole('dialog', { name: 'Delete payment of ₱300.00?' });
-    await expect(confirm).toContainText(
-      new RegExp(`This removes it from ${number} and updates the totals right away\\.`),
-    );
-    await expectFocus(page, 'button', 'Cancel');
-    await tabTo(page, confirm.getByRole('button', { name: 'Delete Payment' }));
-    await page.keyboard.press('Enter');
-    await expect(confirm).toHaveCount(0);
-    await expect(page.getByText('Payment deleted').first()).toBeVisible();
-    await expect.poll(() => page.evaluate<boolean>('document.activeElement !== document.body')).toBe(true);
-  });
+    await test.step('Flow 4 step 4.7', async () => {
+      await page.keyboard.press('Enter');
+      await expect(dialog).toBeVisible();
+      await tabTo(page, dialog.getByRole('textbox', { name: /^Reference no\./ }));
+      await page.keyboard.type('abc');
+      await page.keyboard.press('Escape');
+      const discard = page.getByRole('dialog', { name: 'Discard changes?' });
+      await expect(discard).toContainText(
+        "What you typed in this window hasn't been saved. If you close it now, it's lost.",
+      );
+      await expectFocus(page, 'button', 'Keep Editing');
+      await tabTo(page, discard.getByRole('button', { name: 'Discard Changes' }));
+      await page.keyboard.press('Enter');
+      await expect(discard).toHaveCount(0);
+      await expect(dialog).toHaveCount(0);
+      await expect(addPayment).toBeFocused();
+    });
 
-  await test.step('Flow 4 step 4.9', async () => {
-    await tabTo(page, page.getByRole('button', { name: 'Delete Order', exact: true }), { back: true, max: 120 });
-    await page.keyboard.press('Enter');
-    const confirm = page.getByRole('dialog', { name: `Delete ${number}?` });
-    await expect(confirm).toContainText('hidden from every list and total');
-    await expect(confirm).toContainText('A Manager can restore it.');
-    await expectFocus(page, 'button', 'Cancel');
-    await tabTo(page, confirm.getByRole('button', { name: 'Delete Order' }));
-    await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/admin\/orders$/);
-    await expect(page.getByText('A Manager can restore it from Deleted Orders.').first()).toBeVisible();
-  });
+    await test.step('Flow 4 step 4.8', async () => {
+      await tabTo(page, page.getByRole('button', { name: /^Delete payment of ₱300\.00, / }));
+      await page.keyboard.press('Enter');
+      const confirm = page.getByRole('dialog', { name: 'Delete payment of ₱300.00?' });
+      await expect(confirm).toContainText(
+        new RegExp(`This removes it from ${number} and updates the totals right away\\.`),
+      );
+      await expectFocus(page, 'button', 'Cancel');
+      await tabTo(page, confirm.getByRole('button', { name: 'Delete Payment' }));
+      await page.keyboard.press('Enter');
+      await expect(confirm).toHaveCount(0);
+      await expect(page.getByText('Payment deleted').first()).toBeVisible();
+      await expect.poll(() => page.evaluate<boolean>('document.activeElement !== document.body')).toBe(true);
+    });
 
-  await test.step('Flow 4 step 4.10', async () => {
-    await tabTo(page, page.getByRole('link', { name: 'Deleted Orders' }));
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { level: 1, name: 'Deleted Orders' })).toBeVisible();
-    await tabTo(page, page.getByRole('button', { name: `Delete order ${number} permanently` }), { max: 400 });
-    await page.keyboard.press('Enter');
-    const confirm = page.getByRole('dialog', { name: `Delete ${number} permanently?` });
-    await expect(confirm.getByRole('button', { name: 'Cancel' })).toBeVisible();
-    // The dialog asks for the order number before the button works; the script says so (14 D-142).
-    const typed = confirm.getByRole('textbox');
-    await expect(typed).toBeFocused();
-    note(
-      '4.10',
-      `focus starts in a box that asks for the order number ("${(await typed.getAttribute('aria-label')) ?? ''}")`,
-    );
-    await page.keyboard.type(number);
-    await tabTo(page, confirm.getByRole('button', { name: 'Delete Order Permanently' }));
-    await page.keyboard.press('Enter');
-    await expect(page.getByText('Order permanently deleted').first()).toBeVisible();
-    await expectNoAxeViolations(page);
-  });
+    await test.step('Flow 4 step 4.9', async () => {
+      await tabTo(page, page.getByRole('button', { name: 'Delete Order', exact: true }), { back: true, max: 120 });
+      await page.keyboard.press('Enter');
+      const confirm = page.getByRole('dialog', { name: `Delete ${number}?` });
+      await expect(confirm).toContainText('hidden from every list and total');
+      await expect(confirm).toContainText('A Manager can restore it.');
+      await expectFocus(page, 'button', 'Cancel');
+      await tabTo(page, confirm.getByRole('button', { name: 'Delete Order' }));
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(/\/admin\/orders$/);
+      await expect(page.getByText('A Manager can restore it from Deleted Orders.').first()).toBeVisible();
+    });
+
+    await test.step('Flow 4 step 4.10', async () => {
+      await tabTo(page, page.getByRole('link', { name: 'Deleted Orders' }));
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('heading', { level: 1, name: 'Deleted Orders' })).toBeVisible();
+      await tabTo(page, page.getByRole('button', { name: `Delete order ${number} permanently` }), { max: 400 });
+      await page.keyboard.press('Enter');
+      const confirm = page.getByRole('dialog', { name: `Delete ${number} permanently?` });
+      await expect(confirm.getByRole('button', { name: 'Cancel' })).toBeVisible();
+      // The dialog asks for the order number before the button works; the script says so (14 D-142).
+      const typed = confirm.getByRole('textbox');
+      await expect(typed).toBeFocused();
+      note(
+        '4.10',
+        `focus starts in a box that asks for the order number ("${(await typed.getAttribute('aria-label')) ?? ''}")`,
+      );
+      await page.keyboard.type(number);
+      await tabTo(page, confirm.getByRole('button', { name: 'Delete Order Permanently' }));
+      await page.keyboard.press('Enter');
+      await expect(page.getByText('Order permanently deleted').first()).toBeVisible();
+      await expectNoAxeViolations(page);
+    });
+  } finally {
+    await removeOrderQuietly(page, id, number);
+  }
 });
 
 test('@keyboard-flows Flow 5: add an expense', async ({ page, request, guard }) => {
@@ -799,129 +841,135 @@ test('@keyboard-flows Flow 5: add an expense', async ({ page, request, guard }) 
   const dialog = page.getByRole('dialog', { name: 'Add Expense' });
   const addExpense = page.getByRole('button', { name: 'Add Expense' }).first();
 
-  await test.step('Flow 5 step 5.1', async () => {
-    const link = page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: /^Company Expenses/ });
-    await tabTo(page, link);
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { level: 1, name: 'Company Expenses' })).toBeVisible();
-    await expect(
-      page.getByText(
-        'General business costs like rent, bills, payroll and supplies. Costs for a specific order go inside that order.',
-      ),
-    ).toBeVisible();
-    // A fresh database has no expenses yet, so the table shows from step 5.6 on.
-    await expect(
-      page
-        .getByRole('table', { name: 'Company expenses' })
-        .or(page.getByRole('heading', { name: 'No expenses recorded' })),
-    ).toBeVisible();
-  });
-
-  await test.step('Flow 5 step 5.2', async () => {
-    await tabTo(page, addExpense);
-    await page.keyboard.press('Enter');
-    await expect(dialog).toHaveAccessibleDescription(/A general business cost, not tied to any order\./);
-    await expect(dialog.getByLabel(/^Date/)).toBeFocused();
-    await expectRequired(dialog.getByLabel(/^Date/));
-  });
-
-  await test.step('Flow 5 step 5.3', async () => {
-    await expect(dialog.getByLabel(/^Date/)).toHaveAccessibleDescription(
-      /Up to 30 days ahead is fine for a cost you'll pay soon\./,
-    );
-    await tabTo(page, dialog.getByRole('combobox', { name: /^Category/ }), { max: 4 });
-    await expectFocus(page, 'combobox', /^Category/);
-    await nextStop(page, 'textbox', /^Description/);
-    await nextStop(page, 'textbox', /^Amount/);
-    await nextStop(page, 'combobox', /^Paid by/);
-    await expect(focused(page)).toHaveAccessibleDescription(/The staff member whose money paid for this\./);
-    await nextStop(page, 'textbox', /^Notes/);
-    await expect(focused(page)).toHaveAccessibleDescription(
-      /Optional\. Shown only here\. Search doesn't look in notes\./,
-    );
-    await nextStop(page, 'button', 'Cancel');
-    await nextStop(page, 'button', 'Save Expense');
-    await nextStop(page, 'button', /^Close/);
-    await page.keyboard.press('Tab');
-    const date = dialog.getByLabel(/^Date/);
-    if (!(await hasFocus(date))) {
-      // An extra stop between Close and Date: noted with what it is, and it must stay inside the dialog.
-      await expectFocusInside(dialog);
-      const stop = focused(page);
-      const tag = String(await (await stop.elementHandle()).getProperty('tagName').then((value) => value.jsonValue()));
-      note(
-        '5.3',
-        `an extra Tab stop between Close and Date: ${tag}, class "${(await stop.getAttribute('class')) ?? ''}", tabindex "${(await stop.getAttribute('tabindex')) ?? ''}"`,
-      );
-      await tabTo(page, date, { max: 3 });
-    }
-  });
-
-  await test.step('Flow 5 step 5.4', async () => {
-    await tabTo(page, dialog.getByRole('button', { name: 'Save Expense' }));
-    await page.keyboard.press('Enter');
-    const category = dialog.getByRole('combobox', { name: /^Category/ });
-    await expect(category).toBeFocused();
-    await expect(category).toHaveAttribute('aria-invalid', 'true');
-    await expect(category).toHaveAccessibleDescription(/Choose a category\./);
-    await expect(dialog.getByText('Add a short description so others know what this was for.')).toBeVisible();
-  });
-
-  await test.step('Flow 5 step 5.5', async () => {
-    await page.keyboard.type('Supplies');
-    await page.keyboard.press('Tab');
-    await page.keyboard.type(description);
-    await page.keyboard.press('Tab');
-    await typeOver(page, '640');
-    await tabTo(page, dialog.getByRole('button', { name: 'Save Expense' }));
-    await page.keyboard.press('Enter');
-    await expect(dialog).toHaveCount(0);
-    await expect(addExpense).toBeFocused();
-    await expect(page.getByText('Expense added').first()).toBeVisible();
-    await expect(page.getByText(/₱640\.00/).first()).toBeVisible();
-  });
-
-  const remove = page.getByRole('button', { name: new RegExp(`^Delete ${description}, \\w{3} \\d{1,2}, \\d{4}$`) });
-  await test.step('Flow 5 step 5.6', async () => {
-    await tabTo(page, page.getByRole('button', { name: new RegExp(`^Edit ${description}, `) }), { max: 200 });
-    await page.keyboard.press('Tab');
-    await expect(remove).toBeFocused();
-    const table = page.getByRole('table', { name: 'Company expenses' });
-    for (const column of ['Date', 'Category', 'Description', 'Amount', 'Paid by', 'Recorded by', 'Actions']) {
-      await expect(table.getByRole('columnheader', { name: column })).toHaveCount(1);
-    }
-  });
-
-  await test.step('Flow 5 step 5.7', async () => {
-    await page.keyboard.press('Enter');
-    const confirm = page.getByRole('dialog', { name: `Delete “${description}” (₱640.00)?` });
-    await expect(confirm).toContainText(
-      "It won't count in the expense list, totals or the payer's balance. You can restore it later from Deleted Expenses.",
-    );
-    await expectFocus(page, 'button', 'Cancel');
-    await tabTo(page, confirm.getByRole('button', { name: 'Delete Expense' }));
-    await page.keyboard.press('Enter');
-    await expect(confirm).toHaveCount(0);
-    await expect(page.getByText('Expense deleted').first()).toBeVisible();
-    await expect.poll(() => page.evaluate<boolean>('document.activeElement !== document.body')).toBe(true);
-  });
-
-  await test.step('Flow 5 step 5.8', async () => {
-    await tabTo(page, page.getByRole('link', { name: 'Deleted Expenses' }), { back: true, max: 200 });
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { level: 1, name: 'Deleted Expenses' })).toBeVisible();
-    await expect(page.getByText('Manager only').first()).toBeVisible();
-    await tabTo(page, page.getByRole('button', { name: new RegExp(`^Delete ${description}, .*permanently`) }), {
-      max: 400,
+  try {
+    await test.step('Flow 5 step 5.1', async () => {
+      const link = page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: /^Company Expenses/ });
+      await tabTo(page, link);
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('heading', { level: 1, name: 'Company Expenses' })).toBeVisible();
+      await expect(
+        page.getByText(
+          'General business costs like rent, bills, payroll and supplies. Costs for a specific order go inside that order.',
+        ),
+      ).toBeVisible();
+      // A fresh database has no expenses yet, so the table shows from step 5.6 on.
+      await expect(
+        page
+          .getByRole('table', { name: 'Company expenses' })
+          .or(page.getByRole('heading', { name: 'No expenses recorded' })),
+      ).toBeVisible();
     });
-    await page.keyboard.press('Enter');
-    const confirm = page.getByRole('dialog', { name: `Delete “${description}” (₱640.00) permanently?` });
-    await expect(confirm).toContainText('This removes the expense for good.');
-    await tabTo(page, confirm.getByRole('button', { name: 'Delete Permanently' }));
-    await page.keyboard.press('Enter');
-    await expect(page.getByText('Expense permanently deleted').first()).toBeVisible();
-    await expectNoAxeViolations(page);
-  });
+
+    await test.step('Flow 5 step 5.2', async () => {
+      await tabTo(page, addExpense);
+      await page.keyboard.press('Enter');
+      await expect(dialog).toHaveAccessibleDescription(/A general business cost, not tied to any order\./);
+      await expect(dialog.getByLabel(/^Date/)).toBeFocused();
+      await expectRequired(dialog.getByLabel(/^Date/));
+    });
+
+    await test.step('Flow 5 step 5.3', async () => {
+      await expect(dialog.getByLabel(/^Date/)).toHaveAccessibleDescription(
+        /Up to 30 days ahead is fine for a cost you'll pay soon\./,
+      );
+      await tabTo(page, dialog.getByRole('combobox', { name: /^Category/ }), { max: 4 });
+      await expectFocus(page, 'combobox', /^Category/);
+      await nextStop(page, 'textbox', /^Description/);
+      await nextStop(page, 'textbox', /^Amount/);
+      await nextStop(page, 'combobox', /^Paid by/);
+      await expect(focused(page)).toHaveAccessibleDescription(/The staff member whose money paid for this\./);
+      await nextStop(page, 'textbox', /^Notes/);
+      await expect(focused(page)).toHaveAccessibleDescription(
+        /Optional\. Shown only here\. Search doesn't look in notes\./,
+      );
+      await nextStop(page, 'button', 'Cancel');
+      await nextStop(page, 'button', 'Save Expense');
+      await nextStop(page, 'button', /^Close/);
+      await page.keyboard.press('Tab');
+      const date = dialog.getByLabel(/^Date/);
+      if (!(await hasFocus(date))) {
+        // An extra stop between Close and Date: noted with what it is, and it must stay inside the dialog.
+        await expectFocusInside(dialog);
+        const stop = focused(page);
+        const tag = String(
+          await (await stop.elementHandle()).getProperty('tagName').then((value) => value.jsonValue()),
+        );
+        note(
+          '5.3',
+          `an extra Tab stop between Close and Date: ${tag}, class "${(await stop.getAttribute('class')) ?? ''}", tabindex "${(await stop.getAttribute('tabindex')) ?? ''}"`,
+        );
+        await tabTo(page, date, { max: 3 });
+      }
+    });
+
+    await test.step('Flow 5 step 5.4', async () => {
+      await tabTo(page, dialog.getByRole('button', { name: 'Save Expense' }));
+      await page.keyboard.press('Enter');
+      const category = dialog.getByRole('combobox', { name: /^Category/ });
+      await expect(category).toBeFocused();
+      await expect(category).toHaveAttribute('aria-invalid', 'true');
+      await expect(category).toHaveAccessibleDescription(/Choose a category\./);
+      await expect(dialog.getByText('Add a short description so others know what this was for.')).toBeVisible();
+    });
+
+    await test.step('Flow 5 step 5.5', async () => {
+      await page.keyboard.type('Supplies');
+      await page.keyboard.press('Tab');
+      await page.keyboard.type(description);
+      await page.keyboard.press('Tab');
+      await typeOver(page, '640');
+      await tabTo(page, dialog.getByRole('button', { name: 'Save Expense' }));
+      await page.keyboard.press('Enter');
+      await expect(dialog).toHaveCount(0);
+      await expect(addExpense).toBeFocused();
+      await expect(page.getByText('Expense added').first()).toBeVisible();
+      await expect(page.getByText(/₱640\.00/).first()).toBeVisible();
+    });
+
+    const remove = page.getByRole('button', { name: new RegExp(`^Delete ${description}, \\w{3} \\d{1,2}, \\d{4}$`) });
+    await test.step('Flow 5 step 5.6', async () => {
+      await tabTo(page, page.getByRole('button', { name: new RegExp(`^Edit ${description}, `) }), { max: 200 });
+      await page.keyboard.press('Tab');
+      await expect(remove).toBeFocused();
+      const table = page.getByRole('table', { name: 'Company expenses' });
+      for (const column of ['Date', 'Category', 'Description', 'Amount', 'Paid by', 'Recorded by', 'Actions']) {
+        await expect(table.getByRole('columnheader', { name: column })).toHaveCount(1);
+      }
+    });
+
+    await test.step('Flow 5 step 5.7', async () => {
+      await page.keyboard.press('Enter');
+      const confirm = page.getByRole('dialog', { name: `Delete “${description}” (₱640.00)?` });
+      await expect(confirm).toContainText(
+        "It won't count in the expense list, totals or the payer's balance. You can restore it later from Deleted Expenses.",
+      );
+      await expectFocus(page, 'button', 'Cancel');
+      await tabTo(page, confirm.getByRole('button', { name: 'Delete Expense' }));
+      await page.keyboard.press('Enter');
+      await expect(confirm).toHaveCount(0);
+      await expect(page.getByText('Expense deleted').first()).toBeVisible();
+      await expect.poll(() => page.evaluate<boolean>('document.activeElement !== document.body')).toBe(true);
+    });
+
+    await test.step('Flow 5 step 5.8', async () => {
+      await tabTo(page, page.getByRole('link', { name: 'Deleted Expenses' }), { back: true, max: 200 });
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('heading', { level: 1, name: 'Deleted Expenses' })).toBeVisible();
+      await expect(page.getByText('Manager only').first()).toBeVisible();
+      await tabTo(page, page.getByRole('button', { name: new RegExp(`^Delete ${description}, .*permanently`) }), {
+        max: 400,
+      });
+      await page.keyboard.press('Enter');
+      const confirm = page.getByRole('dialog', { name: `Delete “${description}” (₱640.00) permanently?` });
+      await expect(confirm).toContainText('This removes the expense for good.');
+      await tabTo(page, confirm.getByRole('button', { name: 'Delete Permanently' }));
+      await page.keyboard.press('Enter');
+      await expect(page.getByText('Expense permanently deleted').first()).toBeVisible();
+      await expectNoAxeViolations(page);
+    });
+  } finally {
+    await deleteExpenseQuietly(page, description);
+  }
 });
 
 test('@keyboard-flows Flow 6: Get a Quote with photos at 390 px', async ({ page, request, guard }) => {
