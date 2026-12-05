@@ -2,3 +2,6 @@
 # outcome is fixed, accepted or false-alarm. A High or Medium alert passes only as accepted, and its reason must name the owner ruling (14 D-nn).
 # A Low or Info alert passes with any outcome and a reason. A rule id appears once. Plan 14-27 fills this file after the first real run.
 ruleId	outcome	reason
+10015	accepted	Public pages, the admin page shell, robots.txt and sitemap.xml send Cache-Control: no-cache on purpose (SpaRegistration, PublicSiteController, SeoEndpoints), so a new release or content change shows on the next visit. None of them carries private data, and signed-in API data is covered by the signed-in scan.
+10027	false-alarm	The match is the word "admin" in a built CSS selector (data-[ui=s-admin-side]) inside the minified app bundle, next to a React Router docs link. It is not a code comment and discloses nothing.
+10109	accepted	Informational only: ZAP notes that the site is a React single-page app. That is the intended design (PRD stack).
