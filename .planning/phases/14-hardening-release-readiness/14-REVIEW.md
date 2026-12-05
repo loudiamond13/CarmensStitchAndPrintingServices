@@ -1,202 +1,220 @@
 ---
 phase: 14-hardening-release-readiness
 created: 2026-12-02T09:45:00-06:00
-updated: 2026-12-02T09:45:00-06:00
-reviewed: 2026-12-02T09:45:00-06:00
+updated: 2026-12-05T03:50:00-06:00
+reviewed: 2026-12-05T03:50:00-06:00
 depth: standard
-scope: wave 8 (gap plans 14-37, 14-39, 14-41), diff b00f244a..HEAD
-files_reviewed: 35
+scope: waves 9 and 10 (plans 14-17 fixes, 14-26, 14-38, 14-40, 14-42, the react-router and terser bumps), diff 101981a3..HEAD (code only; files changed only by the main merge d40ec3f2 skipped)
+files_reviewed: 47
 files_reviewed_list:
-  - .gitignore
-  - docs/dependencies.json
-  - docs/dependencies.md
-  - docs/operations/cloudinary-setup.md
-  - docs/operations/maintenance.md
-  - docs/web/budgets.md
-  - src/Csps.Application/Images/PublicIds.cs
-  - src/Csps.Application/Maintenance/StraySweepJob.cs
-  - src/Csps.Infrastructure/Images/CloudinarySettings.cs
-  - tests/Csps.Application.UnitTests/Images/PublicIdsTests.cs
-  - tests/Csps.Application.UnitTests/Maintenance/ImageRemovalJobTests.cs
-  - tests/Csps.ArchitectureTests/DependencyRegistryTests.cs
-  - tests/Csps.ArchitectureTests/PackagePins.cs
-  - tests/Csps.ArchitectureTests/PhotoRemovalRunbookTests.cs
-  - tests/Csps.Infrastructure.IntegrationTests/Images/CloudinarySettingsTests.cs
-  - tools/fonts/requirements.txt
-  - tools/fonts/subset_fonts.py
-  - web/e2e/fonts.spec.ts
-  - web/e2e/layout-shift.spec.ts
-  - web/scripts/font-metrics.mjs
-  - web/scripts/font-metrics.test.ts
-  - web/scripts/fonts-subset.test.ts
-  - web/src/App.tsx
-  - web/src/assets/fonts/OFL.txt
-  - web/src/assets/fonts/archivo-latin-wght-normal.woff2
-  - web/src/assets/fonts/archivo-peso-wght-normal.woff2
-  - web/src/assets/fonts/barlow-condensed-latin-600-normal.woff2
-  - web/src/assets/fonts/barlow-condensed-latin-700-normal.woff2
-  - web/src/assets/fonts/barlow-condensed-latin-800-italic.woff2
-  - web/src/assets/fonts/barlow-condensed-latin-800-normal.woff2
-  - web/src/assets/fonts/fonts.json
+  - .github/workflows/live-audit.yml
+  - tests/Csps.ArchitectureTests/A11yManualRecordTests.cs
+  - tests/Csps.ArchitectureTests/ReleaseChecklistDocTests.cs
+  - tests/Csps.ArchitectureTests/RestoreDrillScriptTests.cs
+  - tools/scripts/Restore-BackupDrill.ps1
+  - web/e2e/fixture-selftest.spec.ts
+  - web/e2e/fixtures.ts
+  - web/e2e/keyboard-flows.spec.ts
+  - web/scripts/lighthouse-assert.mjs
+  - web/scripts/lighthouse-assert.test.ts
+  - web/scripts/lighthouse-live.test.ts
+  - web/scripts/lighthouse.mjs
+  - web/src/components/actions/UiLink.tsx
+  - web/src/components/actions/links.test.tsx
+  - web/src/components/brand/Icon.test.tsx
+  - web/src/components/brand/Icon.tsx
+  - web/src/components/brand/allIcons.ts
+  - web/src/components/brand/brand.test.tsx
+  - web/src/components/brand/iconRegistry.test.tsx
+  - web/src/components/brand/icons.ts
+  - web/src/components/forms/Field.test.tsx
+  - web/src/components/forms/Field.tsx
   - web/src/dev/parity-main.tsx
-  - web/src/ui/base.css
-  - web/visual/reference/rulings.css
-  - web/visual/reference/rulings.test.ts
+  - web/src/layouts/AdminLayout.test.tsx
+  - web/src/modules/admin/components/QuoteNotesCard.test.tsx
+  - web/src/modules/admin/components/QuoteNotesCard.tsx
+  - web/src/modules/admin/components/showcase/ShowcaseDemos.tsx
+  - web/src/modules/admin/devRoutes.test.ts
+  - web/src/modules/admin/devRoutes.tsx
+  - web/src/modules/admin/pages/ComponentShowcasePage.test.tsx
+  - web/src/modules/admin/routes.tsx
+  - web/src/modules/public/components/CategoryStates.tsx
+  - web/src/modules/public/components/GalleryBody.tsx
+  - web/src/modules/public/components/LegalFacts.tsx
+  - web/src/modules/public/components/ProductStates.tsx
+  - web/src/modules/public/components/ProductsError.test.tsx
+  - web/src/modules/public/components/ProductsError.tsx
+  - web/src/modules/public/components/QuoteFormPhotos.test.tsx
+  - web/src/modules/public/components/QuotePhotoPicker.test.tsx
+  - web/src/modules/public/components/QuotePhotoPicker.tsx
+  - web/src/modules/public/components/QuotePhotoSlot.tsx
+  - web/src/modules/public/legalCopy.ts
+  - web/src/modules/public/pages/ProductsPage.tsx
+  - web/src/test/setup.ts
+  - web/src/test/viewTransitionSpy.tsx
+  - web/src/utils/calendarDate.ts
+  - web/src/utils/format.ts
 findings:
   critical: 0
-  warning: 4
-  info: 9
+  warning: 3
+  info: 10
   total: 13
 status: issues_found
 ---
 
-# Phase 14: Code Review Report (wave 8)
+# Phase 14: Code Review Report (waves 9 and 10)
 
-*Created: 2026-12-02T09:45:00-06:00 · Updated: 2026-12-02T09:45:00-06:00*
+*Created: 2026-12-02T09:45:00-06:00 · Updated: 2026-12-05T03:50:00-06:00*
 
-**Reviewed:** 2026-12-02T09:45:00-06:00
+**Reviewed:** 2026-12-05T03:50:00-06:00
 **Depth:** standard
-**Files Reviewed:** 35 (plus the planning edits to `13-REVIEW-W12.md`, `13-CONTEXT.md`, `14-CONTEXT.md` and the 999.9 `DECISIONS.md`)
+**Files Reviewed:** 47 (the three files only the main merge `d40ec3f2` changed, `hygiene.yml`, `SecurityWorkflowTests.cs` and `third-party-notices.test.ts`, are skipped: they were reviewed on main)
 **Status:** issues_found
 
 ## Summary
 
-Wave 8 holds three gap plans. 14-37 tightens the removal job's folder check and adds the runbook count step. 14-39 swaps the @fontsource stylesheets for cut-down brand fonts. 14-41 drops Arial Narrow from the Barlow fallback face.
+Waves 9 and 10 hold the restore drill fixes (14-17, 14-40), the Lighthouse Performance waiver (D-133), the staff icon split (14-42, D-130), the react-router 8.5.2 trim (D-127, D-129), the release checklist and a11y record doc tests (14-38), the keyboard-only pass spec (14-26), and the D-143 to D-146 follow-ups.
 
-Nothing here is a blocker. I read only and ran nothing (no tests, builds or Python), so every claim below comes from reading the code and the git history.
+Nothing here is a blocker. I read only. I ran no tests, builds or dev servers. The one tool I ran was gitleaks on the new keyboard spec ("no leaks found"), to check the fake password in it. Every other claim below comes from reading the code and the git history.
 
 What I checked and found sound:
 
-- **`IsInOwnFolder` only refuses more.** The new rule is the old prefix test plus "something after the folder" and "no empty, `.` or `..` part". Case and lookalike characters stay refused because the match is ordinal. The unit tests cover both directions: the refuse cases, and the accept cases for ids with a real name.
-- **`CloudinarySettings.cs`.** Only the unused `OrdersPrefix` property is gone. Its two test cases moved to `PublicIdsTests`, and a grep finds no other user. No real cloud name or key appears anywhere in the diff.
-- **`StraySweepJob.cs`.** The change is one comment.
-- **The runbook count query.**
-  - The SQL is a read-only `SELECT` against the right table (`ImageDeletions`) and the right columns (`PublicId`, `LastFailureCode`).
-  - It is safe to paste. A `PublicId` with fewer than two slashes gives an empty folder name and no error.
-  - It is a step the owner runs by hand, not app code.
-  - The 2026-11-26 date is right: the tag `deploy-20261126195640-777a428` already holds `IsInOwnFolder` and the three-folder removal job.
-  - The cron time is right: `17 19 * * *` UTC is 03:17 Manila.
-- **Fonts.**
-  - The pins are exact and hashed (two hashes for fonttools, one for brotli).
-  - The script does no network fetch and builds every path from its own location.
-  - `assetsInlineLimit: 0` in `vite.config.ts` stops the 1.3 KB peso file from becoming a `data:` URL, so `font-src 'self'` holds.
-  - The preload pattern `archivo-latin-wght-normal-.*\.woff2$` still matches exactly one built file. The peso and latin-ext names do not match it.
-  - The ranges in `base.css` match the manifest, and the test checks that the union of ranges equals what @fontsource covered. Only the peso sign moves, and it moves to the Archivo peso file.
-  - `font-display: swap` is kept on every face.
-  - The OFL text sits beside the files, and the binary files keep their copyright records (the script keeps all name records).
-- **Dashes and private data.** No em or en dash in the new web code or comments. No emails, local paths or hosts in the new files.
-- **No raw SQL in app code and no triggers.** The only SQL is the runbook's read-only query.
+- **Restore drill `-Drop` and `-Replace`.** The old `$drop = $connection.CreateCommand()` wrote to the `[switch]$Drop` parameter, because PowerShell names ignore case. So a `-Replace` run dropped the copy and then quit at `if ($Drop) { exit 0 }`. Renaming it to `$dropCommand` fixes that. A grep finds no other variable that differs from a parameter only in case.
+- **Icon split.**
+  - I listed every icon name used outside `modules/admin`, both literal names and names that come from props or copy (`copy.ts`, `Note`, `Toast`, `EmptyState`, `ProcessSteps`, `BigContactButton`, the error boundary). Every name a public page, the public shell or the boundaries can draw is in `PUBLIC_ICONS`. `EmptyValue` (the `minus` icon) is never used on a public path.
+  - The admin and dev tables load through `patchRoutesOnNavigation`, so `allIcons.ts` stays out of the public entry.
+  - The brand barrel exports only the `IconName` type from `icons.ts`.
+  - `icons.ts` imports from `allIcons.ts` only as a type, so the two files have no import cycle when the code runs.
+- **`Field` `aria-describedby`.** Before this change, `{...rest}` came after `common`, so a caller's id replaced the field's message id. Now the two ids are joined. The only `Field` caller that passes one is `QuoteNotesCard`. The `describedBy` values in `EditUserPanel`, `GalleryPhotoModal` and `QuoteAlertsCard` go to `Button`s and `fieldset`s, so nothing else changes.
+- **`QuotePhotoPicker` and `QuotePhotoSlot` ids.** The ids come from `useId`, so they are unique per instance, and each one points at an element that is drawn with it.
+- **`calendarDate.ts` split.** It has the same regex, the same day check and the same `en-US` UTC options as before. `format.ts` re-exports `formatCalendarDate`, and `formatBusinessDate` still uses `calendarParts` on the INSTANT captures, which has only three capture groups.
+- **Lighthouse waiver.** It applies only to a score miss. A missing or null Performance score still fails. `assertReport` with no extra arguments stays strict, and both runners print the warnings.
+- **Firefox guard allowance.** It matches the whole line, only `type === 'warning'`, only in Firefox and only for the `debugger eval code` file. The self-tests cover a different file, different case, extra text, a prefix and the error type.
+- **Doc tests.** `result is "Pass" or "Fail" && ...` binds as intended. The step-number scan skips the `2. ` prefix. The private-detail detector samples are fake values.
+- **Owner rules.**
+  - No em or en dash appears in any added line under `web/src`, `web/e2e`, `web/scripts`, `tools` or `tests`.
+  - No real email, host or local user path appears in the added lines.
+  - The new password `Kalesa#Burda2031` is a fake test value, and gitleaks does not flag it.
+  - No new SQL goes into app code. The drill's SQL is in an owner tool.
+  - No trigger is added.
+  - No API call is added outside `modules/*/services`.
 
 ## Warnings
 
-### WR-01: The stray sweep queues files the removal job will always refuse
+### WR-01: The restore drill's Users count misses deleted staff accounts, so a good backup reads "Mismatch"
 
-**File:** `src/Csps.Application/Maintenance/StraySweepJob.cs:170` (with `src/Csps.Application/Images/PublicIds.cs:46-53`)
-**Issue:** The sweep picks candidates with `StartsWith(folder)`. The removal job now uses `IsInOwnFolder`, which also refuses a bare folder and an empty, `.` or `..` part. A stray file in storage with such an id (for example `csps/quotes//x`) is queued by the sweep and uses up the 50-per-run cap. The removal job then fails it as `outside-folder` every run, so the run goes red ("Photo removals still failing") until the row has failed 5 times. The pin test `TheSweepListsExactlyTheFoldersTheRemovalJobAccepts` compares prefixes only, so it cannot see this gap. This is the same drift that review IN-01 meant to prevent, now one level deeper. Likelihood is low, since app-made ids never look like this, but the two jobs now disagree.
-**Fix:** Make the sweep ask the same question as the job.
+**File:** `tools/scripts/Restore-BackupDrill.ps1:403-405` (with `src/Csps.Infrastructure/Identity/UserDirectory.cs:46`, `src/Csps.Infrastructure/Identity/UserAccounts.cs:317-333`, `docs/operations/backup-restore.md:19`)
+**Issue:** The script compares `dbo.AspNetUsers` (every row, read from `sys.partitions`) with the owner's Users page count plus 1 for the Legacy holder. The Users page query is `DeletedAtUtc == null && Id != LegacyHolder.Id`. Deleting a staff account is a soft delete: `SoftDeleteAsync` scrambles the email, sets `DeletedAtUtc` and keeps the row. No admin screen lists deleted accounts. So once any staff account has been deleted, live or in the migrated data, the table holds more rows than "Users page (All statuses) + 1". The receipt then says Mismatch and "needs attention" for a backup that is fine. The D-132 table (plan 14-40) names hidden orders, the holder and quote filters, but it does not mention deleted users, and the 14-17 fix (`f2ed3ac8`) hard-codes only the holder. A false Users mismatch also teaches the owner to ignore that row, which would hide a real loss.
+**Fix:** This is the owner's call, because D-132 is a ruling and the script reads catalog views only by design. Options:
 
-```csharp
-var candidates = page.Entries
-    .Where(entry => PublicIds.IsInOwnFolder(storage.RootFolder, entry.PublicId) && entry.CreatedAtUtc <= cutOff)
-```
+1. (Recommended) Have the script count only the rows the Users page counts. This is a count, not row data:
+   ```sql
+   SELECT COUNT_BIG(*) FROM [CSPS_RestoreDrill].[dbo].[AspNetUsers] WHERE [DeletedAtUtc] IS NULL AND [Id] <> @holder;
+   ```
+   Pass `LegacyHolder.Id` as `@holder`. Compare that count with `-ExpectedUsers`, and drop the `+ 1`.
+2. Keep the catalog count, and show the hidden-row difference in the receipt as "not on any screen (holder and deleted staff)", not as Mismatch.
+3. Change step 2 of the runbook to say that a Users mismatch is expected after any account was deleted. This is the weakest option.
 
-Keep the `folder` prefix check too if a pass must stay inside its own folder. Add a sweep test: a stray named `csps-test/quotes//x` is not queued.
+Add a test that pins the chosen rule, and record the ruling next to D-132.
 
-### WR-02: The pip parser joins a comment line that ends in a backslash, so it can hide a pin
+### WR-02: The guard that keeps staff icons off public pages has no lasting test and does not cover shared public parts
 
-**File:** `tests/Csps.ArchitectureTests/PackagePins.cs:60`
-**Issue:** `joined` replaces every `\` plus newline with a space before comments are removed. If a comment line ends in `\`, the next line (a real pin) joins the comment and is dropped silently. pip does not do this: it never joins a comment line. So a requirement that pip installs could escape the registry gate. The summary says the parser "fails closed", but this case fails open. The doc comment on the method promises that "any other line fails closed".
-**Fix:** Strip comments per physical line first, then join continuations. Or skip a line that starts with `#` before joining.
-
-```csharp
-var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n')
-    .Select(l => l.TrimStart().StartsWith('#') ? string.Empty : l);
-var joined = string.Join('\n', lines).Replace("\\\n", " ", StringComparison.Ordinal);
-```
-
-Add a test: `# note \` followed by `evil==1.0 --hash=sha256:...` must give the `evil` pin (or throw), and never drop it.
-
-### WR-03: `budgets.md` still reports the layout shift that plan 14-41 fixed, and `e2e.md` does not list the new spec
-
-**File:** `docs/web/budgets.md:292` and `docs/web/budgets.md:357-362` (the "CLS after" column); `docs/web/e2e.md` (no `@layout-shift` entry)
-**Issue:** The 14-39 block says CLS is 0.0409 on `/products` and 0.0432 on `/contact`, and line 292 says the same "as in Phase 11". Plan 14-41 (D-121) then took those to 0.0011 and 0.0009. The plan 14-41 SUMMARY says it changed no doc, and `git diff` agrees: `budgets.md` has only the 14-39 block. A reader of `budgets.md` today would think the shift still exists and that the new guard is not needed. A grep of `docs`, `package.json`, `playwright.config.ts` and `.github` finds no mention of the new `@layout-shift` spec, so nobody can learn what it guards or why it holds fonts back.
-**Fix:** In `budgets.md`, add one short note under the 14-39 table: "Plan 14-41 (D-121) removed Arial Narrow from the Barlow fallback face. CLS is now 0.0011 on /products and 0.0009 on /contact." In `docs/web/e2e.md`, add the spec: what it does (holds the font files, compares the block position before and after, reads layout-shift entries on Chromium) and the engines where it can fail (see WR-04). Update the `Updated` timestamps.
-
-### WR-04: The layout-shift guard fails only on a PC that has Arial Narrow, and its last reads are one-shot
-
-**File:** `web/e2e/layout-shift.spec.ts:84-100`
+**File:** `web/src/test/setup.ts:67-70`, `web/src/components/brand/icons.ts:96-101`, `web/src/components/brand/Icon.tsx:25-29`
 **Issue:**
-1. The 14-41 SUMMARY says the new spec passed before the fix on WebKit, and that the ubuntu CI runner and phones have no Arial Narrow. So the spec went red only on Chromium on a Windows PC with Office fonts. If someone puts Arial Narrow back, CI (no Arial Narrow) and WebKit stay green, and the header comment ("fails if a shift comes back") overstates it. The `font-metrics.test.ts` pin on the face's `src` is the real guard on CI. That is fine, but the spec should say so, or add its own check.
-2. `DISPLAY_FONT_LOADED` and the top reads are single evaluations after `networkidle`. `networkidle` fires after a 500 ms quiet period, not when font decoding ends. On a slow runner the "display font has loaded" assertion can read `false` and fail for no real reason. A retry is the normal tool for this.
+1. Public tests get only the public set because `expect.getState().testPath` matches `PUBLIC_TEST` while the setup file runs. Nothing permanent proves this. The 14-42 SUMMARY says a throwaway test confirmed it and was then deleted. If `testPath` is empty at setup time (a vitest change, or a move to a non-isolated pool), the `?? ''` makes every file register the full set. Every public test then stays green while the guard is silently off.
+2. The pattern covers only `modules/public/` and `layouts/PublicLayout`. Shared parts that public pages draw are tested with the full set, so a staff icon added there fails no test. Examples are `core/routes/ErrorBoundary.tsx` (the public 404 and crash screens), `components/navigation/SiteHeader.tsx`, `components/feedback/Toast.tsx`, `components/states/Note.tsx` and `components/feedback/EmptyState.tsx`.
+3. In production that mistake is silent: `findIcon` returns `undefined` and `Icon` draws an empty box. `PUBLIC_NAMES` in `iconRegistry.test.tsx` is a hand-kept list from a one-off scan, so it does not catch the gap either.
 **Fix:**
-- Add a direct assertion that the page's `Barlow Condensed Fallback` face does not list Arial Narrow, read through `document.fonts` or `CSSFontFaceRule.style.src`. It then fails on every engine.
-- Replace the one-shot read with a retry: `await expect.poll(() => page.evaluate<boolean>(DISPLAY_FONT_LOADED)).toBe(true);`
-- Say in the header comment which engines can actually detect the shift.
+- Add a permanent guard test under `src/modules/public/` (for example `publicIconSet.test.tsx`) that checks `expect(() => findIcon('archive')).toThrow('staff-only')`. A broken setup then fails loudly.
+- Add a node test that collects the literal icon names (`name="..."`, `icon="..."`, `icon: '...'`) in every file outside `src/modules/admin` and `src/dev`, and fails on any name that is not in `PUBLIC_ICONS` and not on a short, named allow-list of admin-only shared parts (for example `Sidebar`, `UserMenu`, `PhotoTile`, `OrderCard`).
+- Or widen `PUBLIC_TEST` to `core[\\/]routes[\\/]ErrorBoundary` and the shared parts the public shell draws.
+
+### WR-03: The keyboard pass check "Enter on the disabled Resend sends nothing" cannot fail
+
+**File:** `web/e2e/keyboard-flows.spec.ts:285-286`
+**Issue:** Step 1.12 presses Enter on the counting-down Resend button and then calls `readEmails(...)` right away, expecting 0 new emails. A resend that did go out would need an API round trip plus the email write before it shows up, so the read almost always runs first and finds nothing either way. The guard would catch a 429 answer, but a 200 answer (the button wrongly enabled) passes. The a11y record lists 1.12 as checked, so this weak check counts toward the 89 recorded steps.
+**Fix:** Watch for the request itself instead of the mailbox:
+
+```ts
+const resendCalls: string[] = [];
+const onRequest = (r: Request) => { if (r.url().includes('/api/v1/auth/two-factor/resend')) resendCalls.push(r.url()); };
+page.on('request', onRequest);
+await page.keyboard.press('Enter');
+await expect(resend).toBeFocused();
+await expect.poll(() => resendCalls.length, { timeout: 2_000 }).toBe(0);
+page.off('request', onRequest);
+```
+
+Use the real resend path. Or keep the mailbox check but run it after a fixed settle wait taken from the email helper's own delivery time.
 
 ## Info
 
-### IN-01: `IsInOwnFolder` is a deny-list, and the new tests do not cover the odd spellings
+### IN-01: The drill receipt shows the owner's Users number plus 1 as "Expected"
 
-**File:** `src/Csps.Application/Images/PublicIds.cs:52`, `tests/Csps.Application.UnitTests/Images/PublicIdsTests.cs:78-100`
-**Issue:** The check refuses `""`, `.` and `..` only. It lets through `%2e%2e`, `..\x`, a part of spaces, a part of control characters and a trailing dot (`x.`). None of these is a path walk in Cloudinary's delete call (the id travels in the request body as a literal), and every id in the table is app-made, so I rate this Info. The tests also do not pin that case (`CSPS/...`) and a backslash stay refused or accepted as intended. The whole point of the rule is defence in depth, so a short allow-list is stronger and still only refuses more.
-**Fix:** Accept a part only when it matches `^[A-Za-z0-9][A-Za-z0-9._-]*$` and is not `.` or `..`. Add test cases for `csps/quotes/%2e%2e/x`, `csps/quotes/..\x` and `csps/quotes/ /x`.
+**File:** `tools/scripts/Restore-BackupDrill.ps1:399`, `tools/scripts/Restore-BackupDrill.ps1:405`
+**Issue:** The script passes `$ExpectedUsers + $legacyHolderRows` into `New-CountComparison`, which prints it as Expected. The owner types 4, and the receipt says "Expected 5" with no reason given. That reads like a typo in the receipt.
+**Fix:** Label it, for example Expected "4 (+1 hidden holder row) = 5". Or pass the holder count as its own field and print it. This depends on the WR-01 decision.
 
-### IN-02: `subset_fonts.py --check` skips `fonts.json` and parses the stylesheet without guards
+### IN-02: The case-clash test misses an assignment that uses the parameter's exact spelling
 
-**File:** `tools/fonts/subset_fonts.py:83-103`, `tools/fonts/subset_fonts.py:233-241`
+**File:** `tests/Csps.ArchitectureTests/RestoreDrillScriptTests.cs:46-58`
+**Issue:** The test only flags a variable whose spelling differs from a parameter in case. `$Drop = $connection.CreateCommand()` in the exact same case breaks `-Drop` and `-Replace` the same way, and the test passes it.
+**Fix:** Also fail on any assignment to a parameter name, using `\$(?<name>\w+)\s*(?:=|\+=|-=)(?!=)` checked against the parameter list, ignoring case.
+
+### IN-03: Three one-shot "focus is not on the page body" checks can race
+
+**File:** `web/e2e/keyboard-flows.spec.ts:557`, `web/e2e/keyboard-flows.spec.ts:729`, `web/e2e/keyboard-flows.spec.ts:878`
+**Issue:** `expect(await page.evaluate('document.activeElement === document.body')).toBe(false)` reads the page once, right after a row or a dialog goes away. The app moves focus in an effect after the removed element took focus with it. On a slow runner the read can land in between and fail, so the test is flaky rather than wrong.
+**Fix:** `await expect.poll(() => page.evaluate('document.activeElement !== document.body')).toBe(true);`
+
+### IN-04: Flow 6 keeps two broad failure allowances on after the offline step
+
+**File:** `web/e2e/keyboard-flows.spec.ts:1008`, `web/e2e/keyboard-flows.spec.ts:1014`
+**Issue:** `guard.expectFailure('/assets/')` and `guard.expectFailure('/api/v1/public/quote-requests')` are declared for step 6.10 (offline). They last for the rest of the test, so a real chunk, font or image failure under `/assets/` in 6.11 or 6.12 (online) is no longer a finding.
+**Fix:** Run 6.11 and 6.12 after a `guard.take()` that keeps only the allowed lines, or add a way to clear an allowance. At least say in the comment that the allowance covers the rest of the flow.
+
+### IN-05: Flows 4 and 5 leave test rows behind when they fail part way
+
+**File:** `web/e2e/keyboard-flows.spec.ts:616-766`, `web/e2e/keyboard-flows.spec.ts:768-897`
+**Issue:** Flow 3 wraps its steps in `try/finally` and calls `deleteOrderQuietly`. Flow 4 creates an order through the API, and Flow 5 creates an expense, and both remove them only in their last step. Any earlier failure leaves a TEST order or expense in `CSPS_E2E`, and that can change counts in later runs.
+**Fix:** Wrap both flows like Flow 3: in Flow 4, `finally { await deleteOrderQuietly(page, id); }`. In Flow 5, add an expense clean-up helper.
+
+### IN-06: The Performance waiver has no lower limit
+
+**File:** `web/scripts/lighthouse-assert.mjs:43`, `web/scripts/lighthouse-assert.mjs:115`
+**Issue:** D-133 makes the Performance score report-only, and the code does exactly that. But a drop to 0.40 now passes both the local gate and the live audit, with one warning line. TBT and CLS still fail, but a slow LCP plus a heavy bundle can pull the score down without tripping either of them.
+**Fix:** Ask the owner whether to add a hard floor, for example fail below 0.85, while keeping 0.95 as the target. Do not change the gate without a ruling.
+
+### IN-07: The ProductStates header still says it holds the error banner
+
+**File:** `web/src/modules/public/components/ProductStates.tsx:1-5`
+**Issue:** The comment begins "The public loading region and error banner". The banner moved to `ProductsError.tsx` in `cb44698e`, so the comment is stale (OR-2: comments say what the code does).
+**Fix:** "The public loading regions (UI-SPEC P1 and H1 States); the error banner is ProductsError.tsx."
+
+### IN-08: The missing-icon fallback drops the icon's label
+
+**File:** `web/src/components/brand/Icon.tsx:26-29`
+**Issue:** When a staff icon is missing in production, `Icon` returns `<svg aria-hidden />` even if the caller passed `label`. An icon that carries a control's only name, with `role="img"` and `aria-label`, then leaves the control unnamed. That is worse for a screen reader user than a missing picture.
+**Fix:** Keep the name in the fallback: when `label` is set, render `role="img"` and `aria-label={label}` on the empty box, not `aria-hidden`.
+
+### IN-09: The quote slot's rules line is hard-coded, and is now a button's description
+
+**File:** `web/src/modules/public/components/QuotePhotoSlot.tsx:114`, `web/src/modules/public/components/QuotePhotoPicker.tsx:298-307`
 **Issue:**
-- `--check` leaves `fonts.json` out of the comparison, so it can say "files match a fresh build" while the manifest is stale. The vitest manifest test catches that later, but the script's own message is broader than what it checked. It also ignores extra files in the folder.
-- `read_stylesheet` calls `re.search(...).group(1)` with no check. A stylesheet change gives an `AttributeError` traceback, not the clean `fail(...)` message the rest of the script uses.
-- The `source` path comes from CSS text (`[^)]+`) and is joined to the package folder. It could contain `..`. The input is the pinned package, so the risk is low, but a one-line check closes it.
-**Fix:** Compare `fonts.json` too (the tool versions are pinned, so the bytes are stable). Fail on files in `OUT` that are not in `files`. Check the `re.search` result and require `^files/[a-z0-9-]+\.woff2$` for `source`.
+- `QuotePhotoSlot` writes `COPY.hint('10 MB', 5)`, while the picker builds the line from the server's `rules`. Since D-143 the line is the accessible description of Choose Photos, so a change in the server limits would leave the first button read out with old numbers. This is older than these waves, but D-143 now gives the line more weight.
+- Take Photo sits beside Choose Photos above the same line and is not described by it. D-143 named only Choose Photos, so this is a note for the owner, not a defect.
+**Fix:** Pass the limits into the slot (it already takes `limits`) and build the line from them. Ask the owner whether Take Photo should share the description.
 
-### IN-03: The registry parser accepts a hash of any length
+### IN-10: One release checklist test adds nothing, and the anchor helper differs from GitHub
 
-**File:** `tests/Csps.ArchitectureTests/PackagePins.cs:84`
-**Issue:** The pattern is `--hash=sha256:[0-9a-f]+`, so `sha256:a` passes. pip would refuse a short hash at install time, but the gate that is meant to be strict does not. The unit test sample uses `aaaa` for the same reason.
-**Fix:** Use `[0-9a-f]{64}` and change the test samples to 64-character values.
-
-### IN-04: The runbook count step has three soft spots
-
-**File:** `docs/operations/maintenance.md:101-125`
+**File:** `tests/Csps.ArchitectureTests/ReleaseChecklistDocTests.cs:167-178`, `tests/Csps.ArchitectureTests/ReleaseChecklistDocTests.cs:193-194`
 **Issue:**
-- "The deploy" is unclear. The release that carries the 13-27 fix is the 2026-11-26 one (verified in git). If production already runs it and the daily runs went on, the backlog is draining at 25 per run, and the text only half says that.
-- The query counts only rows already marked `outside-folder`. Rows queued but never tried, or failed with another code, are also removed by the first run. The step says "before the files go" and then shows a partial number.
-- Internal names ("13-27", "Phases 11 and 13", "14 D-84") sit in an owner runbook that is meant to be plain.
-**Fix:** Name the release in one sentence ("the 2026-11-26 release already holds the fix; if runs have happened since, skip the query"). Add a second optional `SELECT` that groups all rows by folder without the `LastFailureCode` filter. Keep the ruling ids in the heading only, and say "the fix of 2026-11-26" in the body.
-
-### IN-05: The runbook test reads only the first `sql` block
-
-**File:** `tests/Csps.ArchitectureTests/PhotoRemovalRunbookTests.cs:80-85`
-**Issue:** `SqlBlock` takes the first match. A second fenced block with a `DELETE` further down the section would never be scanned, and that is the owner's paste-safety guarantee.
-**Fix:** Use `Regex.Matches`, require exactly one block (or check every block), and run `WriteKeyword` on each.
-
-### IN-06: `no-long-dash.node.test.ts` now reads binary font files as UTF-8
-
-**File:** `web/src/test/no-long-dash.node.test.ts:27` (reads `web/src/assets/fonts/*.woff2`)
-**Issue:** The test scans every file under `web/src`. Since 14-39 that includes six `.woff2` files. A binary file that by chance holds the bytes `E2 80 93` or `E2 80 94` would fail the test, and the odds change each time the fonts are regenerated. It is small now, but the failure message would point at a font file, not a dash.
-**Fix:** Skip binary extensions in `filesUnder` (`.woff2`, `.png`, `.webp`, `.ico`).
-
-### IN-07: Test comments narrate review history (OR-2)
-
-**File:** `tests/Csps.Application.UnitTests/Images/PublicIdsTests.cs:46,78`, `tests/Csps.Application.UnitTests/Maintenance/ImageRemovalJobTests.cs:362,383`
-**Issue:** Comments such as "Moved from CloudinarySettingsTests when its own OrdersPrefix went (13 review IN-03, 14 D-115)" tell history. OR-2 asks for comments that say what the code does and no history.
-**Fix:** Shorten each to what the test pins, for example "The orders prefix ends with a slash, so csps never matches csps-dev." The finding ids already live in the SUMMARY and the commit messages.
-
-### IN-08: Two planning notes say "done" while an owner step is still open
-
-**File:** `.planning/phases/999.9-owner-items-parked-during-phase-13-execution/DECISIONS.md` (P13-BL-35 and P13-BL-36 status lines)
-**Issue:** P13-BL-35 says "done, A", but the owner has not yet run the count; the step is written, not done. P13-BL-36 says "done" while its security notes 2 and 4 are not built. The same words appear in the `13-REVIEW-W12.md` table for IN-06. A later reader could think the backlog was counted. The owner's decisions themselves are recorded correctly (D-84, D-115, D-120, D-121 read the same in `14-CONTEXT.md` and the plan summaries).
-**Fix:** Write "built; owner still has to run the count before the first live run" for P13-BL-35, and "WR-01 and IN-01 to IN-05 done; notes 2 and 4 not built" for P13-BL-36.
-
-### IN-09: The Barlow fallback still has no face for Android phones (not verified)
-
-**File:** `web/src/ui/base.css` (the "Barlow Condensed Fallback" face)
-**Issue:** After D-121 the face lists `local("Arial")`, `local("Liberation Sans")` and `local("Arimo")`. As far as I know none of these is on a stock Android phone, and the shop's visitors are mostly on phones. There the face would not resolve, so the headline would first show in the generic sans at full size and shift when Barlow loads. This is not a regression (the old face had the same names plus Arial Narrow), and I could not test it, so it stays Info. It matters because R-33 is about the first paint on phones.
-**Fix:** Ask the owner whether to measure a second face against Roboto for Android. Do not guess its numbers. If yes, add it with the same re-check as 14-41.
+- `NothingIsMarkedDoneWithoutTheOwnersReportedResult` already follows from the two row tests above it: a row can be Done only when the steps read Done. Once any step reads Done, it checks nothing.
+- `Anchor` removes underscores and every non-ASCII letter, but GitHub keeps both. The current heading does not hit this. A later heading with `Maintenance__Key` in it would get a link that does not work, and the test would still pass.
+**Fix:** Remove the first test, or make it check something new, such as a Fail row forcing Pending. Keep `_` in `NotAnchorCharacter` (`[^a-z0-9 _\-]`).
 
 ---
 
-_Reviewed: 2026-12-02T09:45:00-06:00_
+_Reviewed: 2026-12-05T03:50:00-06:00_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
