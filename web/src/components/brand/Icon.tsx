@@ -22,13 +22,22 @@ export interface IconProps {
 const iconClasses = tw('inline-block flex-none align-middle');
 
 export function Icon({ name, size = 20, strokeWidth = 2, label, className }: IconProps) {
-  const Drawing = findIcon(name);
-  if (Drawing === undefined) {
-    // A staff-only icon before the staff set loaded (production only): an empty box keeps the layout (14 D-130).
-    return <svg width={size} height={size} className={clsx(iconClasses, className)} aria-hidden />;
-  }
   // As App. D.3: an empty label counts as no label, so the icon is hidden rather than an unnamed image.
   const named = label !== undefined && label !== '';
+  const Drawing = findIcon(name);
+  if (Drawing === undefined) {
+    // A staff-only icon before the staff set loaded (production only): an empty box keeps the layout and the label (14 D-130).
+    return (
+      <svg
+        width={size}
+        height={size}
+        className={clsx(iconClasses, className)}
+        aria-hidden={named ? undefined : true}
+        role={named ? 'img' : undefined}
+        aria-label={named ? label : undefined}
+      />
+    );
+  }
   // findIcon returns one fixed drawing per name, defined once at module level, so nothing is created during render.
   return createElement(Drawing, {
     width: size,

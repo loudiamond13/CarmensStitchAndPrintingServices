@@ -83,4 +83,15 @@ describe('the public icon set (14 D-130)', () => {
     expect(svg).toHaveAttribute('aria-hidden', 'true');
     expect(svg?.childElementCount).toBe(0);
   });
+
+  it('keeps the label on the empty box in production, so a control the icon names keeps its name', () => {
+    clearRegisteredIcons();
+    vi.stubEnv('PROD', true);
+    const { container } = render(<Icon name="archive" label="Archive" />);
+    const svg = container.querySelector('svg');
+    expect(svg).toHaveAttribute('role', 'img');
+    expect(svg).toHaveAttribute('aria-label', 'Archive');
+    expect(svg).not.toHaveAttribute('aria-hidden');
+    expect(svg?.childElementCount).toBe(0);
+  });
 });
