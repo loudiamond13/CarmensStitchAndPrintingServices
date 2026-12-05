@@ -1,17 +1,198 @@
 ---
 phase: 14-hardening-release-readiness
 created: 2026-12-01T23:18:00-06:00
-updated: 2026-12-02T17:10:00-06:00
-fixed_at: 2026-12-02T16:54:00-06:00
+updated: 2026-12-05T04:35:00-06:00
+fixed_at: 2026-12-05T04:30:00-06:00
 review_path: .planning/phases/14-hardening-release-readiness/14-REVIEW.md
 iteration: 1
-wave: 8
+wave: 9 and 10
 findings_in_scope: 13
 fixed: 12
-skipped: 1
-accepted_by_owner: 0
+skipped: 0
+accepted_by_owner: 1
 status: partial
 ---
+
+# Phase 14: Code Review Fix Report (waves 9 and 10)
+
+*Created: 2026-12-05T04:35:00-06:00 · Updated: 2026-12-05T04:35:00-06:00*
+
+**Fixed at:** 2026-12-05
+**Source review:** `.planning/phases/14-hardening-release-readiness/14-REVIEW.md` (waves 9 and 10, commit 3121fc67, diff `101981a3..HEAD`)
+**Iteration:** 1 (waves 9 and 10). The wave 8 and wave 7 reports follow below, unchanged; the frontmatter above counts waves 9 and 10 only.
+
+**Summary:**
+- Findings in scope: 13 (WR-01 to WR-03, IN-01 to IN-10)
+- Fixed: 12 (IN-01 is fixed by the WR-01 commit)
+- Skipped: 0
+- Accepted by the owner: 1 (IN-06, D-149, no code change)
+- Needs owner: none. The owner ruled three findings before this pass (owner, 2026-12-05, commit 81b20000, `14-CONTEXT.md`): **D-148** (WR-01: the drill counts only the users the Users page counts, option 1, which also settles IN-01), **D-149** (IN-06: no Performance floor) and **D-150** (IN-09: Take Photo is not linked to the rules line). The next free ruling number is **D-151**.
+
+Work ran in this worktree (`.claude/worktrees/busy-ramanujan-180ea7`, branch `claude/gsd-execute-phase-14-4b540b`), as the orchestrator asked, with no extra worktree, branch switch, merge or push. Each fix is one commit, staged by path. Before each commit `gitleaks protect --staged --no-banner` found no leaks, and the added lines were read for local paths, emails, hosts and long dashes. No package, version, schema or trigger changed, and no SQL went into `src/`. The only new SQL is the drill's one Users count, in the owner-run ops script (D-148).
+
+## Outcomes
+
+| Finding | Outcome | Commit |
+|---|---|---|
+| WR-01 | fixed: requires human verification (count rule, D-148; the drill was not run against a backup) | ea2cc757 |
+| WR-02 | fixed | 1c393d0f |
+| WR-03 | fixed (e2e, not run in a browser) | 5c834c59 |
+| IN-01 | fixed by WR-01 (D-148: no "+ 1" any more) | ea2cc757 |
+| IN-02 | fixed | cfc7fd6f |
+| IN-03 | fixed (e2e, not run in a browser) | b7f1e020 |
+| IN-04 | fixed (e2e, not run in a browser) | c7094854 |
+| IN-05 | fixed (e2e, not run in a browser) | 2851ae2a |
+| IN-06 | accepted by owner (D-149), no code change | none |
+| IN-07 | fixed | bffc86be |
+| IN-08 | fixed | 5ad371fa |
+| IN-09 | fixed (first bullet; second bullet ruled D-150, no change) | 5b452dba |
+| IN-10 | fixed | 23082c05 |
+
+Commit order differs from the table: the .NET findings went first (WR-01, IN-02, IN-10), then the web unit-tested ones (IN-08, IN-07, IN-09, WR-02), then the e2e spec edits (IN-04, WR-03, IN-03, IN-05).
+
+## Fixed Issues
+
+### WR-01: The restore drill's Users count missed deleted staff accounts
+
+**Files modified:** `tools/scripts/Restore-BackupDrill.ps1`, `tests/Csps.ArchitectureTests/RestoreDrillScriptTests.cs`, `docs/operations/backup-restore.md`
+**Commit:** ea2cc757
+**Applied fix (D-148, option 1):**
+- The script now runs `SELECT COUNT_BIG(*) FROM [CSPS_RestoreDrill].[dbo].[AspNetUsers] WHERE [DeletedAtUtc] IS NULL AND [Id] <> @holder;` with `@holder` set to `LegacyHolder.Id` (`18ed889a-...`). It compares that count with `-ExpectedUsers` as given. The `$legacyHolderRows` "+ 1" is gone.
+- The read sits in its own try/catch like the other reads, so a failure is listed under "Reads after the restore" and the receipt is still written.
+- Orders and Quote Requests still come from the catalog row counts. The help text and the `-ExpectedUsers` note now say how Users is counted.
+- `backup-restore.md` step 2 now says the script counts every row of Orders and Quote Requests. For Users, it counts the accounts the page lists, so deleted accounts and the holder are left out on both sides (14 D-148). The "Check it" note now says which counts come from catalog views. Its `Updated` stamp changed.
+
+**Tests (red first):** 4 failed before the script change. They were the new `ScriptCountsOnlyTheUsersTheUsersPageCounts` (it pins the exact query, `@holder` as `LegacyHolder.Id`, and no "+" on `$ExpectedUsers`), two new rows of the read-failure theory, and the runbook step 2 test, which now also asks for "deleted accounts" and "D-148". `ScriptReadsMetadataAndTheMigrationIdOnly` now allows `AspNetUsers` only inside that one count. All 24 drill tests passed after.
+**Why human verification:** the rule is pinned by text tests only. The script has not been run against a real backup since this change. The next owner drill will be the first real run.
+
+### WR-02: The public icon guard had no lasting test and missed the shared parts
+
+**Files modified:** `web/src/modules/public/publicIconSet.test.tsx` (new), `web/src/test/public-icons.node.test.ts` (new)
+**Commit:** 1c393d0f
+**Applied fix:** two lasting tests.
+- `publicIconSet.test.tsx` lives under `modules/public/`, so the setup gives it the public set only. It expects `findIcon('archive')` to throw "staff-only" and `findIcon('phone')` to draw. If `testPath` is ever empty at setup time, it fails instead of every public test quietly passing.
+- `public-icons.node.test.ts` reads every icon name written out in code outside `modules/admin`, `dev`, `test` and the two icon tables. It reads `<Icon name="...">` and the icon props (`icon`, `iconRight`, `confirmIcon`, `emptyIcon`) as props, object fields or default values. It fails on any name not in `PUBLIC_ICONS`. It reads the `PUBLIC_ICONS` names from `icons.ts` as text, because the node type-check has no `vite/client` types. `iconRegistry.test.tsx` still pins that list.
+- Eleven shared parts are named as staff-only and may use staff icons: OrderCard, DateInput, ResponsiveTable, SearchBox, PhotoTile, OrderTotals, Sidebar, Topbar, UserMenu, ConfirmDialog and EmptyValue. A third test fails if any of them is missing, stops naming a staff icon, or is imported by a public page, the public shell or `core/routes`.
+
+**Why this way and not a wider `PUBLIC_TEST` pattern:** EmptyState and Toast are shared with the staff side. Their own tests (`feedback.test.tsx`) draw staff icons such as `receipt`, `plus` and `search` on purpose, because staff pages pass those. A wider pattern would break those tests, or it would need a hand list of test files that goes stale. The scan checks the parts themselves, so ErrorBoundary, SiteHeader, Toast, Note, EmptyState and any shared part added later are covered whatever their tests draw. It also checks the icon names in public pages and copy, even where no test renders them. It cannot see a name built at run time, for example from a ternary. A name like that is still caught by the public tests when it renders.
+**Tests:** both guards are new and pass on today's code. Its first run found one more staff-only part, ConfirmDialog (its default `confirmIcon` is `trash-2`, and no public file imports it), which went on the list. To show the tests can fail, two temporary breaks were each reverted with `git checkout`. Making the setup always register the full set failed "throws for a staff-only icon". Putting `icon="archive"` in `ErrorBoundary.tsx` failed the scan with `core/routes/ErrorBoundary.tsx: archive`.
+
+### WR-03: The step 1.12 check "Enter on the disabled Resend sends nothing" could not fail
+
+**Files modified:** `web/e2e/keyboard-flows.spec.ts`
+**Commit:** 5c834c59
+**Applied fix:** around the Enter press, step 1.12 records every request to `/api/v1/auth/two-factor/resend`, and it checks that focus stays on Resend. Then a new `expectNoneFor` helper reads the request count plus the new emails after the cursor every half second for 5 seconds (`RESEND_WATCH_MS`). It fails as soon as either one is not 0. The mail dispatcher wakes as soon as mail is queued, so a resend that went out would show up well inside that window, and the request shows at once. The listener is removed in a `finally`.
+**Test:** e2e only. Lint, Prettier and the type-check passed. **Not run in a browser.**
+
+### IN-01: The receipt showed the owner's Users number plus 1
+
+**Files modified:** see WR-01
+**Commit:** ea2cc757
+**Applied fix:** settled by D-148. The Users row now compares the owner's number as typed, so Expected shows that number. The WR-01 test fails on any `$ExpectedUsers +`.
+
+### IN-02: The case-clash test missed an assignment in the parameter's own spelling
+
+**Files modified:** `tests/Csps.ArchitectureTests/RestoreDrillScriptTests.cs`, `tools/scripts/Restore-BackupDrill.ps1`
+**Commit:** cfc7fd6f
+**Applied fix:** the new test `ScriptNeverAssignsToAParameter` fails on any `$name =`, `+=` or `-=` whose name matches a parameter, in any case. It skips the param block and does not count `==`. A sample line (`$Drop = $connection.CreateCommand()`, `+=`, `-=`, `-eq`, `==`) proves the pattern. The script used to assign its default to `$ReceiptPath`. It now leaves `-ReceiptPath` as given and puts the path in `$receiptGiven`.
+**Test (red first):** the new test failed on the real script with `["ReceiptPath"]`. All 25 drill tests passed after the change. The PowerShell parser reports 0 errors on the script.
+
+### IN-03: Three one-shot "focus is not on the page body" reads could race
+
+**Files modified:** `web/e2e/keyboard-flows.spec.ts`
+**Commit:** b7f1e020
+**Applied fix:** all three (steps 3.6, 4.8 and 5.7) are now `await expect.poll(() => page.evaluate<boolean>('document.activeElement !== document.body')).toBe(true)`.
+**Test:** e2e only. Lint, Prettier and the type-check passed. **Not run in a browser.**
+
+### IN-04: Flow 6 kept two broad failure allowances on after the offline step
+
+**Files modified:** `web/e2e/fixtures.ts`, `web/e2e/fixture-selftest.spec.ts`, `web/e2e/keyboard-flows.spec.ts`, `docs/web/e2e.md`
+**Commit:** c7094854
+**Applied fix:**
+- `guard.expectFailure(urlPart)` now returns a function that ends that allowance. Callers that ignore it work as before: the allowance lasts for the rest of the test.
+- Step 6.10 keeps both end functions. Once the page is back online, it calls `guard.peek()` so every offline failure reaches the guard first, and then ends both allowances. A failed load in 6.11 or 6.12 is a finding again.
+- A new fixture self-test, "a network failure allowance covers nothing once it is ended", aborts a declared fetch (no finding), ends the allowance, and aborts a second fetch (exactly one finding).
+- `e2e.md` says the allowance lasts for the rest of the test unless its returned function is called. Its `Updated` stamp changed.
+
+**Test:** e2e only. Lint, Prettier and the type-check passed, and `WebFontDocsTests` (which reads `e2e.md`) passes, 2 of 2. **Not run in a browser,** including the new self-test.
+
+### IN-05: Flows 4 and 5 left test rows behind when they failed part way
+
+**Files modified:** `web/e2e/keyboard-flows.spec.ts`
+**Commit:** 2851ae2a
+**Applied fix:** both flows are wrapped in `try/finally`, like Flow 3.
+- Flow 4 calls `removeOrderQuietly`: `DELETE /api/v1/orders/{id}/permanent?confirm=<number>`, with 204 or 404 both fine (404 after a run that finished). That removes the order for good from any state, so no TEST order stays in Deleted Orders either.
+- Flow 5 calls `deleteExpenseQuietly`. It searches the active and deleted expense lists for the TEST description and removes each match for good. A run that finished finds nothing.
+- A clean-up that fails becomes a `cleanup` annotation, as in Flow 3, so it never hides the test's own failure.
+
+**Test:** e2e only. Lint, Prettier and the type-check passed. **Not run in a browser.**
+
+### IN-07: The ProductStates header still said it held the error banner
+
+**Files modified:** `web/src/modules/public/components/ProductStates.tsx`
+**Commit:** bffc86be
+**Applied fix:** the header now begins "The public loading regions (UI-SPEC P1 and H1 States); the error banner is ProductsError.tsx." The rest says the file copies only the shared LoadingRegion, and that Home uses the same region. Comment only.
+**Test:** none, because this is a comment. Lint, Prettier and `no-long-dash.node.test.ts` (2 passed) were run.
+
+### IN-08: The missing-icon fallback dropped the icon's label
+
+**Files modified:** `web/src/components/brand/Icon.tsx`, `web/src/components/brand/iconRegistry.test.tsx`
+**Commit:** 5ad371fa
+**Applied fix:** in production, when a staff icon is missing and `label` is set, the empty box gets `role="img"` and `aria-label` and no `aria-hidden`. Without a label it stays hidden, as before.
+**Test (red first):** "keeps the label on the empty box in production" failed before the fix (`role` was null). `iconRegistry.test.tsx` and `Icon.test.tsx`: 110 passed after.
+
+### IN-09: The quote slot's rules line was hard-coded
+
+**Files modified:** `web/src/modules/public/components/QuotePhotoSlot.tsx`, `web/src/modules/public/components/QuoteFormPhotos.test.tsx`, `web/src/modules/public/hooks/useQuoteTicket.ts`, `web/src/modules/public/quotePhotos.ts`, `web/src/utils/images.ts`, `web/src/utils/fileSize.ts` (new)
+**Commit:** 5b452dba
+**Applied fix (first bullet):**
+- Before the first tap, the slot reads the `limits` it already receives. The line under Choose Photos, which is its description since D-143, shows the ticket's numbers once the ticket is read, and the built-in ones until then.
+- The built-in limits are now one constant, `BUILT_IN_PHOTO_LIMITS`, next to `QuotePhotoLimits`, and `QUOTE_PHOTO_RULES` spreads it.
+- `sizeText` and `fileSizeText` moved to `utils/fileSize.ts`, and `images.ts` re-exports them, the same split as `calendarDate.ts`. Importing `images.ts` would have pulled the photo code into the form's first download.
+- Second bullet: no change, by D-150. Take Photo stays unlinked.
+
+**Test (red first):** "builds the photo rules line before any tap from the limits the form's ticket carries" uses a ticket with 3 photos and 4 MB. It failed before the fix, with the line still reading 10 MB and 5. After the fix, 15 related files (QuoteForm, QuoteFormPhotos, QuotePhotoPicker, ContactPage, quote scenario, quotePhotos, quotePhotoKit, useQuoteTicket, images, admin OrderPhotoPicker and PhotoSlot, layout and no-long-dash tests) all passed, 346 tests.
+**Size:** `npm --prefix web run build:budget` (a build, no server) shows the Quote form at **44.96 of 45.00 KB**, up from 44.61 KB before this change (measured on the same tree with the change taken out). Contact is 147.05 of 150 KB (was 147.04) and Privacy is 146.66 KB (unchanged). The budget passes, but the Quote form now has only 0.04 KB of room. See the note for the owner below.
+
+### IN-10: A release checklist test added nothing, and the anchor helper differed from GitHub
+
+**Files modified:** `tests/Csps.ArchitectureTests/ReleaseChecklistDocTests.cs`
+**Commit:** 23082c05
+**Applied fix:** `NothingIsMarkedDoneWithoutTheOwnersReportedResult` is removed, because the two row tests above it already cover it. `NotAnchorCharacter` is now `[^\p{L}\p{M}\p{Nd} _\-]`, so letters in any script, digits, `_`, `-` and spaces stay, as GitHub keeps them.
+**Test (red first):** `TheAnchorFollowsGitHubsRules` is now a theory. It has the old heading plus `### Set Maintenance__Key (step 1)` and `## Café hours`, and the two new rows failed before the fix. All 13 release checklist tests passed after.
+
+## Accepted by the owner
+
+### IN-06: The Performance waiver has no lower limit
+
+**File:** `web/scripts/lighthouse-assert.mjs:43`, `web/scripts/lighthouse-assert.mjs:115`
+**Outcome:** accepted by owner (D-149, owner, 2026-12-05). No floor: the Performance score stays report-only as D-133 set it. No code change.
+
+## Note for the owner
+
+1. **IN-09 size (no decision needed now):** the Quote form download is 44.96 of its 45.00 KB budget after IN-09 (+0.35 KB). The next feature on the quote form will probably go over. Options: A) keep it as is and decide when that happens (recommended: the budget passes today and the line now matches the server); B) take IN-09 back out and keep the fixed "10 MB, 5" line, which wins back 0.35 KB; C) raise the Quote form budget, which is your call under PERF-01.
+
+Seen while fixing, not changed (out of scope):
+- The drill's Orders count still includes every row (the Orders page plus Deleted Orders, D-132). This is unchanged and correct by D-132. Only Users moved to a filtered count.
+
+## Verification
+
+All checks ran in this worktree, the branch's own working tree, so they can be repeated from it. No dev server, Playwright or e2e run was started, and no full suite was run. No database was used: the drill and checklist tests read files only, so `CSPS_TEST_SQL` was not set.
+
+- `dotnet test --project tests/Csps.ArchitectureTests --filter-class "*RestoreDrillScriptTests*" --filter-class "*ReleaseChecklistDocTests*"`: total 38, failed 0, succeeded 38. The build showed no warnings.
+- PowerShell parser on `Restore-BackupDrill.ps1`: 0 parse errors.
+- Vitest (targeted): WR-02 tests 6 passed; IN-08 `iconRegistry` and `Icon` 110 passed; IN-09 15 related files, 346 passed; `no-long-dash.node.test.ts` and `source-layout.node.test.ts` passed.
+- `npm --prefix web run lint` (`--max-warnings 0`): exit 0, after the last change. `npm --prefix web run typecheck`: exit 0. Prettier `--check` on every changed web file: clean.
+- `npm --prefix web run build:budget`: every budget ok (see IN-09 for the numbers).
+- e2e spec edits (WR-03, IN-03, IN-04, IN-05, and the new fixture self-test): type-checked, linted and Prettier-checked only. **Not run in a browser.** The next `@keyboard-flows` and `@fixture` runs are their first real runs.
+- Warnings in total: 0.
+- Left running: nothing. The one long command (the full lint) ran in the background and finished with exit 0.
+
+---
+
+_Fixed: 2026-12-05T04:30:00-06:00_
+_Fixer: Claude (gsd-code-fixer)_
+_Iteration: 1 (waves 9 and 10)_
 
 # Phase 14: Code Review Fix Report (wave 8)
 
