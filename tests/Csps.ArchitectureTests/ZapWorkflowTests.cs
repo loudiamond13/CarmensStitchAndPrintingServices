@@ -169,6 +169,11 @@ public sealed class ZapWorkflowTests
         migrate.ShouldContain("Database=CSPS_Zap;");
         migrate.ShouldContain("Server=127.0.0.1,1433;");
         migrate.ShouldContain("Password=${SQL_SA_PASSWORD}");
+        migrate.ShouldContain("dotnet restore Csps.slnx --locked-mode");
+        migrate.IndexOf("dotnet restore Csps.slnx --locked-mode", StringComparison.Ordinal)
+            .ShouldBeLessThan(
+                migrate.IndexOf("dotnet ef database update", StringComparison.Ordinal),
+                "dotnet ef reads the restored project files, so the locked restore runs first (14 D-156).");
 
         StepText("start host").ShouldContain("Database=CSPS_Zap;", Case.Sensitive, "The host reads the same empty test database (14 D-01).");
         WorkflowText.Lines(ZapPath).ShouldNotContain(line => line.Contains("BetsLLC_", StringComparison.Ordinal), "Another project's databases are never named here.");
