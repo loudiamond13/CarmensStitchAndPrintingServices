@@ -1,8 +1,8 @@
-// The public loading region and error banner (UI-SPEC P1 and H1 States). They look and speak like the shared LoadingRegion and
-// ErrorState, but are written here: the Products page reading those two shared parts changed how the build groups the
-// chunks that Contact and the admin share, which cost every Contact visitor about 0.3 KB and put its bundle over the 150 KB
-// limit (PERF-01). Only parts the page already uses are imported. The Home page uses the same two parts: its categories fail
-// with the same words, and its region announces "Loading the page…".
+// The public loading regions (UI-SPEC P1 and H1 States); the error banner is ProductsError.tsx. They look and speak like
+// the shared LoadingRegion, but are written here: the Products page reading the shared parts changed how the build groups
+// the chunks that Contact and the admin share, which cost every Contact visitor about 0.3 KB and put its bundle over the
+// 150 KB limit (PERF-01). Only parts the page already uses are imported. The Home page uses the same region, which
+// announces "Loading the page…".
 import { useState, type ReactNode } from 'react';
 import { srOnlyClasses } from '@/components/layout/layout.recipe';
 import { PUBLIC_COPY } from '../copy';
