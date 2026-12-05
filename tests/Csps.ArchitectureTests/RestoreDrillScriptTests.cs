@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Csps.Domain.Identity;
 
 namespace Csps.ArchitectureTests;
 
@@ -58,7 +59,7 @@ public sealed partial class RestoreDrillScriptTests
         clashes.ShouldBeEmpty("A variable that differs from a parameter only in case is that parameter; give it its own name.");
     }
 
-    // 14 D-97 and D-132: the owner reads screens that add up to every row the script counts.
+    // 14 D-97, D-132 and D-148: the owner reads screens that add up to every row the script counts.
     [Fact]
     public void RunbookNamesTheScreensThatGiveEachFullCount()
     {
@@ -66,7 +67,7 @@ public sealed partial class RestoreDrillScriptTests
         step.Success.ShouldBeTrue("'Make the backup' has no step 2.");
         var text = step.Value;
 
-        foreach (var phrase in new[] { "Deleted Orders", "All statuses", "Open, Converted, Closed and Spam", "every row", "14 D-97" })
+        foreach (var phrase in new[] { "Deleted Orders", "All statuses", "Open, Converted, Closed and Spam", "every row", "14 D-97", "deleted accounts", "D-148" })
         {
             text.ShouldContain(phrase, Case.Sensitive, $"Step 2 must say '{phrase}'.");
         }
@@ -74,7 +75,7 @@ public sealed partial class RestoreDrillScriptTests
         text.ShouldNotContain("unconfirmed", Case.Insensitive);
         Regex.Matches(text[3..], @"\d+", RegexOptions.CultureInvariant)
             .Select(match => match.Value)
-            .Where(number => number is not "14" and not "97" and not "132")
+            .Where(number => number is not "14" and not "97" and not "132" and not "148")
             .ShouldBeEmpty("Step 2 names screens and rules only, never a count.");
     }
 
@@ -108,10 +109,21 @@ public sealed partial class RestoreDrillScriptTests
         var userTables = sources.Where(name => !name.Contains("sys.", StringComparison.Ordinal)).ToList();
         userTables.ShouldNotBeEmpty("The script must read the latest migration id.");
         userTables.ShouldAllBe(
-            name => string.Equals(name, "[CSPS_RestoreDrill].[dbo].[__EFMigrationsHistory]", StringComparison.Ordinal),
-            "Every query may read only catalog views and the migration history, never another user table.");
+            name => string.Equals(name, "[CSPS_RestoreDrill].[dbo].[__EFMigrationsHistory]", StringComparison.Ordinal)
+                || string.Equals(name, UsersTable, StringComparison.Ordinal),
+            "Every query may read only catalog views, the migration history and the Users count, never another user table.");
         code.ShouldContain("SELECT TOP (1) [MigrationId]");
+
+        // AspNetUsers is only ever counted (14 D-148), never read row by row.
+        var usersReads = Regex.Count(code, Regex.Escape("FROM " + UsersTable), RegexOptions.CultureInvariant);
+        var usersCounts = Regex.Count(code, Regex.Escape(UsersPageCount), RegexOptions.CultureInvariant);
+        usersReads.ShouldBe(usersCounts, "Every query on AspNetUsers must be the Users page count.");
     }
+
+    private const string UsersTable = "[CSPS_RestoreDrill].[dbo].[AspNetUsers]";
+
+    private const string UsersPageCount =
+        "SELECT COUNT_BIG(*) FROM [CSPS_RestoreDrill].[dbo].[AspNetUsers] WHERE [DeletedAtUtc] IS NULL AND [Id] <> @holder;";
 
     [Fact]
     public void ScriptKeepsTheBakLocal()
@@ -146,7 +158,8 @@ public sealed partial class RestoreDrillScriptTests
 
     [Theory]
     [InlineData("$info = $connection.CreateCommand()", "$info.ExecuteReader()", "$counts = $connection.CreateCommand()")]
-    [InlineData("$counts = $connection.CreateCommand()", "$counts.ExecuteReader()", "$migration = $connection.CreateCommand()")]
+    [InlineData("$counts = $connection.CreateCommand()", "$counts.ExecuteReader()", "$userCount = $connection.CreateCommand()")]
+    [InlineData("$userCount = $connection.CreateCommand()", "$userCount.ExecuteScalar()", "$migration = $connection.CreateCommand()")]
     [InlineData("$migration = $connection.CreateCommand()", "$migration.ExecuteScalar()", "$connection.Dispose()")]
     public void ScriptCatchesAReadThatFailsAfterTheRestoreSoTheReceiptIsStillWritten(string start, string read, string next)
     {
@@ -227,7 +240,8 @@ public sealed partial class RestoreDrillScriptTests
     {
         var code = CodeOnly(ReadScript());
 
-        foreach (var table in new[] { "dbo.Orders", "dbo.AspNetUsers", "dbo.QuoteRequests" })
+        // The Users count is its own query (ScriptCountsOnlyTheUsersTheUsersPageCounts).
+        foreach (var table in new[] { "dbo.Orders", "dbo.QuoteRequests" })
         {
             code.ShouldContain($"'{table}'", Case.Sensitive, $"The receipt must read the {table} row count.");
         }
@@ -238,15 +252,19 @@ public sealed partial class RestoreDrillScriptTests
         code.ShouldContain("PSBoundParameters.ContainsKey('ExpectedMigration')");
     }
 
-    // The Users page never lists the seeded "Legacy / unassigned" holder row (D-37), but dbo.AspNetUsers holds it, so the
-    // owner's count gets that one row added (found in the plan 14-17 drill).
+    // 14 D-148: the Users page leaves out deleted accounts and the "Legacy / unassigned" holder row, so the script counts the
+    // same rows and compares them with the owner's number as given.
     [Fact]
-    public void ScriptAddsTheLegacyHolderRowToTheOwnersUsersCount()
+    public void ScriptCountsOnlyTheUsersTheUsersPageCounts()
     {
         var code = CodeOnly(ReadScript());
 
-        code.ShouldContain("$legacyHolderRows = 1");
-        code.ShouldContain("($ExpectedUsers + $legacyHolderRows) 'dbo.AspNetUsers'");
+        code.ShouldContain(UsersPageCount, Case.Sensitive, "The Users count must match the Users page (14 D-148).");
+        code.ShouldContain($"AddWithValue('@holder', [guid]'{LegacyHolder.Id}')", Case.Sensitive, "@holder must be LegacyHolder.Id.");
+        code.ShouldContain("$userCount.ExecuteScalar()");
+        code.ShouldContain("New-CountComparison 'Users' ($PSBoundParameters.ContainsKey('ExpectedUsers')) $ExpectedUsers $activeUsers");
+        code.ShouldNotContain("legacyHolderRows", Case.Insensitive, "No row is added to the owner's number.");
+        code.ShouldNotContain("$ExpectedUsers +", Case.Sensitive);
     }
 
     [Fact]

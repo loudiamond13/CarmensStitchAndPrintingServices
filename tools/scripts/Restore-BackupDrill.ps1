@@ -19,9 +19,9 @@
         verified (RESTORE VERIFYONLY), so a bad file never costs the copy already there. -Drop drops that exact
         name and does nothing else.
       - After the restore it runs DBCC CHECKDB on the copy.
-      - The receipt reads catalog views (sys.tables, sys.schemas, sys.partitions) and, from the migration history
-        table, the latest migration id. It never reads a row of any other user table, so no production value can
-        reach the receipt, git or chat.
+      - The receipt reads catalog views (sys.tables, sys.schemas, sys.partitions), the latest migration id from the
+        migration history table, and one count of the accounts the Users page lists (14 D-148). It never reads a
+        value from any other user table, so no production value can reach the receipt, git or chat.
       - The receipt holds the .bak file name (not its folder), size, SHA-256, times, the check results, the server
         version, table names with row counts, and a Match or Mismatch line for each number you pass in. It is
         written to the git-ignored _local folder and never committed. A -ReceiptPath inside the repository but
@@ -50,7 +50,8 @@
     The Orders count the live admin showed at backup time.
 
 .PARAMETER ExpectedUsers
-    The Users count the live admin showed at backup time (All statuses). The script adds the hidden holder row itself.
+    The Users count the live admin showed at backup time (All statuses). The script counts the same accounts: deleted
+    accounts and the hidden holder row are left out on both sides (14 D-148).
 
 .PARAMETER ExpectedQuoteRequests
     The Quote Requests count the live admin showed at backup time.
@@ -178,6 +179,7 @@ $serverVersion = $null
 $compatibility = $null
 $checkDbResult = $null
 $latestMigration = $null
+$activeUsers = $null
 $readProblems = New-Object System.Collections.Generic.List[string]
 $tables = New-Object System.Collections.Generic.List[object]
 try {
@@ -322,7 +324,7 @@ try {
         [Console]::Error.WriteLine('Could not read the server version: ' + $_.Exception.Message)
     }
 
-    # Names and counts from catalog views only. No other user table is ever read.
+    # Table names and row counts from catalog views only.
     $counts = $connection.CreateCommand()
     $counts.CommandText = @"
 SELECT s.name AS SchemaName, t.name AS TableName, SUM(p.rows) AS RowCountTotal
@@ -352,7 +354,19 @@ ORDER BY s.name, t.name;
         [Console]::Error.WriteLine('Could not read the table row counts: ' + $_.Exception.Message)
     }
 
-    # The one user table that is read: the id of the latest applied migration.
+    # The accounts the Users page lists: not deleted and not the "Legacy / unassigned" holder (14 D-148). A count only.
+    $userCount = $connection.CreateCommand()
+    $userCount.CommandText = 'SELECT COUNT_BIG(*) FROM [CSPS_RestoreDrill].[dbo].[AspNetUsers] WHERE [DeletedAtUtc] IS NULL AND [Id] <> @holder;'
+    [void]$userCount.Parameters.AddWithValue('@holder', [guid]'18ed889a-b94d-42f5-a5b0-ee2f47b437cd')
+    try {
+        $activeUsers = [int64]$userCount.ExecuteScalar()
+    }
+    catch {
+        $readProblems.Add('Users count')
+        [Console]::Error.WriteLine('Could not count the users: ' + $_.Exception.Message)
+    }
+
+    # The id of the latest applied migration.
     # A backup with no migration history table (for example the old legacy database) lands in the catch.
     $migration = $connection.CreateCommand()
     $migration.CommandText = @"
@@ -389,9 +403,8 @@ function Get-TableRows([string]$name) {
     return $match.Rows
 }
 
-function New-CountComparison([string]$label, [bool]$given, [int64]$expected, [string]$table) {
-    $found = Get-TableRows $table
-    $foundText = if ($null -eq $found) { 'Table not found' } else { $found.ToString('N0', $culture) }
+function New-CountComparison([string]$label, [bool]$given, [int64]$expected, $found) {
+    $foundText = if ($null -eq $found) { 'Not found' } else { $found.ToString('N0', $culture) }
     if (-not $given) {
         return [pscustomobject]@{ Label = $label; Expected = 'Not given'; Found = $foundText; Result = 'Not compared' }
     }
@@ -399,11 +412,9 @@ function New-CountComparison([string]$label, [bool]$given, [int64]$expected, [st
     return [pscustomobject]@{ Label = $label; Expected = $expected.ToString('N0', $culture); Found = $foundText; Result = $result }
 }
 
-$comparisons.Add((New-CountComparison 'Orders' ($PSBoundParameters.ContainsKey('ExpectedOrders')) $ExpectedOrders 'dbo.Orders'))
-# The Users page never lists the seeded "Legacy / unassigned" holder row (D-37), but the table holds it.
-$legacyHolderRows = 1
-$comparisons.Add((New-CountComparison 'Users' ($PSBoundParameters.ContainsKey('ExpectedUsers')) ($ExpectedUsers + $legacyHolderRows) 'dbo.AspNetUsers'))
-$comparisons.Add((New-CountComparison 'Quote Requests' ($PSBoundParameters.ContainsKey('ExpectedQuoteRequests')) $ExpectedQuoteRequests 'dbo.QuoteRequests'))
+$comparisons.Add((New-CountComparison 'Orders' ($PSBoundParameters.ContainsKey('ExpectedOrders')) $ExpectedOrders (Get-TableRows 'dbo.Orders')))
+$comparisons.Add((New-CountComparison 'Users' ($PSBoundParameters.ContainsKey('ExpectedUsers')) $ExpectedUsers $activeUsers))
+$comparisons.Add((New-CountComparison 'Quote Requests' ($PSBoundParameters.ContainsKey('ExpectedQuoteRequests')) $ExpectedQuoteRequests (Get-TableRows 'dbo.QuoteRequests')))
 
 $migrationFound = if ($null -eq $latestMigration) { 'No migration found' } else { $latestMigration }
 if ($PSBoundParameters.ContainsKey('ExpectedMigration')) {

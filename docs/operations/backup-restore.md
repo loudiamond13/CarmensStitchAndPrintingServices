@@ -1,6 +1,6 @@
 # Runbook: make a backup and prove it can be restored
 
-*Created: 2026-11-27T21:09:00-06:00 · Updated: 2026-12-03T22:15:00-06:00*
+*Created: 2026-11-27T21:09:00-06:00 · Updated: 2026-12-05T04:05:00-06:00*
 
 A backup you have never restored is only a hope. This page takes the owner from a fresh backup of the live database to a checked copy on this PC, and then drops the copy (SEC-05, 14 D-07, D-40). Nothing here changes the live site or runs anything on the live database.
 
@@ -16,7 +16,7 @@ Rules for the whole drill:
 ## Make the backup
 
 1. In the hosting control panel, make a backup of the live database and download it by FTP into this project's `_local` folder, for example as `_local\drill-20261127.bak`. Use the control panel's own backup tool.
-2. At the same moment, write down what the live admin shows. The script counts every row of each table, so read screens that add up to every row too (14 D-97, D-132): **Orders** is the Orders page plus the Deleted Orders list (Manager only), added together. **Users** is the Users page with Status set to All statuses; the script adds the hidden "Legacy / unassigned" holder row itself. **Quote Requests** is the Quote Requests page with each Status filter in turn, Open, Converted, Closed and Spam, added together (Open is the default, and there is no All filter). These are the numbers the copy must match.
+2. At the same moment, write down what the live admin shows. The script counts every row of the Orders and Quote Requests tables, so read screens that add up to every row too (14 D-97, D-132): **Orders** is the Orders page plus the Deleted Orders list (Manager only), added together. **Users** is the Users page with Status set to All statuses; the script counts the same accounts the page lists, so deleted accounts and the hidden "Legacy / unassigned" holder row are left out on both sides (14 D-148). **Quote Requests** is the Quote Requests page with each Status filter in turn, Open, Converted, Closed and Spam, added together (Open is the default, and there is no All filter). These are the numbers the copy must match.
 3. Write down the release you have deployed, and its last migration. In a checkout of that release, the last line of this command is the last migration. Only the name after the date is needed.
 
    ```powershell
@@ -60,7 +60,7 @@ Open `_local/restore-drill-receipt.md`. A good drill shows:
 
 A Mismatch means the copy holds a different number than the live admin showed at backup time. Look at the "Tables" list in the receipt. A small difference can be real work done between your count and the backup, so redo the count and the backup close together before you worry. A difference that stays is a real problem: tell Claude and do not go on.
 
-The row counts come from SQL Server's catalog views, which are exact on a fresh restore but are documented as approximate. If `DBCC CHECKDB` passed and a count is off by only a few rows, confirm it in the admin before you treat it as data loss.
+The Orders and Quote Requests counts, and the "Tables" list, come from SQL Server's catalog views, which are exact on a fresh restore but are documented as approximate. If `DBCC CHECKDB` passed and a count is off by only a few rows, confirm it in the admin before you treat it as data loss.
 
 The script exits with code 3 when a check failed or a number did not match. The receipt still gets written so you can see which one.
 
