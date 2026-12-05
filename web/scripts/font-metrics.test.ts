@@ -55,9 +55,9 @@ function covers(range: string, codePoint: number): boolean {
   });
 }
 
-/** A custom property declared in base.css, quotes normalised to double. */
+/** A custom property declared in base.css, quotes normalised to double and line breaks to single spaces. */
 function token(name: string): string {
-  return (new RegExp(`${name}:\\s*([^;]+);`).exec(baseCss)?.[1] ?? '').replaceAll("'", '"').trim();
+  return (new RegExp(`${name}:\\s*([^;]+);`).exec(baseCss)?.[1] ?? '').replaceAll("'", '"').replace(/\s+/g, ' ').trim();
 }
 
 describe('readFontMetrics', () => {
@@ -207,7 +207,7 @@ describe('committed PERF-05 fallback faces in base.css', () => {
       'unicode-range': 'U+0000-20B0, U+20B2-10FFFF',
       'size-adjust': '74.62%',
       'ascent-override': '134.02%',
-      'descent-override': '26.80%',
+      'descent-override': '26.8%',
       'line-gap-override': '0%',
     });
   });

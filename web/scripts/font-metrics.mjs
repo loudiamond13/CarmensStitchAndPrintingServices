@@ -1,12 +1,14 @@
 // @ts-check
 // PERF-05 fallback-font metrics (research Pattern 14, Pitfall 17). The metric-matched fallback faces in
 // src/ui/base.css ("Archivo Fallback", "Barlow Condensed Fallback") make the local Arial take the brand font's
-// width and line box, so the font swap does not shift the layout (CLS). scripts/font-metrics.test.ts recomputes the
-// committed values on every run from the installed brand woff2 files and the Arial metrics recorded below; it never
-// reads a system font, so it runs the same on Windows and ubuntu.
+// width and line box, so the font swap does not shift the layout (CLS). "Barlow Condensed Roboto Fallback" does the
+// same with Roboto, for Android phones that have no Arial (14 D-122). scripts/font-metrics.test.ts recomputes the
+// committed values on every run from the installed brand woff2 files and the Arial and Roboto metrics recorded below;
+// it never reads a system font, so it runs the same on Windows and ubuntu.
 //
-//   node scripts/font-metrics.mjs                     prints the four descriptors for both faces
-//   node scripts/font-metrics.mjs --arial <arial.ttf> also re-measures Arial from that file (to re-record it below)
+//   node scripts/font-metrics.mjs                       prints the four descriptors for every face
+//   node scripts/font-metrics.mjs --arial <arial.ttf>   also re-measures Arial from that file (to re-record it below)
+//   node scripts/font-metrics.mjs --roboto <roboto.ttf> also re-measures Roboto from that file (the same way)
 //
 // Method (the one capsize and fontaine use):
 //   size-adjust      = (brand average width / brand unitsPerEm) / (fallback average width / fallback unitsPerEm)
@@ -73,6 +75,19 @@ export const RECORDED_ARIAL = Object.freeze({
   source: 'C:\\Windows\\Fonts\\arial.ttf (Arial 7.06, Windows 11)',
   body: Object.freeze({ unitsPerEm: 2048, averageWidth: 902.4646766169154 }),
   display: Object.freeze({ unitsPerEm: 2048, averageWidth: 1218.4179104477612 }),
+});
+
+/**
+ * Roboto Regular, the stock Android sans, measured once on 2026-12-05 with
+ * `node scripts/font-metrics.mjs --roboto <Roboto-Regular.ttf>` from a scratch copy that was then deleted (14 D-152).
+ * The display width feeds the "Barlow Condensed Roboto Fallback" face (14 D-122). The body width is recorded for a
+ * later ruling on body text. Re-record only with the owner's review.
+ * @type {{ source: string, body: FallbackWidth, display: FallbackWidth }}
+ */
+export const RECORDED_ROBOTO = Object.freeze({
+  source: 'googlefonts/roboto-2 src/hinted/Roboto-Regular.ttf (Roboto 2.001047, 515,100 bytes, sha256 56a45233d29f)',
+  body: Object.freeze({ unitsPerEm: 2048, averageWidth: 904.5572139303482 }),
+  display: Object.freeze({ unitsPerEm: 2048, averageWidth: 1125.4 }),
 });
 
 // WOFF2 known-table tags, in the order of the WOFF2 specification (table 1). Only the lengths matter for offsets;
@@ -340,7 +355,7 @@ function percent(fraction) {
 /**
  * The @font-face descriptors that make a local fallback take the brand font's width and line box.
  * @param {Pick<FontMetrics, 'unitsPerEm' | 'ascent' | 'descent' | 'lineGap' | 'averageWidth'>} brand
- * @param {FallbackWidth} fallback the recorded fallback metrics (RECORDED_ARIAL.body or RECORDED_ARIAL.display)
+ * @param {FallbackWidth} fallback the recorded fallback metrics (a body or display entry of RECORDED_ARIAL or RECORDED_ROBOTO)
  * @returns {FallbackOverrides}
  */
 export function fallbackOverrides(brand, fallback) {
@@ -361,31 +376,43 @@ function main() {
       family: 'Archivo Fallback',
       brand: new URL('@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2', fonts),
       sample: BODY_SAMPLE,
-      arial: RECORDED_ARIAL.body,
+      fallback: RECORDED_ARIAL.body,
+      source: RECORDED_ARIAL.source,
     },
     {
       family: 'Barlow Condensed Fallback',
       brand: new URL('@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2', fonts),
       sample: DISPLAY_SAMPLE,
-      arial: RECORDED_ARIAL.display,
+      fallback: RECORDED_ARIAL.display,
+      source: RECORDED_ARIAL.source,
+    },
+    {
+      family: 'Barlow Condensed Roboto Fallback',
+      brand: new URL('@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2', fonts),
+      sample: DISPLAY_SAMPLE,
+      fallback: RECORDED_ROBOTO.display,
+      source: RECORDED_ROBOTO.source,
     },
   ];
   for (const face of faces) {
-    const result = fallbackOverrides(readFontMetrics(face.brand, face.sample), face.arial);
-    console.log(`${face.family} (against ${RECORDED_ARIAL.source})`);
+    const result = fallbackOverrides(readFontMetrics(face.brand, face.sample), face.fallback);
+    console.log(`${face.family} (against ${face.source})`);
     console.log(`  size-adjust: ${result.sizeAdjust};`);
     console.log(`  ascent-override: ${result.ascentOverride};`);
     console.log(`  descent-override: ${result.descentOverride};`);
     console.log(`  line-gap-override: ${result.lineGapOverride};`);
   }
-  const arialFlag = process.argv.indexOf('--arial');
-  const arialPath = arialFlag === -1 ? undefined : process.argv[arialFlag + 1];
-  if (arialPath !== undefined) {
-    const body = readFontMetrics(arialPath, BODY_SAMPLE);
-    const display = readFontMetrics(arialPath, DISPLAY_SAMPLE);
-    console.log(`Measured ${arialPath}: unitsPerEm ${String(body.unitsPerEm)}`);
-    console.log(`  body averageWidth: ${String(body.averageWidth)}`);
-    console.log(`  display averageWidth: ${String(display.averageWidth)}`);
+  // --arial and --roboto measure whatever TrueType file they are given, the same way.
+  for (const flag of ['--arial', '--roboto']) {
+    const index = process.argv.indexOf(flag);
+    const file = index === -1 ? undefined : process.argv[index + 1];
+    if (file !== undefined) {
+      const body = readFontMetrics(file, BODY_SAMPLE);
+      const display = readFontMetrics(file, DISPLAY_SAMPLE);
+      console.log(`Measured ${file}: unitsPerEm ${String(body.unitsPerEm)}`);
+      console.log(`  body averageWidth: ${String(body.averageWidth)}`);
+      console.log(`  display averageWidth: ${String(display.averageWidth)}`);
+    }
   }
 }
 

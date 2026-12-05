@@ -138,9 +138,12 @@
   --z-header: 40;
   --z-overlay: 80;
   --z-toast: 100;
-  /* PERF-05 font stacks (SPEC-DEVIATION: recorded intentional difference): each metric-matched fallback face sits right
-     after its brand family. The App. A token names are kept; the font-sans / font-display utilities read these. */
-  --font-display: "Barlow Condensed", "Barlow Condensed Fallback", "Archivo Variable", "Arial Narrow", sans-serif;
+  /* PERF-05 font stacks (SPEC-DEVIATION: recorded intentional difference): the metric-matched fallback faces sit right
+     after their brand family, Arial first, then Roboto (14 D-122). The App. A token names are kept; the font-sans /
+     font-display utilities read these. */
+  --font-display:
+    "Barlow Condensed", "Barlow Condensed Fallback", "Barlow Condensed Roboto Fallback", "Archivo Variable",
+    "Arial Narrow", sans-serif;
   --font-sans: "Archivo Variable", "Archivo Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
@@ -357,6 +360,18 @@
   size-adjust: 68.92%;
   ascent-override: 145.1%;
   descent-override: 29.02%;
+  line-gap-override: 0%;
+}
+
+/* The same match against Roboto Regular, the stock Android sans, for phones with no Arial (14 D-122). Values from
+   scripts/font-metrics.mjs (RECORDED_ROBOTO). It skips U+20B1 for the same peso rule as above. */
+@font-face {
+  font-family: "Barlow Condensed Roboto Fallback";
+  src: local("Roboto"), local("Roboto Regular"), local("Roboto-Regular");
+  unicode-range: U+0000-20B0, U+20B2-10FFFF;
+  size-adjust: 74.62%;
+  ascent-override: 134.02%;
+  descent-override: 26.8%;
   line-gap-override: 0%;
 }
 
