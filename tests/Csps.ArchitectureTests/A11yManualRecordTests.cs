@@ -40,7 +40,10 @@ public sealed partial class A11yManualRecordTests
 
     private static readonly string[] ValidResults = ["Pass", "Fail", "Not run"];
 
-    private static readonly string[] ToolLines = ["NVDA version:", "Windows browser and version:", "iPhone model and iOS version:"];
+    private static readonly string[] ToolLines =
+    [
+        "NVDA version:", "Windows browser and version:", "iPhone model and iOS version:", "Android phone and Chrome version:",
+    ];
 
     private static readonly string[] RunRules = ["CSPS_Dev", "live site", "TEST", "Spam", "audit", "preflight.ps1"];
 
@@ -144,6 +147,25 @@ public sealed partial class A11yManualRecordTests
         foreach (var phrase in new[] { "A new version is available.", "Focus does not move", "You're offline", "Still no signal", "Try Again" })
         {
             flow.ShouldContain(phrase, Case.Insensitive);
+        }
+    }
+
+    // 14 D-82 (R-34 parts 2 and 3): the owner decides Show password and the code screen focus during the NVDA pass.
+    [Fact]
+    public void Flow1Steps15And19AskForTheD82Decisions()
+    {
+        var lines = FlowText(1).Split('\n');
+
+        var showPassword = lines.Where(static line => line.StartsWith("| 1.5 |", StringComparison.Ordinal)).ShouldHaveSingleItem();
+        foreach (var phrase in new[] { "14 D-82", "Hide password, pressed", "dated ruling" })
+        {
+            showPassword.ShouldContain(phrase, Case.Sensitive, $"Step 1.5 must name '{phrase}'.");
+        }
+
+        var codeScreen = lines.Where(static line => line.StartsWith("| 1.9 |", StringComparison.Ordinal)).ShouldHaveSingleItem();
+        foreach (var phrase in new[] { "14 D-82", "Check your email", "dated ruling" })
+        {
+            codeScreen.ShouldContain(phrase, Case.Sensitive, $"Step 1.9 must name '{phrase}'.");
         }
     }
 
@@ -273,12 +295,12 @@ public sealed partial class A11yManualRecordTests
     }
 
     [Fact]
-    public void TheDeviceChecksNameTheThreePhotoChecks()
+    public void TheDeviceChecksNameThePhotoKeyboardAndFirstPaintChecks()
     {
         var table = DeviceTable();
 
         string.Join(" | ", table.Header).ShouldBe(string.Join(" | ", DeviceColumns), "The device table columns must be: Check | Do this | Pass when | Result | Date | Outcome.");
-        table.Rows.Select(row => row[0]).ShouldBe(["D.1", "D.2", "D.3"]);
+        table.Rows.Select(row => row[0]).ShouldBe(["D.1", "D.2", "D.3", "D.4", "D.5"]);
         table.Rows.All(row => row.Count == DeviceColumns.Length && row.Take(3).All(cell => !string.IsNullOrWhiteSpace(cell))).ShouldBeTrue("Every device row fills Check, Do this and Pass when.");
 
         var rows = table.Rows.Select(row => string.Join(' ', row.Take(3))).ToList();
@@ -295,6 +317,16 @@ public sealed partial class A11yManualRecordTests
         foreach (var word in new[] { "Android", "JPEG", "location" })
         {
             rows[2].ShouldContain(word, Case.Sensitive, $"D.3 must name '{word}'.");
+        }
+
+        foreach (var word in new[] { "iPhone", "Message", "keyboard", "jump", "14 D-110" })
+        {
+            rows[3].ShouldContain(word, Case.Sensitive, $"D.4 must name '{word}'.");
+        }
+
+        foreach (var word in new[] { "Android", "Chrome", "headline", "14 D-122" })
+        {
+            rows[4].ShouldContain(word, Case.Sensitive, $"D.5 must name '{word}'.");
         }
     }
 
