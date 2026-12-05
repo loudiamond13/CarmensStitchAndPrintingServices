@@ -32,6 +32,14 @@
       "approved": "2026-12-02",
       "approvedBy": "owner",
       "reviewBy": "2026-12-14"
+    },
+    {
+      "id": "GHSA-c6wh-w8c3-cv3g",
+      "packages": ["glob"],
+      "reason": "Moderate. An absolute ignore pattern is skipped when the root or working folder path contains braces. glob 11.1.0 (workbox-build through vite-plugin-pwa) and glob 13.0.6 (the lint and license tools) run only at build time on this project's own folders, which have no braces, and never ship to the browser. The only fix is glob 14.0.6, a major version the tools do not support yet, the same case as GHSA-qxr8-q827-836c. Accepted by owner ruling 14 D-158 (2026-12-05, PR #36) to the same review date.",
+      "approved": "2026-12-05",
+      "approvedBy": "owner",
+      "reviewBy": "2026-12-14"
     }
   ]
 }
