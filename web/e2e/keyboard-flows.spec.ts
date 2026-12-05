@@ -1005,13 +1005,14 @@ test('@keyboard-flows Flow 6: Get a Quote with photos at 390 px', async ({ page,
     });
 
     await test.step('Flow 6 step 6.10', async () => {
-      guard.expectFailure('/api/v1/public/quote-requests');
+      // Both allowances end with this step, so a failed load in 6.11 and 6.12 (online) is a finding again.
+      const endQuoteFailure = guard.expectFailure('/api/v1/public/quote-requests');
       await page.keyboard.type(`TEST Quote ${uniqueWord()}`);
       await tabTo(page, form.getByRole('textbox', { name: /^Contact number/ }));
       await page.keyboard.type(freshMobile());
       await tabTo(page, send);
       // The first Send loads the send code; offline those loads fail and the form shows its alert. 6.11 loads them online.
-      guard.expectFailure('/assets/');
+      const endAssetFailure = guard.expectFailure('/assets/');
       await page.context().setOffline(true);
       try {
         await page.keyboard.press('Enter');
@@ -1027,6 +1028,10 @@ test('@keyboard-flows Flow 6: Get a Quote with photos at 390 px', async ({ page,
         await page.context().setOffline(false);
       }
       await page.waitForFunction('navigator.onLine');
+      // peek() lets every offline failure reach the guard before the allowances end.
+      await guard.peek();
+      endQuoteFailure();
+      endAssetFailure();
     });
 
     await test.step('Flow 6 step 6.11', async () => {

@@ -39,9 +39,10 @@ export interface Guard {
   expectStatus(urlPart: string, status: number): void;
   /**
    * Declares that a same-origin request whose URL contains `urlPart` may fail at network level (no response) in this
-   * test, including the browser's own "Failed to load resource" console line for it.
+   * test, including the browser's own "Failed to load resource" console line for it. It lasts for the rest of the test
+   * unless the returned function is called, which ends it.
    */
-  expectFailure(urlPart: string): void;
+  expectFailure(urlPart: string): () => void;
   /** Returns the record so far without clearing it. */
   peek(): Promise<GuardRecord>;
   /** Returns and clears the record. Only the fixture self-tests need it: they provoke a finding on purpose. */
@@ -279,6 +280,12 @@ export async function guardContext(context: BrowserContext, baseURL: string | un
     },
     expectFailure: (urlPart) => {
       expectedFailures.push(urlPart);
+      return () => {
+        const at = expectedFailures.indexOf(urlPart);
+        if (at >= 0) {
+          expectedFailures.splice(at, 1);
+        }
+      };
     },
     peek: async () => {
       await settle();

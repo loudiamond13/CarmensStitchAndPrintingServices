@@ -271,6 +271,31 @@ test('@fixture a same-origin request that fails at network level is caught, and 
   }).toThrow('response: failed GET');
 });
 
+// An allowance can end part way through a test: a failure after that is a finding again (flow 6 of the keyboard pass).
+test('@fixture a network failure allowance covers nothing once it is ended', async ({ page, guard, baseURL }) => {
+  await page.goto('/');
+  await page.route('**/e2e-fixture-ended*.js', (route) => route.abort('connectionreset'));
+  const end = guard.expectFailure('/e2e-fixture-ended');
+
+  expect(await page.evaluate<string>(`fetch('/e2e-fixture-ended-1.js').then(() => 'ok', () => 'failed')`)).toBe(
+    'failed',
+  );
+  expect((await guard.peek()).failedResponses).toEqual([]);
+  end();
+  expect(await page.evaluate<string>(`fetch('/e2e-fixture-ended-2.js').then(() => 'ok', () => 'failed')`)).toBe(
+    'failed',
+  );
+  await expect.poll(async () => (await guard.peek()).failedResponses.length).toBe(1);
+  const record = await guard.take();
+
+  expect(record.failedResponses).toEqual([
+    expect.stringMatching(new RegExp(`^failed GET ${String(baseURL)}/e2e-fixture-ended-2\\.js \\(.+\\)$`)),
+  ]);
+  expect(() => {
+    assertNoFindings(record);
+  }).toThrow('response: failed GET');
+});
+
 // WebKit's page error for a fetch that was cancelled (the page navigated on): the guard ignores exactly this wording, for the app's
 // own host under /api/, in WebKit only (D-111). Playwright reports it without the "Fetch API cannot load https:" start, as seen in a
 // real WebKit run: "/localhost:5199/api/v1/dashboard/chart?months=6 due to access control checks." Each throw runs in its own timer,
