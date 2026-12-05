@@ -98,6 +98,27 @@ describe('QuoteForm photo area (D-43: the picker loads on the first tap)', () =>
     );
   });
 
+  it("builds the photo rules line before any tap from the limits the form's ticket carries", async () => {
+    answerQuote();
+    server.use(
+      http.get('*/api/v1/public/quote-requests/ticket', () =>
+        HttpResponse.json({
+          ticket: 'ticket-small',
+          photoRules: { maxPhotos: 3, maxBytes: 4_194_304, maxPixels: 25_000_000 },
+          minimumSeconds: 0,
+        }),
+      ),
+    );
+    renderForm();
+
+    const choose = screen.getByRole('button', { name: 'Choose Photos' });
+    await waitFor(() => {
+      expect(choose).toHaveAccessibleDescription(
+        'JPG, PNG, WebP or HEIC photos, up to 4 MB each, up to 3. Have a PDF or AI file? Send it to us on Messenger.',
+      );
+    });
+  });
+
   it('loads the picker when photos are chosen and lists them, the very Files the visitor picked', async () => {
     answerQuote();
     const { container } = renderForm();
