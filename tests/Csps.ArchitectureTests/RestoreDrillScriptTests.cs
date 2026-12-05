@@ -59,6 +59,28 @@ public sealed partial class RestoreDrillScriptTests
         clashes.ShouldBeEmpty("A variable that differs from a parameter only in case is that parameter; give it its own name.");
     }
 
+    // An assignment to a parameter in its own spelling breaks it the same way, so no parameter is ever assigned.
+    [Fact]
+    public void ScriptNeverAssignsToAParameter()
+    {
+        AssignedNames("$Drop = $connection.CreateCommand()\n$x += 1\n$y -= 1\nif ($Replace -eq $true) {}\n$a == $b")
+            .ShouldBe(["Drop", "x", "y"]);
+
+        var script = ReadScript();
+        var parameters = ParameterName().Matches(ParamBlock(script)).Select(match => match.Groups["name"].Value).ToList();
+        var body = ParamSection().Replace(CodeOnly(script), string.Empty);
+
+        var assigned = AssignedNames(body)
+            .Where(name => parameters.Exists(parameter => string.Equals(parameter, name, StringComparison.OrdinalIgnoreCase)))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        assigned.ShouldBeEmpty("A parameter is never assigned; keep the caller's value and use a new variable.");
+    }
+
+    private static List<string> AssignedNames(string code) =>
+        Assignment().Matches(code).Select(match => match.Groups["name"].Value).ToList();
+
     // 14 D-97, D-132 and D-148: the owner reads screens that add up to every row the script counts.
     [Fact]
     public void RunbookNamesTheScreensThatGiveEachFullCount()
@@ -449,6 +471,9 @@ public sealed partial class RestoreDrillScriptTests
 
     [GeneratedRegex(@"\$(?<name>\w+)", RegexOptions.CultureInvariant)]
     private static partial Regex VariableName();
+
+    [GeneratedRegex(@"\$(?<name>\w+)\s*(?:=|\+=|-=)(?!=)", RegexOptions.CultureInvariant)]
+    private static partial Regex Assignment();
 
     [GeneratedRegex(@"\$(Server|Database|ConnectionString|Instance|DataSource)\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex ForbiddenParameter();

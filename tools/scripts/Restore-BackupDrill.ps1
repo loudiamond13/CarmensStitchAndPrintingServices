@@ -155,10 +155,8 @@ $bakFull = $null
 $receiptFull = $null
 if (-not $Drop) {
     $bakFull = Resolve-LocalBak $BakPath
-    if ([string]::IsNullOrWhiteSpace($ReceiptPath)) {
-        $ReceiptPath = Join-Path $repoRoot '_local\restore-drill-receipt.md'
-    }
-    $receiptFull = Get-FullPath $ReceiptPath
+    $receiptGiven = if ([string]::IsNullOrWhiteSpace($ReceiptPath)) { Join-Path $repoRoot '_local\restore-drill-receipt.md' } else { $ReceiptPath }
+    $receiptFull = Get-FullPath $receiptGiven
     if (-not $receiptFull.EndsWith('.md', [System.StringComparison]::OrdinalIgnoreCase)) {
         Stop-Script 'Refusing to run: -ReceiptPath must end in .md.'
     }
