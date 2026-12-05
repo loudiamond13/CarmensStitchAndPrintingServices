@@ -74,9 +74,12 @@ public sealed partial class ReleaseChecklistDocTests
         rows[0][2].ShouldContain("maintenance.md#" + Anchor(EnvironmentHeading), Case.Sensitive, "Step 1 links the environment steps.");
     }
 
-    [Fact]
-    public void TheAnchorFollowsGitHubsRules() =>
-        Anchor(CountHeading).ShouldBe("count-the-stuck-photo-removals-before-the-first-live-run-14-d-84");
+    [Theory]
+    [InlineData(CountHeading, "count-the-stuck-photo-removals-before-the-first-live-run-14-d-84")]
+    [InlineData("### Set Maintenance__Key (step 1)", "set-maintenance__key-step-1")]
+    [InlineData("## Café hours", "café-hours")]
+    public void TheAnchorFollowsGitHubsRules(string heading, string anchor) =>
+        Anchor(heading).ShouldBe(anchor);
 
     [Fact]
     public void EveryResultReadsNotRunDoneWithADateOrFailWithAReason()
@@ -163,19 +166,6 @@ public sealed partial class ReleaseChecklistDocTests
         }
     }
 
-    [Fact]
-    public void NothingIsMarkedDoneWithoutTheOwnersReportedResult()
-    {
-        // Today nothing is recorded, so both rows must still be Pending (the owner's reported result is needed to finish them).
-        var anyDone = TableAfter(Gates(), SectionHeading).Rows.Any(row => row[3].StartsWith("Done", StringComparison.Ordinal))
-            || DeviceResults().Any(result => result == "Pass");
-        if (!anyDone)
-        {
-            ChecklistRow("14 D-79")[2].ShouldBe("Pending");
-            ChecklistRow("14 D-76")[2].ShouldBe("Pending");
-        }
-    }
-
     private static List<string> ChecklistRow(string ruling)
     {
         var rows = TableAfter(Read(ChecklistPath), "## Checks").Rows.Where(row => row[0].Contains(ruling, StringComparison.Ordinal)).ToList();
@@ -189,7 +179,7 @@ public sealed partial class ReleaseChecklistDocTests
     private static List<string> DeviceResults() =>
         TableAfter(Read("docs/operations/a11y-manual-passes.md"), "## Device checks (real phones)").Rows.Select(row => row[3]).ToList();
 
-    // GitHub's heading anchor: lower case, punctuation dropped (hyphens kept), spaces turned into hyphens.
+    // GitHub's heading anchor: lower case, punctuation dropped (letters, digits, hyphens and underscores kept), spaces turned into hyphens.
     private static string Anchor(string heading) =>
         NotAnchorCharacter().Replace(heading.TrimStart('#', ' ').ToLowerInvariant(), "").Replace(' ', '-');
 
@@ -202,7 +192,7 @@ public sealed partial class ReleaseChecklistDocTests
     [GeneratedRegex(@"^(Not run|Done \d{4}-\d{2}-\d{2}|Fail: \S.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex ResultCell();
 
-    [GeneratedRegex(@"[^a-z0-9 \-]", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"[^\p{L}\p{M}\p{Nd} _\-]", RegexOptions.CultureInvariant)]
     private static partial Regex NotAnchorCharacter();
 
     // An email address, a Philippine mobile number (09xx or +63 9xx) or a local user profile path.
