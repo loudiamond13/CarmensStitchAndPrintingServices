@@ -1,6 +1,6 @@
 # Guide: what CI runs, and when
 
-*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-12-03T22:40:00-06:00*
+*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-12-05T16:30:00-06:00*
 
 GitHub Actions checks every pull request and every push to `main`. One workflow, `.github/workflows/ci.yml`, holds the whole pipeline (OPS-02). A small second workflow, `.github/workflows/weekly.yml`, runs the same pipeline once a week with every browser engine (D-15). This page says which checks run in which situation, how to read a failed run, how many of the free minutes it should use, and what to do when the minutes run out. The last section, "Workflows at a glance", describes every workflow file and Dependabot one by one, including when each runs, what rights it has and what every job and step checks.
 
@@ -362,7 +362,7 @@ Runs on pull requests only. Every commit subject in the pull request, and the pu
 |---|---|---|
 | `checkout` | Fetches the whole history so every commit in the pull request can be read | A GitHub outage. Re-run the job |
 | `setup node` | Installs Node 24.21.0. The script uses only Node's built-in parts, so no `npm ci` is needed | A GitHub outage. Re-run the job |
-| `check subjects` | Runs `web/scripts/commit-lint.mjs` on the title and each commit subject and prints every subject that is wrong, with the reason | A bad title: edit it on GitHub, and the "edited" trigger runs the check again. A bad commit subject: the developer rewords that commit and pushes |
+| `check subjects` | Runs `web/scripts/commit-lint.mjs` on the title and each commit subject and prints every subject that is wrong, with the reason. It skips only a commit listed by full id in the script with an owner ruling (today one, 14 D-159). | A bad title: edit it on GitHub, and the "edited" trigger runs the check again. A bad commit subject: the developer rewords that commit and pushes |
 
 #### `actionlint`
 

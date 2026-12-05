@@ -126,10 +126,12 @@ jobs:
           npm --prefix web run build
 
       # Prime Directive 11: the database is changed by the reviewed migrations only, never at startup. The connection is set
-      # for this one command, and the design-time factory's own connection is not used.
+      # for this one command, and the design-time factory's own connection is not used. A locked restore runs first,
+      # because dotnet ef needs the restored project files (14 D-156).
       - name: migrate database
         run: |
           set -eu
+          dotnet restore Csps.slnx --locked-mode
           dotnet tool restore
           dotnet ef database update --project src/Csps.Infrastructure --startup-project src/Csps.Server --connection "Server=127.0.0.1,1433;Database=CSPS_Zap;User Id=sa;Password=${SQL_SA_PASSWORD};TrustServerCertificate=true"
 
