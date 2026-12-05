@@ -4,7 +4,7 @@ plan: 26
 subsystem: release gates, e2e, accessibility record
 tags: [phase-gate, e2e, keyboard-pass, a11y-05, d-08, d-25, d-26, d-133]
 created: "2026-12-04T12:45:00-06:00"
-updated: "2026-12-04T13:50:00-06:00"
+updated: "2026-12-04T18:23:02-06:00"
 status: complete
 requires:
   - phase: 14-hardening-release-readiness
@@ -40,7 +40,7 @@ requirements-completed: []
 
 # Phase 14 Plan 26: The whole app passes every gate, every browser and the keyboard pass Summary
 
-*Created: 2026-12-04T12:45:00-06:00 · Updated: 2026-12-04T12:45:00-06:00*
+*Created: 2026-12-04T12:45:00-06:00 · Updated: 2026-12-04T18:23:02-06:00*
 
 **One-liner:** Every ruling is in CONTEXT and the keyboard-only pass of all eight flows is recorded (89 of 89 steps Pass on Chromium and Firefox), but the release gate is not fully green: four Firefox `@layout-shift` e2e cases still fail on a console warning that the test itself causes, and that needs an owner ruling (question D).
 
@@ -174,7 +174,7 @@ Decide owner question D (and C), run the two follow-ups for D-142 and D-143, and
 
 *Added 2026-12-04T13:40:00-06:00 after plan 14-26 closed, before the plan 14-28 screen reader passes. The plan's own commits and its `actuals` above are unchanged.*
 
-The owner ruled the four parked keyboard pass questions. D-142 and D-143 were already written (questions A and B). The new rulings are **14 D-144** (question C) and **14 D-145** (question D). Both numbers were free on every branch and in every file under `.planning` (checked with `git for-each-ref` and `git grep` before use).
+The owner ruled the four parked keyboard pass questions. D-142 and D-143 were already written (questions A and B). The new rulings are **14 D-144** (question C) and **14 D-145** (question D). Both numbers were free on every branch and in every file under `.planning` (checked with `git for-each-ref` and `git grep` before use). The owner then ruled the two questions these fixes raised: **14 D-146** (question E) and **14 D-147** (question F). Both were also free on every branch and in every file under `.planning`, checked the same way before use.
 
 | Question | Ruling | What changed | Commits |
 |---|---|---|---|
@@ -182,8 +182,10 @@ The owner ruled the four parked keyboard pass questions. D-142 and D-143 were al
 | B | D-143 | The photo rules line is the description of Choose Photos (`QuotePhotoSlot`, the button every visitor meets first, and the touch button in `QuotePhotoPicker`). The Internal notes hint is the description of the Add a note box, read before its error. `Field` now merges a caller `aria-describedby` with its own message. Nothing changes on screen. The keyboard walk checks both descriptions. | `7b7c5f13` (failing tests), `0b132b52` (fix) |
 | C | D-144 | Step 5.3 lists the Add Expense dialog body as one more Tab stop between Close and Date. It shows only while the body scrolls (`Modal.tsx`), so the record says it appears on a short window. No app change. | `8dca93c4` |
 | D | D-145 | `web/e2e/fixtures.ts` ignores exactly Firefox's "Layout was forced before the page was fully loaded" warning, in Firefox only, only when its file is `debugger eval code`. Two `@fixture` self-tests prove both sides. A row in "What the guard ignores" in `docs/web/e2e.md` cites D-145. No app change. | `2e3a241e` (failing self-tests), `9ce2593f` (fix) |
+| E | D-146 | `QuotePhotoPicker`: the drop zone's "browse" button is described by the rules line in the zone (`aria-describedby`), as Choose Photos is (D-143). A new unit test asserts the accessible description. The keyboard walk (flow 6, step 6.5) checks it and the record's 6.5 script and result say it. Nothing changes on screen. | `27ffb726` (failing test), `c60c192e` (fix) |
+| F | D-147 | `docs/operations/a11y-manual-passes.md`: one line under "How to read a script" says that the body of any dialog that scrolls is one more Tab stop (a region named after the dialog), shown only while it scrolls. The D-144 entry in step 5.3 stays. No app change. | `374b1d97` |
 
-Records: D-144 and D-145 are in `14-CONTEXT.md` ("owner, 2026-12-04"), and A to D are marked ruled and done in `deferred-items.md` with the D-numbers and commits.
+Records: D-144 to D-147 are in `14-CONTEXT.md` ("owner, 2026-12-04"), and A to F are marked ruled and done in `deferred-items.md` with the D-numbers and commits.
 
 ### Deviations
 
@@ -203,7 +205,16 @@ Records: D-144 and D-145 are in `14-CONTEXT.md` ("owner, 2026-12-04"), and A to 
 - `@fixture` on Chromium, Firefox and WebKit: 57 of 57.
 - Not run: the full e2e suite again, other projects (Pixel, iPhone, tablet) and the parity run. The changes touch only description links, the guard and the record.
 
-### New owner questions (parked in `deferred-items.md`, not decided)
+### Evidence for fixes E and F (2026-12-04)
 
-- **E:** on a PC the "browse" button is not linked to the drop zone's rules line (D-143 named Choose Photos only). Recommended: link it the same way.
-- **F:** the scrolling dialog body stop is in the record for Add Expense only (D-144), but `Modal.tsx` does it for every dialog on a short window (not walked in a browser). Recommended: one general sentence in the record.
+- Failing first (red): the new unit test "describes the drop zone browse button with the photo rules line in the zone (14 D-146)" failed (1 failed, 39 passed in `QuotePhotoPicker.test.tsx`; the description was empty). After the fix the folder `src/modules/public/components` passed: 21 files, 481 tests.
+- `npm --prefix web run verify`: exit 0 on the third run, zero lint warnings (`--max-warnings 0`), 479 test files and 12,798 tests passed, coverage 95.48% statements, 90.19% branches, 97.6% functions, 98.15% lines (thresholds met), license gate and notices passed. Public JS budgets still under 150 KB (Contact 146.94, Privacy 146.57, Home 145.41), admin 233.12 KB, Quote form 44.08 of 45 KB.
+- Flake, recorded: the first two verify runs each failed one test, `Phase8Demos.test.tsx` "has no axe violations in the static cases", on the 5 s timeout while 21 workers ran (5.08 s and 5.04 s). Re-run alone it passed 3 of 3 (about 1 s), and the third full run passed it. It is a load flake in a file these fixes do not touch (the demos have no photo or quote code). Not changed.
+- `A11yManualRecordTests`: 21 of 21 passed on the record with the new D-146 and D-147 text.
+- `@keyboard-flows` on Chromium and Firefox: 16 of 16 passed (4.7 min). Flow 6 now asserts the browse button's description.
+- `@quote` on Chromium: 30 of 30 passed (2.4 min).
+- Not run: the other e2e projects (WebKit, Pixel, iPhone, tablet), the full e2e suite and the parity run. The changes are one description link, a spec assertion and record text. The browse button is hidden on touch screens, so no touch device reads it.
+
+### New owner questions
+
+- **E and F are ruled and done** (D-146 and D-147, above). No new owner question came out of these two fixes.
