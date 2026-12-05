@@ -12,6 +12,7 @@
   <ItemGroup Condition="'$(Configuration)' == 'Release'">
     <Compile Remove="Dashboard\DashboardReaderTests.cs" />
     <Compile Remove="Images\ImagesRegistrationTests.cs" />
+    <Compile Remove="Money\StaffLedgerConnectionResetOrderListTests.cs" />
     <Compile Remove="Orders\OrderReaderDeletedListTests.cs" />
     <Compile Remove="Orders\OrderReaderDetailSnapshotTests.cs" />
     <Compile Remove="Orders\OrderReaderQueryCountTests.cs" />
