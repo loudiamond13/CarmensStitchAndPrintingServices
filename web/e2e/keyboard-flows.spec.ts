@@ -582,7 +582,7 @@ test('@keyboard-flows Flow 3: create an order', async ({ page, request, guard })
       await tabTo(page, second.getByRole('button', { name: 'Remove item 2' }));
       await page.keyboard.press('Enter');
       await expect(second).toHaveCount(0);
-      expect(await page.evaluate('document.activeElement === document.body')).toBe(false);
+      await expect.poll(() => page.evaluate<boolean>('document.activeElement !== document.body')).toBe(true);
       await tabTo(page, row.getByRole('combobox', { name: /^Product type/ }), { back: true });
       await page.keyboard.type('Basketball Jersey');
       await nextStop(page, 'textbox', /^Description/);
@@ -754,7 +754,7 @@ test('@keyboard-flows Flow 4: record a payment', async ({ page, request, guard }
     await page.keyboard.press('Enter');
     await expect(confirm).toHaveCount(0);
     await expect(page.getByText('Payment deleted').first()).toBeVisible();
-    expect(await page.evaluate('document.activeElement === document.body')).toBe(false);
+    await expect.poll(() => page.evaluate<boolean>('document.activeElement !== document.body')).toBe(true);
   });
 
   await test.step('Flow 4 step 4.9', async () => {
@@ -903,7 +903,7 @@ test('@keyboard-flows Flow 5: add an expense', async ({ page, request, guard }) 
     await page.keyboard.press('Enter');
     await expect(confirm).toHaveCount(0);
     await expect(page.getByText('Expense deleted').first()).toBeVisible();
-    expect(await page.evaluate('document.activeElement === document.body')).toBe(false);
+    await expect.poll(() => page.evaluate<boolean>('document.activeElement !== document.body')).toBe(true);
   });
 
   await test.step('Flow 5 step 5.8', async () => {
