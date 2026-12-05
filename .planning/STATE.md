@@ -3,19 +3,19 @@ gsd_state_version: "1.0"
 current_phase: 14
 current_phase_name: Hardening & Release Readiness
 status: executing
-stopped_at: Completed 14-26-PLAN.md; owner question D open
-last_updated: "2026-12-04T19:50:00.000Z"
-last_activity: 2026-11-27
-last_activity_desc: Phase 14 execution started
+stopped_at: Phase 14 verified (20/20); pull request opened, waiting for 14-27 to 14-29
+last_updated: "2026-12-05T19:05:00.000Z"
+last_activity: 2026-12-05
+last_activity_desc: Phase 14 verified, security audited, pull request opened
 state_head: 799c2f80b67ac760281421e7173965b5f5bbaa4a
 progress:
   total_phases: 19
   completed_phases: 12
-  total_plans: 459
-  completed_plans: 456
+  total_plans: 460
+  completed_plans: 457
   percent: 63
 created: "2026-10-07T00:08:54-05:00"
-updated: "2026-12-03T23:10:00-06:00"
+updated: "2026-12-05T13:05:00-06:00"
 ---
 
 # Project State
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 ## Current Position
 
 Phase: 14 (Hardening & Release Readiness) — EXECUTING
-Plan: 36 of 41 (gap plans 14-31 to 14-41 run next, in waves 7 to 9)
-Status: Ready to execute
-Last activity: 2026-11-27 — Phase 14 execution started
+Plan: 40 of 43 (14-27 to 14-29 run after the pull request; they need the owner)
+Status: Verified (14-VERIFICATION.md passed 20/20; 14-SECURITY.md 0 open); release plans wait for the owner
+Last activity: 2026-12-05: waves 9-10 review fixed, ledger deadlock fixed (D-151), gap plan 14-43, verification passed, pull request opened
 
 Progress: [██████░░░░] 63%
 
@@ -1206,7 +1206,6 @@ Phase 12.1 execution backlog (2026-11-18):
 - [Phase 13]: The C-36 ruling may defer the whole phase to v2.
 - Resolved (2026-10-31, PR #19): chip Clear buttons draw at 24 px (D-98). The Delete Order dialog height (559 px where @dialog-fit allows 553) came from the sixth refunds tile (08-02) wrapping the 5-column tally, not from #15 or #16; the desktop tally now has one column per tile and @dialog-fit passes on chromium, firefox and webkit. What the dialog shows is unchanged (six tiles, 08 UI-SPEC).
 - [Phase 8 → ship]: One unexplained 120 s chromium timeout in `@orders-refunds` (Save Refund, over-cap read from 08-28). It passed alone 3 times and in 2 later full runs; owner chose to close the phase without a traced re-run (2026-10-31). Re-run it traced if it shows up again.
-- Plan 14-26: four Firefox @layout-shift e2e cases fail on a test-caused console warning; owner question D in deferred-items.md (gate not green until ruled)
 
 ### Quick Tasks Completed
 
@@ -1276,8 +1275,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-04T18:32:16.822Z
-Stopped at: Completed 14-26-PLAN.md; owner question D open
+Last session: 2026-12-05T19:05:00.000Z
+Stopped at: Phase 14 pull request open; next is plan 14-27 Task 1 (CodeQL, secret scanning and CI ZAP on the pull request), then the owner merges, deploys and runs the live audit. The D-126 audit exceptions expire 2026-12-14.
 Resume file: None
 
 Handoff for the next `/gsd-execute-phase 9` run (2026-11-04):
