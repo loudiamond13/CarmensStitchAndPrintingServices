@@ -49,10 +49,24 @@
   line-gap-override: 0%;
 }
 
+/* PERF-05 metric-matched fallback for Barlow Condensed against Roboto, the stock Android sans (14 D-122), identical to
+   web/src/ui/base.css. It skips U+20B1 like the face above. */
+@font-face {
+  font-family: "Barlow Condensed Roboto Fallback";
+  src: local("Roboto"), local("Roboto Regular"), local("Roboto-Regular");
+  unicode-range: U+0000-20B0, U+20B2-10FFFF;
+  size-adjust: 74.62%;
+  ascent-override: 134.02%;
+  descent-override: 26.8%;
+  line-gap-override: 0%;
+}
+
 /* PERF-05 font stacks: the App. A token names with each fallback face right after its brand family, identical to
    web/src/ui/base.css. */
 :root {
-  --font-display: "Barlow Condensed", "Barlow Condensed Fallback", "Archivo Variable", "Arial Narrow", sans-serif;
+  --font-display:
+    "Barlow Condensed", "Barlow Condensed Fallback", "Barlow Condensed Roboto Fallback", "Archivo Variable",
+    "Arial Narrow", sans-serif;
   --font-sans: "Archivo Variable", "Archivo Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 

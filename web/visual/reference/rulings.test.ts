@@ -212,7 +212,7 @@ describe('rulings.css: the PERF-05 faces and stacks are identical to web/src/ui/
       .map((group) => normalize(group.body));
 
   it('declares the same metric-matched fallback faces', () => {
-    expect(facesOf(baseCss)).toHaveLength(2);
+    expect(facesOf(baseCss)).toHaveLength(3);
     expect(facesOf(rulingsCss)).toEqual(facesOf(baseCss));
   });
 

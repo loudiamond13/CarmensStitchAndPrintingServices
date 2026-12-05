@@ -159,10 +159,12 @@ public sealed partial class ReleaseChecklistDocTests
         row[1].ShouldContain("`docs/web/release-gates.md`", Case.Sensitive, "The live setup row cites the release checklist.");
         row[1].ShouldContain("Plan 14-28", Case.Sensitive);
         row[2].ShouldBeOneOf("Pending", "Done");
+        PhotoCheckRows().Select(device => device[0]).ShouldBe(
+            ["D.1", "D.2", "D.3"], "The live setup row waits on the photo checks D.1 to D.3 only (release-gates.md step 6).");
         if (row[2] == "Done")
         {
             LiveStepsDone(6).ShouldBeTrue("The live setup row is Done only when all six steps read Done and D.1 to D.3 read Pass.");
-            DeviceResults().ShouldAllBe(result => result == "Pass");
+            PhotoCheckRows().ShouldAllBe(device => device[3] == "Pass");
         }
     }
 
@@ -176,8 +178,11 @@ public sealed partial class ReleaseChecklistDocTests
     private static bool LiveStepsDone(int firstSteps) =>
         TableAfter(Gates(), SectionHeading).Rows.Take(firstSteps).All(row => row[3].StartsWith("Done ", StringComparison.Ordinal));
 
-    private static List<string> DeviceResults() =>
-        TableAfter(Read("docs/operations/a11y-manual-passes.md"), "## Device checks (real phones)").Rows.Select(row => row[3]).ToList();
+    // The photo checks D.1 to D.3 (14 D-76); D.4 and D.5 are page checks the live setup does not wait on.
+    private static List<List<string>> PhotoCheckRows() =>
+        TableAfter(Read("docs/operations/a11y-manual-passes.md"), "## Device checks (real phones)").Rows
+            .Where(row => row[0] is "D.1" or "D.2" or "D.3")
+            .ToList();
 
     // GitHub's heading anchor: lower case, punctuation dropped (letters, digits, hyphens and underscores kept), spaces turned into hyphens.
     private static string Anchor(string heading) =>

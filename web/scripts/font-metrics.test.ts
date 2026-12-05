@@ -1,13 +1,20 @@
 // @vitest-environment node
 // PERF-05 metric-matched fallbacks (research Pattern 14, Pitfall 17). The metric reader works on the installed brand
 // woff2 files, the override formula is right, and the values committed in src/ui/base.css are the ones the brand
-// fonts and the recorded Arial metrics produce, to within 0.01 percentage points. Arial is a system font, so its side
-// comes from the constants recorded in font-metrics.mjs: this test never reads a system font and runs the same on
-// Windows and ubuntu.
+// fonts and the recorded Arial and Roboto metrics produce, to within 0.01 percentage points. Arial and Roboto are system
+// fonts, so their side comes from the constants recorded in font-metrics.mjs: this test never reads a system font and
+// runs the same on Windows and ubuntu.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { BODY_SAMPLE, DISPLAY_SAMPLE, RECORDED_ARIAL, fallbackOverrides, readFontMetrics } from './font-metrics.mjs';
+import {
+  BODY_SAMPLE,
+  DISPLAY_SAMPLE,
+  RECORDED_ARIAL,
+  RECORDED_ROBOTO,
+  fallbackOverrides,
+  readFontMetrics,
+} from './font-metrics.mjs';
 
 const fonts = new URL('../node_modules/', import.meta.url);
 const archivoLatin = new URL('@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2', fonts);
@@ -48,9 +55,9 @@ function covers(range: string, codePoint: number): boolean {
   });
 }
 
-/** A custom property declared in base.css, quotes normalised to double. */
+/** A custom property declared in base.css, quotes normalised to double and line breaks to single spaces. */
 function token(name: string): string {
-  return (new RegExp(`${name}:\\s*([^;]+);`).exec(baseCss)?.[1] ?? '').replaceAll("'", '"').trim();
+  return (new RegExp(`${name}:\\s*([^;]+);`).exec(baseCss)?.[1] ?? '').replaceAll("'", '"').replace(/\s+/g, ' ').trim();
 }
 
 describe('readFontMetrics', () => {
@@ -126,14 +133,35 @@ describe('RECORDED_ARIAL', () => {
   });
 });
 
+describe('RECORDED_ROBOTO', () => {
+  it('records Roboto Regular from googlefonts/roboto-2 at 2048 units per em, for the body and display samples', () => {
+    expect(RECORDED_ROBOTO.source).toContain('googlefonts/roboto-2');
+    expect(RECORDED_ROBOTO.source).toContain('Roboto-Regular.ttf');
+    expect(RECORDED_ROBOTO.body.unitsPerEm).toBe(2048);
+    expect(RECORDED_ROBOTO.display.unitsPerEm).toBe(2048);
+    expect(RECORDED_ROBOTO.display.averageWidth).toBeGreaterThan(RECORDED_ROBOTO.body.averageWidth);
+  });
+});
+
 describe('committed PERF-05 fallback faces in base.css', () => {
   const faces = [
-    { family: 'Archivo Fallback', brand: archivoLatin, sample: BODY_SAMPLE, arial: RECORDED_ARIAL.body },
-    { family: 'Barlow Condensed Fallback', brand: barlowLatin, sample: DISPLAY_SAMPLE, arial: RECORDED_ARIAL.display },
+    { family: 'Archivo Fallback', brand: archivoLatin, sample: BODY_SAMPLE, fallback: RECORDED_ARIAL.body },
+    {
+      family: 'Barlow Condensed Fallback',
+      brand: barlowLatin,
+      sample: DISPLAY_SAMPLE,
+      fallback: RECORDED_ARIAL.display,
+    },
+    {
+      family: 'Barlow Condensed Roboto Fallback',
+      brand: barlowLatin,
+      sample: DISPLAY_SAMPLE,
+      fallback: RECORDED_ROBOTO.display,
+    },
   ] as const;
 
   it.each(faces)('$family matches the recomputed overrides to within 0.01 percentage points', (face) => {
-    const expected = fallbackOverrides(readFontMetrics(face.brand, face.sample), face.arial);
+    const expected = fallbackOverrides(readFontMetrics(face.brand, face.sample), face.fallback);
     const committed = fontFace(face.family);
     const pairs = [
       ['size-adjust', expected.sizeAdjust],
@@ -172,17 +200,32 @@ describe('committed PERF-05 fallback faces in base.css', () => {
     });
   });
 
-  it('keeps ₱ (U+20B1) out of the Barlow fallback, so it falls through to Archivo Variable (Pitfall 17)', () => {
-    const range = fontFace('Barlow Condensed Fallback').get('unicode-range') ?? '';
-    expect(covers(range, PESO)).toBe(false);
-    expect(covers(range, 0x20b0)).toBe(true);
-    expect(covers(range, 0x20b2)).toBe(true);
-    expect(covers(range, 0x41)).toBe(true);
+  it('carries the measured Roboto stand-in values (14 D-122)', () => {
+    expect(Object.fromEntries(fontFace('Barlow Condensed Roboto Fallback'))).toEqual({
+      'font-family': '"Barlow Condensed Roboto Fallback"',
+      src: 'local("Roboto"), local("Roboto Regular"), local("Roboto-Regular")',
+      'unicode-range': 'U+0000-20B0, U+20B2-10FFFF',
+      'size-adjust': '74.62%',
+      'ascent-override': '134.02%',
+      'descent-override': '26.8%',
+      'line-gap-override': '0%',
+    });
   });
+
+  it.each(['Barlow Condensed Fallback', 'Barlow Condensed Roboto Fallback'])(
+    'keeps ₱ (U+20B1) out of %s, so it falls through to Archivo Variable (Pitfall 17)',
+    (family) => {
+      const range = fontFace(family).get('unicode-range') ?? '';
+      expect(covers(range, PESO)).toBe(false);
+      expect(covers(range, 0x20b0)).toBe(true);
+      expect(covers(range, 0x20b2)).toBe(true);
+      expect(covers(range, 0x41)).toBe(true);
+    },
+  );
 
   it('puts each fallback face right after its brand family in the font-stack tokens', () => {
     expect(token('--font-display')).toBe(
-      '"Barlow Condensed", "Barlow Condensed Fallback", "Archivo Variable", "Arial Narrow", sans-serif',
+      '"Barlow Condensed", "Barlow Condensed Fallback", "Barlow Condensed Roboto Fallback", "Archivo Variable", "Arial Narrow", sans-serif',
     );
     expect(token('--font-sans')).toBe(
       '"Archivo Variable", "Archivo Fallback", system-ui, -apple-system, "Segoe UI", sans-serif',
