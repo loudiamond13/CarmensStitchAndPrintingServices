@@ -6,7 +6,7 @@
 // any console error. Flows 6 and 7 run at 390 px with the keyboard (the touch gestures are the owner's VoiceOver pass).
 // Runs on Chromium and Firefox (the plan's keyboard browsers); WebKit's Tab skips links unless a setting is on.
 import { randomUUID } from 'node:crypto';
-import type { APIRequestContext, Locator, Page } from '@playwright/test';
+import type { APIRequestContext, Locator, Page, Request } from '@playwright/test';
 import { codeFromEmail } from './auth.ts';
 import { expect, expectNoAxeViolations, test, type Guard } from './fixtures.ts';
 import { freshMobile, manilaDate, uniqueWord } from './helpers.ts';
@@ -54,6 +54,19 @@ async function expectFocus(page: Page, role: Parameters<Page['getByRole']>[0], n
 /** Whether `target` (one element) has focus. */
 async function hasFocus(target: Locator): Promise<boolean> {
   return (await target.and(target.page().locator('*:focus')).count()) === 1;
+}
+
+/** How long step 1.12 watches for a resend request or email that must not come. */
+const RESEND_WATCH_MS = 5_000;
+
+/** Reads `count` every half second for `ms` and fails as soon as it is not 0. */
+async function expectNoneFor(page: Page, ms: number, count: () => Promise<number>): Promise<void> {
+  const until = Date.now() + ms;
+  do {
+    expect(await count(), 'nothing may be sent').toBe(0);
+    await page.waitForTimeout(500);
+  } while (Date.now() < until);
+  expect(await count(), 'nothing may be sent').toBe(0);
 }
 
 /** A stable id for the focused element (empty when nothing is), kept in a WeakMap so the page is not changed. */
@@ -282,8 +295,23 @@ test('@keyboard-flows Flow 1: sign in with the emailed code', async ({ page, req
     await expectFocus(page, 'button', /^Resend code in \d+:\d\d$/);
     await expect(resend).toBeDisabled();
     await expect(resend).not.toHaveAttribute('aria-live', /.+/);
-    await page.keyboard.press('Enter');
-    expect((await readEmails(request, { to: staff.email, after: cursor })).length).toBe(0);
+    const resendCalls: string[] = [];
+    const onRequest = (sent: Request): void => {
+      if (sent.url().includes('/api/v1/auth/two-factor/resend')) resendCalls.push(sent.url());
+    };
+    page.on('request', onRequest);
+    try {
+      await page.keyboard.press('Enter');
+      await expect(resend).toBeFocused();
+      // A resend that went out would show as a request at once and reach the mailbox within seconds (the dispatcher wakes
+      // when mail is queued), so both are watched for a while.
+      await expectNoneFor(page, RESEND_WATCH_MS, async () => {
+        const mail = await readEmails(request, { to: staff.email, after: cursor });
+        return resendCalls.length + mail.length;
+      });
+    } finally {
+      page.off('request', onRequest);
+    }
   });
 
   await test.step('Flow 1 step 1.13', async () => {
