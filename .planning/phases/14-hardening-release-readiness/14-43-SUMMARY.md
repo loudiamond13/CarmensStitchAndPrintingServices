@@ -4,7 +4,7 @@ plan: 43
 subsystem: web, fonts, performance, a11y record
 tags: [layout-shift, fonts, fallback-face, roboto, android, perf-07, a11y-05, d-122, d-152, d-153, d-110, d-82]
 created: "2026-12-05T09:30:00-06:00"
-updated: "2026-12-05T09:30:00-06:00"
+updated: "2026-12-05T12:57:00-06:00"
 status: complete
 requires:
   - phase: 14-hardening-release-readiness
@@ -20,7 +20,7 @@ actuals:
   tasks: 3
   commits: TBD
 plan_head_before: 06b60a6cf58a1af5bcec109f3958d3fbd8fb8f7a
-plan_head_after: TBD
+plan_head_after: 9db6c48a
 tech-stack:
   added: []
   patterns:
@@ -154,6 +154,17 @@ They are identical. Python also reported cmap format 12, numberOfHMetrics 3386 a
 - Acceptance greps:
   - "Barlow Condensed Roboto Fallback": 2 in base.css, 2 in rulings.css, 2 in layout-shift.spec.ts;
   - `RECORDED_ROBOTO` in font-metrics.mjs: 4.
+
+## Task 2 gates (run by the orchestrator after the merge, HEAD 9db6c48a, 2026-12-05)
+
+The executor lost its connection before it could run these, so the orchestrator ran them in busy-ramanujan-180ea7 after the preflight (ports free, no other project's processes).
+
+- `npm --prefix web run build:e2e`: exit 0.
+- `npm --prefix web run e2e -- --grep "@layout-shift"` on all five projects: **20 passed, 20 skipped** (2.1m). The skipped cases are the "with only the Roboto stand-in" cases: this PC has no Roboto, so they skip with the D.5 reason, as planned. Device check D.5 in plan 14-28 is the Android proof.
+- `npm --prefix web run verify`: exit 0. 481 test files, **12,810 tests passed**. Budget rows after (production): home 145.45, products 142.34, gallery 143.29, contact 146.99, privacy 146.61, terms 144.75, accessibility 144.30, notFound 138.04 of 150.00 KB; admin 233.16 of 250.00; Quote form 44.42 of 45.00; CSS 20.71 of 35.00 (was 20.67). Every row ok.
+- `dotnet test --project tests/Csps.ArchitectureTests`: 603 total, 0 failed.
+- `npm --prefix web run lighthouse` (local, seeded CSPS_E2E): accessibility, best practices and SEO 1 on all four pages; CLS / 0.0017, /products 0.0011, /gallery 0.0072, /contact 0.0009 (limit 0.05). Performance / 0.95, /products 0.95, /gallery 0.97, /contact 0.93 (report only, 14 D-133, printed as WAIVED). LCP 2.27 to 2.77 s (report only, D-29).
+- Parity groups were not re-run: under 14 D-154 and D-155 the layout-shift, verify and Lighthouse runs above cover this change (a fallback face that only applies while the brand fonts load).
 
 ## Task 3: the plan 14-28 record lines
 
