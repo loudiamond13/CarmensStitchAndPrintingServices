@@ -3,12 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse, type JsonBodyType } from 'msw';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import AuthLayout from '@/layouts/AuthLayout';
 import { ResetPasswordRoute } from '@/modules/admin/pages/ResetPasswordPage';
 import { acceptSession, clearSession, getSessionUser, takeSignInNotice } from '@/modules/admin/services/session';
 import { expectNoAxeViolations } from '@/test/axe';
 import { server } from '@/test/msw';
+import { allowViewTransitions, forgetViewTransitions } from '@/test/viewTransitionSpy';
 import { sessionResponse } from '@/test/sessionFixtures';
 
 // S5 Set a new password from the email link, /admin/reset-password#token=... (AUTH-08, AUTH-09, AUTH-11, A11Y-03; plan
@@ -268,6 +269,22 @@ describe('S5 validation that mirrors the server (OR-3)', () => {
 });
 
 describe('S5 saving', () => {
+  it('asks for a page fade on the move to sign-in when the browser can and motion is allowed', async () => {
+    const user = userEvent.setup();
+    answer();
+    allowViewTransitions();
+    onTestFinished(forgetViewTransitions);
+    const router = renderReset();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+    await formReady();
+
+    await fillAndSave(user);
+
+    await waitFor(() => {
+      expect(navigate).toHaveBeenCalledWith('/admin/login', expect.objectContaining({ viewTransition: true }));
+    });
+  });
+
   it("sends the token and password in the body with one Idempotency-Key, ends this tab's session and opens sign-in with the notice", async () => {
     const user = userEvent.setup();
     const probe = answer();

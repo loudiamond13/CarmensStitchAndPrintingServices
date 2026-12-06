@@ -30,12 +30,6 @@ public sealed partial class CloudinarySettings
     /// <summary>Gets a value indicating whether the cloud name, key and secret are all set.</summary>
     public bool IsConfigured => CloudName.Length > 0 && ApiKey.Length > 0 && ApiSecret.Length > 0;
 
-    /// <summary>
-    /// Gets the folder prefix of every order photo. The trailing slash matters: <c>csps</c> is the start of <c>csps-dev</c>,
-    /// and only the slash keeps one environment's prefix from matching the other's photos.
-    /// </summary>
-    public string OrdersPrefix => $"{RootFolder}/orders/";
-
     private bool AnyPhotoSettingGiven => CloudName.Length > 0 || ApiKey.Length > 0 || ApiSecret.Length > 0 || RootFolder.Length > 0;
 
     [GeneratedRegex("^[a-z0-9-]+$", RegexOptions.CultureInvariant)]

@@ -2,7 +2,8 @@
 // "Intentional differences"). Look rulings (D-01, D-02, D-03, D-05, D-31, D-41, WEB-09, PERF-05) are NOT here: they sit in
 // the reference's rulings layer (visual/reference/rulings.css), so the two sides render equal. This file holds only
 // what cannot be made equal by CSS:
-//   - STRUCTURAL_EXCEPTIONS: an element whose tag differs on purpose (paired by scenario id and DOM path), and the icon
+//   - STRUCTURAL_EXCEPTIONS: an element whose tag differs on purpose (paired by scenario id and DOM path), an element
+//     only the implementation has on purpose (set aside on that side before the comparison, D-50), and the icon
 //     drawings, which are masked while the icon wrapper is still compared;
 //   - TOLERANCE_OVERRIDES: a per-scenario pixel tolerance. It is empty, and an entry needs an owner decision and a
 //     reason the owner can read (threat T-02-39: drift must never hide behind a tolerance).
@@ -20,6 +21,21 @@ export interface ElementException {
   readonly reference: string;
   /** The tag the implementation renders there. */
   readonly impl: string;
+  readonly decision: string;
+  readonly reason: string;
+}
+
+/**
+ * An element only the implementation renders, on purpose. The parity suite checks it is at `path` with `tag`, then sets it
+ * aside (hidden, and left out of the record with its later siblings renumbered), so the rest of the case is still
+ * compared exactly. A missing element or another tag fails the case.
+ */
+export interface InsertedElementException {
+  readonly kind: 'inserted-element';
+  readonly scenario: string;
+  /** The implementation's child-index path from the case root; never the root itself. */
+  readonly path: string;
+  readonly tag: string;
   readonly decision: string;
   readonly reason: string;
 }
@@ -45,7 +61,7 @@ export interface IconMarker {
   readonly className: string;
 }
 
-export type StructuralException = ElementException | DrawingMask;
+export type StructuralException = ElementException | InsertedElementException | DrawingMask;
 
 /** A per-scenario pixel tolerance. Needs an owner decision and a reason the owner can read. */
 export interface ToleranceOverride {
@@ -134,6 +150,26 @@ export const STRUCTURAL_EXCEPTIONS: readonly StructuralException[] = Object.free
           'headings go h1 → h2. The look comes from the classes, so styles, box and pixels are equal.',
       }) as const,
   ),
+  // D-50 (owner, 2026-11-28): the footer Legal row (LEGAL-05, Phase 12) is not in App. E.1 or E.4. Full footer: case >
+  // footer > container > bottom block > nav. One-row footer: case > footer > container > nav, after the row.
+  ...(
+    [
+      ['public-shell', '0/2/0/1/0'],
+      ['public-shell-base', '0/2/0/1'],
+    ] as const
+  ).map(
+    ([scenario, path]) =>
+      ({
+        kind: 'inserted-element',
+        scenario,
+        path,
+        tag: 'nav',
+        decision: 'D-50',
+        reason:
+          'The approved footer has no Legal row; Phase 12 added it on purpose (LEGAL-05). It is set aside on the ' +
+          'implementation side only, and the rest of the footer must still match exactly.',
+      }) as const,
+  ),
   // D-32: the approved design draws its icons from App. D.5 node data; the app uses lucide-react 1.53.0 (D-34), whose
   // drawings the owner approved separately. Both render a 24 x 24 viewBox wrapper: App. D.3 `Icon` with class
   // csp-icon, lucide-react with class lucide (src/components/brand/Icon.test.tsx pins it).
@@ -155,12 +191,16 @@ export const TOLERANCE_OVERRIDES: readonly ToleranceOverride[] = Object.freeze([
 /** A class name the mask selector can use as is (`svg.<class>`). */
 const PLAIN_CLASS = /^[A-Za-z][A-Za-z0-9_-]*$/;
 
+/** A child-index path below the case root: `0/2`, `0/2/0/1`. */
+const CHILD_PATH = /^0(?:\/\d+)+$/;
+
 /** A decision ID as the planning documents write them: D-27, D-31, D-BL-02, O-6, WEB-09, PERF-05, A11Y-04. */
 const DECISION_ID = /^(?:D-(?:BL-)?\d+|O-\d+|[A-Z][A-Z0-9]*-\d+)$/;
 
 /**
  * Throws a plain Error naming the first entry that has no decision ID, no reason, a duplicate key, a negative or
- * non-integer pixel count, or (for element exceptions) equal tags. The parity suite runs it at load.
+ * non-integer pixel count, equal tags (element exceptions), or no tag or a path that is not below the case root
+ * (inserted elements). The parity suite runs it at load.
  */
 export function assertRegistry(
   structural: readonly StructuralException[] = STRUCTURAL_EXCEPTIONS,
@@ -185,6 +225,14 @@ export function assertRegistry(
         throw new Error(`Element exception ${entry.scenario} ${entry.path} lists the same tag on both sides.`);
       }
       check(`element ${entry.scenario} ${entry.path}`, entry.decision, entry.reason);
+    } else if (entry.kind === 'inserted-element') {
+      if (entry.tag.trim() === '') {
+        throw new Error(`Inserted element ${entry.scenario} ${entry.path} needs the tag the implementation renders.`);
+      }
+      if (!CHILD_PATH.test(entry.path)) {
+        throw new Error(`Inserted element ${entry.scenario} needs a child-index path below the case root.`);
+      }
+      check(`inserted ${entry.scenario} ${entry.path}`, entry.decision, entry.reason);
     } else {
       if (!PLAIN_CLASS.test(entry.referenceClass) || !PLAIN_CLASS.test(entry.implClass)) {
         throw new Error(`Icon-drawing mask ${entry.viewBox} needs a plain class name for each side.`);
@@ -207,6 +255,16 @@ export function elementExceptionsFor(
 ): ElementException[] {
   return structural.filter(
     (entry): entry is ElementException => entry.kind === 'element' && entry.scenario === scenario,
+  );
+}
+
+/** The inserted elements of one scenario (D-50). */
+export function insertedElementsFor(
+  scenario: string,
+  structural: readonly StructuralException[] = STRUCTURAL_EXCEPTIONS,
+): InsertedElementException[] {
+  return structural.filter(
+    (entry): entry is InsertedElementException => entry.kind === 'inserted-element' && entry.scenario === scenario,
   );
 }
 

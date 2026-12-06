@@ -104,6 +104,28 @@ describe('VisitorTrendChart: 30 day buckets', () => {
     ]);
   });
 
+  // 14 D-55: under 10 the top is the next even count, so the middle gridline is a whole count.
+  it.each([
+    [1, ['0', '1', '2']],
+    [2, ['0', '1', '2']],
+    [3, ['0', '2', '4']],
+    [4, ['0', '2', '4']],
+    [5, ['0', '3', '6']],
+    [6, ['0', '3', '6']],
+    [7, ['0', '4', '8']],
+    [8, ['0', '4', '8']],
+    [9, ['0', '5', '10']],
+  ])('with a largest count of %i the ticks read %j', (largest, ticks) => {
+    const buckets = days('2026-10-17', 30, (i) => (i === 4 ? largest : 1));
+    const { container } = render(
+      <VisitorTrendChart buckets={buckets} bucket="day" from="2026-10-17" to="2026-11-15" />,
+    );
+
+    expect([...container.querySelectorAll('svg > g:not([data-bucket]) > text')].map((t) => t.textContent)).toEqual(
+      ticks,
+    );
+  });
+
   it('labels the day buckets "Oct 17" and keeps the 220 view box height', () => {
     const { container } = renderThirty();
     const labels = bucketGroups(container).map((group) => group.querySelector('text')?.textContent ?? null);

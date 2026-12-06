@@ -26,8 +26,9 @@ const noThrottle = '100000';
 // The fixture self-tests prove the guards once per engine; the phone projects reuse those engines.
 const engineOnly = ['**/fixture-selftest.spec.ts'];
 
-// The Testing host smoke calls API routes only, so one engine proves it (plan 04-10).
-const chromiumOnly = ['**/testing-host.spec.ts'];
+// The Testing host smoke calls API routes only, so one engine proves it (plan 04-10). The staff worker specs run in desktop
+// Chromium only (plan 14-22): the worker's caches and offline behavior are checked there.
+const chromiumOnly = ['**/testing-host.spec.ts', '**/pwa.spec.ts'];
 
 // The cookie attributes belong to the engine, not the screen size; the phone projects reuse the same engines (plan 04-27).
 // The two-tab session proof (Web Locks, BroadcastChannel) is likewise per engine (plan 04-30).
@@ -43,7 +44,10 @@ export default defineConfig({
   retries: 0,
   reporter: [['list'], ['html', { outputFolder: 'playwright-report', open: 'never' }]],
   // No CSP bypass anywhere: the tests run under the same strict CSP as production.
-  use: { baseURL: origin, ignoreHTTPSErrors: true, trace: 'retain-on-failure' },
+  // 14 D-41 (plan 14-22): the staff worker is blocked for every spec except pwa.spec.ts, which allows it. With the worker
+  // on, a full Chromium run failed 3 specs (money-sweep twice, site-content-sweep) on Chromium's console warnings about
+  // the worker answering the one preloaded runtime chunk. The worker has no effect on what the other specs test.
+  use: { baseURL: origin, ignoreHTTPSErrors: true, trace: 'retain-on-failure', serviceWorkers: 'block' },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: scrollbarSpecs },
     { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: [...chromiumOnly, ...scrollbarSpecs] },

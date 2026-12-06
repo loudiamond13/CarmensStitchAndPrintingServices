@@ -23,6 +23,13 @@ export interface QuotePhotoLimits {
   readonly maxPixels: number;
 }
 
+/** The server's photo limits (ImageUploadLimits), used until a ticket brings the live ones. */
+export const BUILT_IN_PHOTO_LIMITS: QuotePhotoLimits = {
+  maxPhotos: 5,
+  maxBytes: 10_485_760,
+  maxPixels: 25_000_000,
+};
+
 export interface QuoteTicketHolder {
   /** Settles with the ticket now held once its read ends; null when the read failed (the server then answers with a replacement). */
   ready(): Promise<HeldTicket | null>;

@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay } from 'msw';
 import { NuqsTestingAdapter, type OnUrlUpdateFunction } from 'nuqs/adapters/testing';
-import { MemoryRouter } from 'react-router';
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/components/feedback';
 import { createQueryClient } from '@/lib/query/queryClient';
@@ -16,6 +16,7 @@ import { deletedOrderItem, deletedOrderList, deletedOrdersBackend, deletedProble
 import { expectNoAxeViolations } from '@/test/axe';
 import { orderId } from '@/test/orderFixtures';
 import { sessionResponse } from '@/test/sessionFixtures';
+import { allowViewTransitions, forgetViewTransitions } from '@/test/viewTransitionSpy';
 
 // X1 Deleted Orders, /admin/orders/deleted (ORD-06, D-23, D-52; plan 08-20): a Manager finds a deleted order and brings it back.
 
@@ -28,6 +29,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  forgetViewTransitions();
   queryClient.clear();
   clearSession();
 });
@@ -667,5 +669,34 @@ describe('accessibility', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Delete ORD-2026-0148 permanently?' });
     await within(dialog).findByText(/^This will also delete/);
     await expectNoAxeViolations(document.body);
+  });
+});
+
+// PERF-07, UI-SPEC W4: View opens the deleted order's page, a page change that asks for the fade.
+describe('page fades (PERF-07, 14 D-33)', () => {
+  it('fades to the deleted order that View opens', async () => {
+    deletedOrdersBackend({ list: deletedOrderList(ROWS) });
+    allowViewTransitions();
+    const router = createMemoryRouter([{ path: '/admin/orders/deleted', element: <DeletedOrdersPage /> }], {
+      initialEntries: ['/admin/orders/deleted'],
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <NuqsTestingAdapter defaultOptions={URL_STATE_DEFAULTS} processUrlSearchParams={orderSearchParams} hasMemory>
+          <ToastProvider>
+            <RouterProvider router={router} />
+          </ToastProvider>
+        </NuqsTestingAdapter>
+      </QueryClientProvider>,
+    );
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'View deleted order ORD-2026-0148' }));
+
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(
+      `/admin/orders/deleted/${FIRST_ID}`,
+      expect.objectContaining({ viewTransition: true }),
+    );
   });
 });

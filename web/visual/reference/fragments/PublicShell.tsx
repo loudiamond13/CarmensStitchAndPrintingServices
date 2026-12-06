@@ -4,6 +4,8 @@
 // included, with the made-up shop facts (no email row, D-25; no clock row until plan 11-14; the OQ-4 social names) or, for
 // `footer="base"`, the App. E.4 one-row footer. App. E.1's design-canvas links become paths (spec §2.9). The
 // implementation side renders the real components (web/src/dev/previews/PublicShell.tsx).
+// 14 D-116 (owner, 2026-12-01): the full footer's bottom row sits in one plain wrapper, as in the app, which holds the
+// Legal row there; the wrapper carries the row's top margin, padding and dashed border, and the row inside resets them.
 //
 // The frozen components come from the extracted spec module, loaded the way kit.ts loads it (import.meta.glob, so the
 // frozen code is never type-checked).
@@ -123,12 +125,20 @@ export function PublicShell({ active = 'Home', footer = 'full' }: PublicShellPro
                   </ul>
                 </div>
               </div>
-              <div className="s-foot-base">
-                <span>{`© ${String(SITE.year)} ${SITE.name}. All rights reserved.`}</span>
-                <a className="s-staff" href="/admin/login">
-                  <Icon name="lock" size={14} />
-                  Staff Login
-                </a>
+              <div
+                style={{
+                  marginTop: 'var(--space-12)',
+                  paddingTop: 'var(--space-6)',
+                  borderTop: '2px dashed var(--line)',
+                }}
+              >
+                <div className="s-foot-base" style={{ marginTop: 0, paddingTop: 0, borderTop: 0 }}>
+                  <span>{`© ${String(SITE.year)} ${SITE.name}. All rights reserved.`}</span>
+                  <a className="s-staff" href="/admin/login">
+                    <Icon name="lock" size={14} />
+                    Staff Login
+                  </a>
+                </div>
               </div>
             </>
           ) : (

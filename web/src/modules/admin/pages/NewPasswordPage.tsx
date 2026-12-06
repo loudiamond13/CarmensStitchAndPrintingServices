@@ -17,6 +17,7 @@ import { Icon } from '@/components/brand';
 import { loginBackClasses, loginCardClasses } from '@/components/layout/layout.recipe';
 import { ErrorState, LoadingRegion } from '@/components/states';
 import { isHttpError } from '@/core/api/errors';
+import { useTransitionNavigate } from '@/hooks/useTransitionNavigate';
 import { useSubmission } from '@/lib/forms/useSubmission';
 import { AUTH_COPY } from '@/modules/admin/authCopy';
 import type { NewPasswordValues } from '@/modules/admin/authSchemas';
@@ -41,7 +42,7 @@ interface NewPasswordFormStateProps {
 
 /** The form state: the shared set-password form for this account, and the save. */
 function NewPasswordFormState({ context }: NewPasswordFormStateProps) {
-  const navigate = useNavigate();
+  const navigate = useTransitionNavigate();
   const [params] = useSearchParams();
   const returnUrl = params.get('returnUrl');
   const form = useSetPasswordForm(context);
@@ -97,6 +98,8 @@ type Phase =
 
 export function NewPasswordRoute() {
   const copy = AUTH_COPY.newPassword;
+  // Plain useNavigate: the load-time redirect is not a move the person starts, so no fade (14 D-101), and the check effect
+  // must not re-run when the reduced-motion setting flips.
   const navigate = useNavigate();
   const [phase, setPhase] = useState<Phase>({ kind: 'checking' });
   // Bumped by "Try Again" to run the check once more.

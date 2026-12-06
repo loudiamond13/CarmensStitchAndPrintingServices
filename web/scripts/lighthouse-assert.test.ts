@@ -13,6 +13,7 @@ import {
   assertReport,
   layoutShiftCulprits,
   lcpMilliseconds,
+  REPORT_ONLY_CATEGORIES,
   REPORT_ONLY_METRICS,
   THRESHOLDS,
 } from './lighthouse-assert.mjs';
@@ -31,6 +32,11 @@ import {
 } from './lighthouse.mjs';
 
 const webDirectory = fileURLToPath(new URL('..', import.meta.url));
+/** CI's shape: the host database is inherited, so no seed step comes first (14 D-54; the seed is in lighthouse.test.ts). */
+const CI_ENV = {
+  CI: 'true',
+  ConnectionStrings__Csps: 'Server=127.0.0.1,1433;Database=CSPS_Dev;Application Name=ci-marker',
+};
 
 interface ReportOptions {
   readonly scores?: Readonly<Record<string, number | null>>;
@@ -269,12 +275,15 @@ describe('LCP is report-only (D-29, WINDOWS.md entry 1)', () => {
     expect(assertReport(missLcp).warnings).toEqual([]);
   });
 
-  it.each(THRESHOLDS.categories.map((id) => [id]))('keeps category %s a hard failure', (id) => {
-    const result = assertGateReport(lighthouseReport({ scores: { [id]: 0.5 } }));
+  it.each(THRESHOLDS.categories.filter((id) => !REPORT_ONLY_CATEGORIES.includes(id)).map((id) => [id]))(
+    'keeps category %s a hard failure',
+    (id) => {
+      const result = assertGateReport(lighthouseReport({ scores: { [id]: 0.5 } }));
 
-    expect(result.passed).toBe(false);
-    expect(result.failures).toEqual([`category ${id}: score 0.5 is below 0.95`]);
-  });
+      expect(result.passed).toBe(false);
+      expect(result.failures).toEqual([`category ${id}: score 0.5 is below 0.95`]);
+    },
+  );
 
   it.each(
     THRESHOLDS.metrics
@@ -304,6 +313,31 @@ describe('LCP is report-only (D-29, WINDOWS.md entry 1)', () => {
   });
 });
 
+describe('Performance is report-only (14 D-133)', () => {
+  it('waives exactly one category, performance, and keeps its 0.95 target', () => {
+    expect([...REPORT_ONLY_CATEGORIES]).toEqual(['performance']);
+    expect(Object.isFrozen(REPORT_ONLY_CATEGORIES)).toBe(true);
+    expect(THRESHOLDS.minCategoryScore).toBe(0.95);
+  });
+
+  it('passes a performance-only miss for the gate, with a warning and a WAIVED line', () => {
+    const result = assertGateReport(lighthouseReport({ scores: { performance: 0.92 } }));
+
+    expect(result.passed).toBe(true);
+    expect(result.failures).toEqual([]);
+    expect(result.warnings).toEqual(['category performance: score 0.92 is below 0.95 (report only, 14 D-133)']);
+    expect(result.lines).toContain('category performance: 0.92 (needs >= 0.95) WAIVED');
+  });
+
+  it('still fails a performance miss when no waiver is passed (assertReport stays strict)', () => {
+    expect(assertReport(lighthouseReport({ scores: { performance: 0.92 } })).passed).toBe(false);
+  });
+
+  it('still fails a missing or empty performance score, so only a score miss is waived', () => {
+    expect(assertGateReport(lighthouseReport({ scores: { performance: null } })).passed).toBe(false);
+  });
+});
+
 describe('planSteps (lighthouse.mjs)', () => {
   it('refuses with the single E2E wait message when port 5199 is busy, and never plans a kill', () => {
     expect(planSteps({ portBusy: true })).toEqual([
@@ -313,7 +347,7 @@ describe('planSteps (lighthouse.mjs)', () => {
 
   // The shared-machine preflight is a wait gate in main(), before planning (shared-machine.mjs, TOOL-WR-08).
   it('runs the production build, the host, lighthouse on each page and the assertion on each, in that order', () => {
-    const steps = planSteps({ portBusy: false });
+    const steps = planSteps({ portBusy: false, env: CI_ENV });
 
     expect(steps.map((step) => step.name)).toEqual([
       'build',
@@ -324,7 +358,7 @@ describe('planSteps (lighthouse.mjs)', () => {
   });
 
   it('builds production into wwwroot with this Node binary and the vite JS entry', () => {
-    expect(planSteps({ portBusy: false })[0]).toEqual({
+    expect(planSteps({ portBusy: false, env: CI_ENV })[0]).toEqual({
       kind: 'run',
       name: 'build',
       command: process.execPath,
@@ -337,7 +371,7 @@ describe('planSteps (lighthouse.mjs)', () => {
     expect(WWWROOT).toBe(fileURLToPath(new URL('../../src/Csps.Server/wwwroot', import.meta.url)));
     expect(SERVER_PROJECT).toBe(fileURLToPath(new URL('../../src/Csps.Server', import.meta.url)));
     expect(HEALTH_URL).toBe('https://localhost:5199/health');
-    expect(planSteps({ portBusy: false })[1]).toEqual({
+    expect(planSteps({ portBusy: false, env: CI_ENV })[1]).toEqual({
       kind: 'host',
       name: 'host',
       command: 'dotnet',
@@ -361,7 +395,7 @@ describe('planSteps (lighthouse.mjs)', () => {
   it('runs lighthouse 13 on the mobile profile with error reporting off, writing JSON to the git-ignored artifacts', () => {
     expect(LIGHTHOUSE_URL).toBe('https://localhost:5199/');
     expect(REPORT_PATH).toBe(fileURLToPath(new URL('../../artifacts/lighthouse/report.json', import.meta.url)));
-    expect(planSteps({ portBusy: false, chromePath: 'C:/chrome/chrome.exe' })[2]).toEqual({
+    expect(planSteps({ portBusy: false, env: CI_ENV, chromePath: 'C:/chrome/chrome.exe' })[2]).toEqual({
       kind: 'run',
       name: 'lighthouse',
       page: '/',
@@ -382,7 +416,7 @@ describe('planSteps (lighthouse.mjs)', () => {
   });
 
   it('lets lighthouse find Chrome itself when no browser path is given', () => {
-    const lighthouse = planSteps({ portBusy: false })[2];
+    const lighthouse = planSteps({ portBusy: false, env: CI_ENV })[2];
 
     expect(lighthouse).toMatchObject({ name: 'lighthouse', env: {} });
   });
@@ -392,17 +426,17 @@ describe('planSteps (lighthouse.mjs)', () => {
   it('adds --no-sandbox to the Chrome flags only when asked, and nothing else changes', () => {
     const flagsOf = (step: ReturnType<typeof planSteps>[number] | undefined) =>
       step?.kind === 'run' ? step.args.filter((arg) => arg.startsWith('--chrome-flags=')) : [];
-    const plain = planSteps({ portBusy: false })[2];
+    const plain = planSteps({ portBusy: false, env: CI_ENV })[2];
 
     expect(flagsOf(plain)).toEqual(['--chrome-flags=--headless=new --ignore-certificate-errors']);
-    expect(flagsOf(planSteps({ portBusy: false, noSandbox: true })[2])).toEqual([
+    expect(flagsOf(planSteps({ portBusy: false, env: CI_ENV, noSandbox: true })[2])).toEqual([
       '--chrome-flags=--headless=new --ignore-certificate-errors --no-sandbox',
     ]);
-    expect(planSteps({ portBusy: false, noSandbox: false })[2]).toEqual(plain);
+    expect(planSteps({ portBusy: false, env: CI_ENV, noSandbox: false })[2]).toEqual(plain);
   });
 
   it('asserts the report it wrote', () => {
-    expect(planSteps({ portBusy: false }).at(-4)).toEqual({
+    expect(planSteps({ portBusy: false, env: CI_ENV }).at(-4)).toEqual({
       kind: 'assert',
       name: 'assert',
       page: '/',
@@ -411,7 +445,7 @@ describe('planSteps (lighthouse.mjs)', () => {
   });
 
   it('never spawns a .cmd or .bat shim, npm or npx (L-22)', () => {
-    for (const step of planSteps({ portBusy: false })) {
+    for (const step of [...planSteps({ portBusy: false, env: CI_ENV }), ...planSteps({ portBusy: false, env: {} })]) {
       if (step.kind === 'run' || step.kind === 'host') {
         expect(step.command).not.toMatch(/\.(cmd|bat)$|^(npm|npx)$/i);
         expect(step.args.some((arg) => /\.(cmd|bat)$/i.test(arg))).toBe(false);
@@ -455,7 +489,7 @@ describe('executeSteps (lighthouse.mjs)', () => {
   it('runs every step, stops the host it started after lighthouse, and returns 0 when the reports pass', async () => {
     const { events, deps } = fakeDeps();
 
-    expect(await executeSteps(planSteps({ portBusy: false }), deps)).toBe(0);
+    expect(await executeSteps(planSteps({ portBusy: false, env: CI_ENV }), deps)).toBe(0);
 
     expect(events.filter((event) => !event.startsWith('log '))).toEqual([
       'run build',
@@ -470,7 +504,7 @@ describe('executeSteps (lighthouse.mjs)', () => {
   it('returns 0 and prints the LCP value and target when only the waived LCP misses (D-29)', async () => {
     const { events, deps } = fakeDeps({ report: lighthouseReport({ metrics: { 'largest-contentful-paint': 2127 } }) });
 
-    expect(await executeSteps(planSteps({ portBusy: false }), deps)).toBe(0);
+    expect(await executeSteps(planSteps({ portBusy: false, env: CI_ENV }), deps)).toBe(0);
     expect(events).toContain(
       'log lighthouse /: WAIVED metric LCP (largest-contentful-paint): 2127 ms is not below 2000 ms (report only, D-29)',
     );
@@ -480,7 +514,10 @@ describe('executeSteps (lighthouse.mjs)', () => {
     const { deps } = fakeDeps({ report: lighthouseReport({ metrics: { 'largest-contentful-paint': 2127 } }) });
     const written: string[] = [];
 
-    await executeSteps(planSteps({ portBusy: false }), { ...deps, summary: (text: string) => written.push(text) });
+    await executeSteps(planSteps({ portBusy: false, env: CI_ENV }), {
+      ...deps,
+      summary: (text: string) => written.push(text),
+    });
 
     expect(written.join('')).toContain('LCP');
     expect(written.join('')).toContain('2127 ms');
@@ -492,20 +529,20 @@ describe('executeSteps (lighthouse.mjs)', () => {
       report: lighthouseReport({ metrics: { 'largest-contentful-paint': 2127, 'cumulative-layout-shift': 0.06 } }),
     });
 
-    expect(await executeSteps(planSteps({ portBusy: false }), deps)).toBe(1);
+    expect(await executeSteps(planSteps({ portBusy: false, env: CI_ENV }), deps)).toBe(1);
   });
 
   it('returns 1 and logs every failure when the report misses a threshold', async () => {
     const { events, deps } = fakeDeps({ report: lighthouseReport({ scores: { seo: 0.9 } }) });
 
-    expect(await executeSteps(planSteps({ portBusy: false }), deps)).toBe(1);
+    expect(await executeSteps(planSteps({ portBusy: false, env: CI_ENV }), deps)).toBe(1);
     expect(events).toContain('log lighthouse /: category seo: score 0.9 is below 0.95');
   });
 
   it('still stops the host when lighthouse itself fails (after two more tries), and never reads a report', async () => {
     const { events, deps } = fakeDeps({ runStatus: { lighthouse: 2 } });
 
-    expect(await executeSteps(planSteps({ portBusy: false }), deps)).toBe(2);
+    expect(await executeSteps(planSteps({ portBusy: false, env: CI_ENV }), deps)).toBe(2);
     expect(events.filter((event) => !event.startsWith('log '))).toEqual([
       'run build',
       'start host',
@@ -519,14 +556,14 @@ describe('executeSteps (lighthouse.mjs)', () => {
   it('stops at a failed build without starting the host', async () => {
     const { events, deps } = fakeDeps({ runStatus: { build: 1 } });
 
-    expect(await executeSteps(planSteps({ portBusy: false }), deps)).toBe(1);
+    expect(await executeSteps(planSteps({ portBusy: false, env: CI_ENV }), deps)).toBe(1);
     expect(events.filter((event) => !event.startsWith('log '))).toEqual(['run build']);
   });
 
   it('returns 1 without running lighthouse when the host never becomes healthy', async () => {
     const { events, deps } = fakeDeps({ hostFails: true });
 
-    expect(await executeSteps(planSteps({ portBusy: false }), deps)).toBe(1);
+    expect(await executeSteps(planSteps({ portBusy: false, env: CI_ENV }), deps)).toBe(1);
     expect(events.filter((event) => !event.startsWith('log '))).toEqual(['run build', 'start host']);
     expect(events).toContain('log lighthouse: the host exited before /health answered');
   });

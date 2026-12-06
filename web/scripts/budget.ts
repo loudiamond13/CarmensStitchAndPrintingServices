@@ -36,7 +36,8 @@ export interface BudgetGraph {
  * - `production`: the build that ships. index.html is its only entry and no dev-only module may ship code.
  * - `dev-routes`: the e2e and budget builds. The admin routes are in, and index.html is still the only entry, so the
  *   budgets measure the shipped topology with the admin routes added.
- * - `parity`: the test-only build of `npm run parity`. It also has the parity page (parity.html) as a second entry.
+ * - `parity`: the test-only build of `npm run parity`. It also has the parity page (parity.html) as a second entry, and
+ *   its public JS size is shown but not checked (14 D-104).
  */
 export type BudgetBuild = 'production' | 'dev-routes' | 'parity';
 
@@ -202,6 +203,16 @@ const isShowcaseOnly = (moduleId: string): boolean =>
 const isShowcaseHeld = (moduleId: string): boolean => isShowcaseOnly(moduleId) && !isDevOnly(moduleId);
 
 /**
+ * 14 D-12: the worker's page-side code is for the staff portal only. vite-plugin-pwa resolves its virtual register module
+ * under /@vite-plugin-pwa/, and that module imports workbox-window; neither may reach a public page.
+ */
+const WORKER_PAGE_MODULE_PREFIXES: readonly string[] = Object.freeze([
+  'node_modules/workbox-window/',
+  '/@vite-plugin-pwa/virtual:pwa-register',
+  'virtual:pwa-register',
+]);
+
+/**
  * Module ids the public initial JS must never contain (PERF-02): TanStack Query and the admin app load with the admin
  * chunks, so a public page ships only what it needs. No admin module is allowed, the route table included: the router
  * loads it lazily on the first navigation under /admin (D-42). The Gallery route alone may load nuqs and the
@@ -220,6 +231,7 @@ export const PUBLIC_FORBIDDEN_MODULE_PREFIXES: readonly string[] = Object.freeze
   'src/layouts/AdminLayout',
   'src/layouts/AuthLayout',
   'src/modules/admin/',
+  ...WORKER_PAGE_MODULE_PREFIXES,
 ]);
 
 /** Output folders of the parity reference (web/.reference-dist, web/visual/.reference-src); never inside a build (02-13). */
@@ -331,11 +343,16 @@ function measureQuoteForm(graph: BudgetGraph, contactFiles: readonly string[], e
   }
 }
 
-function renderTable(measurements: readonly BudgetMeasurement[]): string {
+function renderTable(
+  measurements: readonly BudgetMeasurement[],
+  sizeChecked: (m: BudgetMeasurement) => boolean,
+): string {
   const rows = measurements.map((m) => {
     let result = 'ok';
     if (m.bytes === null) {
       result = 'NOT MEASURED';
+    } else if (!sizeChecked(m)) {
+      result = 'not checked (D-104)';
     } else if (m.bytes > m.limit) {
       result = 'OVER';
     }
@@ -518,10 +535,17 @@ export function evaluateBudgets(graph: BudgetGraph, options: BudgetOptions): Bud
     errors.push(...showcaseErrors(graph, initialFiles));
   }
 
+  // 14 D-104: the look-only parity build never ships, so its public JS size is shown but not checked.
+  const sizeChecked = (m: BudgetMeasurement): boolean => !(options.build === 'parity' && m.name === 'publicJs');
   for (const m of measurements) {
-    if (m.bytes !== null && m.bytes > m.limit) {
+    if (sizeChecked(m) && m.bytes !== null && m.bytes > m.limit) {
       errors.push(`${m.label} is ${formatKb(m.bytes)}, over its ${formatKb(m.limit)} limit.`);
     }
+  }
+  if (options.build === 'parity') {
+    notes.push(
+      'Note: the parity build does not check the public JS limit (14 D-104). The budget and production builds do.',
+    );
   }
 
   // PERF-02: every chunk of every public page's initial JS is free of TanStack Query and admin code; nuqs and the
@@ -535,9 +559,13 @@ export function evaluateBudgets(graph: BudgetGraph, options: BudgetOptions): Bud
         const devOnly = options.build === 'production' && (isDevOnly(id) || isShowcaseOnly(id));
         const galleryOnly =
           m.route === 'gallery' && GALLERY_ONLY_MODULE_PREFIXES.some((prefix) => id.startsWith(prefix));
-        if (!devOnly && !galleryOnly && PUBLIC_FORBIDDEN_MODULE_PREFIXES.some((prefix) => id.startsWith(prefix))) {
+        // A virtual module id may carry a leading NUL character; match without it.
+        const bareId = id.replace(/^\0/, '');
+        if (!devOnly && !galleryOnly && PUBLIC_FORBIDDEN_MODULE_PREFIXES.some((prefix) => bareId.startsWith(prefix))) {
           publicProblems.add(
-            `The public initial JS (${c.fileName}) contains ${id}: TanStack Query and admin code must load with the admin chunks, and nuqs only with the Gallery route (PERF-02, WEB-10).`,
+            WORKER_PAGE_MODULE_PREFIXES.some((prefix) => bareId.startsWith(prefix))
+              ? `The public initial JS of the ${m.route ?? 'public'} page (${c.fileName}) contains ${id}: the service worker's page code loads with the admin chunks only (14 D-12).`
+              : `The public initial JS (${c.fileName}) contains ${id}: TanStack Query and admin code must load with the admin chunks, and nuqs only with the Gallery route (PERF-02, WEB-10).`,
           );
         }
       }
@@ -571,6 +599,6 @@ export function evaluateBudgets(graph: BudgetGraph, options: BudgetOptions): Bud
     measurements,
     errors,
     notes,
-    table: renderTable(measurements),
+    table: renderTable(measurements, sizeChecked),
   };
 }

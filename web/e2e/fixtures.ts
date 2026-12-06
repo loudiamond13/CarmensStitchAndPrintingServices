@@ -1,6 +1,6 @@
 // Shared E2E fixture (QUAL-04, A11Y-01, research Pattern 11). Import `test` and `expect` from here, never from
 // @playwright/test, so every E2E test fails on:
-//   - any console message of type error or warning,
+//   - any console message of type error or warning (except the exact browser lines named below, each with its ruling),
 //   - any uncaught page error,
 //   - any Content-Security-Policy violation (reported through a Playwright binding, so it survives navigation, L-23),
 //   - any same-origin response with status 400 or higher that the test did not declare with guard.expectStatus,
@@ -39,9 +39,10 @@ export interface Guard {
   expectStatus(urlPart: string, status: number): void;
   /**
    * Declares that a same-origin request whose URL contains `urlPart` may fail at network level (no response) in this
-   * test, including the browser's own "Failed to load resource" console line for it.
+   * test, including the browser's own "Failed to load resource" console line for it. It lasts for the rest of the test
+   * unless the returned function is called, which ends it.
    */
-  expectFailure(urlPart: string): void;
+  expectFailure(urlPart: string): () => void;
   /** Returns the record so far without clearing it. */
   peek(): Promise<GuardRecord>;
   /** Returns and clears the record. Only the fixture self-tests need it: they provoke a finding on purpose. */
@@ -74,12 +75,36 @@ const UNUSED_PRELOAD =
 // It is matched exactly: our own /assets/archivo-latin-wght-normal-*.woff2 and Firefox's wording, nothing else.
 const UNUSED_FONT_PRELOAD =
   /^\[JavaScript Warning: "The resource at “https?:\/\/[^\s/]+\/assets\/archivo-latin-wght-normal-[\w-]+\.woff2” preloaded with link preload was not used within a few seconds\. Make sure all attributes of the preload tag are set correctly\."/;
+// Chromium's warning when the staff worker (plan 14-22) answers a page's <link rel="modulepreload"> for the one small Rolldown
+// runtime chunk and the page's own import of that file races it: the file is fetched a second time from the worker's cache and
+// the page works. Chromium also words the same event as "preloaded ... but not used within a few seconds" on a page that stays
+// open. Only a spec that lets the worker run can meet either (playwright.config.ts blocks it elsewhere, 14 D-41), and they come
+// and go with load timing. Both are matched exactly: our own /assets/*.js and Chromium's wording, nothing else.
+const WORKER_PRELOAD_MISMATCH =
+  /^A preload for 'https?:\/\/[^\s/]+\/assets\/[\w.-]+\.js' is found, but is not used because it is a cross-world service worker resource mismatch\.$/;
+const WORKER_PRELOAD_UNUSED =
+  /^The resource https?:\/\/[^\s/]+\/assets\/[\w.-]+\.js was preloaded using link preload but not used within a few seconds from the window's load event\. Please make sure it has an appropriate `as` value and it is preloaded intentionally\.$/;
+// Firefox's warning when a script measures layout before the page has fully loaded. The @layout-shift cases hold every font file
+// so the page stays unloaded while a script run through page.evaluate measures a block's top, and Firefox names that script's
+// file "debugger eval code": the test's own script, not the app's. Only that file counts (14 D-145). It is matched exactly: the
+// whole line with Firefox's wording, a console warning, Firefox only. The same words from any other file still fail the test.
+const TEST_FORCED_LAYOUT =
+  /^\[JavaScript Warning: "Layout was forced before the page was fully loaded\. If stylesheets are not yet loaded this may cause a flash of unstyled content\." \{file: "debugger eval code" line: \d+\}\]$/;
+// Playwright's own console note when a page asks to register a worker and the context blocks service workers (the shared
+// setting, 14 D-41). It is Playwright's text, not the app's, and it is matched exactly: the whole message and nothing else.
+const WORKER_BLOCKED_NOTE = /^Service Worker registration blocked by Playwright$/;
 // WebKit's page error for a fetch that was still in flight when the page navigated on (a spec that leaves the dashboard before its
 // answer arrives): the cancelled request rejects. Playwright hands the guard the message without its "Fetch API cannot load https:"
 // start, so it reads "/localhost:5199/api/v1/dashboard/summary due to access control checks." It is not a failure of the app. It is
 // matched exactly (the whole message, nothing before or after), and only counts for WebKit and for the app's own host with a path
 // under /api/ (checked in the listener); any other page error stays a finding (D-111).
 const CANCELLED_FETCH = /^\/([^\s/]+)(\/api\/\S*) due to access control checks\.$/;
+// Firefox's console error for a font download that a navigation cut off (status 2152398850 is NS_BINDING_ABORTED). The page
+// already moved on, so it is not a failure of the app. It is matched exactly (the whole message), only for the app's two font
+// families, and only counts for Firefox and for a woff2 under /assets/ on the app's own origin with no query or fragment
+// (checked in the listener); any other console error stays a finding (14 D-69, review pack R-21, with the limits of D-111).
+const ABORTED_FONT =
+  /^\[JavaScript Error: "downloadable font: download failed \(font-family: "(?:Archivo Variable|Barlow Condensed)"[^()"]*\): status=2152398850 source: (\S+)"\]$/;
 // How each engine names a cancelled request: Chromium net::ERR_ABORTED, Firefox NS_BINDING_ABORTED, WebKit cancelled.
 const CANCELLED = /ERR_ABORTED|NS_BINDING_ABORTED|cancel/i;
 
@@ -137,7 +162,17 @@ export async function guardContext(context: BrowserContext, baseURL: string | un
     expected.some((entry) => entry.status === status && url.includes(entry.urlPart));
 
   const isSameOrigin = (url: string): boolean => URL.canParse(url) && new URL(url).origin === origin;
-  const isWebKit = context.browser()?.browserType().name() === 'webkit';
+  const browserName = context.browser()?.browserType().name();
+  const isWebKit = browserName === 'webkit';
+  // Firefox's aborted download of one of the app's own /assets/*.woff2 fonts (14 D-69); nothing else matches.
+  const isAbortedSelfHostedFontLine = (type: string, text: string): boolean => {
+    const source = ABORTED_FONT.exec(text)?.[1];
+    if (browserName !== 'firefox' || type !== 'error' || source === undefined || !isSameOrigin(source)) {
+      return false;
+    }
+    // No query or fragment, not even an empty one ("?" or "#" alone).
+    return !/[?#]/.test(source) && /^\/assets\/[\w.-]+\.woff2$/.test(new URL(source).pathname);
+  };
   // WebKit's cancelled-request page error for one of the app's own /api/ requests (D-111); nothing else matches.
   const isCancelledApiFetch = (message: string): boolean => {
     const match = CANCELLED_FETCH.exec(message);
@@ -168,7 +203,20 @@ export async function guardContext(context: BrowserContext, baseURL: string | un
       if (loadFailure === null && NETWORK_FAILURE.test(text) && isDeclaredFailure(url)) {
         return;
       }
-      if (type === 'warning' && (UNUSED_PRELOAD.test(text) || UNUSED_FONT_PRELOAD.test(text))) {
+      if (
+        type === 'warning' &&
+        (UNUSED_PRELOAD.test(text) ||
+          UNUSED_FONT_PRELOAD.test(text) ||
+          WORKER_PRELOAD_MISMATCH.test(text) ||
+          WORKER_PRELOAD_UNUSED.test(text) ||
+          WORKER_BLOCKED_NOTE.test(text))
+      ) {
+        return;
+      }
+      if (type === 'warning' && browserName === 'firefox' && TEST_FORCED_LAYOUT.test(text)) {
+        return;
+      }
+      if (isAbortedSelfHostedFontLine(type, text)) {
         return;
       }
       consoleMessages.push(`console.${type}: ${text}${url ? ` (${url}:${String(lineNumber)})` : ''}`);
@@ -232,6 +280,12 @@ export async function guardContext(context: BrowserContext, baseURL: string | un
     },
     expectFailure: (urlPart) => {
       expectedFailures.push(urlPart);
+      return () => {
+        const at = expectedFailures.indexOf(urlPart);
+        if (at >= 0) {
+          expectedFailures.splice(at, 1);
+        }
+      };
     },
     peek: async () => {
       await settle();

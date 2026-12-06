@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { delay } from 'msw';
 import { NuqsTestingAdapter, type OnUrlUpdateFunction, type UrlUpdateEvent } from 'nuqs/adapters/testing';
-import { MemoryRouter, useLocation } from 'react-router';
+import { createMemoryRouter, MemoryRouter, RouterProvider, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '@/lib/query/queryClient';
 import { orderSearchParams, URL_STATE_DEFAULTS } from '@/lib/url-state/defaultOptions';
@@ -25,6 +25,7 @@ import {
 import { BASKETBALL_ID } from '@/test/orderListFixtures';
 import { sessionResponse } from '@/test/sessionFixtures';
 import { inStrictMode } from '@/test/strictMode';
+import { allowViewTransitions, forgetViewTransitions } from '@/test/viewTransitionSpy';
 
 // L1 Orders, /admin/orders (ORD-01, ORD-11, ORD-12, ORD-19; plan 08-06): the server's rows as cards, with the server's
 // figures, the list-wide counts in the subline and the due flag worked out from the response's own today.
@@ -43,6 +44,7 @@ afterEach(() => {
   clearSession();
   window.localStorage.clear();
   vi.useRealTimers();
+  forgetViewTransitions();
 });
 
 /** Shows where the router went, and with what state, so a test can read a card link's target. */
@@ -1391,5 +1393,37 @@ describe('under StrictMode', () => {
 
       expect(await screen.findByText('148 orders · 37 active')).toBeVisible();
     });
+  });
+});
+
+// PERF-07, UI-SPEC W4: opening an order is a page change, so it asks for the fade; a data router shows the options it got.
+describe('page fades (PERF-07, 14 D-33)', () => {
+  it('fades to the order a card opens, keeping the back state', async () => {
+    useOrderHandlers({ list: standardOrderList() });
+    allowViewTransitions();
+    const router = createMemoryRouter([{ path: '/admin/orders', element: <OrdersPage /> }], {
+      initialEntries: ['/admin/orders?size=50'],
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <NuqsTestingAdapter
+          searchParams="?size=50"
+          defaultOptions={URL_STATE_DEFAULTS}
+          processUrlSearchParams={orderSearchParams}
+          hasMemory
+        >
+          <RouterProvider router={router} />
+        </NuqsTestingAdapter>
+      </QueryClientProvider>,
+    );
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+
+    await screen.findByText('148 orders · 37 active');
+    await userEvent.click(within(cardOf('ORD-2026-0148')).getByRole('button', { name: 'View order ORD-2026-0148' }));
+
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(
+      `/admin/orders/${order0148.id}`,
+      expect.objectContaining({ state: { from: '/admin/orders?size=50' }, viewTransition: true }),
+    );
   });
 });

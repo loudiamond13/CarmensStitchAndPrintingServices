@@ -3,6 +3,10 @@
 // a parameter with a default). Money display stays formatPeso in @/utils/csps (U+2212 negatives, D-09 centavos).
 // Nothing here reads the machine's zone: instants format with an explicit time zone, calendar dates in UTC.
 
+import { CALENDAR_DATE, calendarParts, formatCalendarDate } from './calendarDate';
+
+export { formatCalendarDate };
+
 /** The default business zone (Phase 1 decision; SiteSettings overrides it later). */
 export const BUSINESS_ZONE = 'Asia/Manila';
 
@@ -18,25 +22,10 @@ function formatterFor(zone: string): Intl.DateTimeFormat {
   return formatter;
 }
 
-/** True when year-month-day names a real calendar day (no Feb 30, no month 13). */
-function isCalendarDay(year: number, month: number, day: number): boolean {
-  const probe = new Date(Date.UTC(year, month - 1, day));
-  return probe.getUTCFullYear() === year && probe.getUTCMonth() === month - 1 && probe.getUTCDate() === day;
-}
-
 // An RFC 3339 instant with a zone designator. A string without one would be read in the machine's zone, and the
 // browser rolls impossible parts over (Feb 30 → Mar 2, 24:00 → the next day), so both are refused.
 const INSTANT =
   /^(\d{4})-(\d{2})-(\d{2})T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,9})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
-
-const CALENDAR_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-/** Reads the year, month and day captures of INSTANT or CALENDAR_DATE; null when the day does not exist. */
-function calendarParts(match: RegExpExecArray | null): readonly [number, number, number] | null {
-  if (match === null) return null;
-  const [, year, month, day] = match.map(Number) as [number, number, number, number];
-  return isCalendarDay(year, month, day) ? [year, month, day] : null;
-}
 
 /**
  * "Oct 6, 2026": the calendar date of a UTC instant from the API (an ISO timestamp with "Z" or an offset), as seen
@@ -94,14 +83,6 @@ function timeFormatterFor(zone: string): Intl.DateTimeFormat {
 export function formatBusinessTime(utcIso: string, zone: string = BUSINESS_ZONE): string | null {
   if (calendarParts(INSTANT.exec(utcIso)) === null) return null;
   return timeFormatterFor(zone).format(new Date(utcIso)).replace(NON_BREAKING_SPACES, ' ');
-}
-
-/** "Oct 6, 2026" for a plain YYYY-MM-DD business date, with no zone shift. Any other text gives null (render EmptyValue). */
-export function formatCalendarDate(ymd: string): string | null {
-  const parts = calendarParts(CALENDAR_DATE.exec(ymd));
-  if (parts === null) return null;
-  const [year, month, day] = parts;
-  return formatterFor('UTC').format(new Date(Date.UTC(year, month - 1, day)));
 }
 
 /** "Oct 17 to Nov 15, 2026": the first day drops its year when both days are in the same year. Any bad date gives null. */

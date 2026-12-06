@@ -1,6 +1,6 @@
 # Maintenance run: what it does, the key and how to rotate it
 
-*Created: 2026-11-03T12:20:00-06:00 · Updated: 2026-11-25T01:20:00-06:00*
+*Created: 2026-11-03T12:20:00-06:00 · Updated: 2026-12-02T16:52:00-06:00*
 
 The maintenance run is one web call that cleans up the database and the photo storage (JOB-01, D-21). The GitHub
 Actions workflow `.github/workflows/maintenance.yml` makes the call every day (D-34). That workflow also has a manual "Run now" button. Nobody else uses it, and
@@ -90,13 +90,48 @@ time. The purge job never touches this row.
 | Stray files removed (older than 2 days): n | No | n stray files were queued. The removal job removes them in the same run | Nothing. A large number the first time is normal |
 | Queued removals dropped (photo still in use): n | No | n queue rows named a file that a photo still uses. The files were kept | Nothing. It is rare |
 | Stray file limit: More than 50 stray files were found, so only the first 50 were queued for removal. Check the photo storage and the database before the next run. | Yes | The sweep found more than 50 strays in one run. It queued the first 50 only | Check that the database is the right and current one (a restore from an older backup makes every newer photo look stray). If the files really are strays, press Run now again: each run queues up to 50 more |
-| Photo removals still failing: n | Yes | n removals failed 3 tries, or named a file outside the site's own folders, and each of those rows has failed fewer than 5 times in all. The rows stay queued | The host log has one line per failure, "A queued photo removal failed", with the row number and a code (`transient` means Cloudinary was busy, `refused` means it said no, `outside-folder` means the file is not in one of this site's own folders). Press Run now later. If it keeps failing, check the Cloudinary account |
+| Photo removals still failing: n | Yes | n removals failed 3 tries, or named a file outside the site's own folders, and each of those rows has failed fewer than 5 times in all. The rows stay queued | The host log has one line per failure, "A queued photo removal failed", with the row number and a code (`transient` means Cloudinary was busy, `refused` means it said no, `outside-folder` means the file is not in one of this site's own folders). For `transient` or `refused`: Press Run now later. If it keeps failing, check the Cloudinary account. For `outside-folder`: the row names a file of another site or environment. Running again will not help, and Cloudinary is not the cause. Check that the row really belongs to another site or environment, then remove the row by hand in the database |
 | Photo removals needing attention: n | No | n queued removals have now failed 5 times or more. They stay queued and are tried again every run, but they no longer turn the run red (D-55). A common case is production photo rows copied into a dev database, where every file is outside the dev folder | The host log has a warning "queued photo removals have failed too often" and one "A queued photo removal failed" line per row, with the row number and a code. Look at the codes. If the files are really gone or belong to another site, delete the rows by hand in the database. If Cloudinary keeps refusing, check the Cloudinary account |
 | Cloudinary refused the keys. Check the Cloudinary settings. | Yes | Cloudinary did not accept the cloud name, key or secret. The job stopped and left every row for the next run | Check the three `Cloudinary__...` values on the host against the Cloudinary dashboard (see `cloudinary-setup.md`), then press Run now |
 | The stray file sweep could not read the photo storage. | Yes | The listing failed, for example because Cloudinary was busy or the keys are wrong | Press Run now later. If it repeats, check the keys as above |
 | Photo removals not run, or Stray file sweep not run (photo storage is not set up.) | No | The host has no Cloudinary keys, so there is nothing to do | Nothing, unless photos should be working. Then set the keys |
 
 Nothing is lost when a line is red. The rows stay queued, and no file is removed until Cloudinary answers.
+
+### Count the stuck photo removals before the first live run (14 D-84)
+
+This is a step the owner does once, by hand. It is read-only: it changes nothing in the database.
+
+**Why.** Before the fix of 2026-11-26, the removal job accepted only the orders folder. So every content photo and quote photo queued for removal failed with the code `outside-folder` and stayed in the queue. Now the job accepts all three folders (orders, content and quotes). The first run on the live site therefore removes that whole backlog, 25 rows at a time, with no preview. Cloudinary removals cannot be undone. A file that a photo row still names is kept, so a photo in use is safe, but you should still see the number before the files go.
+
+**When.** The 2026-11-26 release already holds the fix. Do the count before the first Run now or daily run on the live site after that release. The daily run starts by itself at 03:17 Manila time. If runs have already happened since the 2026-11-26 release, the backlog is already going out, 25 rows at a time, so skip the query: read those runs' summaries instead (the "Photos removed from storage" line) and write down that you did so.
+
+**How.** Open SSMS, or the host's database tool, on the live database and run the first query. It is a SELECT only. It counts the queue rows (table `ImageDeletions`) whose `LastFailureCode` is `outside-folder`, grouped by the folder part of `PublicId` (the root and the folder, for example `csps/quotes/`).
+
+```sql
+SELECT LEFT(PublicId, CHARINDEX('/', PublicId, CHARINDEX('/', PublicId) + 1)) AS Folder,
+       COUNT(*) AS Queued
+FROM dbo.ImageDeletions
+WHERE LastFailureCode = 'outside-folder'
+GROUP BY LEFT(PublicId, CHARINDEX('/', PublicId, CHARINDEX('/', PublicId) + 1))
+ORDER BY Folder;
+```
+
+The second query is optional, and also a SELECT only. The first query shows only the rows already marked `outside-folder`. The queue can also hold rows not tried yet, or rows that failed with another code, and the first run may remove those too. This query counts every row in the queue by folder, whatever its code.
+
+```sql
+SELECT LEFT(PublicId, CHARINDEX('/', PublicId, CHARINDEX('/', PublicId) + 1)) AS Folder,
+       COUNT(*) AS Queued
+FROM dbo.ImageDeletions
+GROUP BY LEFT(PublicId, CHARINDEX('/', PublicId, CHARINDEX('/', PublicId) + 1))
+ORDER BY Folder;
+```
+
+**What to do with the result.**
+
+1. Write down the count for each of the three folders: orders, content and quotes. Those rows are removed by the first run. If you ran the second query, write down its counts too: that is everything in the queue before the first run. The same run can also add up to 50 stray files to the queue and remove them; the "Stray files removed" line counts those.
+2. If a folder looks wrong, stop. For example, a root that is not the live site's own root means the rows came from another environment. Do not press Run now, and tell Claude before any run.
+3. If every folder is the live site's own, the first run may go ahead. Afterwards, check that "Photos removed from storage" roughly matches your total.
 
 ## The daily schedule and Run now
 
@@ -107,16 +142,22 @@ The workflow is called **Maintenance** (job `daily maintenance`). It has two tri
 | Schedule | Cron `17 19 * * *`: 19:17 UTC every day, which is 03:17 the next day in Manila | The minute is off the top of the hour, when GitHub is busiest |
 | Run now | Whenever the owner presses it | Actions tab, **Maintenance**, **Run workflow**, or `gh workflow run maintenance.yml --ref main` |
 
-Run now works only from `main`: the job is skipped on any other branch, so an accidental run from a branch never gets the maintenance key. Someone with write access could still remove the guard on their own branch, because the key is a repository secret. Pressing Run now twice does not run two calls together. The second waits for the first (the workflow's `maintenance` queue), and a running call is never cancelled.
+Run now works only from `main`: the job is skipped on any other branch, so an accidental run from a branch never gets the maintenance key. The job also runs in the GitHub **maintenance environment** (14 D-79). Once that environment is limited to `main` and holds the key (the steps below), a copy of the workflow on any other branch cannot read the key, even if someone with write access removes the branch guard. Pressing Run now twice does not run two calls together. The second waits for the first (the workflow's `maintenance` queue), and a running call is never cancelled.
 
 ### What the workflow needs in GitHub
 
-Both are set once by the owner, in the GitHub repository under Settings, Secrets and variables, Actions:
+The owner sets these once in the GitHub repository. Do them in this order:
 
-1. The repository **secret** `MAINTENANCE_KEY`. It holds the same value as the host's `Maintenance__Key` (see "The key" below). Paste it from the password manager. Never type it into a chat, a commit or an issue.
-2. The repository **variable** `SITE_ORIGIN`. The Deploy workflow already uses it. It must be the live site's `https` address with no path, for example `https://example.test`. The script refuses anything else before it sends the key.
+1. Settings, Environments, **New environment**. Name it `maintenance`.
+2. In that environment, under **Deployment branches and tags**, choose **Selected branches and tags** and add the rule `main`. Add **no required reviewer** and **no wait timer**: either one would hold every daily run until someone acts.
+3. In the same environment, under **Environment secrets**, add `MAINTENANCE_KEY`. It holds the same value as the host's `Maintenance__Key`: 32 or more characters (see "The key" below). Paste it from the password manager. Never type it into a chat, a commit or an issue.
+4. After the change that adds `environment: maintenance` to the workflow is on `main`, press **Run now** once and check that the run is green.
+5. Then delete the old repository secret `MAINTENANCE_KEY` (Settings, Secrets and variables, Actions, Repository secrets). While both exist, GitHub uses the environment secret, so the green run in step 4 proves the new place works.
+6. `SITE_ORIGIN` stays a repository **variable** (Settings, Secrets and variables, Actions, Variables). The Deploy workflow already uses it. It must be the live site's `https` address with no path, for example `https://example.test`. The script refuses anything else before it sends the key.
 
-The workflow uses a repository secret, not the `production` environment. An environment with a required reviewer would hold every daily run until someone approved it.
+If a run reaches a job whose environment does not exist yet, GitHub creates that environment by itself with **no protection**: any branch could then use it. So do steps 1 to 3 before the change is merged, or check step 2 right after the merge.
+
+Keep this environment for the maintenance run alone. Never point the job at an environment with a required reviewer, such as one made later for production deploys: it would hold every daily run until someone approved it.
 
 ### What the workflow does
 
@@ -207,7 +248,7 @@ The same value is kept in three places and nowhere else:
 |---|---|---|
 | App pool environment variable on the host | `Maintenance__Key` | The server compares each call with it |
 | Dev user-secrets on the developer machine | `Maintenance:Key` | Running the site locally |
-| GitHub repository secret | `MAINTENANCE_KEY` | The workflow sends it in the header |
+| GitHub secret in the `maintenance` environment | `MAINTENANCE_KEY` | The workflow sends it in the header |
 
 The key is never written to a settings file, to the repository, to a log or to this page. The server hides any logged
 value called `MaintenanceKey`, and a test checks that the key is not in any log line or answer.
@@ -215,7 +256,7 @@ value called `MaintenanceKey`, and a test checks that the key is not in any log 
 ### How to rotate it
 
 1. Make a new key as described above.
-2. Change the host value `Maintenance__Key` and the GitHub secret `MAINTENANCE_KEY` together, one right after the other.
+2. Change the host value `Maintenance__Key` and the `maintenance` environment secret `MAINTENANCE_KEY` together, one right after the other.
 3. Restart the app pool if the host does not pick up the change by itself.
 4. Use "Run now" on the workflow to prove the new key works. A 200 means it does.
 

@@ -139,7 +139,45 @@ describe('vite.config.ts', () => {
     async (mode) => {
       const output = (await load('build', mode)).build?.rolldownOptions?.output;
       const codeSplitting = output !== undefined && !Array.isArray(output) ? output.codeSplitting : undefined;
-      expect(codeSplitting).toEqual({ groups: [{ name: 'index', tags: ['$initial'] }] });
+      expect(codeSplitting).toEqual({
+        groups: [
+          { name: 'index', tags: ['$initial'] },
+          { name: 'admin-boot', test: expect.any(RegExp) as unknown },
+        ],
+      });
+    },
+  );
+
+  // G-05: the admin boot check's parts ship as one chunk, so the public entry lists one file name for them.
+  it.each(['production', 'e2e', 'budget'])(
+    'groups only the admin boot check parts in the %s build (G-05)',
+    async (mode) => {
+      const output = (await load('build', mode)).build?.rolldownOptions?.output;
+      const codeSplitting = output !== undefined && !Array.isArray(output) ? output.codeSplitting : undefined;
+      const group =
+        typeof codeSplitting === 'object' ? codeSplitting.groups?.find((g) => g.name === 'admin-boot') : undefined;
+      const test = group?.test;
+      expect(test).toBeInstanceOf(RegExp);
+      const matches = (path: string): boolean => test instanceof RegExp && test.test(join(webDir, path));
+      for (const path of [
+        'src/modules/admin/offlineBoot.ts',
+        'src/modules/admin/authCopy.ts',
+        'src/modules/admin/components/OfflineCard.tsx',
+        'src/modules/admin/components/AuthFrame.tsx',
+        'src/modules/admin/components/AuthHeader.tsx',
+        'src/modules/admin/components/pwa.recipe.ts',
+      ]) {
+        expect(matches(path), path).toBe(true);
+      }
+      for (const path of [
+        'src/modules/admin/routes.tsx',
+        'src/modules/admin/pages/SignInPage.tsx',
+        'src/modules/admin/components/OfflineCard.test.tsx',
+        'src/modules/public/components/SiteFooter.tsx',
+        'src/layouts/PublicLayout.tsx',
+      ]) {
+        expect(matches(path), path).toBe(false);
+      }
     },
   );
 

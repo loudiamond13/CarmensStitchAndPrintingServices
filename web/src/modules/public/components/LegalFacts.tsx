@@ -18,7 +18,7 @@ import {
   inlineLinkClasses,
   labelClasses,
 } from './legal.recipe';
-import { ProductsError } from './ProductStates';
+import { ProductsError } from './ProductsError';
 import { SkeletonLines } from './SkeletonLines';
 
 const { facts: FACTS, externalSuffix } = LEGAL_COPY;

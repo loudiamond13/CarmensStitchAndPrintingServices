@@ -45,6 +45,7 @@ const RULING_IDS = [
   'D-63',
   'D-107',
   'D-131',
+  '14 D-117',
 ] as const;
 
 interface Group {
@@ -203,13 +204,15 @@ describe('rulings.css: the layer can only restyle the frozen reference', () => {
 describe('rulings.css: the PERF-05 faces and stacks are identical to web/src/ui/base.css', () => {
   const tokenOf = (css: string, name: string): string =>
     normalize(new RegExp(`${name}:\\s*([^;]+);`).exec(css)?.[1] ?? `missing ${name}`);
+  // The fallback faces only: base.css also holds the brand faces (R-33, D-120), which the reference loads from
+  // @fontsource itself (fonts-subset.test.ts checks those).
   const facesOf = (css: string): string[] =>
     groupsOf(css)
-      .filter((group) => group.prelude === '@font-face')
+      .filter((group) => group.prelude === '@font-face' && /font-family:\s*"[^"]* Fallback"/.test(group.body))
       .map((group) => normalize(group.body));
 
   it('declares the same metric-matched fallback faces', () => {
-    expect(facesOf(baseCss)).toHaveLength(2);
+    expect(facesOf(baseCss)).toHaveLength(3);
     expect(facesOf(rulingsCss)).toEqual(facesOf(baseCss));
   });
 
@@ -451,6 +454,16 @@ describe('rulings.css: each ruling restyles what the owner ruled on', () => {
       'gap: 8px;',
       'position: relative;',
       'content: ""; position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%);',
+    ]);
+  });
+
+  it('14 D-117: the footer Staff Login link gets the 14 D-51 invisible 44px-tall ::before tap area, nothing else', () => {
+    const groupsOfD117 = byRuling('14 D-117');
+
+    expect(groupsOfD117.map((group) => group.prelude)).toEqual(['.s-foot .s-staff', '.s-foot .s-staff::before']);
+    expect(groupsOfD117.map((group) => normalize(group.body))).toEqual([
+      'position: relative;',
+      'content: ""; position: absolute; inset: 50% 0 auto 0; height: 44px; transform: translateY(-50%);',
     ]);
   });
 

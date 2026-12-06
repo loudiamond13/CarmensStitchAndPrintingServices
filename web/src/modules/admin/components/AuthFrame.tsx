@@ -18,19 +18,25 @@ import {
   loginSlabClasses,
 } from '@/components/layout/layout.recipe';
 import { AUTH_COPY } from '@/modules/admin/authCopy';
+import { tw } from '@/ui/tw';
+
+/** `.s-login` as the rest of a full-height column page: the same grid, grown to fill what the update banner leaves (IN-02). */
+const loginFillClasses = tw('grid grow grid-cols-[1.1fr_1fr] bg-bg pg-lt-lg:grid-cols-[minmax(0,1fr)]');
 
 export interface AuthFrameProps {
   /** The screen's card, inside the one `main`. */
   children: ReactNode;
   /** A fixed page height in px (the parity preview, which has no viewport height to follow); otherwise `min-h-dvh`. */
   minHeight?: number;
+  /** Fills the rest of a full-height flex column (AuthLayout) instead of taking `min-h-dvh` itself. */
+  fill?: boolean;
 }
 
 /** The `.s-login` grid: the brand panel and the form column (`main#main`) holding the screen's card. */
-export function AuthFrame({ children, minHeight }: AuthFrameProps) {
+export function AuthFrame({ children, minHeight, fill = false }: AuthFrameProps) {
   return (
     <div
-      className={minHeight === undefined ? loginClasses : loginFixedClasses}
+      className={fill ? loginFillClasses : minHeight === undefined ? loginClasses : loginFixedClasses}
       style={{ '--login-h': minHeight === undefined ? undefined : `${String(minHeight)}px` }}
     >
       <div className={loginBrandClasses}>

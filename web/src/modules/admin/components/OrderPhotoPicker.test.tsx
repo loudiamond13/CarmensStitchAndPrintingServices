@@ -182,6 +182,21 @@ describe('arranging drafts (D-08, D-09, UIC-5)', () => {
     expect(screen.getAllByText(/1\/5/).length).toBeGreaterThan(0);
   });
 
+  it.each([
+    { start: ['one.jpg', 'two.jpg', 'three.jpg'], said: 'Photo removed. 2 photos left.' },
+    { start: ['one.jpg', 'two.jpg'], said: 'Photo removed. 1 photo left.' },
+    { start: ['one.jpg'], said: 'Photo removed. No photos left.' },
+  ])('removing a draft from $start.length says "$said" (14 D-60)', async ({ start, said }) => {
+    const user = userEvent.setup();
+    renderPicker(start.map((name) => draftOf(name)));
+    await screen.findAllByText(new RegExp(`${String(start.length)}/5`));
+
+    await user.click(screen.getByRole('button', { name: 'Remove photo 1' }));
+
+    expect(screen.getByText(said)).toBeInTheDocument();
+    expect(screen.queryByText(/^Photo deleted\./)).not.toBeInTheDocument();
+  });
+
   it('the Edit description press tells the page which draft was meant', async () => {
     const user = userEvent.setup();
     const edited = vi.fn();

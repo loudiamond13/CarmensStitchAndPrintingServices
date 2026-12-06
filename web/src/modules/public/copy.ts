@@ -204,8 +204,6 @@ export const PUBLIC_COPY = {
       close: 'Close viewer',
       previousImage: 'Previous image',
       nextImage: 'Next image',
-      previousPhoto: 'Previous photo',
-      nextPhoto: 'Next photo',
       showPhoto: (index: number, total: number) => `Show photo ${String(index)} of ${String(total)}`,
       alt: (team: string, line: string) => `${team}, ${line} work`,
       altPhoto: (team: string, line: string, index: number, total: number) =>

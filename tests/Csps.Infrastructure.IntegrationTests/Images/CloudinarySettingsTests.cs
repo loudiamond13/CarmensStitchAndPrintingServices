@@ -119,15 +119,6 @@ public sealed class CloudinarySettingsTests
     }
 
     [Theory]
-    [InlineData("csps", "csps/orders/")]
-    [InlineData("csps-dev", "csps-dev/orders/")]
-    public void OrdersPrefixEndsWithASlashSoCspsNeverMatchesCspsDev(string root, string expected)
-    {
-        Settings(root).OrdersPrefix.ShouldBe(expected);
-        "csps-dev/orders/x".StartsWith(Settings("csps").OrdersPrefix, StringComparison.Ordinal).ShouldBeFalse();
-    }
-
-    [Theory]
     [InlineData("demo-cloud", "k", "s", true)]
     [InlineData("", "k", "s", false)]
     [InlineData("demo-cloud", "", "s", false)]

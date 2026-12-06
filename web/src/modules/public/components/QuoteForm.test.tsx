@@ -74,6 +74,18 @@ describe('QuoteForm head and fields (Q1)', () => {
 
     await expectNoAxeViolations(container);
   });
+
+  // 14 D-110: browsers bring only a text box's first line into view on focus, so the message box scrolls itself in whole.
+  it('scrolls the whole message box into view, nearest edge, when it gets focus', async () => {
+    answerQuote();
+    renderForm();
+    const message = screen.getByRole('textbox', { name: 'Message' });
+    const scroll = vi.spyOn(message, 'scrollIntoView');
+
+    await userEvent.click(message);
+
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+  });
 });
 
 describe('QuoteForm send (INQ-01)', () => {

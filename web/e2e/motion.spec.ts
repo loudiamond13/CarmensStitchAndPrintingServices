@@ -12,9 +12,9 @@
 // The first sample is taken inside one page task, 40 ms after the click, because a Playwright round trip alone can take
 // longer than the 150 ms exit animation. Page scripts are strings: the e2e TypeScript program has no DOM types.
 import type { APIRequestContext, Page } from '@playwright/test';
-import { dashboardHeading, signInAs, signInFreshStaff } from './auth.ts';
+import { codeFromEmail, dashboardHeading, signInAs, signInFreshStaff, typeCode } from './auth.ts';
 import { expect, test, type Guard } from './fixtures.ts';
-import { createStaff } from './testing-api.ts';
+import { createStaff, latestEmail } from './testing-api.ts';
 
 const DIALOGS = [
   { trigger: 'Open Add Payment', name: 'Add Payment', exit: 'csp-rise-out' },
@@ -418,6 +418,210 @@ for (const { label, width, height } of MENU_VIEWPORTS) {
     const early = await escapeMenuAndSample(page, 40);
     expect(early.attached, JSON.stringify(early)).toBe(false);
     await expect(page.locator('button[aria-haspopup="menu"]')).toBeFocused();
+  });
+}
+
+// ── PERF-07: the page fade between pages (View Transitions) ──
+
+// Wraps document.startViewTransition in every document, so a test counts how many transitions a click starts. An engine without
+// the API gets no wrapper and counts 0 (the positive cases skip there).
+const COUNT_VIEW_TRANSITIONS = `
+  window.__cspsViewTransitions = 0;
+  if (typeof document.startViewTransition === 'function') {
+    const original = document.startViewTransition.bind(document);
+    document.startViewTransition = (...args) => {
+      window.__cspsViewTransitions += 1;
+      return original(...args);
+    };
+  }
+`;
+
+async function viewTransitionCount(page: Page): Promise<number> {
+  return page.evaluate<number>('window.__cspsViewTransitions');
+}
+
+function resetViewTransitionCount(page: Page): Promise<number> {
+  return page.evaluate<number>('(window.__cspsViewTransitions = 0)');
+}
+
+/** Skips a positive case in an engine that has no View Transitions API; the fade is progressive. */
+async function requireViewTransitions(page: Page): Promise<void> {
+  test.skip(
+    !(await page.evaluate<boolean>("typeof document.startViewTransition === 'function'")),
+    'This engine has no View Transitions API; the page changes at once there.',
+  );
+}
+
+/** Shows the public home page on a desktop-wide page. */
+async function openHome(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const response = await page.goto('/');
+  expect(response?.status()).toBe(200);
+  await expect(page.locator('h1')).toBeVisible();
+}
+
+// The fade runs only in Chromium-engine browsers (14 D-48): Safari and iPhone get none, and so does Firefox.
+for (const reduce of [false, true]) {
+  const motion = reduce ? 'reduced motion' : 'motion allowed';
+
+  test(`@view-transitions admin sidebar: a click on Orders starts one transition in Chromium, none elsewhere (${motion})`, async ({
+    page,
+    request,
+    guard,
+    browserName,
+  }) => {
+    const expected = reduce || browserName !== 'chromium' ? 0 : 1;
+    await page.addInitScript(COUNT_VIEW_TRANSITIONS);
+    await page.emulateMedia({ reducedMotion: reduce ? 'reduce' : 'no-preference' });
+    await openAdminAt(page, request, guard, 1440, 900);
+    if (expected === 1) {
+      await requireViewTransitions(page);
+    }
+    await resetViewTransitionCount(page);
+
+    await page.locator('[data-ui="s-admin-side"]').getByRole('link', { name: 'Orders', exact: true }).click();
+
+    await expect(page).toHaveURL(/\/admin\/orders$/);
+    await expect(page.locator('h1')).toBeVisible();
+    expect(await viewTransitionCount(page)).toBe(expected);
+  });
+
+  test(`@view-transitions public header: a click on Products starts one transition in Chromium, none elsewhere (${motion})`, async ({
+    page,
+    browserName,
+  }) => {
+    const expected = reduce || browserName !== 'chromium' ? 0 : 1;
+    await page.addInitScript(COUNT_VIEW_TRANSITIONS);
+    await page.emulateMedia({ reducedMotion: reduce ? 'reduce' : 'no-preference' });
+    await openHome(page);
+    if (expected === 1) {
+      await requireViewTransitions(page);
+    }
+    await resetViewTransitionCount(page);
+
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Products', exact: true }).click();
+
+    await expect(page).toHaveURL(/\/products$/);
+    await expect(page.locator('h1')).toBeVisible();
+    expect(await viewTransitionCount(page)).toBe(expected);
+  });
+}
+
+test('@view-transitions drawer: a link tapped inside the phone drawer starts no transition', async ({
+  page,
+  request,
+  guard,
+}) => {
+  await page.addInitScript(COUNT_VIEW_TRANSITIONS);
+  await openAdminOnPhone(page, request, guard);
+  await page.getByRole('button', { name: 'Open navigation' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Navigation' });
+  await expect(drawer).toHaveAttribute('data-state', 'open');
+  await resetViewTransitionCount(page);
+
+  await drawer.getByRole('link', { name: 'Orders', exact: true }).click();
+
+  await expect(page).toHaveURL(/\/admin\/orders$/);
+  await expect(page.locator('h1')).toBeVisible();
+  expect(await viewTransitionCount(page)).toBe(0);
+});
+
+test('@view-transitions same page: a click on the nav item of the page already shown starts no transition', async ({
+  page,
+  request,
+  guard,
+}) => {
+  await page.addInitScript(COUNT_VIEW_TRANSITIONS);
+  await openAdminAt(page, request, guard, 1440, 900);
+  await resetViewTransitionCount(page);
+
+  await page.locator('[data-ui="s-admin-side"]').getByRole('link', { name: 'Dashboard', exact: true }).click();
+
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page.locator('h1')).toBeVisible();
+  expect(await viewTransitionCount(page)).toBe(0);
+});
+
+test('@view-transitions history: Back and Forward start no transition, also after reduced motion is switched on (14 D-48)', async ({
+  page,
+}) => {
+  await page.addInitScript(COUNT_VIEW_TRANSITIONS);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openHome(page);
+  const mainNav = page.getByRole('navigation', { name: 'Main' });
+
+  await mainNav.getByRole('link', { name: 'Products', exact: true }).click();
+  await expect(page).toHaveURL(/\/products$/);
+  await expect(page.locator('h1')).toBeVisible();
+  await resetViewTransitionCount(page);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('h1')).toBeVisible();
+  await page.goForward();
+  await expect(page).toHaveURL(/\/products$/);
+  await expect(page.locator('h1')).toBeVisible();
+  expect(await viewTransitionCount(page), 'motion allowed').toBe(0);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('h1')).toBeVisible();
+  await page.goForward();
+  await expect(page).toHaveURL(/\/products$/);
+  await expect(page.locator('h1')).toBeVisible();
+  expect(await viewTransitionCount(page), 'reduced motion').toBe(0);
+});
+
+test('@view-transitions ordering: a second link click while the first page change is running ends on the second page', async ({
+  page,
+}) => {
+  await page.addInitScript(COUNT_VIEW_TRANSITIONS);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openHome(page);
+
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Products', exact: true }).click({
+    noWaitAfter: true,
+  });
+  await page.evaluate('document.querySelector(\'nav[aria-label="Main"] a[href="/contact"]\').click()');
+
+  await expect(page).toHaveURL(/\/contact$/);
+  await expect(page.locator('h1')).toBeVisible();
+  await expect(page.locator('h1')).toContainText(/build your kit/i);
+});
+
+// Sign-in steps are page changes started in code (useTransitionNavigate): one fade per step in Chromium, none under reduced motion.
+for (const reduce of [false, true]) {
+  test(`@view-transitions sign-in: each step change starts one transition in Chromium, none elsewhere (${reduce ? 'reduced motion' : 'motion allowed'})`, async ({
+    page,
+    request,
+    guard,
+    browserName,
+  }) => {
+    test.setTimeout(Math.max(test.info().timeout, 90_000));
+    const perStep = reduce || browserName !== 'chromium' ? 0 : 1;
+    guard.expectStatus('/api/v1/auth/refresh', 401);
+    const staff = await createStaff(request, 'Manager');
+    await page.addInitScript(COUNT_VIEW_TRANSITIONS);
+    await page.emulateMedia({ reducedMotion: reduce ? 'reduce' : 'no-preference' });
+    await page.goto('/admin/login');
+    if (perStep === 1) {
+      await requireViewTransitions(page);
+    }
+    await resetViewTransitionCount(page);
+
+    await page.getByLabel('Email').fill(staff.email);
+    await page.getByLabel('Password', { exact: true }).fill(staff.password);
+    await page.getByRole('button', { name: 'Sign In' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
+    expect(await viewTransitionCount(page)).toBe(perStep);
+
+    const mail = await latestEmail(request, staff.email, { subject: 'is your CSPS sign-in code' });
+    await typeCode(page, codeFromEmail(mail));
+    await page.getByRole('button', { name: 'Verify Code' }).click();
+    await expect(page).toHaveURL(/\/admin$/);
+    await expect(page.getByRole('searchbox', { name: 'Search', exact: true })).toBeVisible();
+    expect(await viewTransitionCount(page)).toBe(perStep * 2);
   });
 }
 

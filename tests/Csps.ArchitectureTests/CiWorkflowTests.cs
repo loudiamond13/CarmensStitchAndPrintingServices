@@ -48,6 +48,7 @@ public sealed partial class CiWorkflowTests
         "4 web typecheck",
         "4 web lint",
         "4 web prettier",
+        "4 web e2e build",
         "4 web vitest + coverage",
         "4 openapi types check",
         "5 web build",
@@ -440,6 +441,7 @@ public sealed partial class CiWorkflowTests
             "4 web typecheck",
             "4 web lint",
             "4 web prettier",
+            "4 web e2e build",
             "4 web vitest + coverage",
             "4 openapi types check",
         ];
@@ -452,6 +454,7 @@ public sealed partial class CiWorkflowTests
         StepText("4 web typecheck").ShouldContain("npm --prefix web run typecheck");
         StepText("4 web lint").ShouldContain("npm --prefix web run lint");
         StepText("4 web prettier").ShouldContain("npm --prefix web run format:check");
+        StepText("4 web e2e build").ShouldContain("npm --prefix web run build:e2e");
         StepText("4 web vitest + coverage").ShouldContain("npm --prefix web run test:coverage");
         StepText("4 openapi types check").ShouldContain("npm --prefix tools/openapi-gen run check");
         StepText("4 openapi types check").ShouldContain("npm --prefix tools/openapi-gen test");
@@ -655,6 +658,39 @@ public sealed partial class CiWorkflowTests
         upload.ShouldContain("if-no-files-found: error");
     }
 
+    // 14 D-103 (K-01): the staff worker kill switch comes from a repository variable, unset by default, and reaches the
+    // package web build through env. The ZAP web build reads the same value (review IN-04), so the scan covers what ships.
+    // The budget, e2e and Lighthouse builds never self-destroy.
+    [Fact]
+    public void KillSwitchReachesOnlyThePackageAndZapWebBuilds()
+    {
+        const string KillSwitchLine = "CSPS_PWA_SELF_DESTROY: ${{ vars.CSPS_PWA_SELF_DESTROY }}";
+        const string ZapPath = ".github/workflows/zap.yml";
+
+        var step = StepLines("7 package web build");
+        step.ShouldContain("env:");
+        step.ShouldContain(KillSwitchLine);
+        step.ShouldContain("run: npm --prefix web run build");
+
+        var zapJob = WorkflowText.Jobs(WorkflowText.Lines(ZapPath)).Single(job => job.Id == "zap-ci");
+        var zapStep = WorkflowText.Steps(zapJob.Lines).Single(candidate => WorkflowText.StepName(candidate) == "web build")
+            .Select(line => line.Trim()).ToList();
+        zapStep.ShouldContain("env:");
+        zapStep.ShouldContain(KillSwitchLine);
+        zapStep.ShouldContain("npm --prefix web run build");
+
+        var named = WorkflowText.Files()
+            .SelectMany(path => WorkflowText.Lines(path)
+                .Where(line => line.Contains("CSPS_PWA_SELF_DESTROY", StringComparison.Ordinal) && !line.TrimStart().StartsWith('#'))
+                .Select(line => $"{path}: {line.Trim()}"))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        named.ShouldBe(
+            [$"{CiPath}: {KillSwitchLine}", $"{ZapPath}: {KillSwitchLine}"],
+            "Only the CI package web build and the ZAP web build may set the kill switch.");
+    }
+
     [Fact]
     public void PackageGitleaksMatchesHygiene()
     {
@@ -723,8 +759,9 @@ public sealed partial class CiWorkflowTests
         triggers.ShouldContain("workflow_dispatch:");
         triggers.ShouldNotContain(line => line.StartsWith("pull_request", StringComparison.Ordinal) || line.StartsWith("push", StringComparison.Ordinal));
 
+        // 14 D-02: the weekly run also calls the CI ZAP scan (ZapWorkflowTests pins that job).
         var jobs = WorkflowText.Jobs(lines);
-        jobs.Count.ShouldBe(1);
+        jobs.Select(candidate => candidate.Id).ToList().ShouldBe(["all-engines", "zap"]);
 
         var job = jobs[0].Lines.Select(line => line.Trim()).ToList();
         job.ShouldContain(line => line == "uses: ./.github/workflows/ci.yml" || line.StartsWith("uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository] ", StringComparison.Ordinal));

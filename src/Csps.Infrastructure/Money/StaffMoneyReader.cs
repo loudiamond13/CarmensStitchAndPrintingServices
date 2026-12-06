@@ -100,23 +100,52 @@ internal sealed class StaffMoneyReader(CspsDbContext context) : IStaffMoneyReade
             throw new InvalidOperationException("The ledger read opens its own serializable transaction and cannot run inside another transaction.");
         }
 
-        // A serializable read can lose a deadlock to a writer. The read changes nothing, so it is read again, up to three times.
-        for (var attempt = 1; ; attempt++)
+        // SQL Server keeps a serializable level on the pooled connection after the transaction ends. The connection is opened here so it
+        // stays held until the level is put back; if EF closed it with the transaction, another request could borrow it still serializable.
+        await context.Database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
-            try
+            // A serializable read can lose a deadlock to a writer. The read changes nothing, so it is read again, up to three times.
+            for (var attempt = 1; ; attempt++)
             {
-                var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken).ConfigureAwait(false);
-                await using (transaction.ConfigureAwait(false))
+                try
                 {
-                    var result = await ReadLedgerPageAsync(userId, page, pageSize, includeDeleted, cancellationToken).ConfigureAwait(false);
-                    await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-                    return result;
+                    var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken).ConfigureAwait(false);
+                    await using (transaction.ConfigureAwait(false))
+                    {
+                        var result = await ReadLedgerPageAsync(userId, page, pageSize, includeDeleted, cancellationToken).ConfigureAwait(false);
+                        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                        return result;
+                    }
+                }
+                catch (Exception error) when (attempt < LedgerReadAttempts && SqlErrors.Has(error, SqlErrors.DeadlockVictim))
+                {
+                    // The server rolled the transaction back; the next attempt starts clean.
                 }
             }
-            catch (Exception error) when (attempt < LedgerReadAttempts && SqlErrors.Has(error, SqlErrors.DeadlockVictim))
+        }
+        finally
+        {
+            await RestoreReadCommittedAsync().ConfigureAwait(false);
+            await context.Database.CloseConnectionAsync().ConfigureAwait(false);
+        }
+    }
+
+    // One empty read committed transaction puts the connection's level back. It ignores the request token, so a cancelled request
+    // still resets. A failure here means the connection is broken and the pool drops it, so it must not replace the read's own outcome.
+    private async Task RestoreReadCommittedAsync()
+    {
+        try
+        {
+            var reset = await context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, CancellationToken.None).ConfigureAwait(false);
+            await using (reset.ConfigureAwait(false))
             {
-                // The server rolled the transaction back; the next attempt starts clean.
+                await reset.CommitAsync(CancellationToken.None).ConfigureAwait(false);
             }
+        }
+        catch (Exception error) when (error is InvalidOperationException || SqlErrors.IsDatabaseFailure(error))
+        {
+            // Nothing more can be done for a broken connection.
         }
     }
 

@@ -9,4 +9,25 @@
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
   </ItemGroup>
 
+  <!-- The Testing image and email types exist only in Debug builds (CSPS_TESTING), so these tests are left out of Release builds (14 D-72). -->
+  <ItemGroup Condition="'$(Configuration)' == 'Release'">
+    <Compile Remove="Auth\ResendCodeEndpointTests.cs" />
+    <Compile Remove="Content\GalleryAdminTests.cs" />
+    <Compile Remove="Content\ProductLinePhotoEndpointTests.cs" />
+    <Compile Remove="Content\SharePictureEndpointTests.cs" />
+    <Compile Remove="Http\ShellHeadTests.cs" />
+    <Compile Remove="Idempotency\IdempotencyMultipartTests.cs" />
+    <Compile Remove="Maintenance\ImageCleanupRunTests.cs" />
+    <Compile Remove="Maintenance\MaintenanceEndpointTests.cs" />
+    <Compile Remove="Orders\OrderImageDeletionQueueTests.cs" />
+    <Compile Remove="Orders\OrderImageDeliveryTests.cs" />
+    <Compile Remove="Orders\OrderImageMetadataTests.cs" />
+    <Compile Remove="Orders\OrderImageTypesTests.cs" />
+    <Compile Remove="Orders\OrderImageUploadLimitsTests.cs" />
+    <Compile Remove="Orders\OrderImagesEndpointTests.cs" />
+    <Compile Remove="QuoteRequests\QuotePhotoFailureTests.cs" />
+    <Compile Remove="QuoteRequests\UploadQuotePhotoTests.cs" />
+    <Compile Remove="RateLimiting\ImageUploadRateLimitTests.cs" />
+  </ItemGroup>
+
 </Project>

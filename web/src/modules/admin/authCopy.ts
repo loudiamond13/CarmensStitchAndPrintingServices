@@ -21,6 +21,16 @@ export const AUTH_COPY = {
     quote: 'Orders, payments and expenses, all in one place.',
   },
 
+  /** W3 the offline screen (14 D-15, D-31, D-33; UI-SPEC Copywriting W3). D-15's sentence, split into the h1 and the subline. */
+  offline: {
+    title: "You're offline",
+    subline: 'Orders and payments need a connection. Try again when you have signal.',
+    tryAgain: 'Try Again',
+    checking: 'Checking',
+    stillOffline: 'Still no signal. Check your mobile data or Wi-Fi, then try again.',
+    documentTitle: "You're offline · CSPS Admin",
+  },
+
   /** S1 Sign in (App. E.5). */
   signIn: {
     title: 'Sign in',

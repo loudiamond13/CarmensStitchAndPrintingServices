@@ -345,6 +345,22 @@ describe('QuotePhotoPicker limits and the add area (D-02)', () => {
     expect(galleryInput(container)).toHaveAttribute('accept', 'image/jpeg,image/png,image/webp,image/heic,image/heif');
   });
 
+  it('describes the Choose Photos button with the photo rules line under it (14 D-143)', () => {
+    render(<Harness />);
+
+    expect(screen.getByRole('button', { name: 'Choose Photos' })).toHaveAccessibleDescription(
+      'JPG, PNG, WebP or HEIC photos, up to 10 MB each, up to 5. Have a PDF or AI file? Send it to us on Messenger.',
+    );
+  });
+
+  it('describes the drop zone browse button with the photo rules line in the zone (14 D-146)', () => {
+    render(<Harness />);
+
+    expect(screen.getByRole('button', { name: 'browse' })).toHaveAccessibleDescription(
+      'JPG, PNG, WebP or HEIC photos, up to 10 MB each, up to 5. Have a PDF or AI file? Send it to us on Messenger.',
+    );
+  });
+
   it('adds a photo taken with the camera input', async () => {
     const { container } = render(<Harness />);
 

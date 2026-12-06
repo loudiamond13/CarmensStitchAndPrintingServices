@@ -43,6 +43,16 @@ public sealed partial class PublicIdsTests
         PublicIds.QuotesPrefix("csps-dev").ShouldBe("csps-dev/quotes/");
     }
 
+    // The orders prefix ends with a slash, so csps never matches csps-dev.
+    [Theory]
+    [InlineData("csps", "csps/orders/")]
+    [InlineData("csps-dev", "csps-dev/orders/")]
+    public void TheOrdersPrefixEndsWithASlashSoCspsNeverMatchesCspsDev(string root, string expected)
+    {
+        PublicIds.OrdersPrefix(root).ShouldBe(expected);
+        PublicIds.IsInOwnFolder("csps", "csps-dev/orders/x").ShouldBeFalse();
+    }
+
     [Fact]
     public void AnIdMadeByAnyOfTheThreeMakersIsInsideTheOwnFolders()
     {
@@ -63,6 +73,46 @@ public sealed partial class PublicIdsTests
     public void AnIdOutsideTheOwnFoldersIsNotInThem(string publicId)
     {
         PublicIds.IsInOwnFolder("csps-dev", publicId).ShouldBeFalse();
+    }
+
+    // A bare folder, or an empty, "." or ".." part, is refused, so no such id reaches the storage.
+    [Theory]
+    [InlineData("csps/quotes/")]
+    [InlineData("csps/quotes//x")]
+    [InlineData("csps/quotes/./x")]
+    [InlineData("csps/quotes/../orders/x")]
+    [InlineData("csps/quotes/x/")]
+    [InlineData("csps/orders/x/..")]
+    [InlineData("csps/content/.")]
+    public void ABareFolderOrAnEmptyOrDottedPartIsNotInTheOwnFolders(string publicId)
+    {
+        PublicIds.IsInOwnFolder("csps", publicId).ShouldBeFalse();
+    }
+
+    // Each part after the folder must start with a letter or digit and hold only letters, digits, ".", "_" and "-".
+    [Theory]
+    [InlineData("csps/quotes/%2e%2e/x")]
+    [InlineData("csps/quotes/..\\x")]
+    [InlineData("csps/quotes/a\\b")]
+    [InlineData("csps/quotes/ /x")]
+    [InlineData("csps/quotes/x y")]
+    [InlineData("csps/quotes/a\tb")]
+    [InlineData("csps/quotes/.hidden")]
+    [InlineData("csps/quotes/-x")]
+    [InlineData("csps/quotes/café")]
+    public void APartWithACharacterOutsideTheAllowListIsNotInTheOwnFolders(string publicId)
+    {
+        PublicIds.IsInOwnFolder("csps", publicId).ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("csps/quotes/abc/def")]
+    [InlineData("csps/orders/x")]
+    [InlineData("csps/content/lines/x.y")]
+    [InlineData("csps/quotes/AbC/x_y-z.1")]
+    public void AnIdWithARealNameAfterTheFolderIsInTheOwnFolders(string publicId)
+    {
+        PublicIds.IsInOwnFolder("csps", publicId).ShouldBeTrue();
     }
 
     [Fact]

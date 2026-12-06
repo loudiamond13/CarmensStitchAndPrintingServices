@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig, mergeConfig } from 'vitest/config';
 import viteConfig from './vite.config.ts';
 
@@ -8,6 +9,10 @@ export default defineConfig((env) =>
   mergeConfig(
     viteConfig({ ...env, mode: 'test' }),
     defineConfig({
+      // The plugin that makes virtual:pwa-register is off in test mode (14 D-42), so tests get the controllable stub.
+      resolve: {
+        alias: { 'virtual:pwa-register': fileURLToPath(new URL('./src/test/pwaRegisterStub.ts', import.meta.url)) },
+      },
       test: {
         environment: 'jsdom',
         include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts', 'visual/**/*.test.ts'],

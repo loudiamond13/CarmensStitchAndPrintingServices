@@ -1,6 +1,6 @@
 # Dependencies: what we use and why it costs nothing
 
-*Created: 2026-10-07T08:46:51-05:00 · Updated: 2026-12-03T00:30:00-06:00*
+*Created: 2026-10-07T08:46:51-05:00 · Updated: 2026-12-05T16:12:00-06:00*
 
 This page explains, in plain words, the outside software CSPS is built with and the rules for adding more. The machine-readable list is `docs/dependencies.json`. An automated test (`DependencyRegistryTests`) fails the build if that list and the project's actual pins ever disagree.
 
@@ -94,7 +94,7 @@ Order photos are stored in the shop's own Cloudinary account. The owner approved
 - **Free.** MIT means free to use in a business. We only keep the author's notice in `THIRD-PARTY-NOTICES.md`. The free Cloudinary plan is a separate account the owner already has.
 - **Old enough and clean.** Version 1.29.3 was published on 2026-08-16, well past the 14-day wait. At install time (2026-11-03) NuGet showed it as listed, not deprecated and with no known security problem, and the GitHub advisory list had nothing for it.
 - **One project only.** Only `Csps.Infrastructure` refers to it. A test (`LayerTests`) fails if `Csps.Application` or `Csps.Domain` ever do.
-- **One helper library.** It needs Newtonsoft.Json (MIT), which the project already ships. The test and tool projects resolve it at the lowest version Cloudinary allows (13.0.3, no known problem); the app itself keeps 13.0.4.
+- **One helper library.** It needs Newtonsoft.Json (MIT), which the project already ships. Every project, including the tests and tools, uses version 13.0.4, pinned once in `Directory.Packages.props` (14 D-75, owner yes on 2026-12-01).
 
 ## Phase 12 package: web-vitals for page speed (approved 2026-11-15, removed 2026-11-18)
 
@@ -168,13 +168,15 @@ The web app in `web/` and the API type generator in `tools/openapi-gen/` use pac
 
 **npm security fixes (approved 2026-12-02, PR #34).** The npm audit on pull request 34 reported 17 new advisories, all published 2026-12-01 or 2026-12-02. The owner ruled each one:
 
-- **react-router stays at 8.4.0 for now** (ships to the browser). Its two high advisories are about server rendering and server data streaming, which this browser-only app does not use. The fix (8.5.1 or 8.5.2) adds about 1 KB and pushes the Privacy page past its 150 KB budget, so the owner accepted both advisories until 2026-12-16 and moved the bump, with a trim of the Privacy page, to Phase 14 (owner, 2026-12-03).
+- **react-router stayed at 8.4.0 for PR #34** (ships to the browser). Its two high advisories are about server rendering and server data streaming, which this browser-only app does not use. The fix (8.5.1 or 8.5.2) adds about 1 KB and pushed the Privacy page past its 150 KB budget, so the owner accepted both advisories until 2026-12-16 and moved the bump, with a trim of the Privacy page, to Phase 14 (owner, 2026-12-03). **Done in Phase 14 on 2026-12-03:** react-router is at 8.5.2, the two exceptions are gone, and the public pages load less code: the staff-only icon drawings load with the staff screens only (14 D-130), and the legal pages skip the money formatters and loading regions. Privacy is now 146.54 KB and Contact 146.91 KB.
 - **tar 8.0.5** is forced through `overrides` for 11 advisories (10 high). It is a new major version that only the license tool pulls in (through pacote and node-gyp), and it was under 5 days old, so the owner waived the cool-down as a security fix. tar 8 drops the old callback and stream API, but the license check only reads `node_modules` and never unpacks an archive, and the license gate passes with it.
 - **cross-spawn 7.1.0** (ESLint only) fixes a critical Windows command-injection advisory. It moves only in the lock file, inside ESLint's own range, and the owner waived the cool-down as a security fix (it was 4 days old).
 - **ws 7.5.14 and 8.23.0** (Lighthouse only) fix one high advisory. They move only in the lock file and are past the cool-down.
 - **glob and minimatch** each have one new moderate advisory whose fix is a major version the tools do not support yet. The owner accepted both until 2026-12-14, the same review date as their earlier exceptions (`docs/audit-exceptions.json`).
 
-The tar and cross-spawn waivers are also written in `web/.npmrc`, next to the earlier ones. tar is licensed BlueOak-1.0.0, already approved for the web tools (D-26). Because tar is now pinned, the owner also added BlueOak-1.0.0 to the registry policy (scope tool) and to the CI dependency-review allow-list; the npm license gate still refuses it in the code that ships.
+On the Phase 14 branch, **terser 5.51.3** (build only, through vite and workbox-build) moves in the lock file only for GHSA-6jpm-p5cq-9q44 (moderate), with the last day of the cool-down waived (14 D-128, owner, 2026-12-03). The tar and cross-spawn waivers are also written in `web/.npmrc`, next to the earlier ones. tar is licensed BlueOak-1.0.0, already approved for the web tools (D-26). Because tar is now pinned, the owner also added BlueOak-1.0.0 to the registry policy (scope tool) and to the CI dependency-review allow-list; the npm license gate still refuses it in the code that ships.
+
+On the same branch (PR #36), **cross-spawn 7.1.2** (eslint and the build's workbox-build glob, never shipped) moves in the lock file only for GHSA-w3gc-668g-rf8f (high). It was 6 days old, so the owner waived the rest of the cool-down as a security fix (14 D-157, owner, 2026-12-05), and the cross-spawn waiver in `web/.npmrc` now names 7.1.2. The new glob advisory GHSA-c6wh-w8c3-cv3g (moderate) is accepted to 2026-12-14, the same case as GHSA-qxr8-q827-836c (14 D-158).
 
 There is no separate `planned` list any more: everything approved so far is installed and in the main list.
 
@@ -193,6 +195,20 @@ The tools that build, test and check the web app pull in a few packages under li
 | Python-2.0 | Free and permissive, like BSD | A command-line helper (argparse) of the API type generator |
 
 `node web/scripts/license-gate.mjs` (also part of `npm run verify`) checks this on every run. The shipped web packages may use only the five licenses above plus OFL-1.1 for the two fonts. The tool packages may also use the licenses in this table, each only for the kinds of tool it lists. The gate fails if anything else appears, and also if an entry here is no longer needed, so the list stays honest. When license-checker could only **guess** a package's license (it marks the guess with `*`, often taken from a README line), the gate fails unless `docs/license-guesses.json` lists that exact `name@version` with the license the owner read and confirmed (`package`, `license`, `checked` date, `note`); an entry for a package no longer installed with a guessed license fails as stale. The file is an empty list today. `web/THIRD-PARTY-NOTICES.txt` lists every shipped web package with its full license text; it stays in the repository and is not published on the site (D-35).
+
+## Phase 14 font tool: fontTools (approved 2026-12-02)
+
+The brand fonts are cut down to the characters the site uses (R-33). The owner approved the two Python packages below on **2026-12-02** (ruling 14 D-120, answer "fontTools (Recommended)"), after the exact-version check in the phase research. It is recorded under `approvals` in `docs/dependencies.json`.
+
+| Package | What it does for the shop | License |
+|---------|---------------------------|---------|
+| fonttools 4.68.0 | Cuts each brand font file down and checks that every kept letter has the same shape and width as before. | MIT |
+| brotli 1.2.1 | Lets fontTools write the woff2 font format the browsers download. | MIT |
+
+- **Free.** MIT means free to use in a business. The fonts themselves stay under the free OFL-1.1 license, and its text sits next to the cut files (`web/src/assets/fonts/OFL.txt`).
+- **This PC only.** They are installed with exact versions and file hashes (`tools/fonts/requirements.txt`) into the git-ignored folder `tools/fonts/.venv`, never into the system Python. The cut files are committed, so CI, the build and the live site need neither package, and neither ships.
+- **Old enough and clean.** fontTools 4.68.0 was published on 2026-10-27 and brotli 1.2.1 on 2026-10-22, both past the 14-day wait. Neither has a known security problem; brotli 1.2.1 is the version that fixes CVE-2026-111497.
+- **How to make the fonts again:** see "Brand font files" in `docs/web/budgets.md`.
 
 ## Adding a dependency
 

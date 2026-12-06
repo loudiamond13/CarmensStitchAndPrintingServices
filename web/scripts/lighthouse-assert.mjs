@@ -36,6 +36,13 @@ export const THRESHOLDS = Object.freeze({
 export const REPORT_ONLY_METRICS = Object.freeze(['largest-contentful-paint']);
 
 /**
+ * The Performance score is report-only too (owner, 2026-12-03, 14 D-133): it is printed on every run, and a score under the
+ * limit is a warning. A missing or empty score still fails. The 0.95 target in THRESHOLDS is unchanged.
+ * @type {readonly string[]}
+ */
+export const REPORT_ONLY_CATEGORIES = Object.freeze(['performance']);
+
+/**
  * @param {unknown} value
  * @returns {Record<string, unknown>}
  */
@@ -73,10 +80,11 @@ function byName(a, b) {
  * @param {unknown} report the parsed report.json.
  * @param {Thresholds} [thresholds]
  * @param {readonly string[]} [reportOnly] metric ids whose limit miss is a warning, not a failure (none by default).
+ * @param {readonly string[]} [reportOnlyCategories] category ids whose score miss is a warning, not a failure (none by default).
  * @returns {AssertResult} `failures` holds one line per failing item, `warnings` one per waived miss; `lines` one summary
  *   line per item checked.
  */
-export function assertReport(report, thresholds = THRESHOLDS, reportOnly = []) {
+export function assertReport(report, thresholds = THRESHOLDS, reportOnly = [], reportOnlyCategories = []) {
   const root = asRecord(report);
   const categories = asRecord(root.categories);
   const audits = asRecord(root.audits);
@@ -104,10 +112,13 @@ export function assertReport(report, thresholds = THRESHOLDS, reportOnly = []) {
       continue;
     }
     const ok = score >= thresholds.minCategoryScore;
-    if (!ok) {
+    const waived = !ok && reportOnlyCategories.includes(id);
+    if (waived) {
+      warnings.push(`${name}: score ${String(score)} is below ${limit} (report only, 14 D-133)`);
+    } else if (!ok) {
       failures.push(`${name}: score ${String(score)} is below ${limit}`);
     }
-    lines.push(`${name}: ${String(score)} (needs >= ${limit}) ${ok ? 'ok' : 'FAIL'}`);
+    lines.push(`${name}: ${String(score)} (needs >= ${limit}) ${ok ? 'ok' : waived ? 'WAIVED' : 'FAIL'}`);
   }
 
   for (const metric of [...thresholds.metrics].sort((a, b) => byName(a.id, b.id))) {
@@ -147,12 +158,13 @@ export function lcpMilliseconds(report) {
 }
 
 /**
- * The CI and local gate: the strict rule with the temporary LCP waiver (REPORT_ONLY_METRICS) applied.
+ * The CI and local gate: the strict rule with the LCP waiver (REPORT_ONLY_METRICS) and the Performance waiver
+ * (REPORT_ONLY_CATEGORIES) applied.
  * @param {unknown} report the parsed report.json.
  * @returns {AssertResult}
  */
 export function assertGateReport(report) {
-  return assertReport(report, THRESHOLDS, REPORT_ONLY_METRICS);
+  return assertReport(report, THRESHOLDS, REPORT_ONLY_METRICS, REPORT_ONLY_CATEGORIES);
 }
 
 /**

@@ -1,7 +1,8 @@
 // Vitest setup for every test file (vitest.config.ts test.setupFiles).
 import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
-import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest';
+import { registerAllIcons } from '@/components/brand/allIcons';
 import { MAPS_KEY } from '@/modules/public/mapChoice';
 import { installConsoleGuard } from './consoleGuard';
 import { pageViewHandler, server } from './msw';
@@ -60,6 +61,13 @@ if (typeof window !== 'undefined') {
 // reverse registration order (sequence.hooks 'stack'), so registering the guard first makes its check run after the
 // cleanup below, and warnings raised while unmounting fail the test too.
 installConsoleGuard();
+
+// 14 D-130: tests may draw any icon, except the public page and public layout tests. They get the public set only, so a
+// public page that draws a staff-only icon fails its test (Icon throws outside production).
+const PUBLIC_TEST = /[\\/]src[\\/](modules[\\/]public[\\/]|layouts[\\/]PublicLayout)/;
+if (!PUBLIC_TEST.test(expect.getState().testPath ?? '')) {
+  registerAllIcons();
+}
 
 // Component tests run behind an MSW server: a request without a handler fails the test, so no test reaches a real
 // network (MSW 3 renamed the onUnhandledRequest option to onUnhandledFrame). Registered before the cleanup below, so

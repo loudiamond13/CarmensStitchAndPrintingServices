@@ -2,6 +2,8 @@
 // upright, redraw it (shrunk to a 2000 px long side when larger) so no camera or location data is sent, make a small
 // data: preview. Memory only; nothing is stored.
 
+export { fileSizeText, sizeText } from './fileSize';
+
 export type ImageKind = 'jpeg' | 'png' | 'webp' | 'heic';
 
 export interface PrepareRules {
@@ -194,8 +196,6 @@ export async function previewImage(
 }
 
 const FILE_NAME_LIMIT = 80;
-const BYTES_PER_KB = 1024;
-const BYTES_PER_MB = 1_048_576;
 
 function isControl(character: string): boolean {
   const code = character.charCodeAt(0);
@@ -222,19 +222,6 @@ export function cleanFileName(name: string): string {
   let limited = cleaned.slice(0, FILE_NAME_LIMIT);
   if (/[\ud800-\udbff]$/.test(limited)) limited = limited.slice(0, -1);
   return limited === '' ? 'This file' : limited;
-}
-
-/** The size limit in whole MB, or KB or bytes for a small configured limit, as the server writes it. */
-export function sizeText(bytes: number): string {
-  if (bytes >= BYTES_PER_MB) return `${String(Math.floor(bytes / BYTES_PER_MB))} MB`;
-  if (bytes >= BYTES_PER_KB) return `${String(Math.floor(bytes / BYTES_PER_KB))} KB`;
-  return `${String(bytes)} bytes`;
-}
-
-/** The size of one picked file: MB with one decimal ("2.4 MB"), or whole KB, or bytes. */
-export function fileSizeText(bytes: number): string {
-  if (bytes >= BYTES_PER_MB) return `${String(Number((bytes / BYTES_PER_MB).toFixed(1)))} MB`;
-  return sizeText(bytes);
 }
 
 /**

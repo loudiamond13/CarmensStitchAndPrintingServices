@@ -3,63 +3,43 @@
   "npmAuditExceptions": [
     {
       "id": "GHSA-3g3m-2fjr-6pw4",
-      "packages": [
-        "glob"
-      ],
-      "reason": "Moderate. glob 13.0.6 is pulled in only by the lint and license tools (typescript-eslint, license-checker-rseidelsohn) and never ships to the browser. The fix (glob 14.0.2+) is a major version under the 14-day cool-down that the tools do not support yet. Published 2026-10-30. Extended 30 days by owner ruling D-45 (2026-11-11); no major-version change in Phase 11; check again on 2026-12-14.",
-      "approved": "2026-11-11",
+      "packages": ["glob"],
+      "reason": "Moderate. glob 13.0.6 is pulled in only by the lint and license tools (typescript-eslint, license-checker-rseidelsohn) and never ships to the browser. A second copy, glob 11.1.0, is also pulled in by workbox-build through vite-plugin-pwa (build only). The fix (glob 14.0.2+) is a major version. eslint 10.15.0 and typescript-eslint 8.73.0 now accept the fix, but license-checker-rseidelsohn, eslint-plugin-jsx-a11y-x and workbox-build do not yet. Published 2026-10-30. Extended 30 days by owner ruling 11 D-45 (2026-11-11). Renewed by owner ruling 14 D-47 (2026-11-28); check again on 2026-12-28.",
+      "approved": "2026-11-28",
       "approvedBy": "owner",
-      "reviewBy": "2026-12-14"
+      "reviewBy": "2026-12-28"
     },
     {
       "id": "GHSA-g3hv-75wg-m249",
-      "packages": [
-        "minimatch"
-      ],
-      "reason": "Moderate. minimatch 10.2.6 is pulled in only by the ESLint stack, the license tool and openapi-gen tooling and never ships to the browser. The fix (minimatch 11.0.1+) is a major version under the 14-day cool-down; ESLint 10.14.0 still requires ^10.2.6. Published 2026-10-30. Extended 30 days by owner ruling D-45 (2026-11-11); no major-version change in Phase 11; check again on 2026-12-14.",
-      "approved": "2026-11-11",
+      "packages": ["minimatch"],
+      "reason": "Moderate. minimatch 10.2.6 is pulled in only by the ESLint stack, the license tool and openapi-gen tooling and never ships to the browser. It is also pulled in by workbox-build through vite-plugin-pwa (build only). The fix (minimatch 11.0.1+) is a major version. eslint 10.15.0 and typescript-eslint 8.73.0 now accept the fix, but license-checker-rseidelsohn, eslint-plugin-jsx-a11y-x and workbox-build do not yet. Published 2026-10-30. Extended 30 days by owner ruling 11 D-45 (2026-11-11). Renewed by owner ruling 14 D-47 (2026-11-28); check again on 2026-12-28.",
+      "approved": "2026-11-28",
       "approvedBy": "owner",
-      "reviewBy": "2026-12-14"
+      "reviewBy": "2026-12-28"
     },
     {
       "id": "GHSA-qxr8-q827-836c",
-      "packages": [
-        "glob"
-      ],
-      "reason": "Moderate. glob 13.0.6 is pulled in only by the lint and license tools and never ships to the browser. The fix (glob 14.0.6+) is a major version the tools do not support yet, the same case as GHSA-3g3m-2fjr-6pw4. Published 2026-12-01. Accepted by owner ruling 2026-12-02 (PR #34) to the same review date.",
+      "packages": ["glob"],
+      "reason": "Moderate. glob 13.0.6 is pulled in only by the lint and license tools and never ships to the browser. The fix (glob 14.0.6+) is a major version the tools do not support yet, the same case as GHSA-3g3m-2fjr-6pw4. Published 2026-12-01. Accepted by owner ruling 2026-12-02 (14 D-126, PR #34) to the same review date.",
       "approved": "2026-12-02",
       "approvedBy": "owner",
       "reviewBy": "2026-12-14"
     },
     {
       "id": "GHSA-c859-jr93-m5j4",
-      "packages": [
-        "minimatch"
-      ],
-      "reason": "Moderate. minimatch 10.2.6 is pulled in only by the ESLint stack and the license tool and never ships to the browser. The fix (minimatch 11.0.8+) is a major version; ESLint 10.11.0 still requires ^10.2.6, the same case as GHSA-g3hv-75wg-m249. Published 2026-12-01. Accepted by owner ruling 2026-12-02 (PR #34) to the same review date.",
+      "packages": ["minimatch"],
+      "reason": "Moderate. minimatch 10.2.6 is pulled in only by the ESLint stack and the license tool and never ships to the browser. The fix (minimatch 11.0.8+) is a major version; ESLint 10.11.0 still requires ^10.2.6, the same case as GHSA-g3hv-75wg-m249. Published 2026-12-01. Accepted by owner ruling 2026-12-02 (14 D-126, PR #34) to the same review date.",
       "approved": "2026-12-02",
       "approvedBy": "owner",
       "reviewBy": "2026-12-14"
     },
     {
-      "id": "GHSA-2rq8-3rm6-2w8f",
-      "packages": [
-        "react-router"
-      ],
-      "reason": "High: denial of service during server-side document rendering. react-router 8.4.0 ships to the browser, but this app runs the router in the browser only and uses neither server rendering nor server data streaming, which is where the problem is. The fix (8.5.1 or 8.5.2) pushes the Privacy page past its 150 KB budget, so the owner moved the bump and the Privacy page trim to Phase 14 (owner ruling 2026-12-03, PR #34). Published 2026-12-01.",
-      "approved": "2026-12-03",
+      "id": "GHSA-c6wh-w8c3-cv3g",
+      "packages": ["glob"],
+      "reason": "Moderate. An absolute ignore pattern is skipped when the root or working folder path contains braces. glob 11.1.0 (workbox-build through vite-plugin-pwa) and glob 13.0.6 (the lint and license tools) run only at build time on this project's own folders, which have no braces, and never ship to the browser. The only fix is glob 14.0.6, a major version the tools do not support yet, the same case as GHSA-qxr8-q827-836c. Accepted by owner ruling 14 D-158 (2026-12-05, PR #36) to the same review date.",
+      "approved": "2026-12-05",
       "approvedBy": "owner",
-      "reviewBy": "2026-12-16"
-    },
-    {
-      "id": "GHSA-qhgm-jj2j-75wj",
-      "packages": [
-        "react-router"
-      ],
-      "reason": "High: prototype pollution in the server data deserializer (turbo-stream). react-router 8.4.0 ships to the browser, but this app runs the router in the browser only and uses neither server rendering nor server data streaming, which is where the problem is. The fix (8.5.1 or 8.5.2) pushes the Privacy page past its 150 KB budget, so the owner moved the bump and the Privacy page trim to Phase 14 (owner ruling 2026-12-03, PR #34). Published 2026-12-01.",
-      "approved": "2026-12-03",
-      "approvedBy": "owner",
-      "reviewBy": "2026-12-16"
+      "reviewBy": "2026-12-14"
     }
   ]
 }

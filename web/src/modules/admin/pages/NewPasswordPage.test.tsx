@@ -1,15 +1,16 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse, type JsonBodyType } from 'msw';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import AuthLayout from '@/layouts/AuthLayout';
 import { NewPasswordRoute } from '@/modules/admin/pages/NewPasswordPage';
 import { clearSession, getSessionUser, takeSignedInToast, takeSignInNotice } from '@/modules/admin/services/session';
 import { expectNoAxeViolations } from '@/test/axe';
 import { server } from '@/test/msw';
 import { sessionResponse } from '@/test/sessionFixtures';
+import { allowViewTransitions, forgetViewTransitions } from '@/test/viewTransitionSpy';
 
 // S3 Set a new password, the must-change step, /admin/login/new-password (D-13, D-18, D-22, AUTH-09, A11Y-03; plan 04-31).
 
@@ -56,8 +57,8 @@ function problemResponse(status: number, body: JsonBodyType = { title: 'No', sta
   return HttpResponse.json(body, { status, headers: problem });
 }
 
-function renderNewPassword(entry = '/admin/login/new-password') {
-  const router = createMemoryRouter(
+function createRouter(entry = '/admin/login/new-password') {
+  return createMemoryRouter(
     [
       { Component: AuthLayout, children: [{ path: '/admin/login/new-password', Component: NewPasswordRoute }] },
       { path: '/admin/login', element: <p>The sign-in page</p> },
@@ -66,6 +67,10 @@ function renderNewPassword(entry = '/admin/login/new-password') {
     ],
     { initialEntries: [entry] },
   );
+}
+
+function renderNewPassword(entry = '/admin/login/new-password') {
+  const router = createRouter(entry);
   return Object.assign(router, { view: render(<RouterProvider router={router} />) });
 }
 
@@ -137,6 +142,66 @@ describe('S3 arrival', () => {
     const username = view.container.querySelector('input[autocomplete="username"]');
     expect(username).toHaveValue(EMAIL);
     expect(username).not.toBeVisible();
+  });
+
+  it('moves to sign-in at once, with no page fade, when the load-time check says the sign-in is gone (14 D-101)', async () => {
+    answerCheck(() => problemResponse(401, { title: 'Sign in again', status: 401, code: 'auth.ticket-expired' }));
+    allowViewTransitions();
+    onTestFinished(forgetViewTransitions);
+    const router = createRouter();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+    render(<RouterProvider router={router} />);
+
+    await waitFor(() => {
+      expect(navigate).toHaveBeenCalledWith('/admin/login', expect.anything());
+    });
+    expect(navigate).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ viewTransition: true }));
+  });
+
+  it('checks the sign-in once, even when the device reduced-motion setting changes while the check is running', async () => {
+    let reduce = false;
+    const listeners = new Set<() => void>();
+    const spy = vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          get matches() {
+            return reduce;
+          },
+          media: query,
+          addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+          removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+        }) as never,
+    );
+    onTestFinished(() => {
+      spy.mockRestore();
+    });
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const check = answerCheck(async () => {
+      await gate;
+      return HttpResponse.json(CONTEXT);
+    });
+    renderNewPassword();
+    await waitFor(() => {
+      expect(check.csrfHeaders).toHaveLength(1);
+    });
+
+    reduce = true;
+    await act(async () => {
+      for (const listener of listeners) {
+        listener();
+      }
+      await Promise.resolve();
+    });
+    await act(async () => {
+      release();
+      await gate;
+    });
+    await formReady();
+
+    expect(check.csrfHeaders).toHaveLength(1);
   });
 
   it('sends the person to sign-in with the timed-out notice when the check says the sign-in is gone', async () => {

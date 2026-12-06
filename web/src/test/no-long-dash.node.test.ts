@@ -19,17 +19,26 @@ const filesUnder = (dir: string): string[] =>
     return entry.isDirectory() ? filesUnder(path) : [path];
   });
 
+// Binary files are not text, so a byte run in them that happens to read as a dash is not a finding.
+const BINARY = /\.(woff2?|ttf|otf|png|jpe?g|gif|webp|avif|ico)$/i;
+
+const scanned = (): string[] => filesUnder(srcDir).filter((path) => path !== GENERATED && !BINARY.test(path));
+
 describe('web/src has no long dash (OR-4)', () => {
   it('finds no long dash in any source file except the generated API types', () => {
-    const hits = filesUnder(srcDir)
-      .filter((path) => path !== GENERATED)
-      .flatMap((path) =>
-        readFileSync(path, 'utf8')
-          .split(/\r?\n/)
-          .flatMap((line, index) =>
-            LONG_DASH.test(line) ? [`${relative(srcDir, path).replaceAll('\\', '/')}:${String(index + 1)}`] : [],
-          ),
-      );
+    const hits = scanned().flatMap((path) =>
+      readFileSync(path, 'utf8')
+        .split(/\r?\n/)
+        .flatMap((line, index) =>
+          LONG_DASH.test(line) ? [`${relative(srcDir, path).replaceAll('\\', '/')}:${String(index + 1)}`] : [],
+        ),
+    );
     expect(hits).toEqual([]);
+  });
+
+  it('reads only text files: the font files are skipped and their license text is read', () => {
+    const names = scanned().map((path) => relative(srcDir, path).replaceAll('\\', '/'));
+    expect(names.filter((name) => name.endsWith('.woff2'))).toEqual([]);
+    expect(names).toContain('assets/fonts/OFL.txt');
   });
 });

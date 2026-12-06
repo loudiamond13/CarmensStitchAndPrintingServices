@@ -10,4 +10,11 @@ export const ADMIN_COPY = {
   },
   // Owner copy (D-45): the toast when Logout fails and the person stays signed in.
   signOutFailed: { title: 'We couldn’t sign you out.', message: 'Check your connection and try again.' },
+  // The W2 update banner (14 D-14, D-27).
+  update: {
+    message: 'A new version is available.',
+    hint: 'Save your work first, then reload.',
+    reload: 'Reload',
+    reloading: 'Reloading',
+  },
 } as const;

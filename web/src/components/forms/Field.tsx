@@ -37,7 +37,18 @@ export type FieldProps =
   | (FieldBase & { multiline: true } & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'prefix'>);
 
 export function Field(props: FieldProps) {
-  const { label, hint, error, prefix, required, multiline = false, id, className, ...rest } = props;
+  const {
+    label,
+    hint,
+    error,
+    prefix,
+    required,
+    multiline = false,
+    id,
+    className,
+    'aria-describedby': callerDescribedBy,
+    ...rest
+  } = props;
   const fid = useId();
   // As App. D.3 (`id || fid`): an empty id counts as none.
   const iid = id !== undefined && id !== '' ? id : fid;
@@ -49,7 +60,8 @@ export function Field(props: FieldProps) {
     id: iid,
     className: fieldInputClasses({ multiline, prefix: hasPrefix }),
     'aria-invalid': invalid || undefined,
-    'aria-describedby': hasMessage ? messageId : undefined,
+    // A caller's own description (a hint above the field) is read first, then the field's message.
+    'aria-describedby': [callerDescribedBy, hasMessage ? messageId : undefined].filter(Boolean).join(' ') || undefined,
     required,
   };
   const box = (

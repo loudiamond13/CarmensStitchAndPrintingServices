@@ -1,0 +1,218 @@
+{
+  "description": "Cut-down brand fonts (R-33, 14 D-81, D-120). Made by tools/fonts/subset_fonts.py; checked by web/scripts/fonts-subset.test.ts. A 'subset' file is in this folder; a 'source' file is the unchanged @fontsource file that web/src/ui/base.css points at.",
+  "ruling": "D-120",
+  "tool": {
+    "fonttools": "4.68.0",
+    "brotli": "1.2.1",
+    "script": "tools/fonts/subset_fonts.py"
+  },
+  "license": "OFL.txt",
+  "faces": [
+    {
+      "family": "Archivo Variable",
+      "style": "normal",
+      "weight": "100 900",
+      "display": "swap",
+      "format": "woff2-variations",
+      "package": "@fontsource-variable/archivo",
+      "version": "5.3.0",
+      "stylesheet": "index.css",
+      "files": [
+        {
+          "role": "vietnamese",
+          "kind": "source",
+          "source": "files/archivo-vietnamese-wght-normal.woff2",
+          "sourceSha256": "5a621c5598a31392555104ccdc41a46c3104f1cc22666024a8afb881ca9adaab",
+          "sourceBytes": 13240,
+          "unicodeRange": "U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB"
+        },
+        {
+          "role": "latin-ext",
+          "kind": "source",
+          "source": "files/archivo-latin-ext-wght-normal.woff2",
+          "sourceSha256": "ff4f17d21930e36d6d93baba663e624cb767afc3feebf7adaebd82242638de05",
+          "sourceBytes": 32608,
+          "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20B0,U+20B2-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+        },
+        {
+          "role": "peso",
+          "kind": "subset",
+          "file": "archivo-peso-wght-normal.woff2",
+          "source": "files/archivo-latin-ext-wght-normal.woff2",
+          "sourceSha256": "ff4f17d21930e36d6d93baba663e624cb767afc3feebf7adaebd82242638de05",
+          "sourceBytes": 32608,
+          "unicodeRange": "U+20B1",
+          "sha256": "701bb55dd2190724a5c90a7c31db4b7e7f1aa14607a89c7eae402ae6deeb0643",
+          "bytes": 1312
+        },
+        {
+          "role": "latin",
+          "kind": "subset",
+          "file": "archivo-latin-wght-normal.woff2",
+          "source": "files/archivo-latin-wght-normal.woff2",
+          "sourceSha256": "8f704806dbedeaaeca334b11ec348bc3ac3a439d6431544b3afb54f534ee4967",
+          "sourceBytes": 34928,
+          "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+          "sha256": "4eb2f2e3b25d66932a455cedd74cbc06c40e956d34c745c6e77f74fd88933480",
+          "bytes": 32800
+        }
+      ]
+    },
+    {
+      "family": "Barlow Condensed",
+      "style": "normal",
+      "weight": "600",
+      "display": "swap",
+      "format": "woff2",
+      "package": "@fontsource/barlow-condensed",
+      "version": "5.3.0",
+      "stylesheet": "600.css",
+      "files": [
+        {
+          "role": "vietnamese",
+          "kind": "source",
+          "source": "files/barlow-condensed-vietnamese-600-normal.woff2",
+          "sourceSha256": "5598861e729ef9e8e40996cc1a4dddafa72df5981205cc929b900524e8c58890",
+          "sourceBytes": 7696,
+          "unicodeRange": "U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB"
+        },
+        {
+          "role": "latin-ext",
+          "kind": "source",
+          "source": "files/barlow-condensed-latin-ext-600-normal.woff2",
+          "sourceSha256": "aef7edf54f79a5329fbca9c065b56dcec3852c680d58cf89a9ef2db6940ca4b3",
+          "sourceBytes": 14516,
+          "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20B0,U+20B2-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+        },
+        {
+          "role": "latin",
+          "kind": "subset",
+          "file": "barlow-condensed-latin-600-normal.woff2",
+          "source": "files/barlow-condensed-latin-600-normal.woff2",
+          "sourceSha256": "215a93c696f442034a46fbb382958f753fda60e30490683aeea6b235fcbb2b66",
+          "sourceBytes": 22308,
+          "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+          "sha256": "75aab944e7ec3dc5ea49c35df8ae31f07c9e58bc5b86e13fe7c1e3cb55798240",
+          "bytes": 21208
+        }
+      ]
+    },
+    {
+      "family": "Barlow Condensed",
+      "style": "normal",
+      "weight": "700",
+      "display": "swap",
+      "format": "woff2",
+      "package": "@fontsource/barlow-condensed",
+      "version": "5.3.0",
+      "stylesheet": "700.css",
+      "files": [
+        {
+          "role": "vietnamese",
+          "kind": "source",
+          "source": "files/barlow-condensed-vietnamese-700-normal.woff2",
+          "sourceSha256": "6c554f2decc277ef760244c5ee6b5a85840862966e2ad4d02a1bdcdfefb9afa2",
+          "sourceBytes": 7636,
+          "unicodeRange": "U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB"
+        },
+        {
+          "role": "latin-ext",
+          "kind": "source",
+          "source": "files/barlow-condensed-latin-ext-700-normal.woff2",
+          "sourceSha256": "9d351bd9222bfab90f943850f8039aa73cdb40e0a6cfe4127308a48bef59d5f5",
+          "sourceBytes": 14640,
+          "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20B0,U+20B2-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+        },
+        {
+          "role": "latin",
+          "kind": "subset",
+          "file": "barlow-condensed-latin-700-normal.woff2",
+          "source": "files/barlow-condensed-latin-700-normal.woff2",
+          "sourceSha256": "3787a5a419171630e6890cfa47c4da067474d005cd0ff8dc11ec090fdc3ee2b8",
+          "sourceBytes": 22444,
+          "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+          "sha256": "bd3ebe3780805dbe19b0a0ac3a8dfce7413903e1d0b532ae32824f06d30765f5",
+          "bytes": 21324
+        }
+      ]
+    },
+    {
+      "family": "Barlow Condensed",
+      "style": "normal",
+      "weight": "800",
+      "display": "swap",
+      "format": "woff2",
+      "package": "@fontsource/barlow-condensed",
+      "version": "5.3.0",
+      "stylesheet": "800.css",
+      "files": [
+        {
+          "role": "vietnamese",
+          "kind": "source",
+          "source": "files/barlow-condensed-vietnamese-800-normal.woff2",
+          "sourceSha256": "87b35049bcb491c02a45d740cb88abd709e73cda023fbe5e28eefbff6649cdfe",
+          "sourceBytes": 7808,
+          "unicodeRange": "U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB"
+        },
+        {
+          "role": "latin-ext",
+          "kind": "source",
+          "source": "files/barlow-condensed-latin-ext-800-normal.woff2",
+          "sourceSha256": "22539b785b3cbcee08e0722ff37fa16a18e71e4482d9078f7da79da1258e7614",
+          "sourceBytes": 14548,
+          "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20B0,U+20B2-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+        },
+        {
+          "role": "latin",
+          "kind": "subset",
+          "file": "barlow-condensed-latin-800-normal.woff2",
+          "source": "files/barlow-condensed-latin-800-normal.woff2",
+          "sourceSha256": "2515494e8cc2ca07c86ea78766cfa104b796aa6ed5d66821c01d51dbb0b52bce",
+          "sourceBytes": 22464,
+          "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+          "sha256": "e371eb2da9912bcd19e624323fadef535094d0a262d0623fe3bbbafb148a97a2",
+          "bytes": 21284
+        }
+      ]
+    },
+    {
+      "family": "Barlow Condensed",
+      "style": "italic",
+      "weight": "800",
+      "display": "swap",
+      "format": "woff2",
+      "package": "@fontsource/barlow-condensed",
+      "version": "5.3.0",
+      "stylesheet": "800-italic.css",
+      "files": [
+        {
+          "role": "vietnamese",
+          "kind": "source",
+          "source": "files/barlow-condensed-vietnamese-800-italic.woff2",
+          "sourceSha256": "62bb43f8f7903947c2407f379f85660a03a6d45450b462f2d62328263e304436",
+          "sourceBytes": 7888,
+          "unicodeRange": "U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB"
+        },
+        {
+          "role": "latin-ext",
+          "kind": "source",
+          "source": "files/barlow-condensed-latin-ext-800-italic.woff2",
+          "sourceSha256": "6ed202b9308d589f1c1de0a7d6d2a84f9fee28c6decc4e31557317f05af41f0c",
+          "sourceBytes": 15192,
+          "unicodeRange": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20B0,U+20B2-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+        },
+        {
+          "role": "latin",
+          "kind": "subset",
+          "file": "barlow-condensed-latin-800-italic.woff2",
+          "source": "files/barlow-condensed-latin-800-italic.woff2",
+          "sourceSha256": "59b48100622b2dea5b10bbf9e98d02eecf20ea8ae000821877f2d470ec16ee55",
+          "sourceBytes": 23780,
+          "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+          "sha256": "656f4824635041181012687332249fccb4c5bc7d29b9e166ded2bc9ea5234191",
+          "bytes": 22652
+        }
+      ]
+    }
+  ]
+}

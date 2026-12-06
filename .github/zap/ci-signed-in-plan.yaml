@@ -1,0 +1,46 @@
+# 14 D-04, D-36, D-45: the signed-in passive ZAP plan for the CI scan (.github/workflows/zap.yml). It is a template: the requestor
+# job (one GET request per operation under /api/v1, built from tools/openapi-gen/openapi.v1.json) is written in at run time by
+# web/scripts/zap-requests.mjs, and the finished plan goes to artifacts/zap-plan/. The scanner holds a Bearer token for a
+# throwaway test Manager made in the job. The token is never in this file or the finished plan. ZAP adds it as the Authorization
+# header from ZAP_AUTH_HEADER_VALUE to requests whose host name contains ZAP_AUTH_HEADER_SITE (localhost; ZAP compares the host
+# name without the port, 14 D-161).
+# There is no spider and no active scan job: nothing here attacks, follows a link or submits a form (14 D-01, D-04).
+# 14 D-06: every request names the scanner with the one user agent, so Visitor Stats does not count it.
+env:
+  contexts:
+    - name: csps-ci-api
+      urls:
+        - https://localhost:7028
+      includePaths:
+        - https://localhost:7028/api/v1/.*
+  parameters:
+    failOnError: true
+    failOnWarning: false
+    progressToStdout: true
+
+jobs:
+  # The /api/v1/profile request expects a 200, so the plan fails when the token is not applied. The job is written in at the marker below.
+  # The requestor job is written here by web/scripts/zap-requests.mjs when the scan runs.
+
+  # Only in-scope answers are scanned. Every alert goes to the report; web/scripts/zap-triage.mjs decides what is allowed (14 D-03).
+  - type: passiveScan-config
+    parameters:
+      scanOnlyInScope: true
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+
+  # Traditional JSON is what zap-triage reads; Markdown is for people reading the artifact.
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: /zap/wrk
+      reportFile: zap-report
+      reportTitle: CSPS CI signed-in passive scan
+  - type: report
+    parameters:
+      template: traditional-md
+      reportDir: /zap/wrk
+      reportFile: zap-report
+      reportTitle: CSPS CI signed-in passive scan
