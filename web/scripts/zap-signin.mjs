@@ -6,6 +6,7 @@
 // environment, never an argument. Nothing but the access token is ever printed: the invite token, the code, the pending-login
 // cookie and the password live inside this process, and every error names a step and a status only. The requests go to
 // https://localhost:<port> only, over TLS that is checked against the job's own throwaway certificate (ZAP_CI_KESTREL_CERT).
+// Before printing, it opens /api/v1/profile with the new token, so a refused token fails here with the status (14 D-161).
 // Node built-ins only.
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -13,11 +14,12 @@ import { readFileSync } from 'node:fs';
 import https from 'node:https';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SCANNER_USER_AGENT } from './zap-requests.mjs';
+import { AUTH_CHECK_PATH, SCANNER_USER_AGENT } from './zap-requests.mjs';
 
 /**
  * @typedef {{ readonly status: number, readonly json: unknown, readonly setCookies: readonly string[] }} Answer
  * @typedef {{ readonly post: (url: string, body: unknown, headers: Record<string, string>) => Promise<Answer>,
+ *   readonly get: (url: string, headers: Record<string, string>) => Promise<Answer>,
  *   readonly mailbox: (kind: 'invite' | 'code') => Promise<string> }} Deps
  * @typedef {{ readonly status: number, readonly stdout: string }} RunResult
  */
@@ -178,6 +180,17 @@ export async function signIn({ origin, email, password, deps }) {
   if (typeof token !== 'string' || token.length === 0) {
     throw new Error('The sign-in answer held no access token.');
   }
+
+  const profile = await deps.get(`${origin}${AUTH_CHECK_PATH}`, {
+    Accept: 'application/json',
+    'User-Agent': SCANNER_USER_AGENT,
+    Authorization: `Bearer ${token}`,
+  });
+  if (profile.status !== 200) {
+    throw new Error(
+      `The new token does not open ${AUTH_CHECK_PATH}: the site answered ${String(profile.status)}${problemCode(profile.json)}.`,
+    );
+  }
   return token;
 }
 
@@ -194,45 +207,63 @@ function parseJson(text) {
 }
 
 /**
- * A POST to the CI site over TLS that is checked against the given certificate, so nothing is trusted blindly.
+ * One request to the CI site over TLS that is checked against the given certificate, so nothing is trusted blindly.
+ * @param {string} certificate the PEM text of the job's own throwaway certificate
+ * @param {'GET' | 'POST'} method
+ * @param {string} url
+ * @param {Record<string, string>} headers
+ * @param {string | null} payload the JSON text to send, or null for no body
+ * @returns {Promise<Answer>}
+ */
+function tlsRequest(certificate, method, url, headers, payload) {
+  return new Promise((resolve, reject) => {
+    const request = https.request(
+      url,
+      {
+        method,
+        ca: certificate,
+        headers: payload === null ? headers : { ...headers, 'Content-Length': String(Buffer.byteLength(payload)) },
+        timeout: REQUEST_TIMEOUT_MS,
+      },
+      (response) => {
+        response.setEncoding('utf8');
+        let text = '';
+        response.on('data', (/** @type {string} */ chunk) => {
+          text += chunk;
+        });
+        response.on('end', () => {
+          resolve({
+            status: response.statusCode ?? 0,
+            json: parseJson(text),
+            setCookies: response.headers['set-cookie'] ?? [],
+          });
+        });
+      },
+    );
+    request.on('timeout', () => {
+      request.destroy(new Error('timeout'));
+    });
+    request.on('error', () => {
+      reject(new Error('The site did not answer over TLS.'));
+    });
+    request.end(payload ?? undefined);
+  });
+}
+
+/**
  * @param {string} certificate the PEM text of the job's own throwaway certificate
  * @returns {Deps['post']}
  */
 export function createPost(certificate) {
-  return (url, body, headers) =>
-    new Promise((resolve, reject) => {
-      const payload = JSON.stringify(body);
-      const request = https.request(
-        url,
-        {
-          method: 'POST',
-          ca: certificate,
-          headers: { ...headers, 'Content-Length': String(Buffer.byteLength(payload)) },
-          timeout: REQUEST_TIMEOUT_MS,
-        },
-        (response) => {
-          response.setEncoding('utf8');
-          let text = '';
-          response.on('data', (/** @type {string} */ chunk) => {
-            text += chunk;
-          });
-          response.on('end', () => {
-            resolve({
-              status: response.statusCode ?? 0,
-              json: parseJson(text),
-              setCookies: response.headers['set-cookie'] ?? [],
-            });
-          });
-        },
-      );
-      request.on('timeout', () => {
-        request.destroy(new Error('timeout'));
-      });
-      request.on('error', () => {
-        reject(new Error('The site did not answer over TLS.'));
-      });
-      request.end(payload);
-    });
+  return (url, body, headers) => tlsRequest(certificate, 'POST', url, headers, JSON.stringify(body));
+}
+
+/**
+ * @param {string} certificate the PEM text of the job's own throwaway certificate
+ * @returns {Deps['get']}
+ */
+export function createGet(certificate) {
+  return (url, headers) => tlsRequest(certificate, 'GET', url, headers, null);
 }
 
 /**
@@ -293,8 +324,10 @@ function realDeps(env, email) {
     throw new Error('Set ZAP_CI_KESTREL_CERT to the path of the job certificate.');
   }
   const root = fileURLToPath(new URL('../../', import.meta.url));
+  const certificate = readFileSync(certificatePath, 'utf8');
   return {
-    post: createPost(readFileSync(certificatePath, 'utf8')),
+    post: createPost(certificate),
+    get: createGet(certificate),
     mailbox: createMailbox({
       email,
       run: (command, args) => {

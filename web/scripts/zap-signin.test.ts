@@ -18,7 +18,7 @@ const SECRETS = [PASSWORD, INVITE_TOKEN, CODE, TICKET, ACCESS_TOKEN];
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 interface Call {
-  readonly kind: 'post' | 'mailbox';
+  readonly kind: 'post' | 'get' | 'mailbox';
   readonly url?: string;
   readonly body?: unknown;
   readonly headers?: Record<string, string>;
@@ -45,12 +45,18 @@ function fakeDeps(overrides: { answers?: Record<string, Answer>; mailbox?: Recor
       json: { next: 'signed-in', reason: null, session: { accessToken: ACCESS_TOKEN, user: { email: EMAIL } } },
       setCookies: ['__Secure-csps_rt=fake-refresh; path=/api/v1/auth; secure'],
     },
+    '/api/v1/profile': { status: 200, json: { email: EMAIL } },
     ...overrides.answers,
   };
   const mailbox: Record<string, string> = { invite: INVITE_TOKEN, code: CODE, ...overrides.mailbox };
   const deps = {
     post: (url: string, body: unknown, headers: Record<string, string>) => {
       calls.push({ kind: 'post', url, body, headers });
+      const answer = answers[new URL(url).pathname] ?? { status: 404 };
+      return Promise.resolve({ status: answer.status, json: answer.json ?? null, setCookies: answer.setCookies ?? [] });
+    },
+    get: (url: string, headers: Record<string, string>) => {
+      calls.push({ kind: 'get', url, headers });
       const answer = answers[new URL(url).pathname] ?? { status: 404 };
       return Promise.resolve({ status: answer.status, json: answer.json ?? null, setCookies: answer.setCookies ?? [] });
     },
@@ -72,13 +78,15 @@ async function failure(deps: ReturnType<typeof fakeDeps>['deps']): Promise<strin
 }
 
 describe('signIn', () => {
-  it('walks invite, accept, sign-in, code, verify in this order and returns the access token', async () => {
+  it('walks invite, accept, sign-in, code, verify, profile in this order and returns the access token', async () => {
     const { deps, calls } = fakeDeps();
     const token = await signIn({ origin: ORIGIN, email: EMAIL, password: PASSWORD, deps });
     expect(token).toBe(ACCESS_TOKEN);
     expect(
       calls.map((call) =>
-        call.kind === 'mailbox' ? `mailbox ${call.mailboxKind ?? ''}` : `post ${new URL(call.url ?? '').pathname}`,
+        call.kind === 'mailbox'
+          ? `mailbox ${call.mailboxKind ?? ''}`
+          : `${call.kind} ${new URL(call.url ?? '').pathname}`,
       ),
     ).toEqual([
       'mailbox invite',
@@ -86,8 +94,38 @@ describe('signIn', () => {
       'post /api/v1/auth/sign-in',
       'mailbox code',
       'post /api/v1/auth/two-factor/verify',
+      'get /api/v1/profile',
     ]);
   });
+
+  it('opens /api/v1/profile once with the new token and the scanner user agent before it returns the token (14 D-161)', async () => {
+    const { deps, calls } = fakeDeps();
+    expect(await signIn({ origin: ORIGIN, email: EMAIL, password: PASSWORD, deps })).toBe(ACCESS_TOKEN);
+    const gets = calls.filter((call) => call.kind === 'get');
+    expect(gets).toHaveLength(1);
+    expect(gets[0]?.url).toBe(`${ORIGIN}/api/v1/profile`);
+    expect(gets[0]?.headers).toEqual({
+      Authorization: `Bearer ${ACCESS_TOKEN}`,
+      Accept: 'application/json',
+      'User-Agent': SCANNER_USER_AGENT,
+    });
+  });
+
+  it.each([401, 403, 204, 302])(
+    'a profile answer of %i fails with a plain message naming the path and status, never the token (14 D-161)',
+    async (status) => {
+      const { deps } = fakeDeps({
+        answers: { '/api/v1/profile': { status, json: { code: 'auth.sample-code', detail: ACCESS_TOKEN } } },
+      });
+      const message = await failure(deps);
+      expect(message).toContain('/api/v1/profile');
+      expect(message).toContain(String(status));
+      expect(message).toContain('auth.sample-code');
+      for (const secret of SECRETS) {
+        expect(message).not.toContain(secret);
+      }
+    },
+  );
 
   it('sends the invite token and the password to accept, with an Idempotency-Key and the scanner user agent', async () => {
     const { deps, calls } = fakeDeps();
@@ -118,6 +156,9 @@ describe('signIn', () => {
     await signIn({ origin: ORIGIN, email: EMAIL, password: PASSWORD, deps });
     for (const call of calls.filter((entry) => entry.kind === 'post')) {
       expect(call.url?.startsWith(`${ORIGIN}/api/v1/auth/`)).toBe(true);
+    }
+    for (const call of calls.filter((entry) => entry.kind === 'get')) {
+      expect(call.url?.startsWith(`${ORIGIN}/api/v1/`)).toBe(true);
     }
   });
 
@@ -354,6 +395,26 @@ describe('runCli', () => {
       expect(status).toBe(1);
       expect(out).toEqual([]);
       expect(err.join('\n')).toMatch(/Usage|localhost/);
+    }
+  });
+
+  it('a refused profile check exits 1, prints nothing on stdout and names the path and status without any secret (14 D-161)', async () => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const { deps } = fakeDeps({ answers: { '/api/v1/profile': { status: 401, json: { detail: ACCESS_TOKEN } } } });
+    const status = await runCli({
+      argv: ARGS,
+      env: { ZAP_MANAGER_PASSWORD: PASSWORD },
+      stdout: (text) => out.push(text),
+      stderr: (text) => err.push(text),
+      createDeps: () => deps,
+    });
+    expect(status).toBe(1);
+    expect(out).toEqual([]);
+    expect(err.join('\n')).toContain('/api/v1/profile');
+    expect(err.join('\n')).toContain('401');
+    for (const secret of SECRETS) {
+      expect(err.join('\n')).not.toContain(secret);
     }
   });
 
