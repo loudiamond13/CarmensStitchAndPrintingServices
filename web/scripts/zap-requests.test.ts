@@ -6,7 +6,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  ACCESS_TOKEN_VARIABLE,
   AUTH_CHECK_PATH,
   getOperations,
   renderPlan,
@@ -152,13 +151,14 @@ describe('toRequestorJob', () => {
     expect(job.match(/"User-Agent: [^"]+"/g)).toEqual(operations.map(() => `"User-Agent: ${SCANNER_USER_AGENT}"`));
   });
 
-  it('puts the sign-in header on every request by environment name only, never a token value (WR-03)', () => {
+  it('puts no sign-in header and no variable in any request: ZAP adds the token from its own environment (14 D-161)', () => {
     const job = toRequestorJob(operations, ORIGIN);
-    expect(job.match(/"Authorization: [^"]+"/g)).toEqual(
-      operations.map(() => `"Authorization: Bearer \${${ACCESS_TOKEN_VARIABLE}}"`),
-    );
-    expect(ACCESS_TOKEN_VARIABLE).toBe('ZAP_ACCESS_TOKEN');
+    expect(job).not.toContain('Authorization');
+    expect(job).not.toContain('${');
     expect(job).not.toMatch(/eyJ[A-Za-z0-9_-]/);
+    expect(job.match(/^ +- "[^"]+"$/gm)).toEqual(
+      operations.map(() => `          - "User-Agent: ${SCANNER_USER_AGENT}"`),
+    );
   });
 
   it('names the signed-in check, and only that one, with an expected 200', () => {
@@ -211,6 +211,16 @@ describe('renderPlan', () => {
     expect(plan).toContain('- type: passiveScan-config');
     expect(plan).toContain('- type: passiveScan-wait');
     expect(plan).toContain(SCANNER_USER_AGENT);
+  });
+
+  it('the finished plan names no variable, so it can never carry a token reference (14 D-161)', () => {
+    const plan = renderPlan(template, getOperations(realSnapshot()), ORIGIN);
+    expect(plan).not.toContain('${');
+    expect(plan).not.toMatch(/eyJ[A-Za-z0-9_-]/);
+    expect(plan.match(/responseCode: 200/g)).toHaveLength(1);
+    expect(plan.slice(plan.indexOf('responseCode: 200') - 400, plan.indexOf('responseCode: 200'))).toContain(
+      `${ORIGIN}${AUTH_CHECK_PATH}`,
+    );
   });
 
   it('refuses a template with no marker, so a plan is never written without its list', () => {

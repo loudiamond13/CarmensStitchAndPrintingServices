@@ -4,8 +4,8 @@
 // scanner can never send a POST, PUT, PATCH or DELETE, never reach /api/testing and never leave /api/v1. A path parameter gets a
 // fixed fake value by its schema (uuid, integer or text) and no optional query parameter is ever guessed. The list goes into the
 // plan template .github/zap/ci-signed-in-plan.yaml and the finished plan is written to artifacts/zap-plan/. The plan holds no
-// secret: each request names the token as ${ZAP_ACCESS_TOKEN}, filled in from the scanner's own environment. `--print-count`
-// prints the number of operations only.
+// secret and no token reference: ZAP adds the Authorization header itself from ZAP_AUTH_HEADER_VALUE, set on the scan step of
+// .github/workflows/zap.yml (14 D-161). `--print-count` prints the number of operations only.
 // Node built-ins only.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -22,12 +22,6 @@ export const ORIGIN = 'https://localhost:7028';
  * not, so a scanner that sends no token is never counted as clean.
  */
 export const AUTH_CHECK_PATH = '/api/v1/profile';
-
-/**
- * The environment variable that holds the access token inside the scanner. The plan names it as ${...}, which ZAP fills in when
- * it reads the plan, so the token is never written in the plan.
- */
-export const ACCESS_TOKEN_VARIABLE = 'ZAP_ACCESS_TOKEN';
 
 /** The one line of the plan template that is replaced by the requestor job. */
 export const REQUESTOR_MARKER =
@@ -136,7 +130,6 @@ export function toRequestorJob(operations, origin) {
       '        method: GET',
       '        headers:',
       `          - ${JSON.stringify(`User-Agent: ${SCANNER_USER_AGENT}`)}`,
-      `          - ${JSON.stringify(`Authorization: Bearer \${${ACCESS_TOKEN_VARIABLE}}`)}`,
     );
     if (operation.requestPath === AUTH_CHECK_PATH) {
       lines.push('        responseCode: 200');
