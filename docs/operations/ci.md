@@ -1,6 +1,6 @@
 # Guide: what CI runs, and when
 
-*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-12-05T16:30:00-06:00*
+*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-12-05T21:00:00-06:00*
 
 GitHub Actions checks every pull request and every push to `main`. One workflow, `.github/workflows/ci.yml`, holds the whole pipeline (OPS-02). A small second workflow, `.github/workflows/weekly.yml`, runs the same pipeline once a week with every browser engine (D-15). This page says which checks run in which situation, how to read a failed run, how many of the free minutes it should use, and what to do when the minutes run out. The last section, "Workflows at a glance", describes every workflow file and Dependabot one by one, including when each runs, what rights it has and what every job and step checks.
 
@@ -215,6 +215,7 @@ One job whose name carries the mode. It sets `DOTNET_NOLOGO` and `DOTNET_CLI_TEL
 | `4 web typecheck` | All modes | TypeScript type check | `npm --prefix web run typecheck` |
 | `4 web lint` | All modes | ESLint with zero warnings allowed | `npm --prefix web run lint` |
 | `4 web prettier` | All modes | Fails when Prettier would change any file | `npm --prefix web run format`, then commit |
+| `4 web e2e build` | All modes | The e2e build into `web/.e2e-dist` (git-ignored) and `artifacts/budget/graph.e2e.json`. The next step's `scripts/pwa-build.test.ts` reads both (14 D-13, D-160) | `npm --prefix web run build:e2e` |
 | `4 web vitest + coverage` | All modes | Web unit tests, and web coverage of at least 90 percent (100 percent in `src/core/api`) | `npm --prefix web run test:coverage` |
 | `4 openapi types check` | All modes | The committed API types match the OpenAPI snapshot, and the checker's own tests pass | `npm --prefix tools/openapi-gen run check`. Regenerate the types with `npm --prefix tools/openapi-gen run generate` and commit them |
 | `5 web build` | Full only | The production build. It also fails when the bundle passes its size limits (`docs/web/budgets.md`) | `npm --prefix web run build` |
