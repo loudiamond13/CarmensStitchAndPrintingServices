@@ -256,9 +256,9 @@ jobs:
         run: node web/scripts/zap-requests.mjs
 
       # 14 D-04, D-45: the same approved image, passive. The token is read from its file on this step only and handed to the
-      # container by name. Two ways put it on the requests, so the scan does not rest on one ZAP feature: ZAP's own header
-      # variables (localhost:7028 only) and ${ZAP_ACCESS_TOKEN} in each plan request, all on localhost:7028. If neither
-      # works, /api/v1/profile does not answer 200 and the scan fails. The report folder is apart from the token file.
+      # container by name. ZAP adds it as the Authorization header to requests whose host name contains
+      # ZAP_AUTH_HEADER_SITE. ZAP compares the host name without the port, so the value is localhost (14 D-161). If the header
+      # is missing, /api/v1/profile does not answer 200 and the scan fails. The report folder is apart from the token file.
       - name: signed-in zap scan
         run: |
           set -euo pipefail
@@ -266,9 +266,8 @@ jobs:
           mkdir -p "$wrk"
           chmod 777 "$wrk"
           ZAP_AUTH_HEADER_VALUE="Bearer $(cat "$RUNNER_TEMP/zap-secrets/token")"
-          ZAP_ACCESS_TOKEN="$(cat "$RUNNER_TEMP/zap-secrets/token")"
-          export ZAP_AUTH_HEADER_VALUE ZAP_ACCESS_TOKEN
-          docker run --rm --network host -e ZAP_AUTH_HEADER_VALUE -e ZAP_AUTH_HEADER_SITE=localhost:7028 -e ZAP_ACCESS_TOKEN -v "$GITHUB_WORKSPACE/artifacts/zap-plan:/zap/plan:ro" -v "$wrk:/zap/wrk:rw" "$ZAP_IMAGE" /zap/zap.sh -cmd -autorun /zap/plan/ci-signed-in-plan.yaml 2>&1 | tee "$wrk/zap.log"
+          export ZAP_AUTH_HEADER_VALUE
+          docker run --rm --network host -e ZAP_AUTH_HEADER_VALUE -e ZAP_AUTH_HEADER_SITE=localhost -v "$GITHUB_WORKSPACE/artifacts/zap-plan:/zap/plan:ro" -v "$wrk:/zap/wrk:rw" "$ZAP_IMAGE" /zap/zap.sh -cmd -autorun /zap/plan/ci-signed-in-plan.yaml 2>&1 | tee "$wrk/zap.log"
 
       # 14 D-03: the same triage. No spider runs here, so no URL count is needed.
       - name: signed-in triage

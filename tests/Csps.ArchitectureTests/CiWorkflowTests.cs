@@ -48,6 +48,7 @@ public sealed partial class CiWorkflowTests
         "4 web typecheck",
         "4 web lint",
         "4 web prettier",
+        "4 web e2e build",
         "4 web vitest + coverage",
         "4 openapi types check",
         "5 web build",
@@ -440,6 +441,7 @@ public sealed partial class CiWorkflowTests
             "4 web typecheck",
             "4 web lint",
             "4 web prettier",
+            "4 web e2e build",
             "4 web vitest + coverage",
             "4 openapi types check",
         ];
@@ -452,6 +454,7 @@ public sealed partial class CiWorkflowTests
         StepText("4 web typecheck").ShouldContain("npm --prefix web run typecheck");
         StepText("4 web lint").ShouldContain("npm --prefix web run lint");
         StepText("4 web prettier").ShouldContain("npm --prefix web run format:check");
+        StepText("4 web e2e build").ShouldContain("npm --prefix web run build:e2e");
         StepText("4 web vitest + coverage").ShouldContain("npm --prefix web run test:coverage");
         StepText("4 openapi types check").ShouldContain("npm --prefix tools/openapi-gen run check");
         StepText("4 openapi types check").ShouldContain("npm --prefix tools/openapi-gen test");

@@ -1,6 +1,6 @@
 # Phase 14 deferred items
 
-*Created: 2026-11-28T23:41:00-06:00 · Updated: 2026-12-05T09:26:00-06:00*
+*Created: 2026-11-28T23:41:00-06:00 · Updated: 2026-12-05T21:10:00-06:00*
 
 Out-of-scope findings logged by executors. Nothing here was fixed by the plan that found it.
 
@@ -69,3 +69,4 @@ Found after the owner's scope rule of 2026-12-05: these wait until after the rel
 
 - **/contact moves 24 px at 360 px when Archivo loads (found by plan 14-43, 14 D-153).** With the fonts held, the lead paragraph under the Contact page headline ("Tell us about your team...") is drawn in the "Archivo Fallback" face (Arial matched to Archivo) on 4 lines (96 px), and on 3 lines (72 px) once Archivo Variable arrives, so the block under the page head moves up 24 px. The headline itself does not move. It shows with Arial on this PC, so it is not caused by the Roboto display face. At 390 px and on /products at 360 and 390 px nothing moves. The layout-shift guard tests 390 and 1440 px only, and mobile Lighthouse uses 412 px, so neither sees it. Options for later: match the body face more closely or test 360 px in the guard.
 - **A Roboto stand-in for body text (plan 14-43, from 14 D-122).** The "Archivo Fallback" body face lists Arial, Liberation Sans and Arimo only, so a stock Android phone draws body text in its own sans at full size until Archivo arrives. `RECORDED_ROBOTO.body` in `web/scripts/font-metrics.mjs` already holds the measured Roboto body width (904.5572139303482 at 2048 units per em), so a later ruling can build an "Archivo Roboto Fallback" face without a second download. Needs an owner ruling first.
+- **`npm run verify` never makes the e2e build that `scripts/pwa-build.test.ts` reads (found by quick 261205-sj2, 14 D-160).** On a fresh clone the gate fails those tests with "run build:e2e first"; with an old `web/.e2e-dist` it checks a stale build. CI now builds it first. Adding `build:e2e` to `web/scripts/verify.mjs` STEPS needs care, because it could overwrite the bundle a running e2e suite serves (`web/scripts/e2e.mjs` holds `web/.locks/e2e.lock` for that); brought to the owner with this list.
