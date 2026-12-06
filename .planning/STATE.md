@@ -4,9 +4,10 @@ current_phase: 14
 current_phase_name: Hardening & Release Readiness
 status: executing
 stopped_at: Phase 14 verified (20/20); pull request opened, waiting for 14-27 to 14-29
-last_updated: "2026-12-05T22:02:31.644Z"
-last_activity: "2026-12-05: waves 9-10 review fixed, ledger deadlock fixed (D-151), gap plan 14-43, verification passed, pull request opened"
-state_head: 7de075b141cb8a201d30b4a04c05d751a49564e3
+last_updated: "2026-12-06T03:08:34.184Z"
+last_activity: 2026-12-05
+last_activity_desc: Phase 14 verified, security audited, pull request opened
+state_head: 889702baa5b3d6a3c4dfba48bf9faa0c84377413
 progress:
   total_phases: 19
   completed_phases: 12
@@ -14,8 +15,7 @@ progress:
   completed_plans: 457
   percent: 63
 created: "2026-10-07T00:08:54-05:00"
-updated: "2026-12-05T16:20:00-06:00"
-last_activity_desc: Phase 14 verified, security audited, pull request opened
+updated: "2026-12-05T21:30:00-06:00"
 ---
 
 # Project State
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 Phase: 14 (Hardening & Release Readiness) — EXECUTING
 Plan: 40 of 43 (14-27 to 14-29 run after the pull request; they need the owner)
 Status: Verified (14-VERIFICATION.md passed 20/20; 14-SECURITY.md 0 open); release plans wait for the owner
-Last activity: 2026-12-05 - Completed quick task 261205-liu: fixed the PR #36 CI failures (D-156 to D-159)
+Last activity: 2026-12-05 - Completed quick task 261205-sj2: fixed the second PR #36 CI run (e2e build before the web tests, ZAP token path; D-160, D-161)
 
 Progress: [██████░░░░] 63%
 
@@ -1261,6 +1261,7 @@ Phase 12.1 execution backlog (2026-11-18):
 | 261121-hxs | IN-G1-03 guard test: the page view ceiling and its route share one endpoint name (D-138) | 2026-11-21 | 8b62d8dc | [261121-hxs-in-g1-03-guard-test-for-the-page-view-ce](./quick/261121-hxs-in-g1-03-guard-test-for-the-page-view-ce/) |
 | 261125-w4m | Apply D-45: approve Privacy Policy 1.1 with the stray-photo sentence | 2026-11-25 | 36cfe03a | [261125-w4m-apply-d-45-approve-privacy-policy-1-1-wi](./quick/261125-w4m-apply-d-45-approve-privacy-policy-1-1-wi/) |
 | 261205-liu | Fix PR 36 CI: ZAP restore, cross-spawn 7.1.2, glob acceptance, commit-lint exception (D-156 to D-159) | 2026-12-05 | 7de075b1 | [261205-liu-fix-pr-36-ci-failures-zap-restore-cross-](./quick/261205-liu-fix-pr-36-ci-failures-zap-restore-cross-/) |
+| 261205-sj2 | Fix PR 36 CI: e2e build before vitest, ZAP signed-in token | 2026-12-05 | 889702ba | [261205-sj2-fix-pr-36-ci-e2e-build-before-vitest-zap](./quick/261205-sj2-fix-pr-36-ci-e2e-build-before-vitest-zap/) |
 
 ### Roadmap Evolution
 
