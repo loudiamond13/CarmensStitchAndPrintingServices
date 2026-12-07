@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import type { APIRequestContext, Locator, Page, Request, Response } from '@playwright/test';
 import { signInAs } from './auth.ts';
 import { expect, expectNoAxeViolations, guardContext, test, type Guard } from './fixtures.ts';
-import { manilaDate, NO_SIDEWAYS_SCROLL } from './helpers.ts';
+import { LOAD_EVERY_FONT_FACE, manilaDate, NO_SIDEWAYS_SCROLL } from './helpers.ts';
 import { withSiteContentLock } from './site-content-lock.ts';
 import { createStaff, seedAnalytics, type AnalyticsSeedDay } from './testing-api.ts';
 
@@ -88,10 +88,11 @@ async function listCount(page: Page, title: string, name: string): Promise<numbe
 /**
  * Loads every font face of the current page before the test moves on. A glyph that arrives with late data (the peso sign on the
  * dashboard) starts one more font download, and Firefox logs a font download that a navigation cuts off as a console error,
- * which the guard counts. Loading the faces first means no download is left to cut off.
+ * which the guard counts. Loading the faces first means no download is left to cut off. A face that names only local fonts the
+ * machine lacks is skipped, not failed (14 D-163).
  */
 async function settle(page: Page): Promise<void> {
-  await page.evaluate('Promise.all(Array.from(document.fonts, (face) => face.load())).then(() => true)');
+  await page.evaluate(LOAD_EVERY_FONT_FACE);
 }
 
 /** Opens a path once the current page has settled. */
