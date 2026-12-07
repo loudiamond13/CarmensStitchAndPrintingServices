@@ -1,4 +1,4 @@
-// The staff worker in a real browser (PERF-06; 14 D-12, D-13, D-33, D-41, plan 14-22), Chromium only. The worker is
+// The staff worker in a real browser (PERF-06; 14 D-12, D-13, D-33, D-41, plan 14-22). It runs in its own Chromium project, chromium-service-worker (14 D-162). The worker is
 // registered by the admin layouts and nothing else: it controls /admin and the pages under it, keeps no /api answer and
 // no signed-in page on the device, and a public page neither registers it nor keeps the staff app's head tags. A new
 // version shows the update banner, and Reload reloads only the tab where it was pressed (plan 14-23). With no signal the

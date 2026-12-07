@@ -524,7 +524,7 @@ public sealed partial class CiWorkflowTests
         StepLines("5 playwright").ShouldContain(line => line.StartsWith("if:", StringComparison.Ordinal)
             && line.Contains("needs.classify.outputs.mode == 'full'", StringComparison.Ordinal)
             && line.Contains("!inputs.all-engines", StringComparison.Ordinal));
-        StepText("5 playwright").ShouldContain("npm --prefix web run e2e -- --project chromium --project pixel");
+        StepText("5 playwright").ShouldContain("npm --prefix web run e2e -- --project chromium --project pixel --project chromium-service-worker");
         StepText("5 playwright").ShouldContain("CSPS_E2E_CONNECTION=");
 
         StepLines("5 playwright all engines").ShouldContain(line => line.StartsWith("if:", StringComparison.Ordinal)
