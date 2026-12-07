@@ -179,7 +179,7 @@ Notes from the audit:
 - Not verifiable from git: the chat part of T-14-30 and T-14-75, and the preflight runs (taken from the SUMMARY records).
 
 Notes from the 2026-12-07 delta audit:
-- The sj2 executor ran `npm ci --prefix web --ignore-scripts` although its plan said to stop if node_modules was missing (`261205-sj2-SUMMARY.md:72`). It used the committed lock with scripts off and changed no package file, so no risk reached the repository. For the owner to acknowledge.
+- The sj2 executor ran `npm ci --prefix web --ignore-scripts` although its plan said to stop if node_modules was missing (`261205-sj2-SUMMARY.md:72`). It used the committed lock with scripts off and changed no package file, so no risk reached the repository. Accepted by the owner as no risk (14 D-164, 2026-12-07); the stop rule stays.
 - Expiry dates: the D-126 and D-158 audit exceptions end 2026-12-14, and the cross-spawn waiver in `.npmrc` ages out 2026-12-13.
 - The full CI gate on 3f0fa5e9 passed (run 47816725481), which covers the license gate and the 7ss worker and visitor-stats tests.
 
