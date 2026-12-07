@@ -1,6 +1,6 @@
 # Guide: what CI runs, and when
 
-*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-12-05T21:15:00-06:00*
+*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-12-07T06:00:00-06:00*
 
 GitHub Actions checks every pull request and every push to `main`. One workflow, `.github/workflows/ci.yml`, holds the whole pipeline (OPS-02). A small second workflow, `.github/workflows/weekly.yml`, runs the same pipeline once a week with every browser engine (D-15). This page says which checks run in which situation, how to read a failed run, how many of the free minutes it should use, and what to do when the minutes run out. The last section, "Workflows at a glance", describes every workflow file and Dependabot one by one, including when each runs, what rights it has and what every job and step checks.
 
@@ -32,7 +32,7 @@ A draft pull request runs the fast part and the check is called `gate (fast)`. K
 
 ## Ready pull requests
 
-A pull request that is ready for review runs the whole pipeline and the check is called `gate (full)`. Playwright runs two projects: `chromium` (a desktop browser) and `pixel` (a phone-sized screen). The merge rule needs a green `gate (full)` on the newest commit, and GitHub's ruleset needs a green `gate result`.
+A pull request that is ready for review runs the whole pipeline and the check is called `gate (full)`. Playwright runs three projects: `chromium` (a desktop browser), `pixel` (a phone-sized screen) and `chromium-service-worker` (a desktop browser that runs the staff worker tests, 14 D-162). The merge rule needs a green `gate (full)` on the newest commit, and GitHub's ruleset needs a green `gate result`.
 
 ## Docs-only pull requests
 
@@ -44,7 +44,7 @@ When a pull request is merged, the push to `main` is classified again. If that e
 
 ## Weekly run
 
-`weekly.yml` runs on Sundays at 18:00 UTC (Monday 02:00 in Manila) and can also be started by hand from the Actions tab. It calls `ci.yml` with `all-engines` turned on, so Playwright runs all seven projects: `chromium`, `firefox`, `webkit`, `pixel`, `iphone`, `chromium-classic-scrollbars` and `chromium-overlay-scrollbars`. GitHub starts scheduled runs only from the `main` branch, so the first weekly run happens after this pipeline is merged. The same weekly run also starts the ZAP scan (`weekly zap scan`, see [ZAP scan](#zap-scan)).
+`weekly.yml` runs on Sundays at 18:00 UTC (Monday 02:00 in Manila) and can also be started by hand from the Actions tab. It calls `ci.yml` with `all-engines` turned on, so Playwright runs all eight projects: `chromium`, `firefox`, `webkit`, `pixel`, `iphone`, `chromium-service-worker`, `chromium-classic-scrollbars` and `chromium-overlay-scrollbars`. GitHub starts scheduled runs only from the `main` branch, so the first weekly run happens after this pipeline is merged. The same weekly run also starts the ZAP scan (`weekly zap scan`, see [ZAP scan](#zap-scan)).
 
 ## Security scans (public repository)
 
@@ -225,8 +225,8 @@ One job whose name carries the mode. It sets `DOTNET_NOLOGO` and `DOTNET_CLI_TEL
 | `5 playwright cache` | Full only | Keeps the downloaded browsers between runs, keyed on the web lock file | A cache miss only makes the run slower |
 | `5 playwright browsers` | Full only, all-engines off | Installs Chromium | A download problem can be re-run once |
 | `5 playwright browsers all engines` | Full only, all-engines on | Installs every browser engine | A download problem can be re-run once |
-| `5 playwright` | Full only, all-engines off | Browser tests in two projects: `chromium` and the phone-sized `pixel`, against the container database | See [How to read a failed run](#how-to-read-a-failed-run) |
-| `5 playwright all engines` | Full only, all-engines on | The same tests in all seven projects | See [How to read a failed run](#how-to-read-a-failed-run) |
+| `5 playwright` | Full only, all-engines off | Browser tests in three projects: `chromium`, the phone-sized `pixel` and `chromium-service-worker` (the staff worker tests, 14 D-162), against the container database | See [How to read a failed run](#how-to-read-a-failed-run) |
+| `5 playwright all engines` | Full only, all-engines on | The same tests in all eight projects | See [How to read a failed run](#how-to-read-a-failed-run) |
 | `5 lighthouse` | Full only | Seeds the container database, then scores the production site. The mail settings are dummy values, so no mail is sent. The limits and the LCP note are in [The pipeline, in order](#the-pipeline-in-order) | `npm --prefix web run lighthouse` |
 | `6 coverage gate` | Full only | .NET coverage: `Csps.Domain` 100 percent line and branch, `Csps.Application` at least 95 percent line | `pwsh tools/scripts/Invoke-CoverageGate.ps1`. Add tests, never exclusions |
 | `6 web licenses` | Full only | Every web package has an allowed license, using `docs/dependencies.json` and the license files in `docs` | `npm --prefix web run license:check`. Never widen an allow-list: ask the owner |
@@ -257,7 +257,7 @@ Runs last, always. It passes only when the gate of a mode that may merge succeed
 
 #### `weekly all engines`
 
-It runs the whole of `ci.yml` with `all-engines` switched on, so Playwright runs all seven projects (they are listed in [Weekly run](#weekly-run)). The jobs appear on the run page under this name. The classifier gives `full` mode for a scheduled or hand-started run, and no package is uploaded, because that needs a push. The job has no steps of its own.
+It runs the whole of `ci.yml` with `all-engines` switched on, so Playwright runs all eight projects (they are listed in [Weekly run](#weekly-run)). The jobs appear on the run page under this name. The classifier gives `full` mode for a scheduled or hand-started run, and no package is uploaded, because that needs a push. The job has no steps of its own.
 
 #### `weekly zap scan`
 

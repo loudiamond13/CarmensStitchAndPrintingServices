@@ -1,4 +1,4 @@
-# D-15: all seven Playwright projects plus the audits on main, every Sunday 18:00 UTC (Monday 02:00 Manila). GitHub runs schedules only from main, so this starts after the pipeline merge.
+# D-15: all eight Playwright projects plus the audits on main, every Sunday 18:00 UTC (Monday 02:00 Manila). GitHub runs schedules only from main, so this starts after the pipeline merge.
 # 14 D-02: the same run also calls the CI ZAP scan (zap.yml), passive and signed out, against a Production-mode build.
 name: Weekly
 
