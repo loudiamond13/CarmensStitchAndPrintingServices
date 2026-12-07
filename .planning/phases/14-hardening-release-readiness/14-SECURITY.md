@@ -35,7 +35,7 @@ Delta re-audit 2026-12-07: commits 12608d33 to 4822e1fb. Plan 14-43 is done, so 
 
 ## Threat Register
 
-122 register rows from the plan threat models: 80 unique T-14-xx ids and 42 T-14-SC (supply chain) rows. 109 closed, 13 carried, 0 open.
+122 register rows from the plan threat models: 80 unique T-14-xx ids and 42 T-14-SC (supply chain) rows. 109 closed, 13 carried, 0 open at the 2026-12-05 audit. After the 2026-12-07 delta: 140 rows with the 18 quick task rows, 131 closed, 9 carried, 0 open.
 
 | Threat ID | Category | Component | Severity | Disposition | Mitigation (evidence) | Status |
 |-----------|----------|-----------|----------|-------------|------------------------|--------|
@@ -120,7 +120,8 @@ Delta re-audit 2026-12-07: commits 12608d33 to 4822e1fb. Plan 14-43 is done, so 
 | T-14-79 | Tampering | Local font named Roboto | low | accept | `web/src/ui/base.css:368-376` uses local() sources only; CSP `font-src 'self'` unchanged | closed (accepted, AR-14-04) |
 | T-14-80 | DoS | CSS change over budget | low | mitigate | `web/scripts/budget.ts:81` keeps 35 KB; CSS measured at 20.71 KB (14-43 SUMMARY) | closed |
 | T-14-SC (38 rows) | Tampering | Package installs, plans 01 to 26 and 30 to 41 | high | mitigate | Only owner-approved packages changed (D-45, D-46, D-75, D-99, D-120, D-125, D-127, D-128); `.npmrc` save-exact, min-release-age, ignore-scripts; NuGetAudit as error | closed |
-| T-14-SC (4 rows) | Tampering | Package installs, plans 27, 28, 29, 43 | high | mitigate | Those plans add no package | carried |
+| T-14-SC (3 rows) | Tampering | Package installs, plans 27, 28, 29 | high | mitigate | Those plans add no package | carried |
+| T-14-SC (plan 43) | Tampering | Package installs, plan 43 | high | mitigate | No package file changed in the 14-43 commits | closed |
 | D-151 (debug flag) | DoS / Tampering | Pooled connection left at SERIALIZABLE | medium | mitigate | `StaffMoneyReader.cs` resets to read committed in a `finally` (a08b5cf5); `IsolationLevelGuardTests`, `StaffLedgerConnectionReset*Tests` | closed |
 
 *Status: open · closed · carried (mitigation owned by a plan that runs after the pull request; re-audit when it finishes)*
