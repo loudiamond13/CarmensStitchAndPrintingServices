@@ -1,5 +1,5 @@
 // Small helpers shared by the specs and the owner-review script: the seeded category ids, the business date, a unique word, a
-// fresh mobile number, a keyboard press and the sideways-scroll check. One copy, so a fix reaches every caller.
+// fresh mobile number, a keyboard press, the sideways-scroll check and the font settle. One copy, so a fix reaches every caller.
 import { randomUUID } from 'node:crypto';
 import type { Locator, Page } from '@playwright/test';
 
@@ -14,6 +14,14 @@ export const SUPPLIES = '447ad32e-1433-4b70-8786-72e3dc3f9937';
  * classic vertical scrollbar (`clientWidth`), so an overflow narrower than the bar is still found.
  */
 export const NO_SIDEWAYS_SCROLL = 'document.documentElement.scrollWidth <= document.documentElement.clientWidth';
+
+/**
+ * Starts and waits for the load of every font face on the page (a page script). A face whose load is refused does not fail it:
+ * a fallback face that names only local fonts the machine lacks (such as Arial on Linux) is refused by Chromium. A real failed
+ * font download still fails the test through the guard's failed-response check (14 D-163).
+ */
+export const LOAD_EVERY_FONT_FACE =
+  'Promise.allSettled(Array.from(document.fonts, (face) => face.load())).then(() => true)';
 
 /** An element's box in the window, as the browser reports it. */
 interface PageBox {
