@@ -18,6 +18,8 @@ export default defineConfig((env) =>
         include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts', 'visual/**/*.test.ts'],
         exclude: ['e2e/**', 'node_modules/**'],
         restoreMocks: true,
+        // Room for three full findBy/waitFor waits (5 s each, src/test/setup.ts) on a busy runner (14 D-166).
+        testTimeout: 15000,
         // jest-dom matchers, the matchMedia mock, RTL cleanup and the fail-on-console guard (plan 02-04). Timers stay
         // real by default: axe and user-event never resolve on fake timers (L-24), so only debounce tests opt in.
         setupFiles: ['src/test/setup.ts'],
