@@ -2,22 +2,30 @@
 //   - `adminRoutes` ships in every build, behind the session guard. The router loads this module on the first navigation
 //     under /admin (D-42), so the public entry carries no admin route list. The `/admin` layout route's loader is the guard
 //     (requireSessionLoader): it boots the session from the refresh cookie once, or redirects to /admin/login with a safe
-//     return path. If the layout itself fails, AdminRootErrorBoundary shows the admin error screen in a page root of its
-//     own.
+//     return path. If the layout itself fails, AdminBootErrorBoundary shows the admin error screen in a page root of its
+//     own, or the offline screen when the document opened with no signal (W3).
 //   - Below it, the lazy pathless UrlStateLayout (the one NuqsAdapter around `<Outlet/>`, WEB-10), so the admin lists of
 //     later phases keep their state in the URL. Its AdminRouteErrorBoundary shows the admin error screen inside the
 //     shell's `main` when a page crashes or a page chunk fails to load.
 //   - The index is the dashboard (DASH-01).
-//   - The sign-in screens (`admin/login`, `admin/login/verify`, `admin/forgot-password`, `admin/reset-password`, `admin/accept-invite`, the email-change confirm screen and `admin/login/new-password`) sit in a pathless
-//     AuthLayout branch beside the guarded layout, never under it; each route's loader sends a live session to /admin.
+//   - The sign-in screens sit in a pathless AuthLayout branch beside the guarded layout, never under it. The four sign-in
+//     routes (`admin/login`, `admin/login/verify`, `admin/login/new-password`, `admin/forgot-password`) sit under a
+//     pathless route whose loader is the offline boot check (W3), and each of their loaders sends a live session to
+//     /admin. The three email-link pages (`admin/reset-password`, `admin/accept-invite`, `admin/confirm-email`) have no
+//     session check and keep their own failure with no signal (14 D-113).
 //   - An unknown `/admin/...` address is the splat route inside the shell (D-89), not the public 404 page.
 //   - `/admin/components` is the Component Showcase for Managers (D-30..D-33), a lazy chunk of its own.
 //   - The dev-only table (the /dev previews) lives in ./devRoutes.tsx.
 // Every lazy loader goes through lazyRoute() (plan 02-29). The loaders are created at module load, so they carry
 // `@__PURE__` marks: an unused tree is then dropped whole, and its dynamic imports never become chunks.
 import type { LoaderFunction, RouteObject } from 'react-router';
-import { AdminRootErrorBoundary, AdminRouteErrorBoundary } from '@/core/routes/ErrorBoundary';
+import { registerAllIcons } from '@/components/brand/allIcons';
+import { AdminRouteErrorBoundary } from '@/core/routes/ErrorBoundary';
 import { lazyRoute } from '@/core/routes/lazyRoute';
+import { AdminBootErrorBoundary } from '@/modules/admin/components/OfflineCard';
+
+// The staff-only icon drawings load with this table, before any staff screen renders (14 D-130).
+registerAllIcons();
 
 const adminLayout = /* @__PURE__ */ lazyRoute(async () => ({
   Component: (await import('@/layouts/AdminLayout')).default,
@@ -170,10 +178,13 @@ const requireManagerOrMoney: LoaderFunction = async (args) =>
 const redirectIfSignedIn: LoaderFunction = async (args) =>
   (await import('@/modules/admin/guard')).redirectIfSignedInLoader(args);
 
+/** offlineBootLoader (W3), loaded with the admin chunks as above. */
+const offlineBoot: LoaderFunction = async () => (await import('@/modules/admin/guard')).offlineBootLoader();
+
 export const adminRoutes: RouteObject[] = [
   {
     path: 'admin',
-    ErrorBoundary: AdminRootErrorBoundary,
+    ErrorBoundary: AdminBootErrorBoundary,
     lazy: adminLayout,
     loader: requireSession,
     children: [
@@ -226,16 +237,27 @@ export const adminRoutes: RouteObject[] = [
   },
   // The sign-in screens: in the auth layout, outside the guard (a guarded splat would redirect them to themselves).
   {
-    ErrorBoundary: AdminRootErrorBoundary,
+    ErrorBoundary: AdminBootErrorBoundary,
     lazy: authLayout,
     children: [
+      // W3: the boot check sits above the in-frame boundary, so an offline boot reaches the root boundary above.
+      {
+        loader: offlineBoot,
+        children: [
+          {
+            ErrorBoundary: AdminRouteErrorBoundary,
+            children: [
+              { path: 'admin/login', loader: redirectIfSignedIn, lazy: signInPage },
+              { path: 'admin/login/verify', loader: redirectIfSignedIn, lazy: verifyCodePage },
+              { path: 'admin/login/new-password', loader: redirectIfSignedIn, lazy: newPasswordPage },
+              { path: 'admin/forgot-password', loader: redirectIfSignedIn, lazy: forgotPasswordPage },
+            ],
+          },
+        ],
+      },
       {
         ErrorBoundary: AdminRouteErrorBoundary,
         children: [
-          { path: 'admin/login', loader: redirectIfSignedIn, lazy: signInPage },
-          { path: 'admin/login/verify', loader: redirectIfSignedIn, lazy: verifyCodePage },
-          { path: 'admin/login/new-password', loader: redirectIfSignedIn, lazy: newPasswordPage },
-          { path: 'admin/forgot-password', loader: redirectIfSignedIn, lazy: forgotPasswordPage },
           // No sign-in check: a reset link works signed in or not.
           { path: 'admin/reset-password', lazy: resetPasswordPage },
           // No sign-in check: an invite link works signed in or not.

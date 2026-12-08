@@ -1,12 +1,15 @@
 // Source: CSPS-UI-SPEC.md App. D.7, plus the deltas below. Each delta is marked SPEC-DEVIATION (research Pattern 1).
+import { resolve } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import babel from '@rolldown/plugin-babel';
 import tailwindcss from '@tailwindcss/vite';
 import { PUBLIC_PRELOAD_ROUTE } from './scripts/budget.ts';
 import { budgetPlugin, type BudgetBuild } from './scripts/vite-budget-plugin.ts';
 import { brotliPlugin } from './scripts/vite-brotli-plugin.ts';
+import { PWA_MODES, pwaOptions } from './scripts/pwa-config.ts';
 import { barlowNoPesoPlugin, preloadFontPlugin, woff2OnlyPlugin } from './scripts/vite-preload-font-plugin.ts';
 import { routePreloadPlugin } from './scripts/vite-route-preload-plugin.ts';
 
@@ -23,6 +26,10 @@ const isAppSource = (id: string | undefined): boolean => {
   const normalized = id.replaceAll('\\', '/').toLowerCase();
   return normalized.startsWith(sourceDirectory) && /\.tsx?$/.test(normalized);
 };
+
+/** The admin boot check (W3): the offline screen and the sign-in frame parts the admin route file loads at start. */
+const ADMIN_BOOT_MODULES =
+  /src[\\/]modules[\\/]admin[\\/](offlineBoot\.ts|authCopy\.ts|components[\\/](OfflineCard\.tsx|AuthFrame\.tsx|AuthHeader\.tsx|pwa\.recipe\.ts))$/;
 
 /** The web root: .env files are read from here, whatever the working directory (TOOL-CR-01). */
 const webRoot = fileURLToPath(new URL('.', import.meta.url));
@@ -57,6 +64,7 @@ export default defineConfig(({ mode }) => {
     );
   }
   const devRoutes = settings.devRoutes;
+  const buildOutDir = mode === 'production' ? '../src/Csps.Server/wwwroot' : `.${mode}-dist`;
 
   return {
     plugins: [
@@ -72,7 +80,8 @@ export default defineConfig(({ mode }) => {
       // SPEC-DEVIATION: PERF-05 preload. Build-only: one <link rel="preload"> for the hashed Archivo latin woff2 (the
       // LCP font), and the build fails if that file is missing or matched twice (research Pattern 14).
       preloadFontPlugin(/archivo-latin-wght-normal-.*\.woff2$/),
-      // SPEC-DEVIATION: PERF-01 budgets. Build-only: every build measures public initial JS (<= 150 KB gz), CSS
+      // SPEC-DEVIATION: PERF-01 budgets. Build-only: every build measures public initial JS (<= 150 KB gz; the look-only
+      // parity build shows it without checking it, 14 D-104), CSS
       // (<= 35 KB gz, exactly one CSS file) and, with dev routes, admin initial JS (<= 250 KB gz); the production build
       // also fails on any admin, dev or parity module. Over a limit the build fails with the size table
       // (research Pattern 12, docs/web/budgets.md).
@@ -84,8 +93,21 @@ export default defineConfig(({ mode }) => {
       // D-28 Brotli twins (plan 11-36). The builds a host serves (production and e2e) get a quality-11 .br next to every
       // .js, .css and .svg over 1 KB; the budget and parity builds are only measured, so they skip the slow pass.
       ...(mode === 'production' || mode === 'e2e' ? [brotliPlugin()] : []),
+      // 14 D-11 to D-13, D-42 (plan 14-13): the staff-only service worker. Production, e2e and budget builds only (the
+      // budget build measures the admin code that registers it). It precaches static build files and the admin shell,
+      // never /api (scripts/pwa-config.ts). Registration is bundled admin code, so no public page gets worker code.
+      ...(PWA_MODES.includes(mode) ? [VitePWA(pwaOptions(mode, resolve(webRoot, buildOutDir)))] : []),
     ],
-    resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+    // 14 D-42: the development and parity builds make no worker, so the plugin's register module is a no-op stub there
+    // (test mode gets its own alias in vitest.config.ts).
+    resolve: {
+      alias: {
+        '@': fileURLToPath(new URL('./src', import.meta.url)),
+        ...(mode === 'development' || mode === 'parity'
+          ? { 'virtual:pwa-register': fileURLToPath(new URL('./src/test/pwaRegisterStub.ts', import.meta.url)) }
+          : {}),
+      },
+    },
     // SPEC-DEVIATION: dev-only routes (showcase, admin preview) exist in development and in the e2e and budget
     // builds, and never in production (D-20). A literal false lets Rolldown drop the unreachable imports.
     define: { __DEV_ROUTES__: JSON.stringify(devRoutes) },
@@ -100,7 +122,7 @@ export default defineConfig(({ mode }) => {
     // SPEC-DEVIATION: the production build is the API's web root (git-ignored as a whole, research Pitfall 1); the
     // e2e and budget modes build to their own git-ignored .<mode>-dist folders, so builds never touch tracked files.
     build: {
-      outDir: mode === 'production' ? '../src/Csps.Server/wwwroot' : `.${mode}-dist`,
+      outDir: buildOutDir,
       emptyOutDir: true,
       // Fonts and images stay files, never data: URLs, because the CSP is font-src 'self' / img-src 'self'.
       assetsInlineLimit: 0,
@@ -119,7 +141,17 @@ export default defineConfig(({ mode }) => {
           // PERF-01, D-42: every module the entry imports statically ships in the entry chunk. Each route already
           // downloads all of them before it renders, so nothing loads earlier or later: the saving is fewer files and
           // one gzip stream. Off in the parity build: the tag would merge parity.html's modules into the visitor entry.
-          ...(settings.parityEntry ? {} : { codeSplitting: { groups: [{ name: 'index', tags: ['$initial'] }] } }),
+          // The admin boot check's small parts (W3) ship as one chunk: the entry lists one file name for them, not six.
+          ...(settings.parityEntry
+            ? {}
+            : {
+                codeSplitting: {
+                  groups: [
+                    { name: 'index', tags: ['$initial'] },
+                    { name: 'admin-boot', test: ADMIN_BOOT_MODULES },
+                  ],
+                },
+              }),
         },
         // SPEC-DEVIATION: D-20 / CWE-489. Only the parity build of `npm run parity` (and development) adds the
         // look-equality page, parity.html (WEB-02, D-33). The production, e2e and budget builds keep index.html as their

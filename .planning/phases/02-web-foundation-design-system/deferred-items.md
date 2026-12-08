@@ -1,6 +1,6 @@
 ---
 created: "2026-10-08T20:20:00-05:00"
-updated: "2026-10-15T06:08:00-05:00"
+updated: "2026-12-02T08:44:00-06:00"
 ---
 
 # Phase 02 deferred items
@@ -194,7 +194,7 @@ Out-of-scope findings logged by plan executors (not fixed by the plan that found
   **Question for the owner:** show the overpayment (which words: "Overpaid" or "Credit", and instead of or next to "Fully Paid"), or keep the approved display?
 
 - Barlow Condensed fallback face tries Arial Narrow first but is sized for Arial (code-review finding TOOL-WR-11, font-loading look, not blocking)
-  status: open
+  status: resolved by Phase 14 ruling D-121 (owner, 2026-12-02; plan 14-41, commit 36fc56f4): `local("Arial Narrow")` was removed from the face, option (a).
   **Found by:** the phase 02 code review (lane tooling, TOOL-WR-11). Not changed by the review fix: the face's values are the UI-SPEC's exact values (`web/scripts/font-metrics.test.ts` "carries the exact UI-SPEC values"), and on machines with Arial Narrow the change is visible while fonts load.
   **What:** the PERF-05 fallback face "Barlow Condensed Fallback" in `web/src/styles/base.css` (and its copy in `web/visual/reference/rulings.css`) is `src: local("Arial Narrow"), local("Arial")` with `size-adjust: 68.92%`. That size was measured against Arial, because Arial Narrow was not installed on the measuring machine (`RECORDED_ARIAL` in `web/scripts/font-metrics.mjs`; it is still not installed here). Arial Narrow ships with Microsoft Office and many Windows installs, and it is about 18% narrower than Arial. On those machines the 68.92% shrink is applied to the already narrow face, so display text (headings, the hero) shows far too narrow until Barlow Condensed arrives, and then jumps wider: the layout shift (CLS) the fallback exists to prevent. Lighthouse on this machine cannot see it.
   **Before / after if the owner chooses to change it:** on a computer without Arial Narrow (this one, most phones) nothing changes. On a computer with Arial Narrow, while the page loads, display text would use the Arial-based fallback at its measured size instead of an extra-narrow one, and the swap to Barlow Condensed would no longer shift the layout. Once the brand font is loaded the page looks the same either way.

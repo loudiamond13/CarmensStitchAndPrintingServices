@@ -6,10 +6,11 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: deploy puts a CI-passed build live; online removes a stuck offline page; hostprobe is the one-time host check
+        description: deploy puts a CI-passed build live; offline puts the holding page up and leaves it; online takes it down; hostprobe is the one-time host check
         type: choice
         options:
           - deploy
+          - offline
           - online
           - hostprobe
         default: deploy
@@ -23,6 +24,11 @@ on:
         default: false
       probe_rewrite:
         description: hostprobe only, also tests whether the host has URL Rewrite
+        type: boolean
+        default: false
+      # 14 D-107: off by default. Tick it only for one deploy when the host certificate fails Web Deploy's own check.
+      allow_untrusted_certificate:
+        description: Skips Web Deploy's own certificate check for this run only (needs the certificate pin). Leave it off
         type: boolean
         default: false
 
@@ -72,6 +78,7 @@ jobs:
           INPUT_SHA: ${{ inputs.sha }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
           INPUT_PROBE_REWRITE: ${{ inputs.probe_rewrite }}
+          INPUT_ALLOW_UNTRUSTED_CERTIFICATE: ${{ inputs.allow_untrusted_certificate }}
           WEBDEPLOY_SERVER: ${{ secrets.WEBDEPLOY_SERVER }}
           WEBDEPLOY_SITE: ${{ secrets.WEBDEPLOY_SITE }}
           WEBDEPLOY_USERNAME: ${{ secrets.WEBDEPLOY_USERNAME }}

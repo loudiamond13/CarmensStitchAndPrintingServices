@@ -109,6 +109,30 @@ describe('Field markup and labelling (App. D.3, A11Y-01)', () => {
     expect(classTokens(hint)).toEqual(tokens(MESSAGE, HINT));
   });
 
+  it('puts a caller aria-describedby before its own message, so both are read (14 D-143)', () => {
+    render(
+      <>
+        <p id="outside-hint">Read this first.</p>
+        <Field label="Note" aria-describedby="outside-hint" hint="Then this." />
+      </>,
+    );
+    const input = box('Note');
+
+    expect(input).toHaveAttribute('aria-describedby', `outside-hint ${input.id}-msg`);
+    expect(input).toHaveAccessibleDescription('Read this first. Then this.');
+  });
+
+  it('keeps a caller aria-describedby alone when there is no hint or error (14 D-143)', () => {
+    render(
+      <>
+        <p id="outside-hint">Read this first.</p>
+        <Field label="Note" aria-describedby="outside-hint" />
+      </>,
+    );
+
+    expect(box('Note')).toHaveAttribute('aria-describedby', 'outside-hint');
+  });
+
   it('marks an error: aria-invalid, described by the danger message with a 14px triangle-alert, replacing the hint', () => {
     const { container } = render(
       <Field label="Mobile number" hint="We text you when the order is ready." error="Enter a mobile number." />,

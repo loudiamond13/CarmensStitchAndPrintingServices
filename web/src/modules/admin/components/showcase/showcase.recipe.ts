@@ -106,5 +106,8 @@ export const moneyCaseColumnClasses = tw('flex w-full min-w-0 flex-col gap-4');
 /** Wraps a static case so a press reaches nothing; it adds no box of its own. */
 export const stillClasses = tw('contents');
 
+/** A case drawn at a 320px phone's width (or less on a narrower page), so its own container rules apply. */
+export const phoneWidthFrameClasses = tw('w-80 max-w-full');
+
 /** A card list that needs a phone's width to lay a row out (All Staff: the name beside the eye link and Hand Over); the case frame scrolls sideways when it is narrower. */
 export const phoneRowWidthClasses = tw('min-w-72');

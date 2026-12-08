@@ -43,6 +43,7 @@ import { formatBusinessDateTime } from '@/utils/format';
 
 const COPY = QUOTE_REQUEST_COPY.notes;
 const TITLE_ID = 'quote-request-notes';
+const HINT_ID = 'quote-request-notes-hint';
 const CONFLICT = 'quote-requests.conflict';
 const FIELD_ROWS = 3;
 
@@ -114,7 +115,9 @@ export function QuoteNotesCard({ request, onAdded, onConflict }: QuoteNotesCardP
           <h2 id={TITLE_ID} className={orderCardTitleClasses}>
             {COPY.title}
           </h2>
-          <p className={quoteMutedClasses}>{COPY.hint}</p>
+          <p id={HINT_ID} className={quoteMutedClasses}>
+            {COPY.hint}
+          </p>
         </div>
       </div>
       <div className={orderCardBodyClasses}>
@@ -135,6 +138,7 @@ export function QuoteNotesCard({ request, onAdded, onConflict }: QuoteNotesCardP
                 rows={FIELD_ROWS}
                 className={quoteNoteFieldClasses}
                 label={COPY.label}
+                aria-describedby={HINT_ID}
                 name={field.name}
                 value={field.value}
                 onChange={(event) => {

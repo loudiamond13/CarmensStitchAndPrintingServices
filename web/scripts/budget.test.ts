@@ -511,13 +511,37 @@ describe('evaluateBudgets: the parity build (test-only parity page)', () => {
     expect(report.adminJs).toBe(200_000);
   });
 
-  it('still fails public initial JS of 150.1 KB and admin initial JS of 251 KB', () => {
-    const publicErrors = evaluateBudgets(parityGraph(200_000, 150_100), parity).errors;
-    expect(publicErrors).toHaveLength(PAGE_NAMES.length);
-    expect(publicErrors.every((error) => /public JS.*150\.10 KB/.test(error))).toBe(true);
+  // 14 D-104 (G-02): the look-only parity build never ships, so it does not check the public JS size. Every other rule stays.
+  it('skips the public JS size check: 150.1 KB passes and the table says it was not checked', () => {
+    const report = evaluateBudgets(parityGraph(200_000, 150_100), parity);
+    expect(report.errors).toEqual([]);
+    expect(report.ok).toBe(true);
+    expect(report.publicJs).toBe(150_100);
+    const publicRows = report.table.split('\n').filter((line) => line.startsWith('| public JS'));
+    expect(publicRows).toHaveLength(PAGE_NAMES.length);
+    expect(publicRows.every((line) => line.includes('150.10 KB') && line.includes('not checked (D-104)'))).toBe(true);
+    expect(report.notes).toContain(
+      'Note: the parity build does not check the public JS limit (14 D-104). The budget and production builds do.',
+    );
+  });
+
+  it('still fails admin initial JS of 251 KB', () => {
     expect(evaluateBudgets(parityGraph(251_000), parity).errors).toEqual([
       expect.stringMatching(/admin JS.*251\.00 KB/),
     ]);
+  });
+
+  it.each([
+    ['production', () => evaluateBudgets(productionGraph(150_100), production)],
+    ['budget and e2e (dev-routes)', () => evaluateBudgets(devRoutesGraph(200_000, 150_100), devRoutes)],
+  ])('keeps the 150 KB public limit in the %s build', (_build, evaluate) => {
+    const report = evaluate();
+    expect(BUDGETS.publicJs).toBe(150_000);
+    expect(report.ok).toBe(false);
+    expect(report.errors).toHaveLength(PAGE_NAMES.length);
+    expect(report.errors.every((error) => /public JS.*150\.10 KB, over its 150\.00 KB limit/.test(error))).toBe(true);
+    expect(report.table).not.toContain('not checked');
+    expect(report.notes.join('\n')).not.toContain('D-104');
   });
 });
 
@@ -914,6 +938,37 @@ describe('evaluateBudgets: each public page is measured on its own (PUB-01, WEB-
 
   it('passes nuqs in the Gallery page chunk itself', () => {
     expect(evaluateWith(PAGE_MODULES.gallery, 'node_modules/nuqs/dist/index.js').errors).toEqual([]);
+  });
+
+  // 14 D-12 (plan 14-13): the worker's page-side code belongs to the staff portal only. The plugin's virtual register module
+  // resolves to /@vite-plugin-pwa/virtual:pwa-register (its resolve prefix), and it imports workbox-window.
+  const WORKER_MODULES = [
+    'node_modules/workbox-window/build/workbox-window.prod.es5.mjs',
+    '/@vite-plugin-pwa/virtual:pwa-register',
+    '/@vite-plugin-pwa/virtual:pwa-register/react',
+    'virtual:pwa-register',
+    // Rollup-family builds may report a virtual id with a leading NUL character.
+    '\0/@vite-plugin-pwa/virtual:pwa-register',
+    '\0virtual:pwa-register',
+  ];
+
+  it.each(WORKER_MODULES)('fails %s in any public page chunk (14 D-12)', (moduleId) => {
+    for (const name of PAGE_NAMES) {
+      const report = evaluateWith(PAGE_MODULES[name], moduleId);
+      expect(report.ok).toBe(false);
+      expect(report.errors).toEqual([expect.stringContaining(`of the ${name} page`)]);
+      expect(report.errors[0]).toContain(`contains ${moduleId}`);
+    }
+  });
+
+  it.each(WORKER_MODULES)('fails %s in the public layout chunk (14 D-12)', (moduleId) => {
+    expect(evaluateWith(PUBLIC_LAYOUT, moduleId).ok).toBe(false);
+  });
+
+  it('holds the worker page code in the forbidden list (14 D-12)', () => {
+    expect(PUBLIC_FORBIDDEN_MODULE_PREFIXES).toEqual(
+      expect.arrayContaining(['node_modules/workbox-window/', '/@vite-plugin-pwa/virtual:pwa-register']),
+    );
   });
 
   it('holds nuqs and TanStack Query in the forbidden list (WEB-10, PERF-02)', () => {

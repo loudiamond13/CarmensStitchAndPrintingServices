@@ -1,0 +1,312 @@
+# 14 D-01: a passive ZAP scan of a Production-mode Release build of the whole app, signed out, on CI's own SQL container with an
+# empty test database. It never attacks and submits no form (no active scan job). It scans signed out, then (14 D-04, D-36)
+# signed in: a test Manager made on that database signs in the real way and ZAP reads the GET answers of the staff API with
+# its token. Every value comes from the job itself, so a pull request from a fork runs the same steps (14 D-91).
+# 14 D-02: weekly.yml calls it, the owner can start it by hand, and (14 D-91, R-43) a pull request that changes the ZAP files
+# runs it too, so the first scan happens before the merge. It is not required on main.
+# 14 D-45: the scanner is the one image the owner approved, by digest. No third-party ZAP action is used.
+name: ZAP
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/zap.yml
+      - .github/zap/**
+      - web/scripts/zap-triage.mjs
+      # What the signed-in scan runs, so a change that breaks the sign-in or the guard is scanned before the merge.
+      - web/scripts/zap-signin.mjs
+      - web/scripts/zap-requests.mjs
+      - tools/Csps.CiMailbox/**
+      - tools/Csps.BootstrapManager/**
+      - src/Csps.Infrastructure/Seeding/BootstrapTargetGuard.cs
+
+# The token starts with no rights; the one job reads the repository and nothing more, on a pull request too.
+permissions: {}
+
+# A newer push to a pull request cancels its older scan. Scheduled and by-hand runs are never cancelled, and each has its
+# own group (the run id), because GitHub keeps only one pending run per group and would drop a queued by-hand run.
+concurrency:
+  group: zap-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  zap-ci:
+    name: zap scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      DOTNET_NOLOGO: "true"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+      # 14 D-45 (owner, 2026-11-27): ZAP 2.17.0 pinned by digest. A newer version needs a new owner yes.
+      ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:2.17.0@sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: setup dotnet
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: setup node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.21.0"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # T-03-41: a throwaway SQL Server bound to loopback only. The password is generated here, masked at once and never
+      # committed. Readiness comes from the server's own log line, because 2025 images may ship without sqlcmd.
+      - name: sql container
+        run: |
+          set -eu
+          password="$(openssl rand -hex 24)Aa1"
+          echo "::add-mask::$password"
+          echo "SQL_SA_PASSWORD=$password" >> "$GITHUB_ENV"
+          export MSSQL_SA_PASSWORD="$password"
+          docker run -d --name csps-sql -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD -p 127.0.0.1:1433:1433 mcr.microsoft.com/mssql/server:2025-CU9-ubuntu-24.04
+          for attempt in $(seq 1 60); do
+            logs="$(docker logs csps-sql 2>&1 || true)"
+            case "$logs" in
+              *"ready for client connections"*)
+                echo "SQL Server is ready (check $attempt)"
+                exit 0
+                ;;
+            esac
+            sleep 2
+          done
+          docker logs --tail 50 csps-sql
+          exit 1
+
+      # 14 D-01, T-14-21: every key and certificate here is made in the job, masked on the next line and handed to the host
+      # step through the job environment. None is written in the repository or printed. Two certificates: one for Data
+      # Protection (RSA, key encipherment) and one for Kestrel (localhost), because Production does not use the dev certificate.
+      - name: throwaway secrets
+        run: |
+          set -eu
+          jwt_key="$(openssl rand -base64 48 | tr -d '\n')"
+          echo "::add-mask::$jwt_key"
+          echo "ZAP_CI_JWT_KEY=$jwt_key" >> "$GITHUB_ENV"
+          code_key="$(openssl rand -base64 32 | tr -d '\n')"
+          echo "::add-mask::$code_key"
+          echo "ZAP_CI_CODE_KEY=$code_key" >> "$GITHUB_ENV"
+          dp_password="$(openssl rand -hex 24)"
+          echo "::add-mask::$dp_password"
+          kestrel_password="$(openssl rand -hex 24)"
+          echo "::add-mask::$kestrel_password"
+          echo "ZAP_CI_KESTREL_PASSWORD=$kestrel_password" >> "$GITHUB_ENV"
+          certs="$RUNNER_TEMP/zap-certs"
+          mkdir -p "$certs"
+          openssl req -x509 -newkey rsa:3072 -nodes -days 2 -subj "/CN=Csps CI Data Protection" -addext "keyUsage=keyEncipherment,dataEncipherment" -keyout "$certs/dp.key" -out "$certs/dp.crt"
+          DP_PFX_PASSWORD="$dp_password" openssl pkcs12 -export -inkey "$certs/dp.key" -in "$certs/dp.crt" -passout env:DP_PFX_PASSWORD -out "$certs/dp.pfx"
+          dp_pfx="$(base64 -w0 "$certs/dp.pfx")"
+          echo "::add-mask::$dp_pfx"
+          echo "ZAP_CI_DP_CERT=$dp_pfx" >> "$GITHUB_ENV"
+          echo "ZAP_CI_DP_PASSWORD=$dp_password" >> "$GITHUB_ENV"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" -keyout "$certs/kestrel.key" -out "$certs/kestrel.crt"
+          KESTREL_PFX_PASSWORD="$kestrel_password" openssl pkcs12 -export -inkey "$certs/kestrel.key" -in "$certs/kestrel.crt" -passout env:KESTREL_PFX_PASSWORD -out "$certs/kestrel.pfx"
+          echo "ZAP_CI_KESTREL_PFX=$RUNNER_TEMP/zap-certs/kestrel.pfx" >> "$GITHUB_ENV"
+          echo "ZAP_CI_KESTREL_CERT=$RUNNER_TEMP/zap-certs/kestrel.crt" >> "$GITHUB_ENV"
+          rm -f "$certs/dp.key" "$certs/dp.crt" "$certs/kestrel.key" "$certs/dp.pfx"
+
+      # 14 D-01: the same production web build the package uses, then no package script runs (D-115). It reads the kill
+      # switch like the CI package build (14 D-103), so the scan covers the sw.js that ships.
+      - name: web build
+        env:
+          CSPS_PWA_SELF_DESTROY: ${{ vars.CSPS_PWA_SELF_DESTROY }}
+        run: |
+          npm ci --prefix web --ignore-scripts
+          npm --prefix web run build
+
+      # Prime Directive 11: the database is changed by the reviewed migrations only, never at startup. The connection is set
+      # for this one command, and the design-time factory's own connection is not used. A locked restore runs first,
+      # because dotnet ef needs the restored project files (14 D-156).
+      - name: migrate database
+        run: |
+          set -eu
+          dotnet restore Csps.slnx --locked-mode
+          dotnet tool restore
+          dotnet ef database update --project src/Csps.Infrastructure --startup-project src/Csps.Server --connection "Server=127.0.0.1,1433;Database=CSPS_Zap;User Id=sa;Password=${SQL_SA_PASSWORD};TrustServerCertificate=true"
+
+      # Release, because a Debug build carries the Testing host and refuses to start as Production (Pattern 5).
+      - name: publish release
+        run: dotnet publish src/Csps.Server -c Release -o artifacts/zap/site -tl:off
+
+      # 14 D-01: Production settings, on this one step only. Every setting the host checks at start is set here from a
+      # throwaway value. The host listens on HTTPS directly, because Production redirects plain HTTP to port 443. The Smtp
+      # host does not exist, so no mail can leave the job.
+      - name: start host
+        env:
+          ASPNETCORE_ENVIRONMENT: Production
+          ASPNETCORE_URLS: https://localhost:7028
+          ConnectionStrings__Csps: Server=127.0.0.1,1433;Database=CSPS_Zap;User Id=sa;Password=${{ env.SQL_SA_PASSWORD }};TrustServerCertificate=true
+          Jwt__SigningKey: ${{ env.ZAP_CI_JWT_KEY }}
+          Auth__CodeMacKey: ${{ env.ZAP_CI_CODE_KEY }}
+          DataProtection__CertificateBase64: ${{ env.ZAP_CI_DP_CERT }}
+          DataProtection__CertificatePassword: ${{ env.ZAP_CI_DP_PASSWORD }}
+          Kestrel__Certificates__Default__Path: ${{ env.ZAP_CI_KESTREL_PFX }}
+          Kestrel__Certificates__Default__Password: ${{ env.ZAP_CI_KESTREL_PASSWORD }}
+          Smtp__Host: smtp.invalid
+          Smtp__Port: "587"
+          Smtp__Security: StartTls
+          Smtp__UserName: ci
+          Smtp__Password: not-a-secret
+          App__PublicBaseUrl: https://localhost:7028
+        run: |
+          set -eu
+          cd artifacts/zap/site
+          nohup dotnet Csps.Server.dll > "$RUNNER_TEMP/zap-host.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/zap-host.pid"
+          for attempt in $(seq 1 60); do
+            if curl --silent --fail --insecure --output /dev/null https://localhost:7028/health; then
+              echo "The host answers /health (check $attempt)"
+              exit 0
+            fi
+            sleep 2
+          done
+          tail -n 60 "$RUNNER_TEMP/zap-host.log"
+          exit 1
+
+      # 14 D-01, D-45: the approved image, signed out, passive. The plan folder is read only and the work folder is writable
+      # by the container's own user (Pitfall 11). The log is kept next to the report so both are secret-scanned together.
+      - name: zap scan
+        run: |
+          set -euo pipefail
+          wrk="$RUNNER_TEMP/zap-wrk"
+          mkdir -p "$wrk"
+          chmod 777 "$wrk"
+          docker run --rm --network host -v "$GITHUB_WORKSPACE/.github/zap:/zap/plan:ro" -v "$wrk:/zap/wrk:rw" "$ZAP_IMAGE" /zap/zap.sh -cmd -autorun /zap/plan/ci-plan.yaml 2>&1 | tee "$wrk/zap.log"
+
+      # 14 D-03, SEC-05: the job is green only when every alert has an outcome in .github/zap/rules.tsv and no High or Medium
+      # alert is left without a fix or a named owner ruling. A missing report, an empty one or a spider that found too few
+      # of the seed URLs fails here too. It runs after a failed scan as well, so the log shows what the report holds.
+      - name: triage
+        if: ${{ !cancelled() }}
+        run: node web/scripts/zap-triage.mjs "$RUNNER_TEMP/zap-wrk/zap-report.json" .github/zap/rules.tsv https://localhost:7028 5 "$RUNNER_TEMP/zap-wrk/zap.log"
+
+      # T-14-22: the same pinned gitleaks 8.30.1 tarball and SHA-256 as the Hygiene workflow, checked before use (CWE-494).
+      # The report and the log are scanned before anything leaves the runner.
+      - name: report secret scan
+        id: leaks
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 --output gitleaks_8.30.1_linux_x64.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks_8.30.1_linux_x64.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks_8.30.1_linux_x64.tar.gz gitleaks
+          export PATH="$RUNNER_TEMP:$PATH"
+          cd "$GITHUB_WORKSPACE"
+          gitleaks dir "$RUNNER_TEMP/zap-wrk" --redact --no-banner --verbose
+
+      # T-14-22: only the report folder leaves the runner, only when the secret scan passed, for seven days.
+      - name: upload report
+        if: ${{ !cancelled() && steps.leaks.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zap-ci-report
+          path: ${{ runner.temp }}/zap-wrk
+          retention-days: 7
+          if-no-files-found: warn
+
+      # 14 D-04, D-36: the sign-in uses the CI mailbox tool, built here once so the sign-in script can run it without a build.
+      - name: build mailbox tool
+        run: dotnet build tools/Csps.CiMailbox --configuration Release -tl:off
+
+      # 14 D-04, D-36, D-102 (owner, 2026-11-28): the one test Manager is made on the empty CSPS_Zap database by the existing
+      # bootstrap-manager tool. The tool allows CSPS_Zap only on this loopback container and still needs the name repeated. The
+      # connection is set on this one step only. The address is a test one, so no mail can reach a real person.
+      - name: bootstrap manager
+        env:
+          CSPS_BOOTSTRAP_CONNECTION: Server=127.0.0.1,1433;Database=CSPS_Zap;User Id=sa;Password=${{ env.SQL_SA_PASSWORD }};TrustServerCertificate=true
+          DataProtection__CertificateBase64: ${{ env.ZAP_CI_DP_CERT }}
+          DataProtection__CertificatePassword: ${{ env.ZAP_CI_DP_PASSWORD }}
+        run: |
+          set -eu
+          dotnet run --project tools/Csps.BootstrapManager --configuration Release -- --email zap-manager@example.test --first-name ZAP --last-name Scanner --confirm-database CSPS_Zap --public-base-url https://localhost:7028
+
+      # T-14-33: the real sign-in (invite token from the CI mailbox tool, set the password, sign in, emailed code). The password
+      # is made here, masked on the next line and given to the one command that needs it. The script prints only the token; it
+      # is masked at once and kept in a file under the runner temp folder, which no upload step reads. Nothing is echoed.
+      - name: sign in
+        env:
+          CSPS_CI_MAILBOX_CONNECTION: Server=127.0.0.1,1433;Database=CSPS_Zap;User Id=sa;Password=${{ env.SQL_SA_PASSWORD }};TrustServerCertificate=true
+          DataProtection__CertificateBase64: ${{ env.ZAP_CI_DP_CERT }}
+          DataProtection__CertificatePassword: ${{ env.ZAP_CI_DP_PASSWORD }}
+        run: |
+          set -eu
+          password="$(openssl rand -hex 20)-Aa1"
+          echo "::add-mask::$password"
+          token="$(ZAP_MANAGER_PASSWORD="$password" node web/scripts/zap-signin.mjs --origin https://localhost:7028 --email zap-manager@example.test)"
+          echo "::add-mask::$token"
+          folder="$RUNNER_TEMP/zap-secrets"
+          mkdir -p "$folder"
+          chmod 700 "$folder"
+          (umask 077 && printf '%s' "$token" > "$folder/token")
+
+      # 14 D-04, SEC-05: one GET request per staff API operation, from the committed OpenAPI snapshot, written into the plan.
+      - name: signed-in plan
+        run: node web/scripts/zap-requests.mjs
+
+      # 14 D-04, D-45: the same approved image, passive. The token is read from its file on this step only and handed to the
+      # container by name. ZAP adds it as the Authorization header to requests whose host name contains
+      # ZAP_AUTH_HEADER_SITE. ZAP compares the host name without the port, so the value is localhost (14 D-161). If the header
+      # is missing, /api/v1/profile does not answer 200 and the scan fails. The report folder is apart from the token file.
+      - name: signed-in zap scan
+        run: |
+          set -euo pipefail
+          wrk="$RUNNER_TEMP/zap-wrk-signed-in"
+          mkdir -p "$wrk"
+          chmod 777 "$wrk"
+          ZAP_AUTH_HEADER_VALUE="Bearer $(cat "$RUNNER_TEMP/zap-secrets/token")"
+          export ZAP_AUTH_HEADER_VALUE
+          docker run --rm --network host -e ZAP_AUTH_HEADER_VALUE -e ZAP_AUTH_HEADER_SITE=localhost -v "$GITHUB_WORKSPACE/artifacts/zap-plan:/zap/plan:ro" -v "$wrk:/zap/wrk:rw" "$ZAP_IMAGE" /zap/zap.sh -cmd -autorun /zap/plan/ci-signed-in-plan.yaml 2>&1 | tee "$wrk/zap.log"
+
+      # 14 D-03: the same triage. No spider runs here, so no URL count is needed.
+      - name: signed-in triage
+        if: ${{ !cancelled() }}
+        run: node web/scripts/zap-triage.mjs "$RUNNER_TEMP/zap-wrk-signed-in/zap-report.json" .github/zap/rules.tsv https://localhost:7028 0 0
+
+      # T-14-22: the same pinned gitleaks, checked before use, over the signed-in report and log before anything leaves the runner.
+      - name: signed-in secret scan
+        id: leaks_signed_in
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 --output gitleaks_8.30.1_linux_x64.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks_8.30.1_linux_x64.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks_8.30.1_linux_x64.tar.gz gitleaks
+          export PATH="$RUNNER_TEMP:$PATH"
+          cd "$GITHUB_WORKSPACE"
+          gitleaks dir "$RUNNER_TEMP/zap-wrk-signed-in" --redact --no-banner --verbose
+
+      # T-14-22: only the signed-in report folder leaves the runner, only when its secret scan passed, for seven days.
+      - name: upload signed-in report
+        if: ${{ !cancelled() && steps.leaks_signed_in.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zap-ci-signed-in-report
+          path: ${{ runner.temp }}/zap-wrk-signed-in
+          retention-days: 7
+          if-no-files-found: warn
+
+      # Only the process this job started is stopped (shared-machine rule). The host log is printed only when the job failed.
+      - name: stop host
+        if: ${{ always() }}
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          if [ "$JOB_STATUS" != "success" ] && [ -f "$RUNNER_TEMP/zap-host.log" ]; then
+            tail -n 80 "$RUNNER_TEMP/zap-host.log"
+          fi
+          if [ -f "$RUNNER_TEMP/zap-host.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/zap-host.pid")" 2>/dev/null || true
+          fi

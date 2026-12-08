@@ -29,6 +29,10 @@ const engineOnly = ['**/fixture-selftest.spec.ts'];
 // The Testing host smoke calls API routes only, so one engine proves it (plan 04-10).
 const chromiumOnly = ['**/testing-host.spec.ts'];
 
+// The staff worker spec runs only in the chromium-service-worker project below (plan 14-22, 14 D-162): the worker's caches
+// and offline behavior are checked in desktop Chromium, and no other project runs it.
+const workerSpecs = ['**/pwa.spec.ts'];
+
 // The cookie attributes belong to the engine, not the screen size; the phone projects reuse the same engines (plan 04-27).
 // The two-tab session proof (Web Locks, BroadcastChannel) is likewise per engine (plan 04-30).
 const desktopEnginesOnly = ['**/auth-cookies.spec.ts', '**/auth-multitab.spec.ts'];
@@ -43,20 +47,39 @@ export default defineConfig({
   retries: 0,
   reporter: [['list'], ['html', { outputFolder: 'playwright-report', open: 'never' }]],
   // No CSP bypass anywhere: the tests run under the same strict CSP as production.
-  use: { baseURL: origin, ignoreHTTPSErrors: true, trace: 'retain-on-failure' },
+  // 14 D-41 (plan 14-22): the staff worker is blocked for every spec except pwa.spec.ts, which allows it. With the worker
+  // on, a full Chromium run failed 3 specs (money-sweep twice, site-content-sweep) on Chromium's console warnings about
+  // the worker answering the one preloaded runtime chunk. The worker has no effect on what the other specs test.
+  use: { baseURL: origin, ignoreHTTPSErrors: true, trace: 'retain-on-failure', serviceWorkers: 'block' },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: scrollbarSpecs },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: [...chromiumOnly, ...scrollbarSpecs] },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] }, testIgnore: [...chromiumOnly, ...scrollbarSpecs] },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: [...workerSpecs, ...scrollbarSpecs] },
+    {
+      name: 'firefox',
+      use: { ...devices['Desktop Firefox'] },
+      testIgnore: [...chromiumOnly, ...workerSpecs, ...scrollbarSpecs],
+    },
+    {
+      name: 'webkit',
+      use: { ...devices['Desktop Safari'] },
+      testIgnore: [...chromiumOnly, ...workerSpecs, ...scrollbarSpecs],
+    },
     {
       name: 'pixel',
       use: { ...devices['Pixel 7'] },
-      testIgnore: [...engineOnly, ...chromiumOnly, ...desktopEnginesOnly, ...scrollbarSpecs],
+      testIgnore: [...engineOnly, ...chromiumOnly, ...workerSpecs, ...desktopEnginesOnly, ...scrollbarSpecs],
     },
     {
       name: 'iphone',
       use: { ...devices['iPhone 15'] },
-      testIgnore: [...engineOnly, ...chromiumOnly, ...desktopEnginesOnly, ...scrollbarSpecs],
+      testIgnore: [...engineOnly, ...chromiumOnly, ...workerSpecs, ...desktopEnginesOnly, ...scrollbarSpecs],
+    },
+    // The CI runner does not trust the dev certificate, and Chromium then refuses to fetch the worker script even with
+    // ignoreHTTPSErrors. This project alone starts Chromium with the switch (14 D-162); every other spec keeps the worker
+    // blocked (D-41).
+    {
+      name: 'chromium-service-worker',
+      use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--ignore-certificate-errors'] } },
+      testMatch: workerSpecs,
     },
     // Headless Chromium starts with --hide-scrollbars, so no project above ever presses a real scrollbar. These two show
     // them again: classic scrollbars, which take about 15px of the window as in Chrome on Windows (the owner's setup),

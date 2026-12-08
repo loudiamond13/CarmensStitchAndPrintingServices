@@ -144,6 +144,7 @@ jobs:
         run: dotnet test --project tests/Csps.ArchitectureTests --no-build
 
       # OPS-02 stage 4, in the order of web/scripts/verify.mjs: typecheck, lint, format check, tests with coverage.
+      # The e2e build before the tests is CI only (14 D-160).
       - name: 4 web typecheck
         run: npm --prefix web run typecheck
 
@@ -152,6 +153,11 @@ jobs:
 
       - name: 4 web prettier
         run: npm --prefix web run format:check
+
+      # The e2e build that scripts/pwa-build.test.ts reads (web/.e2e-dist and artifacts/budget/graph.e2e.json).
+      # The test never builds it itself (14 D-13, D-160). Step 5 playwright builds it again in full mode.
+      - name: 4 web e2e build
+        run: npm --prefix web run build:e2e
 
       - name: 4 web vitest + coverage
         run: npm --prefix web run test:coverage
@@ -219,11 +225,12 @@ jobs:
         run: node web/node_modules/@playwright/test/cli.js install --with-deps
 
       # D-15: the E2E seed and host read the container through CSPS_E2E_CONNECTION, set for this one command.
+      # D-162: chromium-service-worker runs the staff worker spec.
       - name: 5 playwright
         if: needs.classify.outputs.mode == 'full' && !inputs.all-engines
         run: |
           set -eu
-          CSPS_E2E_CONNECTION="Server=127.0.0.1,1433;Database=CSPS_E2E;User Id=sa;Password=${SQL_SA_PASSWORD};TrustServerCertificate=true" npm --prefix web run e2e -- --project chromium --project pixel
+          CSPS_E2E_CONNECTION="Server=127.0.0.1,1433;Database=CSPS_E2E;User Id=sa;Password=${SQL_SA_PASSWORD};TrustServerCertificate=true" npm --prefix web run e2e -- --project chromium --project pixel --project chromium-service-worker
 
       - name: 5 playwright all engines
         if: needs.classify.outputs.mode == 'full' && inputs.all-engines
@@ -283,6 +290,9 @@ jobs:
       # The package is self-contained win-x64 because the host runtime is 10.0.7, older than CSPS needs (owner, 2026-10-16).
       - name: 7 package web build
         if: needs.classify.outputs.mode == 'full' || needs.classify.outputs.mode == 'package'
+        # 14 D-103: the staff worker kill switch, a repository variable that is unset by default, so the normal worker is built.
+        env:
+          CSPS_PWA_SELF_DESTROY: ${{ vars.CSPS_PWA_SELF_DESTROY }}
         run: npm --prefix web run build
 
       - name: 7 package publish

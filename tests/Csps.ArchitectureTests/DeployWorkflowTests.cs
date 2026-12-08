@@ -14,6 +14,7 @@ public sealed partial class DeployWorkflowTests
     private const string OfflineFileName = "app_offline.htm";
     private const string RunbookPath = "docs/operations/deploy.md";
     private const int OfflineSizeLimit = 8192;
+    private const string HoldingPageWarning = "a Deploy removes the page when it finishes";
 
     private static readonly string[] PackageRoots = ["web", "src"];
 
@@ -26,6 +27,7 @@ public sealed partial class DeployWorkflowTests
         "INPUT_SHA: ${{ inputs.sha }}",
         "INPUT_DRY_RUN: ${{ inputs.dry_run }}",
         "INPUT_PROBE_REWRITE: ${{ inputs.probe_rewrite }}",
+        "INPUT_ALLOW_UNTRUSTED_CERTIFICATE: ${{ inputs.allow_untrusted_certificate }}",
         "WEBDEPLOY_SERVER: ${{ secrets.WEBDEPLOY_SERVER }}",
         "WEBDEPLOY_SITE: ${{ secrets.WEBDEPLOY_SITE }}",
         "WEBDEPLOY_USERNAME: ${{ secrets.WEBDEPLOY_USERNAME }}",
@@ -44,6 +46,7 @@ public sealed partial class DeployWorkflowTests
         "dry run",
         "roll back by hand",
         "online action",
+        "offline action",
         "first deploy",
         "legacy rollback kit",
         "secrets and variables",
@@ -95,12 +98,16 @@ public sealed partial class DeployWorkflowTests
 
         InputLines(inputs, "action").ShouldContain("type: choice");
         InputLines(inputs, "action").ShouldContain("- deploy");
+        InputLines(inputs, "action").ShouldContain("- offline");
         InputLines(inputs, "action").ShouldContain("- online");
         InputLines(inputs, "action").ShouldContain("- hostprobe");
         InputLines(inputs, "sha").ShouldContain("type: string");
         InputLines(inputs, "dry_run").ShouldContain("type: boolean");
         InputLines(inputs, "probe_rewrite").ShouldContain("type: boolean");
-        foreach (var name in new[] { "action", "sha", "dry_run", "probe_rewrite" })
+        // 14 D-107: the certificate-check opt-out is off unless the owner ticks it for one run.
+        InputLines(inputs, "allow_untrusted_certificate").ShouldContain("type: boolean");
+        InputLines(inputs, "allow_untrusted_certificate").ShouldContain("default: false", "msdeploy checks the certificate unless the owner opts out for one deploy.");
+        foreach (var name in new[] { "action", "sha", "dry_run", "probe_rewrite", "allow_untrusted_certificate" })
         {
             InputLines(inputs, name).ShouldContain(line => line.StartsWith("description:", StringComparison.Ordinal), $"The {name} input needs a description for the Run workflow form.");
         }
@@ -235,6 +242,55 @@ public sealed partial class DeployWorkflowTests
         {
             text.ShouldContain(name);
         }
+
+        // IN-05: a commit from before zap.yml existed has no zap.yml at its tag, so it can never get a passing scan.
+        text.ShouldContain("Releases made before the ZAP gate cannot be redeployed", Case.Sensitive, "The runbook must not promise a route that fails for old releases.");
+        text.ShouldContain("as a new commit", Case.Sensitive, "The runbook names the way out: a newer commit that gets its own scan.");
+    }
+
+    // Review WR-02: the CI guide's input table names every Deploy action the workflow offers.
+    [Fact]
+    public void CiGuideListsEveryDeployAction()
+    {
+        var inputs = WorkflowText.Section(WorkflowText.Section(WorkflowText.Section(WorkflowText.Lines(DeployPath), "on"), "workflow_dispatch"), "inputs");
+        var actions = InputLines(inputs, "action")
+            .Where(line => line.StartsWith("- ", StringComparison.Ordinal))
+            .Select(line => line[2..].Trim())
+            .ToList();
+        actions.ShouldContain("offline");
+
+        var row = WorkflowText.Lines("docs/operations/ci.md").Single(line => line.StartsWith("| `action` |", StringComparison.Ordinal));
+        foreach (var action in actions)
+        {
+            row.ShouldContain($"`{action}`", Case.Sensitive, $"docs/operations/ci.md must say what the {action} action does.");
+        }
+
+        row.ShouldContain("deploy.md#put-the-holding-page-up-with-the-offline-action", Case.Sensitive);
+    }
+
+    // Review WR-03: a deploy deletes app_offline.htm when it finishes, so it ends a holding page put up on purpose.
+    [Fact]
+    public void OfflineSectionWarnsThatADeployEndsTheHoldingPage()
+    {
+        var section = WorkflowText.Lines(RunbookPath)
+            .SkipWhile(line => !line.StartsWith("## Put the holding page up with the offline action", StringComparison.Ordinal))
+            .Skip(1)
+            .TakeWhile(line => !line.StartsWith("## ", StringComparison.Ordinal))
+            .ToList();
+        section.ShouldNotBeEmpty("deploy.md needs its offline action section.");
+
+        string.Join('\n', section).ShouldContain(HoldingPageWarning, Case.Sensitive);
+    }
+
+    // Review WR-01: Deploy ships only a package CI built, so a local kill-switch build is a check, never a release.
+    [Fact]
+    public void KillSwitchStepsShipOnlyThroughCi()
+    {
+        var text = string.Join('\n', WorkflowText.Lines(RunbookPath));
+
+        text.ShouldNotContain("Deploy that build", Case.Insensitive, "A local build cannot be deployed; Deploy ships only CI packages.");
+        text.ShouldContain("It cannot be deployed: the Deploy workflow ships only what CI built", Case.Sensitive);
+        text.ShouldContain("Add a repository variable named `CSPS_PWA_SELF_DESTROY` with the value `true`", Case.Sensitive);
     }
 
     private static WorkflowJob DeployJob()

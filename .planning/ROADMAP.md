@@ -1,6 +1,6 @@
 # Roadmap: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-11-26T14:20:00-06:00*
+*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-05T09:41:00-06:00*
 
 ## Overview
 
@@ -1503,7 +1503,69 @@ Plans:
 
 **Research flag:** Standard patterns (checklist-driven).
 
-**Plans**: TBD
+**Plans:** 40/43 plans executed in 13 waves (planned 2026-11-27, revised 2026-11-27; plan 14-15 was split into 14-15 and 14-30; gap plans 14-31 to 14-41 added 2026-12-01 for the builds the owner chose in the D-26 pack; gap plan 14-43 added 2026-12-05 for the two gaps in 14-VERIFICATION.md). The gap plans run in waves 7 to 9 and are in the `depends_on` of plan 14-26, which checks this first and stops, naming the build, if one is missing. Plan 14-40 waits for the first live restore drill (14-17). Waves 11 to 13 run after `/gsd-ship 14` opens the pull request; plan 14-27 stops with no SUMMARY if no pull request is open, and plans 14-28 and 14-29 stop unless the plan before them finished without a PARKED outcome.
+
+**Verification:** the `/gsd-verify-work 14` run that gates `/gsd-ship 14` (workflow step 4) covers waves 1 to 10. Phase 14 is not marked complete, and Phase 15 does not start, until plans 14-27, 14-28 and 14-29 each have a SUMMARY with no PARKED outcome. A second `/gsd-verify-work 14` after wave 13 checks the release evidence: CodeQL and ZAP on the pull request, the gated deploy, the live audit, the screen-reader passes and the owner's signatures.
+
+Plans:
+- [x] 14-42-PLAN.md
+
+**Wave 1**
+- [x] 14-01-PLAN.md: scanner visits are not counted (D-06); the owner rules on the ZAP image (D-45)
+- [x] 14-02-PLAN.md: the staff portal is installable (manifest, icons, admin head tags); the owner rules on vite-plugin-pwa (D-46)
+- [x] 14-03-PLAN.md: the CodeQL alerts in our own code are fixed (X-Frame-Options, test cookie, review script)
+- [x] 14-04-PLAN.md: a CI-only mailbox tool for the signed-in scan (D-36)
+- [x] 14-05-PLAN.md: the CWE Top 25 (2025) and ATT&CK review with a test per mitigation (SEC-05)
+- [x] 14-06-PLAN.md: page links fade between pages, never under reduced motion (PERF-07)
+- [x] 14-07-PLAN.md: runbooks for data requests, breaches, broken mail, lockouts and installing the staff app (LEGAL-06)
+- [x] 14-08-PLAN.md: the restore drill script and runbook (D-07, D-40)
+- [x] 14-09-PLAN.md: keyboard and screen-reader scripts for the eight critical flows (A11Y-05)
+- [x] 14-11-PLAN.md: the stable WebKit and iPhone e2e failures debugged (D-25)
+**Wave 2**
+- [x] 14-10-PLAN.md: one review pack closes every open owner item (D-26)
+- [x] 14-12-PLAN.md: CI runs a passive ZAP scan of a production build, weekly and before release (D-01 to D-03)
+- [x] 14-13-PLAN.md: the build makes a staff-only worker that never caches the API (D-11 to D-13, D-34, D-42)
+- [x] 14-14-PLAN.md: the two audit exceptions are renewed or fixed before 2026-12-14 (D-35)
+- [x] 14-15-PLAN.md: page changes started by code fade too, through one hook: sign-in, account and sign-out steps (PERF-07)
+- [x] 14-16-PLAN.md: all motion stops under reduced motion, checked by a source scan (PERF-07, D-30)
+- [x] 14-17-PLAN.md: the owner's real backup is restored, checked and dropped on this PC (D-07)
+**Wave 3**
+- [x] 14-19-PLAN.md: the CI scan also reads the staff API, signed in the real way (D-04, D-36)
+- [x] 14-20-PLAN.md: the owner-started live audit: passive ZAP, Lighthouse on seven pages, exposure checks (D-05, D-44)
+- [x] 14-21-PLAN.md: a deploy needs a passing ZAP scan for its commit; the certificate check keeps validation on (D-38, D-39)
+- [x] 14-22-PLAN.md: the portal registers its worker and the device never keeps API or signed-in answers (D-13, D-41)
+- [x] 14-30-PLAN.md: order and quote page changes fade too, and a lint rule keeps every new page change on the hook (PERF-07)
+**Wave 4**
+- [x] 14-18-PLAN.md: the Firefox and WebKit full-suite flakes fixed as the owner ruled (D-25)
+- [x] 14-23-PLAN.md: the "A new version is available." banner (D-14, D-27)
+**Wave 5**
+- [x] 14-24-PLAN.md: the offline screen with Try Again (D-15, D-29, D-31, D-32)
+**Wave 6**
+- [x] 14-25-PLAN.md: the security checklist ready to sign; the review covers Phase 14 (D-22 to D-24)
+**Wave 7** (gap plans from the D-26 pack)
+- [x] 14-31-PLAN.md: a cancelled request logs as 499, the Release build is clean, the same-email race never answers 500 (R-17, R-24, R-18)
+- [x] 14-32-PLAN.md: one Newtonsoft.Json version, 13.0.4, after the owner's package yes (R-27)
+- [x] 14-33-PLAN.md: the phone tap zones read "Previous image" and "Next image"; a removed draft photo is announced as removed (R-34, R-12)
+- [x] 14-34-PLAN.md: the look check keeps the real footer tested, verify sees new test files, the screenshot tool drops a stale section, Visitor Stats choices proven (R-02, R-25, R-30, R-07, R-08, R-09)
+- [x] 14-35-PLAN.md: an `offline` Deploy action for the holding page; the staff-app kill switch ships through CI (R-45, K-01)
+- [x] 14-36-PLAN.md: Lighthouse on seeded CSPS_E2E, the maintenance key limited to main, the lockout and Phase 12 spec fixes (R-06, R-31, R-46, R-04)
+- [x] 14-40-PLAN.md: the restore drill names the real admin screens for its counts, after the first drill (R-49; waits for 14-17)
+**Wave 8** (gap plans that need wave 7)
+- [x] 14-37-PLAN.md: the stuck photo removals are counted before they go; the runbook row and the 13-27 review follow-ups (R-36, D-115)
+- [x] 14-39-PLAN.md: public pages load smaller fonts, after the owner's yes on the font tool (R-33, fonts)
+- [x] 14-41-PLAN.md: /products and /contact stop shifting after first paint, no package (R-33, layout shift)
+**Wave 9** (after every gap plan whose files a checklist row cites)
+- [x] 14-38-PLAN.md: the release checklist lists the live setup and device checks in order, and the signing waits for them (R-28)
+**Wave 10**
+- [x] 14-26-PLAN.md: phase gate: every build, test, budget, Lighthouse and e2e project green; the keyboard pass recorded
+**Wave 11** (after the pull request is open; 14-27 stops without it; gap plan 14-43 runs before `/gsd-ship 14`)
+- [x] 14-43-PLAN.md: a measured Roboto stand-in face for Android headlines, and the 14-28 record lines for D-110, D-122 and D-82 (D-122, D-152)
+- [ ] 14-27-PLAN.md: release evidence: CodeQL, ZAP, the gated deploy and the live audit
+**Wave 12** (after the release deploy)
+- [ ] 14-28-PLAN.md: the owner's NVDA, VoiceOver and device checks recorded
+**Wave 13**
+- [ ] 14-29-PLAN.md: the owner signs the security checklist and the screen-reader record
+
 **UI hint**: yes
 
 ### Phase 15: Legacy Discovery & Mapping
@@ -1677,7 +1739,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 17. Decimal insertion
 | 11. Public Site & Content Management | 39/39 | Complete    | 2026-11-26 |
 | 12. Consent, Analytics & Legal | 32/32 | Complete    | 2026-11-21 |
 | 13. Quote Inquiries | 27/27 | Complete    | 2026-11-26 |
-| 14. Hardening & Release Readiness | 0/TBD | Not started | - |
+| 14. Hardening & Release Readiness | 39/42 | In Progress | - |
 | 15. Legacy Discovery & Mapping | 0/TBD | Not started | - |
 | 16. Legacy Data Import | 0/TBD | Not started | - |
 | 17. Legacy Data Cutover | 0/TBD | Not started | - |

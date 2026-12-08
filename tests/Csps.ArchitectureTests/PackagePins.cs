@@ -1,22 +1,25 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
 namespace Csps.ArchitectureTests;
 
 /// <summary>
-/// One pinned dependency: a central package version, a global analyzer reference, a local dotnet tool, or an npm
-/// package. npm ids are qualified by their manifest folder (<c>web:vite</c>, <c>tools/openapi-gen:typescript</c>).
+/// One pinned dependency: a central package version, a global analyzer reference, a local tool (dotnet or the
+/// pip-pinned font tool), or an npm package. npm ids are qualified by their manifest folder (<c>web:vite</c>,
+/// <c>tools/openapi-gen:typescript</c>).
 /// </summary>
 internal sealed record PackagePin(string Id, string Version, string Source);
 
 /// <summary>
-/// Reads every pinned package and tool from Directory.Packages.props, .config/dotnet-tools.json and the two npm
-/// manifests (web/package.json and tools/openapi-gen/package.json).
+/// Reads every pinned package and tool from Directory.Packages.props, .config/dotnet-tools.json,
+/// tools/fonts/requirements.txt and the two npm manifests (web/package.json and tools/openapi-gen/package.json).
 /// </summary>
-internal static class PackagePins
+internal static partial class PackagePins
 {
     public const string PackagesPropsPath = "Directory.Packages.props";
     public const string ToolManifestPath = ".config/dotnet-tools.json";
+    public const string FontToolRequirementsPath = "tools/fonts/requirements.txt";
     public const string WebManifestPath = "web/package.json";
     public const string OpenApiGenManifestPath = "tools/openapi-gen/package.json";
     public const string NpmSource = "npm";
@@ -39,9 +42,54 @@ internal static class PackagePins
         [
             .. ReadPackagesProps(File.ReadAllText(RepoRoot.PathOf(PackagesPropsPath))),
             .. ReadToolManifest(File.ReadAllText(RepoRoot.PathOf(ToolManifestPath))),
+            .. ReadPipRequirements(File.ReadAllText(RepoRoot.PathOf(FontToolRequirementsPath))),
             .. ReadNpmManifest(File.ReadAllText(RepoRoot.PathOf(WebManifestPath)), "web"),
             .. ReadNpmManifest(File.ReadAllText(RepoRoot.PathOf(OpenApiGenManifestPath)), "tools/openapi-gen"),
         ];
+
+    /// <summary>
+    /// Parses a pip requirements file of exact, hashed pins (D-120): each requirement is <c>name==version</c> followed
+    /// by one or more <c>--hash=sha256:</c> options of 64 hex characters, with backslash line continuations and <c># comments</c>. Names are
+    /// normalised the PyPI way (lowercase). Any other line fails closed, so a range, an unhashed pin or an include
+    /// cannot slip past the registry gate.
+    /// </summary>
+    /// <exception cref="InvalidDataException">A requirement is not an exact, hashed pin.</exception>
+    public static List<PackagePin> ReadPipRequirements(string text)
+    {
+        var pins = new List<PackagePin>();
+
+        // As in pip, a comment line is dropped before continuations are joined, so it never swallows the next line.
+        var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n')
+            .Select(static line => line.TrimStart().StartsWith('#') ? string.Empty : line);
+        var joined = string.Join('\n', lines).Replace("\\\n", " ", StringComparison.Ordinal);
+        foreach (var rawLine in joined.Split('\n'))
+        {
+            var hash = rawLine.IndexOf('#', StringComparison.Ordinal);
+            var line = (hash >= 0 ? rawLine[..hash] : rawLine).Trim();
+            if (line.Length == 0)
+            {
+                continue;
+            }
+
+            var match = PipPin().Match(line);
+            if (!match.Success)
+            {
+                throw new InvalidDataException(
+                    $"{FontToolRequirementsPath}: '{line}' is not an exact pin with a sha256 hash (name==version --hash=sha256:...).");
+            }
+
+            var name = PipNameSeparators().Replace(match.Groups["name"].Value, "-").ToLowerInvariant();
+            AddOnce(pins, new PackagePin(name, match.Groups["version"].Value, "tool"));
+        }
+
+        return pins;
+    }
+
+    [GeneratedRegex(@"^(?<name>[A-Za-z0-9][A-Za-z0-9._-]*)==(?<version>[0-9][A-Za-z0-9.]*)(?:\s+--hash=sha256:[0-9a-f]{64})+$", RegexOptions.CultureInvariant)]
+    private static partial Regex PipPin();
+
+    [GeneratedRegex("[-_.]+", RegexOptions.CultureInvariant)]
+    private static partial Regex PipNameSeparators();
 
     /// <summary>
     /// Parses the dependencies, devDependencies, optionalDependencies, peerDependencies, overrides and bundled names

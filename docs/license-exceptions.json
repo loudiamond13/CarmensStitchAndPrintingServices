@@ -73,6 +73,7 @@
     {
       "license": "BlueOak-1.0.0",
       "scopes": [
+        "build",
         "test",
         "tool"
       ],
@@ -90,7 +91,7 @@
         "common-ancestor-path"
       ],
       "pulledInBy": "The ESLint stack (minimatch), jsdom (lru-cache), and license-checker-rseidelsohn through @npmcli/arborist (glob, tar and the rest). All written by the same npm maintainers.",
-      "reason": "Free and permissive, like MIT. Used only by the test, lint and license tools; never shipped to the browser. D-26.",
+      "reason": "Free and permissive, like MIT. Used only by the test, lint and license tools; never shipped to the browser. D-26. Build scope widened by owner ruling 14 D-34 (2026-11-27) for the glob 11 and minimatch 10 tree that vite-plugin-pwa brings; nothing from it ships.",
       "approved": "2026-10-07",
       "approvedBy": "owner"
     },

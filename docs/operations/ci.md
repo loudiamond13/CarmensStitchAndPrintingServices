@@ -1,6 +1,6 @@
 # Guide: what CI runs, and when
 
-*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-12-02T20:45:00-06:00*
+*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-12-07T06:00:00-06:00*
 
 GitHub Actions checks every pull request and every push to `main`. One workflow, `.github/workflows/ci.yml`, holds the whole pipeline (OPS-02). A small second workflow, `.github/workflows/weekly.yml`, runs the same pipeline once a week with every browser engine (D-15). This page says which checks run in which situation, how to read a failed run, how many of the free minutes it should use, and what to do when the minutes run out. The last section, "Workflows at a glance", describes every workflow file and Dependabot one by one, including when each runs, what rights it has and what every job and step checks.
 
@@ -18,7 +18,7 @@ The `gate` job runs these stages one after another and stops at the first failur
 | 6 | Coverage gates, web license check, web notices check, NuGet license and notices drift check (full mode only) |
 | 7 | Deploy package: web build, publish, idempotent database script, package check, gitleaks scan (full and package mode, so also on a ready pull request). Only a push to `main` then uploads the package as `csps-package-<commit sha>` |
 
-In stage 5, Lighthouse scores the four public pages (`/`, `/products`, `/gallery`, `/contact`) and reports LCP for each on every run, but an LCP miss does not fail the step (owner decision 2026-10-16, kept after Phase 11 by D-29, `.planning/WINDOWS.md` entry 1); every other Lighthouse limit on every page still fails it. See `docs/web/release-gates.md`.
+In stage 5, Lighthouse scores the four public pages (`/`, `/products`, `/gallery`, `/contact`) and reports LCP for each on every run, but an LCP miss does not fail the step (owner decision 2026-10-16, kept after Phase 11 by D-29, `.planning/WINDOWS.md` entry 1), and the same goes for the Performance score (14 D-133); every other Lighthouse limit on every page still fails it. See `docs/web/release-gates.md`.
 
 Stages 5 and 6 and the integration tests need a database and a lot of time, so they run only in `full` mode. Stages 1 to 4 (without the integration tests) are the "fast part".
 
@@ -32,7 +32,7 @@ A draft pull request runs the fast part and the check is called `gate (fast)`. K
 
 ## Ready pull requests
 
-A pull request that is ready for review runs the whole pipeline and the check is called `gate (full)`. Playwright runs two projects: `chromium` (a desktop browser) and `pixel` (a phone-sized screen). The merge rule needs a green `gate (full)` on the newest commit, and GitHub's ruleset needs a green `gate result`.
+A pull request that is ready for review runs the whole pipeline and the check is called `gate (full)`. Playwright runs three projects: `chromium` (a desktop browser), `pixel` (a phone-sized screen) and `chromium-service-worker` (a desktop browser that runs the staff worker tests, 14 D-162). The merge rule needs a green `gate (full)` on the newest commit, and GitHub's ruleset needs a green `gate result`.
 
 ## Docs-only pull requests
 
@@ -44,7 +44,7 @@ When a pull request is merged, the push to `main` is classified again. If that e
 
 ## Weekly run
 
-`weekly.yml` runs on Sundays at 18:00 UTC (Monday 02:00 in Manila) and can also be started by hand from the Actions tab. It calls `ci.yml` with `all-engines` turned on, so Playwright runs all seven projects: `chromium`, `firefox`, `webkit`, `pixel`, `iphone`, `chromium-classic-scrollbars` and `chromium-overlay-scrollbars`. GitHub starts scheduled runs only from the `main` branch, so the first weekly run happens after this pipeline is merged.
+`weekly.yml` runs on Sundays at 18:00 UTC (Monday 02:00 in Manila) and can also be started by hand from the Actions tab. It calls `ci.yml` with `all-engines` turned on, so Playwright runs all eight projects: `chromium`, `firefox`, `webkit`, `pixel`, `iphone`, `chromium-service-worker`, `chromium-classic-scrollbars` and `chromium-overlay-scrollbars`. GitHub starts scheduled runs only from the `main` branch, so the first weekly run happens after this pipeline is merged. The same weekly run also starts the ZAP scan (`weekly zap scan`, see [ZAP scan](#zap-scan)).
 
 ## Security scans (public repository)
 
@@ -52,6 +52,33 @@ Two free GitHub checks run besides the gate (owner approval 2026-10-16, recorded
 
 - **CodeQL** (`codeql.yml`) scans the C# and the TypeScript on every pull request, every push to `main` and every Sunday at 19:23 UTC (Monday 03:23 in Manila). The C# side builds `Csps.slnx` with the pinned SDK. Alerts appear under the repository's Security tab, and a newer push to a pull request cancels its older scan.
 - **Dependency review** (the `dependency review` job in `hygiene.yml`) runs on pull requests only. It fails when a pull request adds or changes a package with a known security problem, or with a license outside the allow-list. A GitHub Action shows an unknown license, because GitHub cannot read it, and that does not fail the check.
+
+## ZAP scan
+
+`zap.yml` scans the whole app with OWASP ZAP before a release (SEC-05, 14 D-01 to D-03). It is a baseline scan: it reads pages and never attacks. It submits no form and uses no real account or live data. It scans twice: first signed out, then signed in as a test Manager that exists only in that run (14 D-04).
+
+What it does, in plain words:
+
+- It builds the app in Release mode and starts it with the Production settings, on this one step only, against its own empty database `CSPS_Zap` in the runner's SQL container. Every key and certificate it needs is made up in the run, hidden in the log and gone when the run ends.
+- It runs the one ZAP image the owner approved (14 D-45), by digest. It crawls the public pages, asks for the seed pages and files (`/`, `/products`, `/gallery`, `/contact`, `/privacy`, `/terms`, `/accessibility`, `/admin/login`, `/robots.txt`, `/sitemap.xml`, `/health`) and passes every answer through the passive checks. The plan is `.github/zap/ci-plan.yaml`. Every request names itself `OWASP-ZAP`, so Visitor Stats does not count it.
+- A step called `triage` compares the report with `.github/zap/rules.tsv` (14 D-03). It prints every alert, High first, with `PASS` or `FAIL`. The job is green only when every alert has a row, no High or Medium alert is left without a fix or a named owner ruling, and the crawl found enough pages. A missing or empty report fails the job, so a scan that did not run is never counted as clean.
+- It scans its own report for secrets, then keeps the report as the artifact `zap-ci-report` for 7 days.
+- Then the signed-in part (14-19). It makes the one test Manager on the empty `CSPS_Zap` database with the bootstrap-manager tool, signs in the way a person does (invite, password, sign in, emailed code from the CI mailbox tool), and passively scans one GET request for every staff API operation, taken from the committed OpenAPI snapshot. The password and the token are made up in the run and hidden in the log. The same triage runs on that report, with no page count. After its own secret scan, the report is kept as the artifact `zap-ci-signed-in-report` for 7 days.
+
+When it runs:
+
+- Every Sunday, as the `weekly zap scan` job of `weekly.yml`, and by hand: open the **Actions** tab, choose **ZAP**, press **Run workflow** and pick `main`. Run it once before each release too (14 D-02).
+- On a pull request that changes `zap.yml`, the files in `.github/zap/` or `web/scripts/zap-triage.mjs` (14 D-91), or what the signed-in scan runs: `web/scripts/zap-signin.mjs`, `web/scripts/zap-requests.mjs`, the `tools/Csps.CiMailbox` and `tools/Csps.BootstrapManager` folders, and `src/Csps.Infrastructure/Seeding/BootstrapTargetGuard.cs`. That way the first scan happens before the merge. GitHub shows a hand-started workflow only once it is on `main`, so this is the only way to try it earlier. Any other pull request does not start it, and it is not a required check.
+
+A pull request from a fork runs the fork's own copy of `zap.yml` and of the plan in `.github/zap/`, so a changed plan could point the scanner at an address outside this project. It gets no secrets and a read-only token. The repository setting that holds such a run back is **Settings, Actions, General, Fork pull request workflows from outside collaborators: Require approval for all outside collaborators**. It must stay on. Check it after any change to the repository settings.
+
+How to read a run:
+
+1. Open the run and the `triage` step. A line that starts with `FAIL` says what is missing. A `PASS` line shows the outcome and reason of its row.
+2. For the full report, download `zap-ci-report` from the run page. Open `zap-report.md` for reading or `zap-report.json` for the data. `zap.log` is ZAP's own log. The signed-in part has the same files in `zap-ci-signed-in-report`, and its triage step is called `signed-in triage`.
+3. A deploy needs a green run of this workflow on its exact commit (14 D-38). See [deploy.md](deploy.md#before-you-deploy-the-zap-scan).
+
+A new alert needs a row in `.github/zap/rules.tsv`: the ZAP rule id, an outcome (`fixed`, `accepted` or `false-alarm`) and a reason. A High or Medium alert is fixed in the code, or accepted by the owner: the row says `accepted` and its reason names the ruling, for example `14 D-120`. A Low or Info alert needs any outcome with a reason. A rule id appears once. The first real run, and the outcome of every alert it finds, is plan 14-27.
 
 ## What the CI database is
 
@@ -125,7 +152,9 @@ A workflow is one file under `.github/workflows`. A job is one box on a run page
 | Workflow file | Name on the Actions tab | When it runs | Jobs (check names) | Required on `main` |
 |---|---|---|---|---|
 | `ci.yml` | CI | Pull requests to `main`, every push to `main`, the Run workflow button, and when `weekly.yml` calls it | `classify`, then `gate (fast)`, `gate (docs)`, `gate (full)` or `gate (package)` (which one depends on the mode, see [The pipeline, in order](#the-pipeline-in-order)), then `gate result` | `gate result` only |
-| `weekly.yml` | Weekly | Sundays 18:00 UTC, and the Run workflow button | `weekly all engines` | No |
+| `weekly.yml` | Weekly | Sundays 18:00 UTC, and the Run workflow button | `weekly all engines`, `weekly zap scan` | No |
+| `zap.yml` | ZAP | When `weekly.yml` calls it, the Run workflow button, and pull requests to `main` that change the ZAP files | `zap scan` | No |
+| `live-audit.yml` | Live audit | Only when the owner presses Run workflow on `main`, right after a deploy's smoke test | `live audit` | No |
 | `codeql.yml` | CodeQL | Pull requests to `main`, every push to `main`, Sundays 19:23 UTC | `analyze (csharp)`, `analyze (javascript-typescript)` | Both |
 | `hygiene.yml` | Hygiene | Pull requests to `main`, every push to `main` | `secret scan`, `commit messages`, `actionlint`, `zizmor`, `dependency review` | All five |
 | `deploy.yml` | Deploy | Only when the owner presses Run workflow on `main` | `deploy` | No |
@@ -140,7 +169,7 @@ Rules every workflow follows:
 - Every outside action is pinned to a full commit id, with its version in a comment.
 - Every job that runs steps has a time limit.
 - Event text (a pull request title, a commit id) reaches scripts only through environment variables, never pasted into a script.
-- There is no path filter, so a check always reports.
+- There is no path filter, so a check always reports. The one exception is the pull request trigger of `zap.yml` (14 D-91), which is not a required check.
 - Runners are `ubuntu-24.04`, except Deploy, which uses `windows-2025`.
 - Secrets appear only in `deploy.yml` and, as the one line `MAINTENANCE_KEY: ${{ secrets.MAINTENANCE_KEY }}`, in `maintenance.yml`. A secret anywhere else fails `CiWorkflowTests`.
 - No workflow merges anything. Merges go only through `tools/scripts/Merge-PullRequest.ps1`, on the owner's instruction ([How to merge](branch-rules.md#how-to-merge)).
@@ -186,6 +215,7 @@ One job whose name carries the mode. It sets `DOTNET_NOLOGO` and `DOTNET_CLI_TEL
 | `4 web typecheck` | All modes | TypeScript type check | `npm --prefix web run typecheck` |
 | `4 web lint` | All modes | ESLint with zero warnings allowed | `npm --prefix web run lint` |
 | `4 web prettier` | All modes | Fails when Prettier would change any file | `npm --prefix web run format`, then commit |
+| `4 web e2e build` | All modes | The e2e build into `web/.e2e-dist` (git-ignored) and `artifacts/budget/graph.e2e.json`. The next step's `scripts/pwa-build.test.ts` reads both (14 D-13, D-160) | `npm --prefix web run build:e2e` |
 | `4 web vitest + coverage` | All modes | Web unit tests, and web coverage of at least 90 percent (100 percent in `src/core/api`) | `npm --prefix web run test:coverage` |
 | `4 openapi types check` | All modes | The committed API types match the OpenAPI snapshot, and the checker's own tests pass | `npm --prefix tools/openapi-gen run check`. Regenerate the types with `npm --prefix tools/openapi-gen run generate` and commit them |
 | `5 web build` | Full only | The production build. It also fails when the bundle passes its size limits (`docs/web/budgets.md`) | `npm --prefix web run build` |
@@ -195,8 +225,8 @@ One job whose name carries the mode. It sets `DOTNET_NOLOGO` and `DOTNET_CLI_TEL
 | `5 playwright cache` | Full only | Keeps the downloaded browsers between runs, keyed on the web lock file | A cache miss only makes the run slower |
 | `5 playwright browsers` | Full only, all-engines off | Installs Chromium | A download problem can be re-run once |
 | `5 playwright browsers all engines` | Full only, all-engines on | Installs every browser engine | A download problem can be re-run once |
-| `5 playwright` | Full only, all-engines off | Browser tests in two projects: `chromium` and the phone-sized `pixel`, against the container database | See [How to read a failed run](#how-to-read-a-failed-run) |
-| `5 playwright all engines` | Full only, all-engines on | The same tests in all seven projects | See [How to read a failed run](#how-to-read-a-failed-run) |
+| `5 playwright` | Full only, all-engines off | Browser tests in three projects: `chromium`, the phone-sized `pixel` and `chromium-service-worker` (the staff worker tests, 14 D-162), against the container database | See [How to read a failed run](#how-to-read-a-failed-run) |
+| `5 playwright all engines` | Full only, all-engines on | The same tests in all eight projects | See [How to read a failed run](#how-to-read-a-failed-run) |
 | `5 lighthouse` | Full only | Seeds the container database, then scores the production site. The mail settings are dummy values, so no mail is sent. The limits and the LCP note are in [The pipeline, in order](#the-pipeline-in-order) | `npm --prefix web run lighthouse` |
 | `6 coverage gate` | Full only | .NET coverage: `Csps.Domain` 100 percent line and branch, `Csps.Application` at least 95 percent line | `pwsh tools/scripts/Invoke-CoverageGate.ps1`. Add tests, never exclusions |
 | `6 web licenses` | Full only | Every web package has an allowed license, using `docs/dependencies.json` and the license files in `docs` | `npm --prefix web run license:check`. Never widen an allow-list: ask the owner |
@@ -221,13 +251,71 @@ Runs last, always. It passes only when the gate of a mode that may merge succeed
 ### Weekly (`weekly.yml`)
 
 - **Runs when:** Sundays at 18:00 UTC (Monday 02:00 in Manila), and when someone presses **Run workflow**. GitHub starts scheduled runs only from `main`.
-- **Permissions:** none at the top. The one job is allowed to read the repository, pull requests and checks, because the `classify` job of `ci.yml` needs exactly that.
-- **Concurrency and time limit:** none of its own. The job limits of `ci.yml` apply.
+- **Permissions:** none at the top. `weekly all engines` is allowed to read the repository, pull requests and checks, because the `classify` job of `ci.yml` needs exactly that. `weekly zap scan` may only read the repository.
+- **Concurrency and time limit:** none of its own. The job limits of `ci.yml` and `zap.yml` apply.
 - **Required on `main`:** no. A red weekly run blocks no pull request. It is a warning to fix on a normal branch.
 
 #### `weekly all engines`
 
-It runs the whole of `ci.yml` with `all-engines` switched on, so Playwright runs all seven projects (they are listed in [Weekly run](#weekly-run)). The jobs appear on the run page under this name. The classifier gives `full` mode for a scheduled or hand-started run, and no package is uploaded, because that needs a push. The job has no steps of its own.
+It runs the whole of `ci.yml` with `all-engines` switched on, so Playwright runs all eight projects (they are listed in [Weekly run](#weekly-run)). The jobs appear on the run page under this name. The classifier gives `full` mode for a scheduled or hand-started run, and no package is uploaded, because that needs a push. The job has no steps of its own.
+
+#### `weekly zap scan`
+
+It runs the whole of `zap.yml` (see [ZAP scan](#zap-scan)). It passes no input and no secret, and it has no steps of its own.
+
+### ZAP (`zap.yml`)
+
+- **Runs when:** `weekly.yml` calls it, someone presses **Run workflow**, or a pull request to `main` changes `zap.yml`, `.github/zap/**`, `web/scripts/zap-triage.mjs` or a file the signed-in scan runs (the sign-in and request scripts, the CI mailbox and bootstrap-manager tools, and the bootstrap target guard). The why is in [ZAP scan](#zap-scan).
+- **Permissions:** none at the top. The one job may read the repository (`contents: read`) and nothing else, on a pull request too. It writes no issue and no comment.
+- **Concurrency:** a newer push to a pull request cancels its older scan. Weekly and hand-started runs are never cancelled, and each has a group of its own (the run id), so GitHub never drops a queued run.
+- **Runner and time limit:** `ubuntu-24.04`, 45 minutes.
+- **Required on `main`:** no.
+
+#### `zap scan`
+
+| Step | What it does and checks | If it fails |
+|---|---|---|
+| `checkout`, `setup dotnet`, `setup node` | Fetch the code, the pinned SDK and Node | A download problem can be re-run once |
+| `sql container` | Starts a throwaway SQL Server on `127.0.0.1` with a made-up, hidden password | Same as `5 sql container` in the gate |
+| `throwaway secrets` | Makes the signing key, the code key and two certificates (Data Protection and Kestrel), hides each value in the log before use | Read the log. No value is shown |
+| `web build` | `npm ci` without install scripts, then the production web build. It reads the `CSPS_PWA_SELF_DESTROY` repository variable like `7 package web build`, so the scan covers the `sw.js` that ships ([deploy.md](deploy.md#turning-the-staff-apps-offline-helper-off)) | Same fix as `1 npm ci` and `5 web build` in the gate |
+| `migrate database` | Creates `CSPS_Zap` with the reviewed migrations. Nothing migrates at app startup | A migration that cannot run on an empty database is a bug to fix |
+| `publish release` | `dotnet publish -c Release`, because a Debug build refuses to start in Production | Same fix as `2 build` in the gate |
+| `start host` | Starts the app with the Production settings on `https://localhost:7028` and waits for `/health` | The log prints the last lines of the app's own log. A missing or invalid setting is named there |
+| `zap scan` | Runs the approved ZAP image by digest with `.github/zap/ci-plan.yaml`, passive only | Read the ZAP log in the step. An exit code 1 or 2 means a plan error or warning, or a crawl that found too few pages |
+| `triage` | Checks every alert against `.github/zap/rules.tsv` (14 D-03) | Add a row, or fix the cause. See [ZAP scan](#zap-scan) |
+| `report secret scan` | The pinned gitleaks looks through the report folder | Do not upload. Remove the value from what the scan prints, then re-run |
+| `upload report` | Keeps the artifact `zap-ci-report` for 7 days, only when the secret scan passed | A GitHub outage. Re-run the job |
+| `build mailbox tool` | Builds the CI mailbox tool once, so the sign-in can read the invite and the emailed code | Same fix as `2 build` in the gate |
+| `bootstrap manager` | Makes the one test Manager on `CSPS_Zap` with the bootstrap-manager tool (14 D-102: that database name is allowed only on this loopback container) | The log names the refused setting. Never point it at another database |
+| `sign in` | Invite, password, sign in and emailed code, the way a person does. The token is hidden at once and kept in a file under the runner's temp folder that no upload reads. Before it keeps the token, the script opens `/api/v1/profile` with it and fails with the status if the answer is not 200 (14 D-161) | Read the log. No password or token is printed |
+| `signed-in plan` | Writes one GET request per staff API operation into the plan, from the committed OpenAPI snapshot | Read the log. The operation list comes from `tools/openapi-gen/openapi.v1.json` |
+| `signed-in zap scan` | The same approved ZAP image, passive, with the token handed to the container by name. ZAP adds the token as the Authorization header from its own header variables, only to requests whose host name contains `localhost` (ZAP compares the host name without the port, 14 D-161). The plan never holds the token or a reference to it | Read the ZAP log in the step. If `sign in` passed but `/api/v1/profile` answered 401 here, ZAP did not add the header, so check `ZAP_AUTH_HEADER_SITE` against the host name |
+| `signed-in triage` | The same triage against `rules.tsv`, with no page count | Add a row, or fix the cause. See [ZAP scan](#zap-scan) |
+| `signed-in secret scan` | The pinned gitleaks looks through the signed-in report folder | Do not upload. Remove the value from what the scan prints, then re-run |
+| `upload signed-in report` | Keeps the artifact `zap-ci-signed-in-report` for 7 days, only when its secret scan passed | A GitHub outage. Re-run the job |
+| `stop host` | Stops the one app process this job started. Prints the app log tail when the job failed | None |
+
+### Live audit (`live-audit.yml`)
+
+- **Runs when:** the owner presses **Run workflow** on `main`, right after the deploy's smoke test passes (14 D-01 (2)). Nothing else starts it, and a run from another branch does nothing. The steps to follow are in [deploy.md](deploy.md#after-the-smoke-test-the-live-audit).
+- **Permissions:** none at the top; the one job may read the repository (`contents: read`). It uses no secret. The site address is the repository variable `SITE_ORIGIN`, so no host name is in the repository. The address shows in the run log and the report, and the site is public.
+- **Concurrency:** two presses run one after the other, so two scans never hit the shared host together. GitHub keeps only one waiting run, so a third press while one run is waiting replaces the waiting run, with no message. Press once and wait for the run to finish.
+- **Runner and time limit:** `ubuntu-24.04`, 40 minutes.
+- **Required on `main`:** no.
+
+#### `live audit`
+
+| Step | What it does and checks | If it fails |
+|---|---|---|
+| `checkout`, `setup node`, `npm ci`, `playwright chromium` | The code, Node, the web packages without install scripts, and the pinned Playwright Chromium that the CI Lighthouse gate uses | A download problem can be re-run once |
+| `live checks` | Three GET requests: `/openapi/v1.json` and `/scalar` must answer 404, and the home page must send one `X-Frame-Options: DENY` and the strict CSP (14 D-23). It first checks that `SITE_ORIGIN` is written exactly as an origin: `https://` and the host in lower case, an optional port other than 443, and no slash at the end. Lighthouse and the ZAP step use the same rule | The step prints which check failed. Fix the host or the app, never the check. If it says the address is wrong, fix the variable |
+| `lighthouse` | Mobile Lighthouse on the seven public pages with the CI limits: every category 0.95 or more, with the Performance score and LCP reported only (14 D-05, D-44, D-133). It runs after a failed check too | A page under 0.95 is re-run from your PC before it is put down to the host (14 D-44) |
+| `zap scan` | The approved ZAP image by digest (14 D-45), signed out, passive, GET only, from `.github/zap/live-plan.yaml`. It never signs in or submits a form | Read the ZAP log in the step. The scanner does not start unless `SITE_ORIGIN` passes the same address check as `live checks` |
+| `triage` | Checks every alert against `.github/zap/rules.tsv` (14 D-03) | Add a row, or fix the cause. See [ZAP scan](#zap-scan) |
+| `collect reports` | Puts the Lighthouse reports next to the ZAP report | None |
+| `report secret scan` | The pinned gitleaks looks through the ZAP report, its log and the Lighthouse reports | Do not upload. Remove the value from what the scan prints, then re-run |
+| `upload report` | Keeps the artifact `live-audit-report` for 7 days, only when the secret scan passed | A GitHub outage. Re-run the job |
 
 ### CodeQL (`codeql.yml`)
 
@@ -275,7 +363,7 @@ Runs on pull requests only. Every commit subject in the pull request, and the pu
 |---|---|---|
 | `checkout` | Fetches the whole history so every commit in the pull request can be read | A GitHub outage. Re-run the job |
 | `setup node` | Installs Node 24.21.0. The script uses only Node's built-in parts, so no `npm ci` is needed | A GitHub outage. Re-run the job |
-| `check subjects` | Runs `web/scripts/commit-lint.mjs` on the title and each commit subject and prints every subject that is wrong, with the reason | A bad title: edit it on GitHub, and the "edited" trigger runs the check again. A bad commit subject: the developer rewords that commit and pushes |
+| `check subjects` | Runs `web/scripts/commit-lint.mjs` on the title and each commit subject and prints every subject that is wrong, with the reason. It skips only a commit listed by full id in the script with an owner ruling (today one, 14 D-159). | A bad title: edit it on GitHub, and the "edited" trigger runs the check again. A bad commit subject: the developer rewords that commit and pushes |
 
 #### `actionlint`
 
@@ -319,10 +407,11 @@ Inputs:
 
 | Input | Type and default | What it does |
 |---|---|---|
-| `action` | Choice, `deploy` | `deploy` puts a CI-passed build live. `online` removes a stuck offline page. `hostprobe` is the one-time host check |
+| `action` | Choice, `deploy` | `deploy` puts a CI-passed build live. `offline` puts the holding page up and leaves it (see [deploy.md](deploy.md#put-the-holding-page-up-with-the-offline-action)). `online` takes the holding page down. `hostprobe` is the one-time host check |
 | `sha` | Text, empty | The full 40-character commit id of a `main` build that passed CI. Needed for `deploy` |
 | `dry_run` | Yes or no, no | A read-only check of the login, the port and the certificate. Nothing is changed |
 | `probe_rewrite` | Yes or no, no | `hostprobe` only: also tests whether the host has URL Rewrite |
+| `allow_untrusted_certificate` | Yes or no, no | For this one run only, Web Deploy skips its own certificate check (`-allowUntrusted`), with a warning in the log. It needs `WEBDEPLOY_CERT_SHA256`, and the pin check still runs (14 D-107). See [deploy.md](deploy.md#secrets-and-variables) |
 
 #### `deploy`
 
@@ -341,11 +430,11 @@ Maintenance calls the site's maintenance endpoint every day, and whenever the ow
 
 - **Runs when:** the cron `17 19 * * *` fires (19:17 UTC every day, which is 03:17 in Manila), or someone presses **Run workflow**. There is no other trigger. GitHub runs schedules only from `main`, may delay them, and switches them off after 60 days without repository activity ([the runbook](maintenance.md#things-to-know-about-github-schedules) says how to turn them back on).
 - **Permissions:** none at the top and none on the job. The run only calls the site.
-- **Branch guard:** the job has `if: github.ref == 'refs/heads/main'`. Pressing **Run workflow** on another branch shows a skipped job, so an accidental run from a branch never reads `MAINTENANCE_KEY`. It is not a hard wall: `MAINTENANCE_KEY` is a repository secret, so someone with write access could push a branch whose copy of this file drops the guard and run it. Limiting the key to `main` needs a GitHub environment (an owner decision). The daily schedule always runs on `main`.
+- **Branch guard:** the job has `if: github.ref == 'refs/heads/main'`. Pressing **Run workflow** on another branch shows a skipped job, so an accidental run from a branch never reads `MAINTENANCE_KEY`. The hard wall is the environment below: once it is limited to `main`, a branch whose copy of this file drops the guard still cannot read the key. The daily schedule always runs on `main`.
 - **Concurrency:** `maintenance`. Two runs never overlap, and a running one is never cancelled.
 - **Runner and time limit:** `ubuntu-24.04`, 20 minutes.
-- **Environment:** none, on purpose. A production environment with a required reviewer would hold every daily run for approval.
-- **Secrets:** the one repository secret `MAINTENANCE_KEY`, plus the variable `SITE_ORIGIN` that Deploy also uses. Both reach the script only through environment variables.
+- **Environment:** `maintenance` (14 D-79). The owner limits it to `main` under Deployment branches and tags, with no required reviewer and no wait timer, because either would hold every daily run. The steps, in order, are in [the runbook](maintenance.md#what-the-workflow-needs-in-github).
+- **Secrets:** the one secret `MAINTENANCE_KEY`, held in the `maintenance` environment, plus the repository variable `SITE_ORIGIN` that Deploy also uses. Both reach the script only through environment variables.
 - **Required on `main`:** no. A red run blocks no pull request. It emails the owner (D-22).
 
 #### `daily maintenance`

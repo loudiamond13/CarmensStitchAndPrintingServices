@@ -3,8 +3,8 @@
 // holds, in keyboard order, the skip link and the App. E.6 frame (AdminFrame):
 //   - the side column (`data-ui="s-admin-side"`) with the Sidebar: 248px, a 72px icon rail from 768 to 1023px (the
 //     rail looks are `pg-tablet:in-data-[ui=s-admin-side]:` variants in the navigation recipes), hidden on phones;
-//   - the main column (`data-ui="s-admin-main"`): the sticky Topbar, `main#main` in the `.s-body` look, and the phone
-//     tab bar.
+//   - the main column (`data-ui="s-admin-main"`): the sticky Topbar, the W2 update banner (14 D-14), `main#main` in the
+//     `.s-body` look, and the phone tab bar.
 // After the frame comes the phone navigation drawer (SPEC-GAP MobileNavDrawer, plan 02-32): the Topbar's "Open
 // navigation" button opens it (`aria-expanded`, `aria-controls`), it holds a second Sidebar for the same section, and
 // while it is open the frame behind it is `inert`, so neither the keyboard nor assistive technology reaches the page
@@ -27,6 +27,7 @@ import { SkipLink } from '@/components/entry';
 import { Skeleton, ToastProvider, useToast } from '@/components/feedback';
 import { pageRootClasses } from '@/components/layout/layout.recipe';
 import { MobileNavDrawer, Sidebar, Topbar, type AdminSection, type SidebarProps } from '@/components/navigation';
+import { useTransitionNavigate } from '@/hooks/useTransitionNavigate';
 import {
   adminBodyClasses,
   adminClasses,
@@ -35,10 +36,13 @@ import {
   skeletonHeadClasses,
 } from '@/modules/admin/components/admin.recipe';
 import { SignOutOthersDialog } from '@/modules/admin/components/SignOutOthersDialog';
+import { UpdateBanner } from '@/modules/admin/components/UpdateBanner';
 import { ADMIN_COPY } from '@/modules/admin/copy';
 import { adminNavItemForPath, isShellUser, type ShellUser } from '@/modules/admin/sections';
 import { usePostSignInToast } from '@/modules/admin/hooks/usePostSignInToast';
 import { useThemeState, type AdminThemeContext } from '@/modules/admin/hooks/useAdminTheme';
+import { useAdminHeadTags } from '@/modules/admin/hooks/useAdminHeadTags';
+import { useAppUpdate } from '@/modules/admin/hooks/useAppUpdate';
 import { useSession } from '@/modules/admin/hooks/useSession';
 import { useSessionCapWarning } from '@/modules/admin/hooks/useSessionCapWarning';
 import { shownNewQuoteCount, useNewQuoteCountQuery } from '@/modules/admin/hooks/useNewQuoteCountQuery';
@@ -84,6 +88,8 @@ export interface AdminFrameProps {
   withQuoteRequests?: boolean | undefined;
   /** The New counts per section (D-14): the Quote Requests item shows its count. */
   counts?: SidebarProps['counts'];
+  /** The W2 update banner, between the Topbar and `main` (14 D-14); the real shell sets it, the dev scenarios do not. */
+  banner?: ReactNode;
   children?: ReactNode;
 }
 
@@ -105,6 +111,7 @@ export function AdminFrame({
   withMoney = false,
   withQuoteRequests = false,
   counts,
+  banner,
   children,
 }: AdminFrameProps) {
   const [navOpen, setNavOpen] = useState(false);
@@ -140,6 +147,7 @@ export function AdminFrame({
             menuExpanded={navOpen}
             menuControls={drawerId}
           />
+          {banner}
           <main id="main" tabIndex={-1} aria-busy={loading ? true : undefined} className={adminBodyClasses}>
             {loading ? <SkeletonPageHead /> : children}
           </main>
@@ -162,6 +170,7 @@ export function AdminFrame({
           withMoney={withMoney}
           withQuoteRequests={withQuoteRequests}
           counts={counts}
+          noTransition
         />
       </MobileNavDrawer>
     </>
@@ -185,8 +194,12 @@ function currentShellUser(loaderUser: unknown, sessionUser: SessionUser | null):
 
 /** The frame for the current path. Logout leaves for /admin/login once the server ended the session; if not, a toast says so. */
 function AdminShell({ themeContext }: { themeContext: AdminThemeContext }) {
-  const navigate = useNavigate();
+  const navigate = useTransitionNavigate();
+  // No page fade: URL state only (14 D-33) and a session that ended on its own (14 D-101).
+  const navigateInPlace = useNavigate();
   const { pathname } = useLocation();
+  // The router matches paths without regard to case, so this does too.
+  const onOrders = pathname.replace(/\/+$/, '').toLowerCase() === '/admin/orders';
   const loading = useNavigation().state === 'loading';
   const [signOutOthersOpen, setSignOutOthersOpen] = useState(false);
   const queryClient = useQueryClient();
@@ -202,9 +215,9 @@ function AdminShell({ themeContext }: { themeContext: AdminThemeContext }) {
   // The session module navigates (a session that ended in this or another tab) without importing the router.
   useEffect(() => {
     setNavigator((to) => {
-      void navigate(to);
+      void navigateInPlace(to);
     });
-  }, [navigate]);
+  }, [navigateInPlace]);
   if (!isShellUser(user)) {
     throw new Error('The admin layout route has no signed-in user.');
   }
@@ -242,7 +255,8 @@ function AdminShell({ themeContext }: { themeContext: AdminThemeContext }) {
           // D-53: Orders opens with only this search; an empty search stays where it is.
           const q = text.trim();
           if (q !== '') {
-            void navigate(`/admin/orders?q=${encodeURIComponent(q)}`);
+            // From another page this is a page change; on Orders only the search changes, so no fade (14 D-33).
+            void (onOrders ? navigateInPlace : navigate)(`/admin/orders?q=${encodeURIComponent(q)}`);
           }
         }}
         loading={loading}
@@ -250,6 +264,7 @@ function AdminShell({ themeContext }: { themeContext: AdminThemeContext }) {
         withMoney
         withQuoteRequests
         counts={newCount === undefined ? undefined : { quotes: newCount }}
+        banner={<UpdateBanner />}
       >
         <Outlet context={themeContext} />
       </AdminFrame>
@@ -270,6 +285,9 @@ function AdminShell({ themeContext }: { themeContext: AdminThemeContext }) {
 
 export default function AdminLayout() {
   const themeContext = useThemeState();
+  // PERF-06 (14 D-12): the staff worker registers here and in AuthLayout only, once per page load.
+  useAppUpdate();
+  useAdminHeadTags();
   return (
     <div data-theme={themeContext.theme} data-fill="viewport" className={pageRootClasses}>
       <ToastProvider>

@@ -2,7 +2,7 @@
 
 ## Project
 
-*Created: 2026-10-06T23:52:01-05:00 · Updated: 2026-11-20T19:56:00-06:00*
+*Created: 2026-10-06T23:52:01-05:00 · Updated: 2026-12-03T22:40:00-06:00*
 
 **CSPS — Carmen's Stitch & Printing Services** replaces the production system of a Philippine shop that makes custom full-sublimation jerseys and does tailoring.
 
@@ -48,7 +48,7 @@ Full detail: `.planning/PROJECT.md` · `CSPS-PRD.md` (behavior, security, a11y, 
 - **A11y:** WCAG 2.2 AA, with zero axe violations at both component and page level.
 - **Perf budgets:**
   - Bundles: public initial JS ≤ 150 KB gz, admin ≤ 250 KB gz, CSS ≤ 35 KB gz.
-  - Lighthouse ≥ 95 on mobile.
+  - Lighthouse ≥ 95 on mobile. The Performance score and LCP are report-only (owner, 14 D-133 and D-29): printed on every run, never failing the gate.
   - LCP < 2.0 s, CLS < 0.05, INP < 200 ms.
 - **Responsive:** 320–1920 px, touch targets ≥ 44 px, no horizontal scroll.
 - **Workflow:** `/gsd-plan-phase N --tdd`. Run `/gsd-ui-phase N` for UI phases. Run `/gsd-secure-phase N` and `/gsd-ui-review N` before `/gsd-ship N`.

@@ -11,12 +11,12 @@
 //     session too, and S1 shows the "password changed" notice.
 import clsx from 'clsx';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
 import { Button, hitAreaClasses, UiLink } from '@/components/actions';
 import { Icon } from '@/components/brand';
 import { loginBackClasses, loginCardClasses } from '@/components/layout/layout.recipe';
 import { ErrorState, LoadingRegion } from '@/components/states';
 import { isHttpError } from '@/core/api/errors';
+import { useTransitionNavigate } from '@/hooks/useTransitionNavigate';
 import { useSubmission } from '@/lib/forms/useSubmission';
 import { AUTH_COPY } from '@/modules/admin/authCopy';
 import type { NewPasswordValues } from '@/modules/admin/authSchemas';
@@ -42,7 +42,7 @@ interface ResetFormProps {
 
 /** The form state: the shared set-password form for this account, and the save. */
 function ResetForm({ token, email, firstName, lastName, onLinkGone }: ResetFormProps) {
-  const navigate = useNavigate();
+  const navigate = useTransitionNavigate();
   const form = useSetPasswordForm({ email, firstName, lastName });
   const { submit, pending } = useSubmission<NewPasswordValues, undefined>(
     async (key, values) => {

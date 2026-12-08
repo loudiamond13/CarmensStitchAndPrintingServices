@@ -4,8 +4,9 @@ using System.Text;
 namespace Csps.Application.Images;
 
 /// <summary>
-/// Makes the ids order photos are stored under (IMG-03, D-01). With public delivery the address is the only key to a customer's photo,
-/// so an id is 128 random bits from the system generator, never built from the file name, a counter or a Guid.
+/// Makes the ids photos are stored under and tells whether an id is in this environment's own folders (IMG-03, D-01).
+/// With public delivery the address is the only key to a customer's photo, so an id is 128 random bits from the system
+/// generator, never built from the file name, a counter or a Guid.
 /// </summary>
 public static class PublicIds
 {
@@ -35,14 +36,21 @@ public static class PublicIds
     /// <returns>The three prefixes, each with a trailing slash.</returns>
     public static IReadOnlyList<string> OwnFolders(string root) => [OrdersPrefix(root), ContentPrefix(root), QuotesPrefix(root)];
 
-    /// <summary>Tells whether a public id sits inside one of this environment's own folders (Phase 9 D-07). The match is ordinal and the prefix ends with a slash.</summary>
+    /// <summary>
+    /// Tells whether a public id sits inside one of this environment's own folders (Phase 9 D-07). The match is ordinal and the prefix
+    /// ends with a slash. Every part after the folder must start with an ASCII letter or digit and hold only ASCII letters, digits,
+    /// <c>.</c>, <c>_</c> and <c>-</c>, so a bare folder and an empty, <c>.</c>, <c>..</c>, escaped or spaced part are refused.
+    /// </summary>
     /// <param name="root">The environment's root folder, such as <c>csps</c>.</param>
     /// <param name="publicId">The public id to check.</param>
-    /// <returns><see langword="true"/> when the id starts with one of the own folders.</returns>
+    /// <returns><see langword="true"/> when the id starts with one of the own folders and names a file inside it.</returns>
     public static bool IsInOwnFolder(string root, string publicId)
     {
         ArgumentNullException.ThrowIfNull(publicId);
-        return OwnFolders(root).Any(folder => publicId.StartsWith(folder, StringComparison.Ordinal));
+        return OwnFolders(root).Any(folder =>
+            publicId.Length > folder.Length
+            && publicId.StartsWith(folder, StringComparison.Ordinal)
+            && publicId[folder.Length..].Split('/').All(IsAllowedPart));
     }
 
     /// <summary>Gets the storage folder of an order's photos.</summary>
@@ -110,6 +118,11 @@ public static class PublicIds
         ArgumentException.ThrowIfNullOrWhiteSpace(root);
         return $"{root}/{segment}/";
     }
+
+    private static bool IsAllowedPart(string part) =>
+        part.Length > 0
+        && char.IsAsciiLetterOrDigit(part[0])
+        && part.All(static character => char.IsAsciiLetterOrDigit(character) || character is '.' or '_' or '-');
 
     // RFC 4648 base32 in lowercase without padding: 16 bytes make 26 characters.
     private static string Base32(ReadOnlySpan<byte> bytes)

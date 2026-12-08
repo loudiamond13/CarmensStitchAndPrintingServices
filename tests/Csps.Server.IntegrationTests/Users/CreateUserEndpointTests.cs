@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -6,7 +7,9 @@ using Csps.Domain.Auditing;
 using Csps.Server.IntegrationTests.Auth;
 using Csps.Server.IntegrationTests.Http;
 using Csps.Testing;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Serilog.Events;
 
 namespace Csps.Server.IntegrationTests.Users;
 
@@ -330,9 +333,11 @@ public sealed class CreateUserEndpointTests(CspsDatabase database) : IClassFixtu
         using var client = AuthClient.CreateClient(factory);
         var manager = await TestSessions.StartAsync(factory, Roles.Manager);
 
-        for (var run = 0; run < 20; run++)
+        // 14 D-66 (R-18): 100 rounds, and a round with any other status pair names the server's logged exception.
+        for (var run = 0; run < 100; run++)
         {
             var email = NewEmail($"race{run}");
+            var mark = factory.Sink.Events.Count;
             var (first, second) = await ConcurrentRequests.SendTogetherAsync(
                 () => PostAsync(client, manager.AccessToken, Body("Rae", "One", email, "Admin", "invitation")),
                 () => PostAsync(client, manager.AccessToken, Body("Rae", "Two", email, "Manager", "temporary-password", TemporaryPassword)));
@@ -340,7 +345,9 @@ public sealed class CreateUserEndpointTests(CspsDatabase database) : IClassFixtu
             using (second)
             {
                 var statuses = new[] { first.StatusCode, second.StatusCode }.Order().ToArray();
-                statuses.ShouldBe([HttpStatusCode.Created, HttpStatusCode.BadRequest], $"run {run}");
+                HttpStatusCode[] expected = [HttpStatusCode.Created, HttpStatusCode.BadRequest];
+                var because = statuses.SequenceEqual(expected) ? $"run {run}" : $"run {run}; server errors: {await ServerErrorsSinceAsync(factory.Sink, mark)}";
+                statuses.ShouldBe(expected, because);
                 var loser = first.StatusCode == HttpStatusCode.BadRequest ? first : second;
                 (await ProblemJson.ReadAsync(loser, TestContext.Current.CancellationToken)).GetProperty("errors").GetProperty("email")[0].GetString()
                     .ShouldBe("Another account already uses this email.", $"run {run}");
@@ -372,6 +379,34 @@ public sealed class CreateUserEndpointTests(CspsDatabase database) : IClassFixtu
     }
 
     private static string NewEmail(string name) => $"{name}.{Guid.NewGuid():N}@example.com";
+
+    // Every Error event the host logged after the mark: each exception in the chain with its type, message and SQL error number.
+    private static async Task<string> ServerErrorsSinceAsync(CollectingSink sink, int mark)
+    {
+        // The request log is written just after the response starts, so give it a moment to arrive.
+        for (var waited = 0; waited < 50 && !sink.Events.Skip(mark).Any(static e => e.Level >= LogEventLevel.Error); waited++)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(40), TestContext.Current.CancellationToken);
+        }
+
+        var described = sink.Events.Skip(mark)
+            .Where(static e => e.Level >= LogEventLevel.Error)
+            .Select(static e => $"[{e.Level} {e.MessageTemplate.Text}] {Describe(e.Exception)}")
+            .ToList();
+        return described.Count == 0 ? "none logged" : string.Join(" | ", described);
+    }
+
+    private static string Describe(Exception? exception)
+    {
+        var parts = new List<string>();
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            var number = current is SqlException sql ? $" (SQL {sql.Number.ToString(CultureInfo.InvariantCulture)})" : string.Empty;
+            parts.Add($"{current.GetType().FullName}: {current.Message}{number}");
+        }
+
+        return parts.Count == 0 ? "no exception" : string.Join(" -> ", parts);
+    }
 
     // A delete frees the address by scrambling it on the old row (D-07, D-10); the delete action itself comes in a later plan.
     private async Task DeleteLikeTheDeleteActionAsync(Guid id)

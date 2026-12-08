@@ -1,6 +1,6 @@
 # Developer guide: from a fresh clone to a running API
 
-*Created: 2026-10-07T13:02:24-05:00 · Updated: 2026-11-13T01:46:00-06:00*
+*Created: 2026-10-07T13:02:24-05:00 · Updated: 2026-11-28T07:53:00-06:00*
 
 This page takes a new developer from `git clone` to a running, tested CSPS API on a Windows machine. Follow the steps in order. Every command runs from the repository root in a normal terminal (Windows PowerShell 5.1 or PowerShell 7).
 
@@ -246,12 +246,12 @@ Each check is defined in a workflow file in `.github/workflows/`. The file says 
 
 | Event | Workflows that run |
 |---|---|
-| A PR to `main` is opened, gets a new commit, is reopened or is marked ready for review | `ci.yml`, `hygiene.yml`, `codeql.yml` |
+| A PR to `main` is opened, gets a new commit, is reopened or is marked ready for review | `ci.yml`, `hygiene.yml`, `codeql.yml`, and `zap.yml` when the PR changes the ZAP files |
 | The PR title is edited | `hygiene.yml` only (it checks the title) |
 | A merge (push) lands on `main` | `ci.yml` (with the deploy package), `hygiene.yml`, `codeql.yml` |
-| Every Sunday, 18:00 UTC | `weekly.yml`: the full CI with every browser engine |
+| Every Sunday, 18:00 UTC | `weekly.yml`: the full CI with every browser engine, and the ZAP scan (`zap.yml`) |
 | Every Sunday, 19:23 UTC | `codeql.yml`: a fresh security scan for newly found vulnerability patterns |
-| The owner presses Run workflow | `deploy.yml` (the only workflow that never starts by itself), `weekly.yml` or `ci.yml` on demand |
+| The owner presses Run workflow | `deploy.yml` (the only workflow that never starts by itself), `weekly.yml`, `zap.yml` or `ci.yml` on demand |
 
 ### The checks, one by one
 

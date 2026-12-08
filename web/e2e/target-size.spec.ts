@@ -6,6 +6,7 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 import { signInAs } from './auth.ts';
 import { expect, test } from './fixtures.ts';
+import { ensureDemoSiteContent, isDemoSeeded } from './site-content-lock.ts';
 import { createStaff } from './testing-api.ts';
 
 /** What the probe reports for one control: its drawn box and the probe points that hit another element. */
@@ -314,6 +315,53 @@ test('@target-size on a desktop the Collapse sidebar button answers a tap anywhe
   await expect(page.getByRole('button', { name: 'Collapse sidebar' })).toBeVisible();
 
   await expectTapAreas(page, 'aside button[aria-label="Collapse sidebar"]', 36);
+});
+
+/** The footer Staff Login link: its drawn box, how far a tap still hits it from its centre, and the points of the 44 px square that miss. */
+interface StaffLinkReading {
+  readonly drawn: { readonly width: number; readonly height: number };
+  readonly hit: { readonly width: number; readonly height: number };
+  readonly misses: readonly string[];
+}
+
+// Scrolls the link to the middle of the window, then walks out from its centre 1 px at a time, up, down, left and right, while
+// a tap there still hits the link (its ::before tap area counts), and hit-tests the 44 px square centred on it.
+const READ_STAFF_LINK = `(() => {
+  const link = document.querySelector('footer a[href="/admin/login"]');
+  link.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+  const box = link.getBoundingClientRect();
+  const x = box.left + box.width / 2;
+  const y = box.top + box.height / 2;
+  const hits = (px, py) => { const found = document.elementFromPoint(px, py); return found !== null && (found === link || link.contains(found)); };
+  const reach = (dx, dy) => { let step = 0; while (step < 200 && hits(x + dx * (step + 1), y + dy * (step + 1))) step += 1; return step; };
+  const misses = [];
+  for (const [dx, dy] of [[0, 0], [21, 0], [-21, 0], [0, 21], [0, -21], [21, 21], [21, -21], [-21, 21], [-21, -21]]) {
+    if (!hits(x + dx, y + dy)) misses.push(dx + ',' + dy);
+  }
+  return {
+    drawn: { width: box.width, height: box.height },
+    hit: { width: reach(-1, 0) + reach(1, 0) + 1, height: reach(0, -1) + reach(0, 1) + 1 },
+    misses,
+  };
+})()`;
+
+// 14 D-51 (R-03): the footer Staff Login link is a 44 px target at 390 px, measured in the real browser.
+test('@target-size at 390 px the footer Staff Login link answers a tap anywhere in a 44 px square', async ({
+  page,
+  request,
+}, testInfo) => {
+  if (!isDemoSeeded()) testInfo.setTimeout(testInfo.timeout + 480_000);
+  await ensureDemoSiteContent(request);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Staff Login' })).toBeVisible();
+
+  const reading = await page.evaluate<StaffLinkReading>(READ_STAFF_LINK);
+  // The tap area is counted in whole-pixel steps from the centre, so a 44 px area on a part-pixel position reads 43 or 44.
+  const measured = `drawn ${String(reading.drawn.width)} x ${String(reading.drawn.height)} px, tap area about ${String(reading.hit.width)} x ${String(reading.hit.height)} px`;
+  testInfo.annotations.push({ type: 'staff-login-size', description: measured });
+  // As expectTapAreas: the centre and the eight points 21 px away all hit the link, so a 44 px square around it answers a tap.
+  expect(reading.misses, `points of the 44 px square that miss the link (${measured})`).toEqual([]);
 });
 
 test('@target-size on a phone the Open navigation button answers a tap anywhere in a 44 px square and is still drawn 36 px', async ({

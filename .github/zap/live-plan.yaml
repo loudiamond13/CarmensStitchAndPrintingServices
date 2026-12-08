@@ -1,0 +1,119 @@
+# 14 D-01 (2), D-04, D-05: the passive ZAP plan for the owner-started live audit (.github/workflows/live-audit.yml). It runs inside
+# the approved image, signed out, against the one address in the SITE_ORIGIN environment variable. The address is never written
+# in the repository. The plan has a gentle spider (one thread, one minute, depth 3, forms off), a GET list of the seven public
+# pages and two public files, the passive scan and a JSON report. Nothing here attacks, signs in, imports an API description or
+# submits a form, and no request goes to an API route (14 D-01, D-04).
+# 14 D-06: every request names the scanner with the one user agent below, so Visitor Stats does not count it.
+env:
+  contexts:
+    - name: csps-live
+      urls:
+        - ${SITE_ORIGIN}
+      includePaths:
+        - ${SITE_ORIGIN}/.*
+  parameters:
+    failOnError: true
+    failOnWarning: false
+    progressToStdout: true
+
+jobs:
+  # One thread and one minute keep the shared host calm (T-14-36). Forms are neither filled in nor posted.
+  - type: spider
+    parameters:
+      context: csps-live
+      url: ${SITE_ORIGIN}
+      maxDuration: 1
+      maxDepth: 3
+      threadCount: 1
+      processForm: false
+      postForm: false
+      userAgent: "Mozilla/5.0 (compatible; OWASP-ZAP/2.17.0; CSPS security scan)"
+    tests:
+      # SEC-05: a spider that finds almost nothing is a failed scan, never a clean one. The sitemap alone lists the public pages.
+      - name: The spider found the seed pages
+        type: stats
+        statistic: automation.spider.urls.added
+        operator: ">="
+        value: 5
+        onFail: error
+
+  # The seven public pages and two public files, asked for with GET only. Each must answer 200, so a broken page fails the scan.
+  - type: requestor
+    requests:
+      - url: ${SITE_ORIGIN}/
+        name: home
+        method: GET
+        headers:
+          - "User-Agent: Mozilla/5.0 (compatible; OWASP-ZAP/2.17.0; CSPS security scan)"
+        responseCode: 200
+      - url: ${SITE_ORIGIN}/products
+        name: products
+        method: GET
+        headers:
+          - "User-Agent: Mozilla/5.0 (compatible; OWASP-ZAP/2.17.0; CSPS security scan)"
+        responseCode: 200
+      - url: ${SITE_ORIGIN}/gallery
+        name: gallery
+        method: GET
+        headers:
+          - "User-Agent: Mozilla/5.0 (compatible; OWASP-ZAP/2.17.0; CSPS security scan)"
+        responseCode: 200
+      - url: ${SITE_ORIGIN}/contact
+        name: contact
+        method: GET
+        headers:
+          - "User-Agent: Mozilla/5.0 (compatible; OWASP-ZAP/2.17.0; CSPS security scan)"
+        responseCode: 200
+      - url: ${SITE_ORIGIN}/privacy
+        name: privacy
+        method: GET
+        headers:
+          - "User-Agent: Mozilla/5.0 (compatible; OWASP-ZAP/2.17.0; CSPS security scan)"
+        responseCode: 200
+      - url: ${SITE_ORIGIN}/terms
+        name: terms
+        method: GET
+        headers:
+          - "User-Agent: Mozilla/5.0 (compatible; OWASP-ZAP/2.17.0; CSPS security scan)"
+        responseCode: 200
+      - url: ${SITE_ORIGIN}/accessibility
+        name: accessibility
+        method: GET
+        headers:
+          - "User-Agent: Mozilla/5.0 (compatible; OWASP-ZAP/2.17.0; CSPS security scan)"
+        responseCode: 200
+      - url: ${SITE_ORIGIN}/robots.txt
+        name: robots
+        method: GET
+        headers:
+          - "User-Agent: Mozilla/5.0 (compatible; OWASP-ZAP/2.17.0; CSPS security scan)"
+        responseCode: 200
+      - url: ${SITE_ORIGIN}/sitemap.xml
+        name: sitemap
+        method: GET
+        headers:
+          - "User-Agent: Mozilla/5.0 (compatible; OWASP-ZAP/2.17.0; CSPS security scan)"
+        responseCode: 200
+
+  # Only in-scope pages are scanned. Every alert goes to the report; web/scripts/zap-triage.mjs decides what is allowed (14 D-03).
+  - type: passiveScan-config
+    parameters:
+      scanOnlyInScope: true
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+
+  # Traditional JSON is what zap-triage reads; Markdown is for people reading the artifact. The folder is made by the workflow.
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: /zap/wrk/live
+      reportFile: zap-report
+      reportTitle: CSPS live passive scan
+  - type: report
+    parameters:
+      template: traditional-md
+      reportDir: /zap/wrk/live
+      reportFile: zap-report
+      reportTitle: CSPS live passive scan

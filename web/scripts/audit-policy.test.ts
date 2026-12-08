@@ -3,7 +3,7 @@
 // exact advisory id for the packages it names, and the acceptance is not past its review date. An acceptance no advisory
 // needs is stale.
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -132,6 +132,27 @@ describe('evaluateAudit', () => {
     const result = evaluateAudit([], [accepted(GLOB, ['glob'])], '2026-10-31');
 
     expect(result.problems).toEqual([`Audit exception ${GLOB} (glob) matches no advisory. Remove it.`]);
+  });
+});
+
+describe('the committed docs/audit-exceptions.json', () => {
+  const file = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'audit-exceptions.json');
+  const list = (JSON.parse(readFileSync(file, 'utf8')) as { npmAuditExceptions: unknown }).npmAuditExceptions;
+
+  it('parses and passes the shape check', () => {
+    expect(validateAuditExceptions(list)).toEqual([]);
+  });
+
+  it('names an owner ruling (D- and a number) in every reason', () => {
+    for (const entry of list as { id: string; reason: string }[]) {
+      expect(entry.reason, entry.id).toMatch(/\bD-\d+\b/);
+    }
+  });
+
+  it('puts the phase before every ruling number, because D-numbers repeat across phases', () => {
+    for (const entry of list as { id: string; reason: string }[]) {
+      expect(entry.reason, entry.id).not.toMatch(/(?<![\d] )\bD-\d+\b/);
+    }
   });
 });
 

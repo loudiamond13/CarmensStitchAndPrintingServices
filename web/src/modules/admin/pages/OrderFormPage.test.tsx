@@ -38,6 +38,7 @@ import { server } from '@/test/msw';
 import { quoteRequestDetail, quoteRequestId } from '@/test/quoteRequestFixtures';
 import type { components } from '@/types/api.generated';
 import { sessionResponse } from '@/test/sessionFixtures';
+import { allowViewTransitions, forgetViewTransitions } from '@/test/viewTransitionSpy';
 import { prepareImage, type PrepareResult } from '@/utils/images';
 
 vi.mock('@/utils/images', async (importOriginal) => ({
@@ -62,6 +63,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  forgetViewTransitions();
   photoUploadQueue.clear(created.id);
   queryClient.clear();
   clearSession();
@@ -501,7 +503,8 @@ describe('the Public website card on the New Order form (UI-SPEC F1; D-11, D-16;
 
     await user.click(screen.getByRole('checkbox', { name: 'Show on the website' }));
     await expectNoAxeViolations(container);
-  });
+    // Three axe runs on the full form: 2.6 s alone, over 5 s under full-suite load.
+  }, 20_000);
 });
 
 describe('the summary aside and the item grid on the page (UIC-51)', () => {
@@ -687,10 +690,15 @@ describe('Discard changes before leaving (ORD-15, UIC-42)', () => {
   });
 
   it('cannot be left through the dialog while a save is pending, and lands on the order when the save ends', async () => {
+    // The save answers only when the test releases it, so it stays pending however slow the run is.
+    let releaseSave: () => void = () => undefined;
+    const saveReleased = new Promise<void>((resolve) => {
+      releaseSave = resolve;
+    });
     const backend = useOrderHandlers({
       detail: created,
       reply: async () => {
-        await new Promise((resolve) => setTimeout(resolve, 300));
+        await saveReleased;
         return HttpResponse.json(created, { status: 201 });
       },
     });
@@ -703,6 +711,7 @@ describe('Discard changes before leaving (ORD-15, UIC-42)', () => {
     await user.click(discard);
 
     expect(router.state.location.pathname).toBe('/admin/orders/new');
+    releaseSave();
     await screen.findByText('The order page');
     expect(router.state.location.pathname).toBe(`/admin/orders/${created.id}`);
     expect(backend.writes).toHaveLength(1);
@@ -2109,5 +2118,64 @@ describe('Turn into Order: a race or a missing request (D-23, UI-SPEC R3)', () =
     await screen.findByText('The order page');
     expect(backend.writes[1]?.body).toEqual(PREFILLED_BODY);
     expect(backend.writes[1]?.key).not.toBe(backend.writes[0]?.key);
+  });
+});
+
+// PERF-07, UI-SPEC W4: a page change after Save or on Cancel asks for the fade when the browser can and motion is allowed.
+describe('page fades (PERF-07, 14 D-33)', () => {
+  const faded = expect.objectContaining({ viewTransition: true }) as unknown;
+
+  it('fades to the new order after Save Order', async () => {
+    useOrderHandlers({ detail: created });
+    allowViewTransitions();
+    const { user, router } = await openForm();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+    await fillValidOrder(user);
+
+    await user.click(screen.getByRole('button', { name: 'Save Order' }));
+
+    await waitFor(() => {
+      expect(navigate).toHaveBeenCalled();
+    });
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(`/admin/orders/${created.id}`, faded);
+  });
+
+  it('fades back to the list on Cancel', async () => {
+    useOrderHandlers();
+    allowViewTransitions();
+    const { user, router } = await openForm();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(navigate).toHaveBeenCalledExactlyOnceWith('/admin/orders', faded);
+  });
+
+  it('fades to the order after Save Changes on the edit form', async () => {
+    useOrderHandlers();
+    allowViewTransitions();
+    const { user, router } = await openEdit();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+    const contact = screen.getByLabelText(/^Contact number/);
+    await user.clear(contact);
+    await user.type(contact, '0917 999 8888');
+
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    await waitFor(() => {
+      expect(navigate).toHaveBeenCalled();
+    });
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(`/admin/orders/${order0148.id}`, faded);
+  });
+
+  it('fades back to the order on Cancel of the edit form', async () => {
+    useOrderHandlers();
+    allowViewTransitions();
+    const { user, router } = await openEdit();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(`/admin/orders/${order0148.id}`, faded);
   });
 });

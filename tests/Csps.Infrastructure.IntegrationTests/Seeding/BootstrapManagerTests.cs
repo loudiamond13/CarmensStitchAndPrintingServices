@@ -69,6 +69,68 @@ public sealed class BootstrapManagerTests
         AssertSafeReason(check, connectionString);
     }
 
+    // 14 D-102: CSPS_Zap is the CI scan database. It is allowed only on a loopback server with an explicit port.
+    [Theory]
+    [InlineData("Server=127.0.0.1,1433;Database=CSPS_Zap;User Id=sa;Password=NotARealSecret1;TrustServerCertificate=true", "CSPS_Zap")]
+    [InlineData("Server=localhost,1433;Database=CSPS_Zap;User Id=sa;Password=NotARealSecret1;TrustServerCertificate=true", "CSPS_Zap")]
+    [InlineData("Server=LOCALHOST,14330;Database=csps_zap;User Id=sa;Password=NotARealSecret1", "csps_zap")]
+    public void GuardAllowsTheCiScanDatabaseOnALoopbackServerWithAPort(string connectionString, string database)
+    {
+        var check = BootstrapTargetGuard.Check(connectionString, database);
+
+        check.Allowed.ShouldBeTrue(check.Reason);
+        check.DatabaseName.ShouldBe(database);
+    }
+
+    [Theory]
+    [InlineData(@"Server=(localdb)\MSSQLLocalDB;Database=CSPS_Zap;Integrated Security=true", "CSPS_Zap")]
+    [InlineData("Server=127.0.0.1;Database=CSPS_Zap;User Id=sa;Password=NotARealSecret1", "CSPS_Zap")]
+    [InlineData("Server=localhost;Database=CSPS_Zap;User Id=sa;Password=NotARealSecret1", "CSPS_Zap")]
+    [InlineData("Server=127.0.0.1,;Database=CSPS_Zap;User Id=sa;Password=NotARealSecret1", "CSPS_Zap")]
+    [InlineData("Server=127.0.0.1,0;Database=CSPS_Zap;User Id=sa;Password=NotARealSecret1", "CSPS_Zap")]
+    [InlineData("Server=127.0.0.1,65536;Database=CSPS_Zap;User Id=sa;Password=NotARealSecret1", "CSPS_Zap")]
+    [InlineData("Server=127.0.0.1,abc;Database=CSPS_Zap;User Id=sa;Password=NotARealSecret1", "CSPS_Zap")]
+    [InlineData(@"Server=127.0.0.1\SQLEXPRESS;Database=CSPS_Zap;User Id=sa;Password=NotARealSecret1", "CSPS_Zap")]
+    [InlineData("Server=tcp:[::1],1433;Database=CSPS_Zap;User Id=sa;Password=NotARealSecret1", "CSPS_Zap")]
+    [InlineData(@"Server=np:\\.\pipe\LOCALDB#ABC123\tsql\query;Database=CSPS_Zap;Integrated Security=true", "CSPS_Zap")]
+    [InlineData("Server=db.example.net;Database=CSPS_Zap;User Id=sa;Password=NotARealSecret1", "CSPS_Zap")]
+    [InlineData("Server=db.example.net,1433;Database=CSPS_Zap;User Id=sa;Password=NotARealSecret1", "CSPS_Zap")]
+    [InlineData("Server=10.0.0.5,1433;Database=CSPS_Zap;User Id=sa;Password=NotARealSecret1", "CSPS_Zap")]
+    public void GuardRefusesTheCiScanDatabaseAnywhereElse(string connectionString, string database)
+    {
+        var check = BootstrapTargetGuard.Check(connectionString, database);
+
+        check.Allowed.ShouldBeFalse();
+        AssertSafeReason(check, connectionString);
+    }
+
+    [Theory]
+    [InlineData("CspsOther")]
+    [InlineData("CSPS_Dev")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void GuardRefusesTheCiScanDatabaseWithoutAMatchingConfirmation(string? confirmed)
+    {
+        const string connection = "Server=127.0.0.1,1433;Database=CSPS_Zap;User Id=sa;Password=NotARealSecret1";
+
+        var check = BootstrapTargetGuard.Check(connection, confirmed);
+
+        check.Allowed.ShouldBeFalse();
+        check.Reason.ShouldContain("--confirm-database");
+        AssertSafeReason(check, connection);
+    }
+
+    [Theory]
+    [InlineData("Server=127.0.0.1,1433;Database=CSPS_Zap2;User Id=sa;Password=NotARealSecret1", "CSPS_Zap2")]
+    [InlineData("Server=127.0.0.1,1433;Database=Zap;User Id=sa;Password=NotARealSecret1", "Zap")]
+    public void GuardStillRefusesOtherNamesOnTheSameLoopbackServer(string connectionString, string database)
+    {
+        var check = BootstrapTargetGuard.Check(connectionString, database);
+
+        check.Allowed.ShouldBeFalse();
+        AssertSafeReason(check, connectionString);
+    }
+
     [Theory]
     [InlineData("Server=db.example.net;Database=CspsLive;User ID=app;Password=NotARealSecret1", "CspsOther")]
     [InlineData("Server=db.example.net;Database=CspsLive;User ID=app;Password=NotARealSecret1", "")]

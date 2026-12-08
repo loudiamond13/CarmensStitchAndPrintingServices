@@ -1,6 +1,6 @@
 // SPEC-GAP: the fixed lines of the legal pages (UI-SPEC Copywriting "Legal pages"; LEGAL-05, D-14). They sit apart from copy.ts
 // because only the legal pages use them, and copy.ts reaches every public page's first download (PERF-01).
-import { formatCalendarDate } from '@/utils/format';
+import { formatCalendarDate } from '@/utils/calendarDate';
 
 export const LEGAL_COPY = {
   notice: {

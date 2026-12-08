@@ -192,17 +192,21 @@ test('@gallery-lightbox the 56px buttons move between items on a desktop and the
     const viewer = page.getByRole('dialog', { name: VIEWER });
     await expect(viewer.getByText(`1 / ${String(total)}`)).toBeVisible();
 
-    const shownNames = isMobile
-      ? { previous: 'Previous photo', next: 'Next photo' }
-      : { previous: 'Previous image', next: 'Next image' };
-    const hiddenNames = isMobile ? ['Previous image', 'Next image'] : ['Previous photo', 'Next photo'];
-    for (const name of hiddenNames) {
-      await expect(viewer.getByRole('button', { name })).toBeHidden();
+    // Both pairs share the names (14 D-82); only one pair shows, so each name is exposed once.
+    const frame = viewer.locator('[data-lightbox-frame]');
+    for (const name of ['Previous photo', 'Next photo']) {
+      await expect(viewer.getByRole('button', { name, includeHidden: true })).toHaveCount(0);
     }
-    const previous = viewer.getByRole('button', { name: shownNames.previous });
-    const next = viewer.getByRole('button', { name: shownNames.next });
+    for (const name of ['Previous image', 'Next image']) {
+      await expect(viewer.getByRole('button', { name, includeHidden: true })).toHaveCount(2);
+      await expect(viewer.getByRole('button', { name })).toHaveCount(1);
+      await expect(frame.getByRole('button', { name })).toHaveCount(isMobile ? 1 : 0);
+    }
+    const previous = viewer.getByRole('button', { name: 'Previous image' });
+    const next = viewer.getByRole('button', { name: 'Next image' });
     await expect(previous).toBeVisible();
     await expect(next).toBeVisible();
+    await expectNoAxeViolations(page);
 
     if (isMobile) {
       // The tap zones are the left and right thirds of the photo box, as tall as the box.

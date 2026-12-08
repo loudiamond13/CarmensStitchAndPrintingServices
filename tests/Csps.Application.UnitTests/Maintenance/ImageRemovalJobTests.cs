@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Csps.Application.Images;
 using Csps.Application.Maintenance;
 using Csps.Application.Ports;
 using Microsoft.Extensions.Time.Testing;
@@ -341,6 +342,10 @@ public sealed class ImageRemovalJobTests
     [InlineData("csps-test/other/00000000-0000-0000-0000-000000000001/photo001")]
     [InlineData("csps/quotes/00000000-0000-0000-0000-000000000001/photo001")]
     [InlineData("csps/content/lines/00000000-0000-0000-0000-000000000001/photo001")]
+    [InlineData("csps-test/quotes/")]
+    [InlineData("csps-test/quotes//photo001")]
+    [InlineData("csps-test/quotes/./photo001")]
+    [InlineData("csps-test/quotes/../orders/photo001")]
     public async Task AFileOutsideTheThreeOwnFoldersIsNeverRemovedAndTurnsTheRunRed(string publicId)
     {
         var harness = new Harness();
@@ -352,6 +357,44 @@ public sealed class ImageRemovalJobTests
         harness.Storage.Removals.ShouldBe([PublicId(1)]);
         outside.LastFailureCode.ShouldBe("outside-folder");
         report.Lines.Single(line => line.Failed).Value.ShouldBe(1);
+    }
+
+    // The job accepts exactly the folders OwnFolders lists, the same folders the sweep lists.
+    [Fact]
+    public async Task TheJobRemovesFromExactlyTheOwnFoldersAndRefusesAnyOther()
+    {
+        var harness = new Harness();
+        var own = PublicIds.OwnFolders("csps-test").Select(folder => $"{folder}00000000-0000-0000-0000-000000000001/photo001").ToList();
+        foreach (var id in own)
+        {
+            harness.Queue.Add(id);
+        }
+
+        var legacy = harness.Queue.Add("csps-test/legacy/00000000-0000-0000-0000-000000000001/photo001");
+
+        var report = await harness.RunAsync();
+
+        harness.Storage.Removals.ShouldBe(own);
+        legacy.LastFailureCode.ShouldBe("outside-folder");
+        report.Lines.Single(line => line.Label == RemovedLabel).Value.ShouldBe(3);
+        report.Lines.Single(line => line.Failed).Value.ShouldBe(1);
+    }
+
+    // A row a photo names is dropped before the folder check, even under another environment's root.
+    [Fact]
+    public async Task AnOutsideRowThatAPhotoRowNamesIsDroppedBeforeTheFolderCheck()
+    {
+        var harness = new Harness();
+        const string otherRoot = "csps/quotes/00000000-0000-0000-0000-000000000002/photo001";
+        harness.Queue.Add(otherRoot);
+        harness.Inventory.Photos.Add(otherRoot);
+
+        var report = await harness.RunAsync();
+
+        harness.Storage.Removals.ShouldBeEmpty();
+        harness.Queue.Rows.ShouldBeEmpty();
+        report.Lines.Single(line => line.Label == "Queued removals dropped (photo still in use)").Value.ShouldBe(1);
+        report.Lines.ShouldNotContain(line => line.Failed);
     }
 
     [Fact]

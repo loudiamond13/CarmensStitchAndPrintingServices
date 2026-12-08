@@ -5,15 +5,27 @@
 // The toast layer sits inside the page root, as in the other layouts. Like AdminLayout, this layout registers the
 // session navigator (a session that ends in another tab can send this tab to sign in) so the public entry never
 // imports the session module.
+import { clsx } from 'clsx';
 import { useEffect } from 'react';
 import { Outlet, useNavigate } from 'react-router';
 import { SkipLink } from '@/components/entry';
 import { ToastProvider } from '@/components/feedback';
 import { authPageRootClasses } from '@/components/layout/layout.recipe';
 import { AuthFrame } from '@/modules/admin/components/AuthFrame';
+import { UpdateBanner } from '@/modules/admin/components/UpdateBanner';
+import { useAdminHeadTags } from '@/modules/admin/hooks/useAdminHeadTags';
+import { useAppUpdate } from '@/modules/admin/hooks/useAppUpdate';
 import { setNavigator } from '@/modules/admin/services/session';
+import { tw } from '@/ui/tw';
+
+// A column, so the sign-in frame takes only the height the update banner leaves and the page never scrolls for it (IN-02).
+const authColumnClasses = tw('flex flex-col');
 
 export default function AuthLayout() {
+  // PERF-06 (14 D-12): the sign-in screens install the staff worker too, once per page load.
+  useAppUpdate();
+  useAdminHeadTags();
+  // A session that ended on its own changes the page instantly, no fade (14 D-101).
   const navigate = useNavigate();
   useEffect(() => {
     setNavigator((to) => {
@@ -21,10 +33,12 @@ export default function AuthLayout() {
     });
   }, [navigate]);
   return (
-    <div data-theme="light" className={authPageRootClasses}>
+    <div data-theme="light" className={clsx(authPageRootClasses, authColumnClasses)}>
       <ToastProvider>
         <SkipLink />
-        <AuthFrame>
+        {/* W2: at the top of the page, after the skip link so the skip link stays the first stop (14 D-33). */}
+        <UpdateBanner />
+        <AuthFrame fill>
           <Outlet />
         </AuthFrame>
       </ToastProvider>

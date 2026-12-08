@@ -15,8 +15,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { isHttpError } from '@/core/api/errors';
+import { useTransitionNavigate } from '@/hooks/useTransitionNavigate';
 import { useSubmission } from '@/lib/forms/useSubmission';
 import { AUTH_COPY } from '@/modules/admin/authCopy';
 import { verifySchema, type VerifyValues } from '@/modules/admin/authSchemas';
@@ -62,7 +63,7 @@ function formatCountdown(seconds: number): string {
 }
 
 export function VerifyCodeRoute() {
-  const navigate = useNavigate();
+  const navigate = useTransitionNavigate();
   const [params] = useSearchParams();
   const returnUrl = params.get('returnUrl');
   const formRef = useRef<HTMLFormElement>(null);

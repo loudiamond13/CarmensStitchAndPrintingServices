@@ -1,4 +1,5 @@
-# D-15: all seven Playwright projects plus the audits on main, every Sunday 18:00 UTC (Monday 02:00 Manila). GitHub runs schedules only from main, so this starts after the pipeline merge.
+# D-15: all eight Playwright projects plus the audits on main, every Sunday 18:00 UTC (Monday 02:00 Manila). GitHub runs schedules only from main, so this starts after the pipeline merge.
+# 14 D-02: the same run also calls the CI ZAP scan (zap.yml), passive and signed out, against a Production-mode build.
 name: Weekly
 
 on:
@@ -6,7 +7,7 @@ on:
     - cron: "0 18 * * 0"
   workflow_dispatch:
 
-# D-15: the token starts with no rights; the one job asks for what ci.yml's jobs need.
+# D-15: the token starts with no rights; each job asks for what the workflow it calls needs.
 permissions: {}
 
 jobs:
@@ -19,3 +20,9 @@ jobs:
       contents: read
       pull-requests: read
       checks: read
+
+  zap:
+    name: weekly zap scan
+    uses: ./.github/workflows/zap.yml # zizmor: ignore[self-repository] actionlint 1.7.12 rejects the $/ form
+    permissions:
+      contents: read

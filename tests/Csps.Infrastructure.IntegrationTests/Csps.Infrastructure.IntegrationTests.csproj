@@ -8,4 +8,14 @@
     <ProjectReference Include="..\..\tools\Csps.EmailPreview\Csps.EmailPreview.csproj" />
   </ItemGroup>
 
+  <!-- The Testing image types exist only in Debug builds (CSPS_TESTING), so these tests are left out of Release builds (14 D-72). -->
+  <ItemGroup Condition="'$(Configuration)' == 'Release'">
+    <Compile Remove="Dashboard\DashboardReaderTests.cs" />
+    <Compile Remove="Images\ImagesRegistrationTests.cs" />
+    <Compile Remove="Money\StaffLedgerConnectionResetOrderListTests.cs" />
+    <Compile Remove="Orders\OrderReaderDeletedListTests.cs" />
+    <Compile Remove="Orders\OrderReaderDetailSnapshotTests.cs" />
+    <Compile Remove="Orders\OrderReaderQueryCountTests.cs" />
+  </ItemGroup>
+
 </Project>

@@ -5,7 +5,9 @@
 // two prove the D-71 re-check: a target only a sticky bar partly covers passes once scrolled clear, one still covered fails.
 // Nothing here uses test.fail(), which could hide a real failure.
 // Page scripts are strings: the e2e TypeScript program has no DOM types, and Playwright evaluates them outside the CSP.
+import type { Page } from '@playwright/test';
 import { assertNoFindings, expect, expectNoAxeViolations, listFindings, pageAxe, test } from './fixtures.ts';
+import type { Guard } from './fixtures.ts';
 import { ensureDemoSiteContent, isDemoSeeded } from './site-content-lock.ts';
 
 // Home lists the demo shown orders, so the demo content is put in place first (once per worker, under the site content lock).
@@ -269,6 +271,31 @@ test('@fixture a same-origin request that fails at network level is caught, and 
   }).toThrow('response: failed GET');
 });
 
+// An allowance can end part way through a test: a failure after that is a finding again (flow 6 of the keyboard pass).
+test('@fixture a network failure allowance covers nothing once it is ended', async ({ page, guard, baseURL }) => {
+  await page.goto('/');
+  await page.route('**/e2e-fixture-ended*.js', (route) => route.abort('connectionreset'));
+  const end = guard.expectFailure('/e2e-fixture-ended');
+
+  expect(await page.evaluate<string>(`fetch('/e2e-fixture-ended-1.js').then(() => 'ok', () => 'failed')`)).toBe(
+    'failed',
+  );
+  expect((await guard.peek()).failedResponses).toEqual([]);
+  end();
+  expect(await page.evaluate<string>(`fetch('/e2e-fixture-ended-2.js').then(() => 'ok', () => 'failed')`)).toBe(
+    'failed',
+  );
+  await expect.poll(async () => (await guard.peek()).failedResponses.length).toBe(1);
+  const record = await guard.take();
+
+  expect(record.failedResponses).toEqual([
+    expect.stringMatching(new RegExp(`^failed GET ${String(baseURL)}/e2e-fixture-ended-2\\.js \\(.+\\)$`)),
+  ]);
+  expect(() => {
+    assertNoFindings(record);
+  }).toThrow('response: failed GET');
+});
+
 // WebKit's page error for a fetch that was cancelled (the page navigated on): the guard ignores exactly this wording, for the app's
 // own host under /api/, in WebKit only (D-111). Playwright reports it without the "Fetch API cannot load https:" start, as seen in a
 // real WebKit run: "/localhost:5199/api/v1/dashboard/chart?months=6 due to access control checks." Each throw runs in its own timer,
@@ -340,6 +367,247 @@ test('@fixture the WebKit cancelled-request wording is still a finding for anoth
   expect(() => {
     assertNoFindings(record);
   }).toThrow(`pageerror: ${String(messages[0])}`);
+});
+
+// Firefox's console line for a font download cut off by a navigation, word for word as Firefox writes it (14 D-69, R-21).
+const FIREFOX_FONT_ABORT = 'downloadable font: download failed';
+const abortedFontLine = (source: string, status = '2152398850', family = 'Archivo Variable'): string =>
+  `[JavaScript Error: "${FIREFOX_FONT_ABORT} (font-family: "${family}" style:normal weight:100..900 width:100 src index:0): status=${status} source: ${source}"]`;
+
+/** Writes each line with console.error in the page, then a sentinel line, and waits until the guard has the sentinel. */
+async function logInOrder(page: Page, guard: Guard, lines: readonly string[]): Promise<void> {
+  await page.evaluate(
+    (all) => {
+      for (const line of all) {
+        console.error(line);
+      }
+    },
+    [...lines, DELIBERATE],
+  );
+  await expect.poll(async () => (await guard.peek()).console.some((line) => line.includes(DELIBERATE))).toBe(true);
+}
+
+test("@fixture Firefox's aborted font line for the app's own /assets/ woff2 is ignored in Firefox only", async ({
+  page,
+  guard,
+  baseURL,
+  browserName,
+}) => {
+  await page.goto('/');
+  const line = abortedFontLine(`${String(baseURL)}/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2`);
+
+  await logInOrder(page, guard, [line]);
+  const record = await guard.take();
+
+  if (browserName === 'firefox') {
+    expect(record.console).toEqual([expect.stringContaining(DELIBERATE)]);
+  } else {
+    expect(record.console).toEqual([expect.stringContaining(line), expect.stringContaining(DELIBERATE)]);
+  }
+});
+
+test("@fixture the Firefox font line for the app's other font, Barlow Condensed, is ignored in Firefox only", async ({
+  page,
+  guard,
+  baseURL,
+  browserName,
+}) => {
+  await page.goto('/');
+  const line = abortedFontLine(
+    `${String(baseURL)}/assets/barlow-condensed-latin-700-normal-C4zznr8T.woff2`,
+    '2152398850',
+    'Barlow Condensed',
+  );
+
+  await logInOrder(page, guard, [line]);
+  const record = await guard.take();
+
+  if (browserName === 'firefox') {
+    expect(record.console).toEqual([expect.stringContaining(DELIBERATE)]);
+  } else {
+    expect(record.console).toEqual([expect.stringContaining(line), expect.stringContaining(DELIBERATE)]);
+  }
+});
+
+test('@fixture the Firefox font line is still a finding as a console warning, in every engine', async ({
+  page,
+  guard,
+  baseURL,
+}) => {
+  await page.goto('/');
+  const line = abortedFontLine(`${String(baseURL)}/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2`);
+
+  await page.evaluate(
+    ([warning, sentinel]) => {
+      console.warn(warning);
+      console.error(sentinel);
+    },
+    [line, DELIBERATE],
+  );
+  await expect.poll(async () => (await guard.peek()).console.some((entry) => entry.includes(DELIBERATE))).toBe(true);
+  const record = await guard.take();
+
+  expect(record.console).toEqual([
+    expect.stringContaining(`console.warning: ${line}`),
+    expect.stringContaining(DELIBERATE),
+  ]);
+});
+
+test('@fixture the Firefox font wording is still a finding for another host, path, file type, status, family, query, fragment or extra text, in every engine', async ({
+  page,
+  guard,
+  baseURL,
+}) => {
+  await page.goto('/');
+  const own = String(baseURL);
+  const host = new URL(own).host;
+  const lines = [
+    abortedFontLine('https://example.invalid/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2'),
+    abortedFontLine(`https://${host}.example.invalid/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2`),
+    abortedFontLine(`${own}/fonts/archivo-latin-ext-wght-normal-C4zznr8T.woff2`),
+    abortedFontLine(`${own}/assets/../archivo-latin-ext-wght-normal-C4zznr8T.woff2`),
+    abortedFontLine(`${own}/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff`),
+    abortedFontLine(`${own}/assets/index-C4zznr8T.js`),
+    abortedFontLine(`${own}/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2`, '2147746065'),
+    abortedFontLine(`${own}/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2`, '2152398850', 'Comic Sans MS'),
+    abortedFontLine(`${own}/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2?x=1`),
+    abortedFontLine(`${own}/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2#x`),
+    abortedFontLine(`${own}/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2?`),
+    `${abortedFontLine(`${own}/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2`)} Extra.`,
+    `Note: ${abortedFontLine(`${own}/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2`)}`,
+    `${FIREFOX_FONT_ABORT} (font-family: "Archivo Variable"): status=2152398850 source: ${own}/assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2`,
+  ];
+
+  await logInOrder(page, guard, lines);
+  const record = await guard.take();
+
+  expect(record.console).toEqual([
+    ...lines.map((line) => expect.stringContaining(line)),
+    expect.stringContaining(DELIBERATE),
+  ]);
+  expect(() => {
+    assertNoFindings(record);
+  }).toThrow(FIREFOX_FONT_ABORT);
+});
+
+// Firefox's console warning when a script measures layout before the page has fully loaded, word for word as Firefox writes
+// it (14 D-145). `file` names the script that did the measuring: `debugger eval code` is a script the test ran through
+// page.evaluate (the @layout-shift cases), anything else is the app's own file.
+const FORCED_LAYOUT_WORDS =
+  'Layout was forced before the page was fully loaded. If stylesheets are not yet loaded this may cause a flash of unstyled content.';
+const forcedLayoutLine = (file = 'debugger eval code', words = FORCED_LAYOUT_WORDS): string =>
+  `[JavaScript Warning: "${words}" {file: "${file}" line: 393}]`;
+
+/** Writes each line with console.warn in the page, then a sentinel error line, and waits until the guard has the sentinel. */
+async function warnInOrder(page: Page, guard: Guard, lines: readonly string[]): Promise<void> {
+  await page.evaluate(
+    (all) => {
+      for (const line of all.slice(0, -1)) {
+        console.warn(line);
+      }
+      console.error(all.at(-1));
+    },
+    [...lines, DELIBERATE],
+  );
+  await expect.poll(async () => (await guard.peek()).console.some((line) => line.includes(DELIBERATE))).toBe(true);
+}
+
+test("@fixture Firefox's forced-layout warning from the test's own script (debugger eval code) is ignored in Firefox only", async ({
+  page,
+  guard,
+  browserName,
+}) => {
+  await page.goto('/');
+  const line = forcedLayoutLine();
+
+  await warnInOrder(page, guard, [line]);
+  const record = await guard.take();
+
+  if (browserName === 'firefox') {
+    expect(record.console).toEqual([expect.stringContaining(DELIBERATE)]);
+  } else {
+    expect(record.console).toEqual([
+      expect.stringContaining(`console.warning: ${line}`),
+      expect.stringContaining(DELIBERATE),
+    ]);
+  }
+});
+
+test("@fixture Firefox's forced-layout warning is still a finding for another file, other words, extra text or a console error, in every engine", async ({
+  page,
+  guard,
+  baseURL,
+}) => {
+  await page.goto('/');
+  const own = String(baseURL);
+  const warnings = [
+    forcedLayoutLine(`${own}/assets/index-C4zznr8T.js`),
+    forcedLayoutLine('debugger eval code and more'),
+    forcedLayoutLine('Debugger eval code'),
+    forcedLayoutLine('debugger eval code', `${FORCED_LAYOUT_WORDS} Extra.`),
+    forcedLayoutLine('debugger eval code', 'Layout was forced.'),
+    `${forcedLayoutLine()} Extra.`,
+    `Note: ${forcedLayoutLine()}`,
+    `[JavaScript Warning: "Some other warning." {file: "debugger eval code" line: 393}]`,
+  ];
+
+  await warnInOrder(page, guard, warnings);
+  // The right words and file, but as a console error, are a finding too.
+  await page.evaluate((line) => {
+    console.error(line);
+  }, forcedLayoutLine());
+  await expect
+    .poll(async () =>
+      (await guard.peek()).console.some((entry) => entry.startsWith(`console.error: ${forcedLayoutLine()}`)),
+    )
+    .toBe(true);
+  const record = await guard.take();
+
+  expect(record.console).toEqual([
+    ...warnings.map((line) => expect.stringContaining(`console.warning: ${line}`)),
+    expect.stringContaining(DELIBERATE),
+    expect.stringContaining(`console.error: ${forcedLayoutLine()}`),
+  ]);
+  expect(() => {
+    assertNoFindings(record);
+  }).toThrow('Layout was forced');
+});
+
+// A real cut-off download: the latin-ext Archivo file is held back, text that needs it is drawn, and the page moves on.
+test('@fixture a font download a navigation cuts off is no finding, and Firefox really wrote its line', async ({
+  page,
+  guard,
+  browserName,
+}) => {
+  const written: string[] = [];
+  page.on('console', (message) => {
+    if (message.text().includes(FIREFOX_FONT_ABORT)) written.push(message.text());
+  });
+  await page.goto('/');
+  await page.locator('main').waitFor();
+  let held = 0;
+  await page.route('**/assets/archivo-latin-ext-*.woff2', () => {
+    held += 1;
+  });
+  await page.evaluate(() => {
+    const scope = globalThis as unknown as {
+      document: { createElement: (tag: string) => { textContent: string }; querySelector: (s: string) => unknown };
+    };
+    const paragraph = scope.document.createElement('p');
+    paragraph.textContent = '₱ 12,450.00 ĀāĂ';
+    (scope.document.querySelector('main') as { append: (node: unknown) => void }).append(paragraph);
+  });
+  await expect.poll(() => held).toBe(1);
+
+  await page.goto('/products');
+  await page.locator('main').waitFor();
+  if (browserName === 'firefox') {
+    await expect.poll(() => written.length).toBeGreaterThan(0);
+  }
+  const record = await guard.take();
+
+  expect(record.console).toEqual([]);
+  expect(written.length > 0).toBe(browserName === 'firefox');
 });
 
 test('@fixture a second page of the same context is guarded too', async ({ page, guard }) => {

@@ -3,10 +3,11 @@
 // counts box. The DELETE acts on the latest state, so it sends no Idempotency-Key and no version. A finished delete returns to the
 // list the person came from (else Orders) and toasts. A 404 means someone else deleted the order first: same way back, with an
 // info toast.
-import { useLocation, useNavigate } from 'react-router';
+import { useLocation } from 'react-router';
 import { useToast } from '@/components/feedback';
 import { ConfirmDialog } from '@/components/overlays';
 import { isHttpError } from '@/core/api/errors';
+import { useTransitionNavigate } from '@/hooks/useTransitionNavigate';
 import { useOrderAction } from '@/modules/admin/hooks/useOrderAction';
 import { useRefreshOrders } from '@/modules/admin/hooks/useRefreshOrders';
 import { backTarget } from '@/modules/admin/orderNavigation';
@@ -46,7 +47,7 @@ export interface DeleteOrderDialogProps {
 
 export function DeleteOrderDialog({ order, open, onClose }: DeleteOrderDialogProps) {
   const toast = useToast();
-  const navigate = useNavigate();
+  const navigate = useTransitionNavigate();
   const location = useLocation();
   const refreshAll = useRefreshOrders();
 

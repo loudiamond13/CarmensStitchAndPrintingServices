@@ -4,6 +4,7 @@
 // limit still fails the run on any page.
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { e2eConnection, LOCALDB_E2E_CONNECTION, REPO_ROOT } from './e2e.mjs';
 import {
   executeSteps,
   LIGHTHOUSE_PAGES,
@@ -71,6 +72,119 @@ function fakeDeps(options: { reports?: Record<string, unknown>; runStatus?: Reco
 
 const withoutLogs = (events: readonly string[]) => events.filter((event) => !event.startsWith('log '));
 
+/** CI sets the host's database itself (ci.yml "5 lighthouse"); these cases keep that database. GitHub sets CI=true. */
+const CI_ENV = {
+  CI: 'true',
+  ConnectionStrings__Csps: 'Server=127.0.0.1,1433;Database=CSPS_Dev;Application Name=ci-marker',
+};
+/** A CI-style CSPS_E2E override with a marker that must never reach the log (CWE-532). */
+const OVERRIDE = 'Server=127.0.0.1,1433;Database=CSPS_E2E;Application Name=never-printed-marker';
+
+describe('the CSPS_E2E seed of a local run (lighthouse.mjs, 14 D-54)', () => {
+  it('seeds CSPS_E2E on LocalDB first, then builds, then starts the host on that database', () => {
+    const steps = planSteps({ portBusy: false, env: {} });
+
+    expect(steps.slice(0, 3).map((step) => step.name)).toEqual(['seed', 'build', 'host']);
+    expect(steps[0]).toEqual({
+      kind: 'run',
+      name: 'seed',
+      command: 'dotnet',
+      args: ['run', '--project', 'tools/Csps.DevSeed', '--', '--reset', '--database', 'CSPS_E2E'],
+      cwd: REPO_ROOT,
+    });
+    expect(steps[2]).toMatchObject({
+      kind: 'host',
+      env: { ASPNETCORE_ENVIRONMENT: 'Development', ConnectionStrings__Csps: LOCALDB_E2E_CONNECTION },
+    });
+  });
+
+  it('seeds and hosts the CSPS_E2E_CONNECTION override when it is set, like npm run e2e', () => {
+    const env = { CSPS_E2E_CONNECTION: OVERRIDE };
+    const steps = planSteps({ portBusy: false, env });
+
+    expect(e2eConnection(env)).toBe(OVERRIDE);
+    expect(steps[0]).toMatchObject({
+      name: 'seed',
+      args: ['run', '--project', 'tools/Csps.DevSeed', '--', '--reset', '--connection', OVERRIDE],
+    });
+    expect(steps[2]).toMatchObject({ kind: 'host', env: { ConnectionStrings__Csps: OVERRIDE } });
+  });
+
+  it('treats a blank ConnectionStrings__Csps as unset', () => {
+    expect(planSteps({ portBusy: false, env: { ConnectionStrings__Csps: '  ' } })[0]?.name).toBe('seed');
+  });
+
+  it('keeps the inherited database when ConnectionStrings__Csps is already set (CI): no seed, no host connection', () => {
+    const steps = planSteps({ portBusy: false, env: CI_ENV });
+
+    expect(steps.some((step) => step.name === 'seed')).toBe(false);
+    expect(steps[0]?.name).toBe('build');
+    const host = steps.find((step) => step.kind === 'host');
+    expect(host?.kind === 'host' ? host.env : undefined).toEqual({ ASPNETCORE_ENVIRONMENT: 'Development' });
+  });
+
+  it('ignores an inherited ConnectionStrings__Csps outside CI and still seeds and hosts CSPS_E2E (review WR-05)', () => {
+    const steps = planSteps({ portBusy: false, env: { ConnectionStrings__Csps: CI_ENV.ConnectionStrings__Csps } });
+
+    expect(steps.slice(0, 3).map((step) => step.name)).toEqual(['seed', 'build', 'host']);
+    expect(steps[0]).toMatchObject({
+      args: ['run', '--project', 'tools/Csps.DevSeed', '--', '--reset', '--database', 'CSPS_E2E'],
+    });
+    expect(steps[2]).toMatchObject({ kind: 'host', env: { ConnectionStrings__Csps: LOCALDB_E2E_CONNECTION } });
+  });
+
+  it('treats CI as set only for the exact value true', () => {
+    const steps = planSteps({ portBusy: false, env: { ...CI_ENV, CI: '1' } });
+
+    expect(steps[0]?.name).toBe('seed');
+  });
+
+  it.each([
+    'Server=127.0.0.1,1433;Database=CSPS_Dev;Application Name=never-printed-marker',
+    'Server=127.0.0.1,1433;Initial Catalog=CSPS_Dev;Application Name=never-printed-marker',
+    'Server=127.0.0.1,1433;Application Name=never-printed-marker',
+  ])('refuses a local override that does not name CSPS_E2E, and never prints it (%#)', async (connection) => {
+    const steps = planSteps({ portBusy: false, env: { CSPS_E2E_CONNECTION: connection } });
+
+    expect(steps.map((step) => step.name)).toEqual(['wrong-database']);
+    const { events, deps } = fakeDeps();
+    expect(await executeSteps(steps, deps)).toBe(1);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toContain('CSPS_E2E');
+    expect(events.join('\n')).not.toContain('never-printed-marker');
+    expect(events.join('\n')).not.toContain('CSPS_Dev');
+  });
+
+  it('accepts a local override that names CSPS_E2E in any letter case', () => {
+    const env = { CSPS_E2E_CONNECTION: 'Server=127.0.0.1,1433; database = csps_e2e ;Application Name=x' };
+
+    expect(planSteps({ portBusy: false, env })[0]?.name).toBe('seed');
+  });
+
+  it('still only refuses when the port is busy', () => {
+    expect(planSteps({ portBusy: true, env: {} }).map((step) => step.name)).toEqual(['port-busy']);
+  });
+
+  it('stops before the build with the seed exit code when the seed fails, and never prints the connection', async () => {
+    const { events, deps } = fakeDeps({ runStatus: { seed: 3 } });
+
+    expect(await executeSteps(planSteps({ portBusy: false, env: { CSPS_E2E_CONNECTION: OVERRIDE } }), deps)).toBe(3);
+
+    expect(withoutLogs(events)).toEqual(['run seed']);
+    expect(events).toContain('log lighthouse: seed failed with exit code 3.');
+    expect(events.some((event) => event.includes('never-printed-marker'))).toBe(false);
+  });
+
+  it('seeds, builds and hosts in that order on a full local run, and no log line holds the connection', async () => {
+    const { events, deps } = fakeDeps();
+
+    expect(await executeSteps(planSteps({ portBusy: false, env: { CSPS_E2E_CONNECTION: OVERRIDE } }), deps)).toBe(0);
+
+    expect(withoutLogs(events).slice(0, 3)).toEqual(['run seed', 'run build', 'start host']);
+    expect(events.some((event) => event.includes('never-printed-marker'))).toBe(false);
+  });
+});
+
 describe('the pages (lighthouse.mjs)', () => {
   it('scores the four public pages, Home first', () => {
     expect(LIGHTHOUSE_PAGES).toEqual(['/', '/products', '/gallery', '/contact']);
@@ -89,7 +203,7 @@ describe('the pages (lighthouse.mjs)', () => {
 
 describe('planSteps for four pages (lighthouse.mjs)', () => {
   it('builds once, starts the host once, runs lighthouse on each page, then asserts each page', () => {
-    const steps = planSteps({ portBusy: false });
+    const steps = planSteps({ portBusy: false, env: CI_ENV });
 
     expect(steps.map((step) => step.name)).toEqual([
       'build',
@@ -106,7 +220,7 @@ describe('planSteps for four pages (lighthouse.mjs)', () => {
   });
 
   it('gives each lighthouse step its page address and its own report, with the same mobile flags', () => {
-    const lighthouse = planSteps({ portBusy: false, chromePath: 'C:/chrome/chrome.exe' }).filter(
+    const lighthouse = planSteps({ portBusy: false, chromePath: 'C:/chrome/chrome.exe', env: CI_ENV }).filter(
       (step) => step.name === 'lighthouse',
     );
 
@@ -130,7 +244,7 @@ describe('planSteps for four pages (lighthouse.mjs)', () => {
   });
 
   it('asserts the report of each page in order', () => {
-    const asserts = planSteps({ portBusy: false }).filter((step) => step.name === 'assert');
+    const asserts = planSteps({ portBusy: false, env: CI_ENV }).filter((step) => step.name === 'assert');
 
     expect(asserts).toEqual(
       LIGHTHOUSE_PAGES.map((page) => ({ kind: 'assert', name: 'assert', page, reportPath: reportPathFor(page) })),
@@ -147,7 +261,7 @@ describe('executeSteps for four pages (lighthouse.mjs)', () => {
   it('runs every page on the one host, stops the host after the last page, then reads every report', async () => {
     const { events, deps } = fakeDeps();
 
-    expect(await executeSteps(planSteps({ portBusy: false }), deps)).toBe(0);
+    expect(await executeSteps(planSteps({ portBusy: false, env: CI_ENV }), deps)).toBe(0);
 
     expect(withoutLogs(events)).toEqual([
       'run build',
@@ -177,7 +291,7 @@ describe('executeSteps for four pages (lighthouse.mjs)', () => {
       },
     });
 
-    expect(await executeSteps(planSteps({ portBusy: false }), deps)).toBe(0);
+    expect(await executeSteps(planSteps({ portBusy: false, env: CI_ENV }), deps)).toBe(0);
 
     expect(events).toContain('log lighthouse /: metric LCP (largest-contentful-paint): 1812 ms (needs < 2000 ms) ok');
     expect(events).toContain(
@@ -191,13 +305,13 @@ describe('executeSteps for four pages (lighthouse.mjs)', () => {
   it('passes when only a waived LCP misses, on any page (D-29)', async () => {
     const { deps } = fakeDeps({ reports: { 'report-contact.json': report(2500) } });
 
-    expect(await executeSteps(planSteps({ portBusy: false }), deps)).toBe(0);
+    expect(await executeSteps(planSteps({ portBusy: false, env: CI_ENV }), deps)).toBe(0);
   });
 
   it('fails when a non-LCP limit is missed on any page, and still prints every page', async () => {
     const { events, deps } = fakeDeps({ reports: { 'report-products.json': report(1500, { seo: 0.9 }) } });
 
-    expect(await executeSteps(planSteps({ portBusy: false }), deps)).toBe(1);
+    expect(await executeSteps(planSteps({ portBusy: false, env: CI_ENV }), deps)).toBe(1);
 
     expect(events).toContain('log lighthouse /products: category seo: score 0.9 is below 0.95');
     expect(events.filter((event) => event.startsWith('read '))).toHaveLength(4);
@@ -208,7 +322,10 @@ describe('executeSteps for four pages (lighthouse.mjs)', () => {
     const { deps } = fakeDeps();
     const written: string[] = [];
 
-    await executeSteps(planSteps({ portBusy: false }), { ...deps, summary: (text: string) => written.push(text) });
+    await executeSteps(planSteps({ portBusy: false, env: CI_ENV }), {
+      ...deps,
+      summary: (text: string) => written.push(text),
+    });
 
     const text = written.join('');
     for (const page of LIGHTHOUSE_PAGES) {
@@ -220,7 +337,7 @@ describe('executeSteps for four pages (lighthouse.mjs)', () => {
   it('runs a failed page again after the pause, up to two more times, then stops the host and the run', async () => {
     const { events, deps } = fakeDeps({ runStatus: { [`lighthouse ${ORIGIN}/gallery`]: [2, 2, 2] } });
 
-    expect(await executeSteps(planSteps({ portBusy: false }), deps)).toBe(2);
+    expect(await executeSteps(planSteps({ portBusy: false, env: CI_ENV }), deps)).toBe(2);
 
     const pause = `sleep ${String(PAGE_PAUSE_MS)}`;
     expect(withoutLogs(events)).toEqual([
@@ -244,7 +361,7 @@ describe('executeSteps for four pages (lighthouse.mjs)', () => {
   it('carries on when a page passes on its second try, and reads every report', async () => {
     const { events, deps } = fakeDeps({ runStatus: { [`lighthouse ${ORIGIN}/products`]: [1, 0] } });
 
-    expect(await executeSteps(planSteps({ portBusy: false }), deps)).toBe(0);
+    expect(await executeSteps(planSteps({ portBusy: false, env: CI_ENV }), deps)).toBe(0);
 
     expect(events.filter((event) => event === `run lighthouse ${ORIGIN}/products`)).toHaveLength(2);
     expect(events.filter((event) => event.startsWith('read '))).toHaveLength(4);

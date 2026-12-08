@@ -1,0 +1,124 @@
+# 14 D-01 (2): the owner-started audit of the LIVE site, run once after a release deploy (the hosting plan has no second site
+# to test on). The owner presses Run workflow on main; nothing else starts it. Timing is in docs/operations/deploy.md.
+# 14 D-04: it only looks. A passive, signed-out ZAP scan (one thread, one minute, GET only), three exposure and header checks,
+# and Lighthouse. It never runs an active scan, signs in, submits a form or imports an API description.
+# 14 D-05, D-44: Lighthouse mobile scores the seven public pages with the same limits as the CI gate.
+# 14 D-23: /openapi/v1.json and /scalar must answer 404, and the home page must send one X-Frame-Options DENY and the strict CSP.
+# 14 D-45: the scanner is the one image the owner approved, by digest. No third-party ZAP action is used.
+# The site address is the SITE_ORIGIN repository variable. No host name is written in the repository.
+name: Live audit
+
+on:
+  workflow_dispatch:
+
+# The token starts with no rights; the one job reads the repository and nothing more. No secret is used.
+permissions: {}
+
+# Two presses run one after the other, so two scans never hit the shared host together (T-14-36). GitHub keeps one waiting
+# run per group, so a third press replaces the waiting one (docs/operations/ci.md says so).
+concurrency:
+  group: live-audit
+  cancel-in-progress: false
+
+jobs:
+  live-audit:
+    name: live audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    # Run workflow from another branch would run that branch's copy of the audit against the live site, so only main runs.
+    if: github.ref == 'refs/heads/main'
+    # No environment: the audit holds no production secret.
+    env:
+      SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}
+      # 14 D-45 (owner, 2026-11-27): ZAP 2.17.0 pinned by digest. A newer version needs a new owner yes.
+      ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:2.17.0@sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: setup node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.21.0"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # D-115: no package script runs on the runner.
+      - name: npm ci
+        run: npm ci --prefix web --ignore-scripts
+
+      # 14 D-05: the same pinned Playwright Chromium the CI Lighthouse gate uses, so the score does not move with the runner's Chrome.
+      - name: playwright chromium
+        run: node web/node_modules/@playwright/test/cli.js install --with-deps chromium
+
+      # 14 D-23: three GET requests. The script prints fixed sentences, never the address, and exits 1 on any failed check.
+      - name: live checks
+        run: node web/scripts/live-checks.mjs --origin "$SITE_ORIGIN"
+
+      # 14 D-05, D-44: Lighthouse mobile on the seven public pages with the CI limits (every category 0.95 or more; LCP and the
+      # Performance score report only, 14 D-133). No host is started: the site is already live. The script finds the browser
+      # above and sets its path on its own child only. A page under 0.95 here is re-run on the owner's PC before it counts as a real miss (14 D-44). It runs after
+      # a failed check too, so one run shows every result.
+      - name: lighthouse
+        if: ${{ !cancelled() }}
+        run: node web/scripts/lighthouse-live.mjs --origin "$SITE_ORIGIN"
+
+      # 14 D-01 (2), D-04, D-45: the approved image, signed out, passive. The plan folder is read only and the work folder is
+      # writable by the container's own user (Pitfall 11). The address reaches the plan through the container's environment.
+      # The log is kept next to the report so both are secret-scanned together. It runs after a failed check too, so one run
+      # shows every result.
+      - name: zap scan
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          # The same address rule as the live checks: ZAP and triage use the raw value, so it must already be the origin.
+          node web/scripts/live-checks.mjs --check-origin --origin "$SITE_ORIGIN"
+          wrk="$RUNNER_TEMP/zap-wrk"
+          mkdir -p "$wrk/live"
+          chmod 777 "$wrk" "$wrk/live"
+          docker run --rm -e SITE_ORIGIN -v "$GITHUB_WORKSPACE/.github/zap:/zap/plan:ro" -v "$wrk:/zap/wrk:rw" "$ZAP_IMAGE" /zap/zap.sh -cmd -autorun /zap/plan/live-plan.yaml 2>&1 | tee "$wrk/zap.log"
+
+      # 14 D-03, SEC-05: the job is green only when every alert has an outcome in .github/zap/rules.tsv and no High or Medium
+      # alert is left without a fix or a named owner ruling. A missing or empty report, or a spider that found too few URLs, fails.
+      - name: triage
+        if: ${{ !cancelled() }}
+        run: node web/scripts/zap-triage.mjs "$RUNNER_TEMP/zap-wrk/live/zap-report.json" .github/zap/rules.tsv "$SITE_ORIGIN" 5 "$RUNNER_TEMP/zap-wrk/zap.log"
+
+      # The Lighthouse reports join the ZAP report folder, so one secret scan and one upload cover both.
+      - name: collect reports
+        if: ${{ !cancelled() }}
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/zap-wrk/lighthouse"
+          if [ -d artifacts/lighthouse-live ]; then
+            cp -R artifacts/lighthouse-live/. "$RUNNER_TEMP/zap-wrk/lighthouse/"
+          fi
+
+      # T-14-38: the same pinned gitleaks 8.30.1 tarball and SHA-256 as the Hygiene workflow, checked before use (CWE-494).
+      # The ZAP report, its log and the Lighthouse reports are scanned before anything leaves the runner.
+      - name: report secret scan
+        id: leaks
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 --output gitleaks_8.30.1_linux_x64.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks_8.30.1_linux_x64.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks_8.30.1_linux_x64.tar.gz gitleaks
+          export PATH="$RUNNER_TEMP:$PATH"
+          cd "$GITHUB_WORKSPACE"
+          gitleaks dir "$RUNNER_TEMP/zap-wrk" --redact --no-banner --verbose
+
+      # T-14-38: only the report folder leaves the runner, only when the secret scan passed, for seven days.
+      - name: upload report
+        if: ${{ !cancelled() && steps.leaks.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: live-audit-report
+          path: ${{ runner.temp }}/zap-wrk
+          retention-days: 7
+          if-no-files-found: warn

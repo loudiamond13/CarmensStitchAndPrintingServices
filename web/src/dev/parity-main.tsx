@@ -5,22 +5,21 @@
 // in a `[data-case]` frame that carries the page-root look (pageRootClasses, the `.s-page` transcription) and
 // `data-theme`; an empty selection renders the `data-parity-empty` marker, which fails the visual spec.
 //
-// Fonts and the stylesheet: the same imports as src/App.tsx (PERF-05, D-33), allowed here by a recorded lint exception
-// (eslint.config.mjs, csps/restrictions/main).
-import '@fontsource/barlow-condensed/600.css';
-import '@fontsource/barlow-condensed/700.css';
-import '@fontsource/barlow-condensed/800.css';
-import '@fontsource/barlow-condensed/800-italic.css';
-import '@fontsource-variable/archivo';
+// The stylesheet, with the brand fonts: the same import as src/App.tsx (PERF-05, D-33), allowed here by a recorded lint
+// exception (eslint.config.mjs, csps/restrictions/main).
 import '@/ui/app.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
+import { registerAllIcons } from '@/components/brand/allIcons';
 import { pageRootClasses } from '@/components/layout/layout.recipe';
 import { selectScenarios } from '../../visual/reference/select';
 import { kit } from './kit';
 import { renderNode } from './renderScenario';
 import { scenarios } from './scenarios';
+
+// The scenarios draw staff icons too (14 D-130).
+registerAllIcons();
 
 const rootElement = document.getElementById('root');
 if (rootElement === null) {

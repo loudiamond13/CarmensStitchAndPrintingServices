@@ -6,6 +6,7 @@
 //      rule writes a different file name and cannot carry the branded page).
 //   2. Sync the package (skipping the host logs folder and app_offline.htm, deleting stale files).
 //   3. Delete app_offline.htm, run the smoke test, and on a pass create the release deploy-<UTC time>-<sha7>.
+// Other actions: offline puts the holding page up and leaves it (14 D-93), online takes it down, hostprobe checks the host.
 // The Web Deploy password is redacted from every printed line (CWE-532) and never reaches a shell: msdeploy, gh, tar and
 // node are spawned directly. Node built-ins only, because deploy.yml runs this without `npm ci`.
 import { spawnSync } from 'node:child_process';
@@ -25,7 +26,8 @@ import { fileURLToPath } from 'node:url';
  * @typedef {{ tag: string, packageDir: string }} LastGood
  * @typedef {{ connection: Connection, allowUntrusted: boolean, origin: string, sha: string, tag: string, workDir: string }} DeployConfig
  * @typedef {'rollback' | 'offline' | 'none'} OnFailure
- * @typedef {readonly Step[] & { rollback: { tag: string, steps: readonly Step[] } | null, onFailure: OnFailure }} Plan
+ * @typedef {readonly Step[] & { rollback: { tag: string, steps: readonly Step[] } | null, onFailure: OnFailure,
+ *   leavesOffline?: boolean }} Plan
  * @typedef {{ windowsVerbatimArguments?: boolean, argv0?: string, cwd?: string }} SpawnOptions
  * @typedef {{ status: number | null, stdout?: string, stderr?: string }} SpawnResult
  * @typedef {(command: string, args: readonly string[], options: SpawnOptions) => SpawnResult} Spawn
@@ -34,7 +36,7 @@ import { fileURLToPath } from 'node:url';
  * @typedef {{ exitCode: number, results: { name: string, ok: boolean }[], messages: string[], releaseTag?: string }} DeployResult
  * @typedef {{ spawn: Spawn, sleep: (ms: number) => Promise<void>, now: () => Date, log: (text: string) => void,
  *   exists: (file: string) => boolean, mkdir: (dir: string) => void, appendFile: (file: string, text: string) => void,
- *   connectTls: (host: string, port: number) => Promise<string>, readFile: (file: string) => string,
+ *   connectTls: (host: string, port: number, expected: string) => Promise<string>, readFile: (file: string) => string,
  *   writeFile: (file: string, text: string) => void }} MainDeps
  */
 
@@ -49,7 +51,7 @@ export const OFFLINE_WAIT_MS = 5000;
 const SMOKE_PATH = fileURLToPath(new URL('./smoke.mjs', import.meta.url));
 const SHA_PATTERN = /^[0-9a-f]{40}$/;
 const SHA_MESSAGE = 'The commit sha must be 40 lowercase hex characters.';
-const ACTIONS = Object.freeze(['deploy', 'online', 'hostprobe']);
+const ACTIONS = Object.freeze(['deploy', 'offline', 'online', 'hostprobe']);
 const WEB_DEPLOY_PORT = 8172;
 const SEPARATORS = /[,"';]/;
 const MIN_PROBE_KEY_LENGTH = 32;
@@ -124,17 +126,18 @@ export function syncArgs({ sourceDir, destination, whatIf, allowUntrusted }) {
 }
 
 /**
- * Puts the branded offline page on the site root.
- * @param {Connection & { allowUntrusted: boolean, appOfflinePath?: string }} options
+ * Puts the branded offline page on the site root; with `whatIf` msdeploy only reports what it would copy.
+ * @param {Connection & { allowUntrusted: boolean, appOfflinePath?: string, whatIf?: boolean }} options
  * @returns {string[]}
  */
-export function offlineArgs({ allowUntrusted, appOfflinePath = APP_OFFLINE_PATH, ...connection }) {
+export function offlineArgs({ allowUntrusted, appOfflinePath = APP_OFFLINE_PATH, whatIf = false, ...connection }) {
   const destination = buildDestination({ ...connection, contentPath: `${connection.site}/app_offline.htm` });
   return [
     '-verb:sync',
     `-source:contentPath=${quoteIfNeeded(appOfflinePath)}`,
     `-dest:${destination}`,
     ...retryAndTrust(allowUntrusted),
+    ...(whatIf ? ['-whatif'] : []),
   ];
 }
 
@@ -284,7 +287,8 @@ function releaseStep(config, packageDir) {
 }
 
 /**
- * The run as data. A dry run is one whatif sync (a whatif delete for `online`); `online` only deletes app_offline.htm; `hostprobe` swaps in the probe and
+ * The run as data. A dry run is one whatif sync (a whatif delete for `online`, a whatif upload for `offline`); `offline`
+ * only uploads app_offline.htm and leaves it (`leavesOffline`); `online` only deletes it; `hostprobe` swaps in the probe and
  * reads it, with no release. The returned list carries `rollback`, the steps that restore `lastGood` (null when there is
  * none, as on the first deploy), and `onFailure`, what the executor does when a step fails.
  * @param {{ action: string, dryRun: boolean, packageDir: string | null, lastGood: LastGood | null, config: DeployConfig }} options
@@ -296,6 +300,13 @@ export function planDeploy({ action, dryRun, packageDir, lastGood, config }) {
     return Object.assign([msdeployStep('online', onlineArgs({ ...connection, allowUntrusted, whatIf: dryRun }))], {
       rollback: null,
       onFailure: /** @type {OnFailure} */ ('none'),
+    });
+  }
+  if (action === 'offline') {
+    return Object.assign([msdeployStep('offline', offlineArgs({ ...connection, allowUntrusted, whatIf: dryRun }))], {
+      rollback: null,
+      onFailure: /** @type {OnFailure} */ ('none'),
+      ...(dryRun ? {} : { leavesOffline: true }),
     });
   }
   if (action !== 'deploy' && action !== 'hostprobe') {
@@ -339,8 +350,8 @@ function normalizeFingerprint(value) {
 
 /**
  * True when the server's leaf certificate SHA-256 equals the expected fingerprint (T-03-26). With nothing expected it is
- * false without connecting, so -allowUntrusted is never used.
- * @param {{ host: string, expected: string | undefined, connect: (host: string, port: number) => Promise<string> }} options
+ * false without connecting.
+ * @param {{ host: string, expected: string | undefined, connect: (host: string, port: number, expected: string) => Promise<string> }} options
  * @returns {Promise<boolean>}
  */
 export async function certificatePinOk({ host, expected, connect }) {
@@ -348,30 +359,104 @@ export async function certificatePinOk({ host, expected, connect }) {
   if (wanted === '') {
     return false;
   }
-  return normalizeFingerprint(await connect(host, WEB_DEPLOY_PORT)) === wanted;
+  return normalizeFingerprint(await connect(host, WEB_DEPLOY_PORT, wanted)) === wanted;
 }
 
 /**
- * Reads the SHA-256 fingerprint of the server's leaf certificate without trusting it; only the pin decides.
+ * The tls.connect options of the pin check (14 D-39, CWE-295). Certificate validation stays on: the chain must be trusted
+ * and the host name must match, and only then is the SHA-256 pin compared. A pin never replaces normal validation.
+ * @param {string} host
+ * @param {string | undefined} expected the pinned SHA-256 fingerprint, in any colon and case form
+ * @returns {{ host: string, servername: string, rejectUnauthorized: true, timeout: number,
+ *   checkServerIdentity: (hostname: string, cert: tls.PeerCertificate) => Error | undefined }}
+ */
+export function pinnedTlsOptions(host, expected) {
+  const wanted = normalizeFingerprint(expected);
+  return {
+    host,
+    servername: net.isIP(host) === 0 ? host : '',
+    rejectUnauthorized: true,
+    timeout: 15_000,
+    checkServerIdentity: (hostname, cert) => {
+      const identity = tls.checkServerIdentity(hostname, cert);
+      if (identity !== undefined) {
+        return identity;
+      }
+      if (wanted === '' || normalizeFingerprint(cert.fingerprint256) !== wanted) {
+        return Object.assign(new Error('The certificate fingerprint does not match the pin.'), {
+          code: PIN_MISMATCH,
+        });
+      }
+      return undefined;
+    },
+  };
+}
+
+/**
+ * Connects with normal validation and the pin (see pinnedTlsOptions) and returns the leaf fingerprint after the handshake.
+ * A certificate that is untrusted, expired, for another host or not the pinned one ends the connection with an error.
  * @param {string} host
  * @param {number} port
+ * @param {string | undefined} expected
+ * @param {typeof tls.connect} [connect] injected in tests
  * @returns {Promise<string>}
  */
-function connectTls(host, port) {
+export function connectTls(host, port, expected, connect = tls.connect) {
   return new Promise((resolve, reject) => {
-    const socket = tls.connect(
-      { host, port, servername: net.isIP(host) === 0 ? host : '', rejectUnauthorized: false, timeout: 15_000 },
-      () => {
-        const fingerprint = socket.getPeerCertificate().fingerprint256;
-        socket.end();
-        resolve(fingerprint);
-      },
-    );
+    const socket = connect({ ...pinnedTlsOptions(host, expected), port }, () => {
+      const fingerprint = socket.getPeerCertificate().fingerprint256;
+      socket.end();
+      resolve(fingerprint);
+    });
     socket.once('timeout', () => {
       socket.destroy();
       reject(new Error('timed out'));
     });
     socket.once('error', reject);
+  });
+}
+
+/** Set on the error of checkServerIdentity when the certificate is valid but is not the pinned one. */
+const PIN_MISMATCH = 'CSPS_PIN_MISMATCH';
+/** The OpenSSL and Node error codes that mean "this certificate cannot be trusted for this host". */
+const UNTRUSTED_CODES = new Set([
+  'CERT_CHAIN_TOO_LONG',
+  'CERT_HAS_EXPIRED',
+  'CERT_NOT_YET_VALID',
+  'CERT_REVOKED',
+  'CERT_UNTRUSTED',
+  'DEPTH_ZERO_SELF_SIGNED_CERT',
+  'ERR_TLS_CERT_ALTNAME_INVALID',
+  'HOSTNAME_MISMATCH',
+  'SELF_SIGNED_CERT_IN_CHAIN',
+  'UNABLE_TO_GET_ISSUER_CERT',
+  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+]);
+
+/**
+ * The plain refusal for a failed pin-check connection (14 D-39, D-89). Nothing was deployed in any of these cases.
+ * @param {string} host
+ * @param {unknown} error
+ * @returns {Error}
+ */
+function certificateFailure(host, error) {
+  const code = error instanceof Error ? /** @type {{ code?: unknown }} */ (error).code : undefined;
+  const reason = error instanceof Error ? error.message : String(error);
+  if (code === PIN_MISMATCH) {
+    return new Error(
+      `The server certificate of ${host} does not match WEBDEPLOY_CERT_SHA256. Nothing was deployed. If the host renewed its certificate, update the secret.`,
+      { cause: error },
+    );
+  }
+  if (typeof code === 'string' && UNTRUSTED_CODES.has(code)) {
+    return new Error(
+      `The certificate of ${host} on port ${String(WEB_DEPLOY_PORT)} is not trusted (${reason}). With WEBDEPLOY_CERT_SHA256 set it must also pass normal checks. Nothing was deployed.`,
+      { cause: error },
+    );
+  }
+  return new Error(`Could not read the certificate of ${host} on port ${String(WEB_DEPLOY_PORT)}: ${reason}`, {
+    cause: error,
   });
 }
 
@@ -484,6 +569,38 @@ export function findPackage(sha, deps) {
 }
 
 /**
+ * 14 D-38 (SEC-05): a commit goes live only with a successful ZAP scan of that exact commit. No branch filter, because a
+ * redeploy of an older release is scanned on its release tag (D-90). Same lookup as findPackage, and a plain refusal.
+ * @param {string} sha
+ * @param {{ run: Spawn }} deps
+ * @returns {Promise<{ databaseId: number }>}
+ */
+export function findZapRun(sha, { run }) {
+  if (!SHA_PATTERN.test(sha)) {
+    return Promise.reject(new Error(SHA_MESSAGE));
+  }
+  const sha7 = sha.slice(0, 7);
+  const listed = run(
+    'gh',
+    ['run', 'list', '--workflow', 'zap.yml', '--commit', sha, '--status', 'success', '--json', 'databaseId,headSha'],
+    {},
+  );
+  if (listed.status !== 0) {
+    return Promise.reject(new Error(`gh could not list the ZAP runs for ${sha7}. Nothing was deployed.`));
+  }
+  const runs = /** @type {{ databaseId: number, headSha: string }[]} */ (parseJson(listed.stdout));
+  const scan = runs.find((candidate) => candidate.headSha === sha);
+  if (scan === undefined) {
+    return Promise.reject(
+      new Error(
+        `No successful ZAP scan (zap.yml) for ${sha7}. On GitHub, open Actions, ZAP, Run workflow on main for this commit, wait for it to pass, then deploy again. Nothing was deployed.`,
+      ),
+    );
+  }
+  return Promise.resolve({ databaseId: scan.databaseId });
+}
+
+/**
  * @param {string} command
  * @param {readonly string[]} args
  * @returns {string}
@@ -586,7 +703,7 @@ export function withProbeKey(json, key) {
 /**
  * Runs the planned steps in order. On a failure the plan's `onFailure` decides: `rollback` restores the last good release
  * (D-13) or, with none, puts the branded offline page back (first deploy); `offline` puts the page back (host probe);
- * `none` just reports (dry run, online). A failed release step leaves the live, smoke-tested site alone.
+ * `none` just reports (dry run, offline, online). A failed release step leaves the live, smoke-tested site alone.
  * @param {Plan} steps
  * @param {ExecuteDeps} deps
  * @returns {Promise<DeployResult>}
@@ -605,7 +722,8 @@ export async function executeDeploy(steps, deps) {
     for (const step of list) {
       const ok = await runStepOf(step, deps);
       result.results.push({ name: `${prefix}${step.name}`, ok });
-      if (step.name === 'offline') {
+      // A whatif upload changes nothing on the site.
+      if (step.name === 'offline' && step.args?.includes('-whatif') !== true) {
         state.offlineUp = true;
       } else if (step.name === 'online' && ok) {
         state.offlineUp = false;
@@ -669,8 +787,12 @@ export async function executeDeploy(steps, deps) {
     }
     return result;
   } finally {
-    // A clean run must never end with app_offline.htm on the site.
-    if (state.offlineUp && result.exitCode === 0) {
+    // A clean run must never end with app_offline.htm on the site, except the offline action, which puts it up on purpose.
+    if (state.offlineUp && result.exitCode === 0 && steps.leavesOffline === true) {
+      result.messages.push(
+        'The holding page is up. Visitors see it until the online action takes it down (gh workflow run deploy.yml --ref main -f action=online).',
+      );
+    } else if (state.offlineUp && result.exitCode === 0) {
       result.exitCode = 1;
       result.messages.push('app_offline.htm may still be on the site.');
       if (onlineStep !== undefined) {
@@ -765,7 +887,7 @@ function summaryMarkdown(action, sha7, result) {
 async function run(env, deps, argv, log) {
   const action = env.INPUT_ACTION?.trim() ?? '';
   if (!ACTIONS.includes(action)) {
-    throw new Error('INPUT_ACTION must be deploy, online or hostprobe.');
+    throw new Error('INPUT_ACTION must be deploy, offline, online or hostprobe.');
   }
   const planOnly = argv.includes('--plan');
   const connection = {
@@ -780,8 +902,17 @@ async function run(env, deps, argv, log) {
     throw new Error(SHA_MESSAGE);
   }
   const probeKey = action === 'hostprobe' ? requireProbeKey(env) : '';
-  const origin = action === 'online' ? '' : new URL(required(env, 'SITE_ORIGIN')).origin;
+  const pageOnly = action === 'offline' || action === 'online';
+  const origin = pageOnly ? '' : new URL(required(env, 'SITE_ORIGIN')).origin;
   const dryRun = env.INPUT_DRY_RUN?.trim() === 'true';
+  const pin = env.WEBDEPLOY_CERT_SHA256?.trim() ?? '';
+  // 14 D-107: msdeploy checks the certificate itself unless the owner opts out for this one run, and only with a pin.
+  const optOutOfCertificateCheck = env.INPUT_ALLOW_UNTRUSTED_CERTIFICATE?.trim() === 'true';
+  if (optOutOfCertificateCheck && pin === '') {
+    throw new Error(
+      'allow_untrusted_certificate needs the WEBDEPLOY_CERT_SHA256 secret, so the host is still checked by its pin. Nothing was deployed.',
+    );
+  }
   const workDir = path.join(env.RUNNER_TEMP ?? os.tmpdir(), 'csps-deploy');
   const packageDir = action === 'hostprobe' ? path.join(workDir, 'probe') : path.join(workDir, 'package', 'site');
   const base = {
@@ -809,28 +940,34 @@ async function run(env, deps, argv, log) {
     return 0;
   }
 
+  // 14 D-38: refused before the host is touched, in a dry run too. The other actions deploy no commit.
+  if (action === 'deploy') {
+    await findZapRun(sha, { run: deps.spawn });
+  }
+
   if (!deps.exists(MSDEPLOY_PATH)) {
     throw new Error(
       `msdeploy.exe was not found at ${MSDEPLOY_PATH}. The windows-2025 image should include Web Deploy.`,
     );
   }
-  const pin = env.WEBDEPLOY_CERT_SHA256?.trim() ?? '';
-  let allowUntrusted = false;
   if (pin !== '') {
+    let pinOk;
     try {
-      allowUntrusted = await certificatePinOk({ host: connection.server, expected: pin, connect: deps.connectTls });
+      pinOk = await certificatePinOk({ host: connection.server, expected: pin, connect: deps.connectTls });
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      throw new Error(
-        `Could not read the certificate of ${connection.server} on port ${String(WEB_DEPLOY_PORT)}: ${reason}`,
-        { cause: error },
-      );
+      throw certificateFailure(connection.server, error);
     }
-    if (!allowUntrusted) {
+    if (!pinOk) {
       throw new Error(
         `The server certificate of ${connection.server} does not match WEBDEPLOY_CERT_SHA256. Nothing was deployed. If the host renewed its certificate, update the secret.`,
       );
     }
+  }
+  const allowUntrusted = optOutOfCertificateCheck;
+  if (allowUntrusted) {
+    log(
+      '::warning::allow_untrusted_certificate is on for this run: msdeploy skips its own certificate check (-allowUntrusted). Only the pinned check protected the connection. Leave it off for the next deploy (14 D-107).',
+    );
   }
   const config = { ...base, allowUntrusted };
   /** @type {ExecuteDeps} */
@@ -843,7 +980,7 @@ async function run(env, deps, argv, log) {
 
   /** @type {Plan} */
   let plan;
-  if (action === 'online') {
+  if (pageOnly) {
     plan = planDeploy({ action, dryRun, packageDir: null, lastGood: null, config });
   } else if (action === 'hostprobe') {
     assertNoDeployRelease(deps.spawn);

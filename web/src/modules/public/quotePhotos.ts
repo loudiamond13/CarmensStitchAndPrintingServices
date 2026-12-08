@@ -10,6 +10,7 @@ import {
   type DecodedBitmap,
   type ImageKind,
 } from '@/utils/images';
+import { BUILT_IN_PHOTO_LIMITS } from './hooks/useQuoteTicket';
 
 /** The photo limits the picker applies. */
 export interface QuotePhotoRules {
@@ -24,9 +25,7 @@ export interface QuotePhotoRules {
 }
 
 export const QUOTE_PHOTO_RULES: QuotePhotoRules = {
-  maxPhotos: 5,
-  maxBytes: 10_485_760,
-  maxPixels: 25_000_000,
+  ...BUILT_IN_PHOTO_LIMITS,
   types: ['jpeg', 'png', 'webp', 'heic'],
 };
 

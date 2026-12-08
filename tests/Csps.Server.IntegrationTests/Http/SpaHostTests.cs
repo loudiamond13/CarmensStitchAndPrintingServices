@@ -201,6 +201,40 @@ public sealed class SpaHostTests
         RawCacheControl(response).ShouldBe("no-cache", path);
     }
 
+    [Fact]
+    public async Task ManifestIsServedAsManifestJsonAndRevalidates()
+    {
+        // PERF-06, 14 D-42: the committed manifest is a static file with its own media type, revalidated on every use.
+        await using var factory = new CspsApiFactory();
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(new Uri("/manifest.webmanifest", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.Content.Headers.ContentType.ShouldNotBeNull().MediaType.ShouldBe("application/manifest+json");
+        RawCacheControl(response).ShouldBe("no-cache");
+    }
+
+    [Theory]
+    [InlineData("/sw.js")]
+    [InlineData("/workbox-fixture.js")]
+    public async Task WorkerFilesRevalidateAndAreNeverImmutable(string path)
+    {
+        // PERF-06, 14 D-13 (plan 14-13): sw.js and the workbox-*.js file next to it sit outside /assets, so they never get
+        // the one-year immutable rule. The browser revalidates them on every check, so a deploy (or a kill switch) is seen.
+        await using var factory = new CspsApiFactory();
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(new Uri(path, UriKind.Relative), TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, path);
+        response.Content.Headers.ContentType.ShouldNotBeNull(path).MediaType.ShouldBe("text/javascript", path);
+        var cacheControl = RawCacheControl(response);
+        cacheControl.ShouldBe("no-cache", path);
+        cacheControl.ShouldNotContain("immutable", Case.Insensitive, path);
+        cacheControl.ShouldNotContain("max-age", Case.Insensitive, path);
+    }
+
     private static string RawCacheControl(HttpResponseMessage response) =>
         response.Headers.NonValidated.TryGetValues("Cache-Control", out var values) ? values.ToString() : string.Empty;
 }

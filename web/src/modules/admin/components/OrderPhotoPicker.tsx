@@ -277,7 +277,7 @@ export function OrderPhotoPicker({ store, onEditDescription, handleRef }: OrderP
     const next = list.filter((draft) => draft.id !== id);
     if (next.length === list.length) return;
     store.update(() => next);
-    setAnnouncement(COPY.announce.deleted(next.length));
+    setAnnouncement(COPY.announce.removed(next.length));
     moveFocusTo('add');
   };
 

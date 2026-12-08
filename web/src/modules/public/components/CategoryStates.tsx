@@ -20,7 +20,7 @@ import {
   headRowClasses,
   homeWrapClasses,
 } from './home.recipe';
-import { ProductsError } from './ProductStates';
+import { ProductsError } from './ProductsError';
 import { eyebrowClasses, linkClasses } from './public.recipe';
 
 const { categories: COPY } = PUBLIC_COPY.home;

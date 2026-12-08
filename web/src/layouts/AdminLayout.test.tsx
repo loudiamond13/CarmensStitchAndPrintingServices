@@ -5,20 +5,39 @@ import { RouterProvider } from 'react-router/dom';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations } from '@/test/axe';
+import { registerCalls } from '@/test/pwaRegisterStub';
 import { server } from '@/test/msw';
 import { sessionResponse } from '@/test/sessionFixtures';
+import { allowViewTransitions, forgetViewTransitions, transitionOf } from '@/test/viewTransitionSpy';
 import { collectConsole } from '@/test/consoleGuard';
 import { AdminRootErrorBoundary, AdminRouteErrorBoundary, ERROR_BOUNDARY_COPY } from '@/core/routes/ErrorBoundary';
 import { discoverRoutes, lazyRoute, queryBranch, routes, type RouteModule } from '@/core/routes/router';
 import { AdminPreviewRoute } from '@/modules/admin/pages/AdminPreviewPage';
 import { devRoutes } from '@/modules/admin/devRoutes';
 import { ADMIN_COPY } from '@/modules/admin/copy';
-import { acceptSession, clearSession, getSessionUser, takeSignInNotice } from '@/modules/admin/services/session';
+import {
+  acceptSession,
+  clearSession,
+  getSessionUser,
+  setNavigator,
+  takeSignInNotice,
+} from '@/modules/admin/services/session';
 import { siteSettingsService } from '@/modules/admin/services/siteSettingsService';
 import AdminLayout, { AdminFrame } from '@/layouts/AdminLayout';
 import UrlStateLayout from '@/lib/url-state/UrlStateLayout';
+
+// Marks each Link's anchor with the viewTransition value it got, for the page fade case (PERF-07).
+vi.mock('react-router', async (importOriginal) =>
+  (await import('@/test/viewTransitionSpy')).withTransitionAttribute(await importOriginal()),
+);
+// Keeps the session's own setNavigator and records the function the layout registers, so a test can call it.
+vi.mock('@/modules/admin/services/session', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/modules/admin/services/session')>();
+  return { ...actual, setNavigator: vi.fn(actual.setNavigator) };
+});
 import { DEV_USER } from '@/modules/admin/sections';
 import { useAdminTheme } from '@/modules/admin/hooks/useAdminTheme';
+import { appUpdateStore } from '@/modules/admin/hooks/useAppUpdate';
 import { ProfileRoute } from '@/modules/admin/pages/ProfilePage';
 /**
  * The dev previews these layout tests render in the shell: the placeholder-user /admin entry that plan 10-07 took out of
@@ -1270,5 +1289,152 @@ describe('AdminLayout Quote Requests count (D-14, D-19)', () => {
     expect(sidebarLink('Quote Requests')).toHaveAccessibleName('Quote Requests');
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(probe.reads).toBe(0);
+  });
+});
+
+describe('AdminLayout page fade (PERF-07, 14 D-33)', () => {
+  afterEach(forgetViewTransitions);
+
+  it('fades from the desktop sidebar and does not fade from the phone drawer copy', async () => {
+    allowViewTransitions();
+    const router = createMemoryRouter([
+      {
+        path: '*',
+        element: (
+          <AdminFrame section="orders" user={{ name: 'Lito Santos', role: 'admin' }} theme="light">
+            <p>page</p>
+          </AdminFrame>
+        ),
+      },
+    ]);
+    render(<RouterProvider router={router} />);
+
+    const sidebar = transitionOf(within(sidebarNav()).getAllByRole('link'));
+    expect(sidebar.length).toBeGreaterThan(0);
+    expect(new Set(sidebar)).toEqual(new Set(['true']));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+    const drawer = transitionOf(within(screen.getByRole('dialog', { name: 'Navigation' })).getAllByRole('link'));
+
+    expect(drawer).toHaveLength(sidebar.length);
+    expect(new Set(drawer)).toEqual(new Set(['false']));
+  });
+
+  it('fades on Logout, leaving for /admin/login', async () => {
+    answerSignOut();
+    allowViewTransitions();
+    const { router } = await renderAt('/admin/orders');
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Logout' }));
+
+    await waitFor(() => {
+      expect(navigate).toHaveBeenCalledWith('/admin/login', expect.objectContaining({ viewTransition: true }));
+    });
+  });
+
+  it('changes the page instantly when the session module sends the tab to sign in (14 D-101)', async () => {
+    allowViewTransitions();
+    const { router } = await renderAt('/admin/orders');
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+
+    const registered = await waitFor(() => {
+      const send = vi.mocked(setNavigator).mock.lastCall?.[0];
+      expect(send).toBeTypeOf('function');
+      return send;
+    });
+    act(() => {
+      registered?.('/admin/login');
+    });
+
+    expect(navigate).toHaveBeenCalledWith('/admin/login', expect.not.objectContaining({ viewTransition: true }));
+  });
+
+  it('fades when a topbar search leaves for Orders from another page', async () => {
+    allowViewTransitions();
+    const { router } = await renderAt('/admin');
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), '0148{Enter}');
+
+    expect(navigate).toHaveBeenCalledWith('/admin/orders?q=0148', expect.objectContaining({ viewTransition: true }));
+  });
+
+  it('does not fade when a topbar search only changes the Orders URL state (14 D-33)', async () => {
+    allowViewTransitions();
+    const { router } = await renderAt('/admin/orders');
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), '0148{Enter}');
+
+    expect(navigate).toHaveBeenCalledWith(
+      '/admin/orders?q=0148',
+      expect.not.objectContaining({ viewTransition: true }),
+    );
+  });
+
+  it.each(['/admin/Orders', '/admin/ORDERS/'])(
+    'does not fade a topbar search on %s, which the router also treats as Orders',
+    async (path) => {
+      allowViewTransitions();
+      const { router } = await renderAt(path);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+
+      await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), '0148{Enter}');
+
+      expect(navigate).toHaveBeenCalledWith(
+        '/admin/orders?q=0148',
+        expect.not.objectContaining({ viewTransition: true }),
+      );
+    },
+  );
+});
+
+describe('AdminLayout service worker (PERF-06, 14 D-12)', () => {
+  // The store is module state and an earlier test may already have registered, so the start call of this render is counted.
+  it('starts the staff worker once when it shows, and the page registers it once', async () => {
+    const start = vi.spyOn(appUpdateStore, 'start');
+    answerSignOut();
+    await renderAt('/admin/orders');
+    await waitFor(() => {
+      expect(start).toHaveBeenCalledTimes(1);
+    });
+    await waitFor(() => {
+      expect(registerCalls).toHaveLength(1);
+    });
+  });
+});
+
+describe('AdminLayout update banner (PERF-06, 14 D-14, UI-SPEC W2)', () => {
+  it('keeps an empty polite region under the Topbar while no version waits', async () => {
+    answerSignOut();
+    const { container } = await renderAt('/admin/orders');
+    const region = container.querySelector('[data-ui="s-admin-main"] > [data-ui="update-banner"][aria-live="polite"]');
+    expect(region).toBeEmptyDOMElement();
+    expect(screen.queryByRole('region', { name: 'A new version is available.' })).toBeNull();
+  });
+
+  it('shows the banner after the Topbar and before main#main when a version waits, in keyboard order', async () => {
+    vi.spyOn(appUpdateStore, 'getSnapshot').mockReturnValue({ waiting: true, pending: false });
+    answerSignOut();
+    await renderAt('/admin/orders');
+
+    const banner = screen.getByRole('region', { name: 'A new version is available.' });
+    const search = screen.getByRole('searchbox', { name: 'Search' });
+    const main = screen.getByRole('main');
+    expect(search.compareDocumentPosition(banner) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(banner.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(main).not.toContainElement(banner);
+    expect(within(banner).getByRole('button', { name: 'Reload' })).not.toHaveAttribute('tabindex');
+  });
+});
+
+describe('AdminLayout head tags (PERF-06, 14 D-33)', () => {
+  it('adds the staff app tags to the head while it shows, and removes them when it leaves', async () => {
+    answerSignOut();
+    const { unmount } = await renderAt('/admin/orders');
+    expect(document.head.querySelector('link[rel="manifest"]')).not.toBeNull();
+    unmount();
+    expect(document.head.querySelector('link[rel="manifest"]')).toBeNull();
   });
 });

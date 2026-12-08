@@ -489,6 +489,110 @@ export function diffCases(
   return differences;
 }
 
+/** An element only the implementation has on purpose (visual/intentional-differences.ts, D-50). */
+export interface InsertedElement {
+  readonly path: string;
+  readonly tag: string;
+}
+
+/** Throws, naming the scenario and path, when a listed inserted element is not in `record` with its tag. */
+export function checkInserted(scenario: string, record: CaseRecord, inserted: readonly InsertedElement[]): void {
+  for (const entry of inserted) {
+    const found = record.elements.find((element) => element.path === entry.path && element.pseudo === '');
+    if (found === undefined) {
+      throw new Error(`${scenario}: the inserted element at ${entry.path} (${entry.tag}) is missing.`);
+    }
+    if (found.tag !== entry.tag) {
+      throw new Error(
+        `${scenario}: the inserted element at ${entry.path} should be a ${entry.tag}, not a ${found.tag}.`,
+      );
+    }
+  }
+}
+
+function segments(path: string): number[] {
+  return path.split('/').map(Number);
+}
+
+/** Orders paths so a later sibling (or anything inside it) comes before an earlier one. */
+function laterFirst(a: InsertedElement, b: InsertedElement): number {
+  const left = segments(a.path);
+  const right = segments(b.path);
+  for (let index = 0; index < Math.min(left.length, right.length); index += 1) {
+    const difference = (right[index] ?? 0) - (left[index] ?? 0);
+    if (difference !== 0) {
+      return difference;
+    }
+  }
+  return right.length - left.length;
+}
+
+/**
+ * The record without each listed inserted element and its subtree (if still there), with the later siblings' paths
+ * renumbered as if the element were not in the DOM, so the rest pairs with the reference.
+ */
+export function setAsideInserted(record: CaseRecord, inserted: readonly InsertedElement[]): CaseRecord {
+  let elements = [...record.elements];
+  for (const entry of [...inserted].sort(laterFirst)) {
+    const target = segments(entry.path);
+    const depth = target.length - 1;
+    const parent = target.slice(0, depth).join('/');
+    const index = target[depth] ?? 0;
+    elements = elements
+      .filter((element) => element.path !== entry.path && !isInside(element.path, entry.path))
+      .map((element) => {
+        if (!isInside(element.path, parent)) {
+          return element;
+        }
+        const parts = segments(element.path);
+        const sibling = parts[depth] ?? 0;
+        if (sibling <= index) {
+          return element;
+        }
+        parts[depth] = sibling - 1;
+        return { ...element, path: parts.join('/') };
+      });
+  }
+  return { elements };
+}
+
+interface HideArgs {
+  readonly selector: string;
+  readonly paths: readonly string[];
+  readonly hidden: boolean;
+}
+
+interface BrowserHideable {
+  readonly children: ArrayLike<BrowserHideable>;
+  readonly style: {
+    setProperty(name: string, value: string, priority: string): void;
+    removeProperty(name: string): string;
+  };
+}
+
+/**
+ * Runs in the page (self-contained): hides each child-index path under the case frame with `display: none` through
+ * the CSSOM (allowed by the CSP), or shows it again. Paths that do not resolve are left alone; checkInserted reports them.
+ */
+export function setAsideInPage({ selector, paths, hidden }: HideArgs): void {
+  const scope = globalThis as unknown as { document: { querySelector(selector: string): BrowserHideable | null } };
+  const root = scope.document.querySelector(selector);
+  for (const path of paths) {
+    let node: BrowserHideable | undefined = root ?? undefined;
+    for (const part of path.split('/').slice(1)) {
+      node = node === undefined ? undefined : node.children[Number(part)];
+    }
+    if (node === undefined) {
+      continue;
+    }
+    if (hidden) {
+      node.style.setProperty('display', 'none', 'important');
+    } else {
+      node.style.removeProperty('display');
+    }
+  }
+}
+
 /** One readable line per difference, for test failure messages. */
 export function formatDifferences(differences: readonly Difference[]): string[] {
   return differences.map(

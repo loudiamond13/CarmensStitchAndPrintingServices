@@ -15,8 +15,10 @@
 // SPEC-DEVIATION: D-41 R2-17 (owner, 2026-10-13) the column titles Shop, Visit and Contact are h2 instead of App. E.1's
 // h4, so the page's headings go h1 → h2 (Lighthouse heading order). Preflight resets heading size, weight and margin,
 // and the look comes from the classes, so nothing visible changes.
+import { clsx } from 'clsx';
 import { Suspense } from 'react';
 import { useLocation } from 'react-router';
+import { hitAreaClasses } from '@/components/actions/button.recipe';
 import { UiLink } from '@/components/actions/UiLink';
 import { Icon } from '@/components/brand/Icon';
 import { Logo } from '@/components/brand/Logo';
@@ -44,6 +46,7 @@ const columnTitleClasses = tw('mb-4 font-display text-16 font-bold tracking-[.12
 const columnListClasses = tw('flex flex-col gap-3 text-14 leading-5');
 const rowClasses = tw('flex items-start gap-2');
 const rowLinkClasses = tw('no-underline hover:text-accent-ink');
+// The Staff Login link is drawn 16 px tall, so it gets the invisible 44 px tap area (14 D-51).
 const staffLinkClasses = tw('inline-flex items-center gap-[6px] text-ink-subtle no-underline hover:text-ink');
 /** The Legal row's items: Small 14/20, 44px tall, underlined only on hover (UI-SPEC FT). */
 const legalLinkClasses = tw(
@@ -118,7 +121,7 @@ function ContactColumn({ site }: { site: PublicSite | undefined }) {
 
 function StaffLogin() {
   return (
-    <UiLink to="/admin/login" className={staffLinkClasses}>
+    <UiLink to="/admin/login" className={clsx(staffLinkClasses, hitAreaClasses)}>
       <Icon name="lock" size={14} />
       {FOOTER.staffLogin}
     </UiLink>

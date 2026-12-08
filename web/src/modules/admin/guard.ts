@@ -1,10 +1,49 @@
 // The admin route guard and the return-path check (D-07, CWE-601; plan 04-25). Redirects come from route loaders, never
 // from a <Navigate> element (nuqs #1245).
 import { redirect, replace, type LoaderFunctionArgs } from 'react-router';
+import { isHttpError } from '@/core/api/errors';
+import { isOfflineBoot, OfflineBootError, retryWasPressed } from './offlineBoot';
 import { ensureSession, type SessionUser } from './services/session';
 
 const ADMIN_HOME = '/admin';
 const LOGIN_PATH = '/admin/login';
+
+/**
+ * Set once the document's first session check gets a server answer. After that, no signal never shows the offline screen
+ * (14 D-29). A timeout, a cancel or any other failure is not an answer (14 D-112).
+ */
+let bootAnswered = false;
+
+function deviceIsOnline(): boolean {
+  return navigator.onLine;
+}
+
+/**
+ * The session check. At boot (W3, 14 D-15) an offline device or a check with no answer at all (a network failure, not an
+ * HTTP status) throws OfflineBootError. A timeout, a cancel and every server answer keep their own error.
+ */
+async function checkSession(): Promise<SessionUser | null> {
+  if (bootAnswered) {
+    return ensureSession();
+  }
+  // After Try Again a stale navigator.onLine must not keep anyone out, so only the first open trusts it.
+  if (!retryWasPressed() && !deviceIsOnline()) {
+    throw new OfflineBootError();
+  }
+  try {
+    const user = await ensureSession();
+    bootAnswered = true;
+    return user;
+  } catch (error) {
+    if (isHttpError(error) && error.kind === 'network') {
+      throw new OfflineBootError();
+    }
+    if (isHttpError(error) && (error.kind === 'http' || error.kind === 'parse')) {
+      bootAnswered = true;
+    }
+    throw error;
+  }
+}
 
 /** True for a control character or a backslash, which browsers read as a slash. */
 function hasUnsafeCharacter(text: string): boolean {
@@ -55,7 +94,7 @@ export function safeReturnUrl(value: string | null | undefined): string {
 
 /** The loader of the admin layout: boots the session, or sends the visitor to sign in and back. */
 export async function requireSessionLoader({ request }: Pick<LoaderFunctionArgs, 'request'>): Promise<SessionUser> {
-  const user = await ensureSession();
+  const user = await checkSession();
   if (user === null) {
     const { pathname, search } = new URL(request.url);
     // eslint-disable-next-line @typescript-eslint/only-throw-error -- React Router's redirect() is thrown by design.
@@ -100,18 +139,40 @@ export async function requireOtherStaffLoader(
 
 /**
  * The loader of the sign-in routes: a live session goes to the safe return path (/admin without one), so a deep link
- * survives a reload; a failed session check never throws.
+ * survives a reload. A failed session check never throws, except the offline boot (W3).
  */
 export async function redirectIfSignedInLoader({ request }: Pick<LoaderFunctionArgs, 'request'>): Promise<null> {
   let signedIn = false;
   try {
-    signedIn = (await ensureSession()) !== null;
-  } catch {
-    // A failed check counts as no session: the sign-in page must still open.
+    signedIn = (await checkSession()) !== null;
+  } catch (error) {
+    if (isOfflineBoot(error)) {
+      throw error;
+    }
+    // Any other failure counts as no session: the sign-in page must still open.
   }
   if (signedIn) {
     // eslint-disable-next-line @typescript-eslint/only-throw-error -- React Router's redirect() is thrown by design.
     throw redirect(safeReturnUrl(new URL(request.url).searchParams.get('returnUrl')));
+  }
+  return null;
+}
+
+/**
+ * The boot check above the sign-in routes (W3). It sits above their in-frame error boundary, so the offline screen takes
+ * the whole page and no update banner shows. It shares the session request with redirectIfSignedInLoader and does
+ * nothing after the first answer.
+ */
+export async function offlineBootLoader(): Promise<null> {
+  if (bootAnswered) {
+    return null;
+  }
+  try {
+    await checkSession();
+  } catch (error) {
+    if (isOfflineBoot(error)) {
+      throw error;
+    }
   }
   return null;
 }

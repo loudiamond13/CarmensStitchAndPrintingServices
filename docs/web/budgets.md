@@ -1,6 +1,6 @@
 # Bundle budgets: what the build measures and what to do when it fails
 
-*Created: 2026-10-09T03:15:00-05:00 · Updated: 2026-11-22T23:50:00-06:00*
+*Created: 2026-10-09T03:15:00-05:00 · Updated: 2026-12-03T19:05:00-06:00*
 
 Every `vite build` measures how much JavaScript and CSS a visitor's phone has to download before the first page appears, and the build **fails** when a number passes its limit (requirement PERF-01, plan 02-33). Nobody has to remember to check: `npm run build`, `npm run build:budget` and `npm run verify` all run the same check, and Phase 3 CI runs the same commands.
 
@@ -10,7 +10,7 @@ The code: `web/scripts/budget.ts` (the pure rules, tested with made-up chunk gra
 
 | Measure | Limit (gzip -9) | Measured in |
 |---|---|---|
-| Public initial JS | **150 KB** | every build |
+| Public initial JS | **150 KB** | every build except the look-only parity build, which shows the figure but does not check it (14 D-104, see "The builds") |
 | Admin initial JS | **250 KB** | builds with the dev-only routes (`npm run build:budget`, the e2e build and the parity build) |
 | CSS, all files together | **35 KB** | every build |
 | Quote form piece | **45 KB** | every build (Phase 13, plan 13-09, D-35); see "The quote form piece" below |
@@ -128,10 +128,6 @@ Every public row drops by 2.4 to 2.6 KB. Admin JS goes up by about 1.5 to 1.6 KB
 
 **Room left.** The tightest row is Contact: 147.48 KB in production and 147.51 KB in the budget build, so 2.52 and 2.49 KB under the 150 KB limit (1.52 and 1.49 KB under 149 KB). Plans 12-09 (the consent bar loader) and 12-13 (the footer legal row) add to the entry and must fit in that room, together, or load lazily. After plans 12-09 and 12-11 that room was gone, and plan 12-32 made new room: see "Entry chunk merge and headroom (Phase 12, plan 12-32, D-42)" below.
 
-## Cookie bar (removed in Phase 12.1)
-
-The cookie bar, its four lazy chunks (`ConsentBar`, `consentRules`, `consentSave`, `consentService`) and the consent store were deleted in Phase 12.1 (D-54, D-59, plans 12.1-05 and 12.1-06). The public first download no longer loads any consent code. Plan 12.1-06 measured the public rows before and after the deletion and found no change (0.01 to 0.02 KB of hash noise), because the consent chunks were already lazy.
-
 ## Entry chunk merge and headroom (Phase 12, plan 12-32, D-42)
 
 After wave 3 `npm run build:budget` failed again (Privacy 150.04 KB). Plan 12-09 (the consent store split into four small modules) added about 1.4 KB to every public route, and plan 12-11 (the Privacy Policy text) about 2 KB to `/privacy`. The owner ruled that the limit stays at 150 KB (D-42). Plan 12-32 made room in two honest ways, and changed no page content.
@@ -204,7 +200,7 @@ The tightest row is Privacy. Plans 12-13 (the Cookie Settings window and the foo
 
 ## Final figures after Phase 12.1 (2026-11-19)
 
-The speed reader is gone: the `web-vitals` package is uninstalled and its lazy chunk and the `useSpeedReport` hook were deleted (D-53, D-59, plan 12.1-01). No page speed is collected, so no budget row covers it. The Cookie Policy page is gone too (D-72), so there are three legal rows, and the `/cookies` row is no longer in the budget report.
+The Cookie Policy page is gone (D-72), so there are three legal rows, and the `/cookies` row is no longer in the budget report. No page speed is collected and no cookie code ships, so no budget row covers either.
 
 Figures from `npm run build:budget` (the build CI runs), gzip -9, 1 KB = 1000 B, limit 150.00 KB per public page. The public rows are from plan 12.1-13 (the last plan that changed them); Privacy, Admin JS and CSS are from the wave 7 gate, after plans 12.1-14 and 12.1-15. Every row is under its limit and no limit was changed.
 
@@ -252,9 +248,46 @@ Figures from `npm run build:budget` (gzip -9, 1 KB = 1000 B), at the end of plan
 
 Watch two rows. **Quote form has 1.11 KB left**, and the photo picker (plan 13-12) joins the form's piece, so it will need to save size somewhere (for example by loading the picker as its own lazy piece after the first photo is chosen) or the owner has to rule on the limit; no limit was raised here. **Privacy has 1.03 KB left**: the form's strings sit in `copy.ts`, which every public page loads, and added about 0.7 KB to each public row; the header's "Get a Quote" handler is a few bytes in the layout (`quoteFormEvent.ts`), and the scroll and focus code ships with the Contact page only (`quoteFormTarget.ts`).
 
+## The staff worker stays out of public pages (Phase 14, plan 14-13, D-12)
+
+The offline worker (`vite-plugin-pwa`) is for the staff portal only. Its page-side code, the virtual register module (`/@vite-plugin-pwa/virtual:pwa-register`, also written `virtual:pwa-register`) and the `workbox-window` package it imports, may not appear in any public page's initial JS. The build fails and names the page and the module if one does (`WORKER_PAGE_MODULE_PREFIXES` in `budget.ts`, tests in `budget.test.ts`). The worker file `sw.js` and its `workbox-*.js` file are build outputs, not chunks, so they are not counted in any row. The plugin is on in the production, e2e and budget builds and off in development, test and parity.
+
+Registration (plan 14-22): the two admin layouts (`AdminLayout`, `AuthLayout`) call `useAppUpdate()`, whose store loads the register module with a dynamic import. In the real build the register module (id `/@vite-plugin-pwa/virtual:pwa-register`) and `workbox-window` each sit in a lazy chunk of their own, and `useAppUpdate.ts` sits in a shared admin chunk. The development and parity builds alias the register module to the no-op `src/test/pwaRegisterStub.ts`; Vitest aliases it to the same file in `vitest.config.ts`. `scripts/pwa-build.test.ts` reads the real ids from `artifacts/budget/graph.e2e.json` and shows the ban fires on them: it adds each real id to the public entry chunk and the budget check fails naming the id.
+
+## Current figures after the wave 2 review fixes (Phase 14, plans 14-13 to 14-16)
+
+The motion audit (plan 14-16) changed one class string and added tests, so it moved no figure: `npm --prefix web run build:budget` gave the same bytes before and after it. The Privacy row did move across the wave, by hundredths of a kilobyte, as plans changed the entry chunk (14-13 saw 149.90 KB, 14-15 and 14-16 saw 149.93 to 149.96 KB). A change to an admin file can also nudge it by 0.01 KB, because the public entry holds the file names of the lazy chunks and a new file name changes how it compresses. The figures below are from `npm --prefix web run build:budget` run twice on 2026-11-28 after the review fixes, with the same bytes both times. They are gzip -9, 1 KB = 1000 B.
+
+| Measure | Size | Limit | Room |
+|---|---|---|---|
+| Home | 147.40 KB | 150 KB | 2.60 KB |
+| Products | 144.30 KB | 150 KB | 5.70 KB |
+| Gallery | 145.44 KB | 150 KB | 4.56 KB |
+| Contact | 149.10 KB | 150 KB | 0.90 KB |
+| Privacy | 149.95 KB | 150 KB | 0.05 KB |
+| Terms | 148.08 KB | 150 KB | 1.92 KB |
+| Accessibility | 147.64 KB | 150 KB | 2.36 KB |
+| Not found | 140.17 KB | 150 KB | 9.83 KB |
+| Admin JS | 227.21 KB | 250 KB | 22.79 KB |
+| CSS | 20.55 KB | 35 KB | 14.45 KB |
+| Quote form | 44.46 KB | 45 KB | 0.54 KB |
+
+Privacy is the tightest row, with 0.05 KB left. Any later public change, even a few bytes, can fail the budget build, so plan the room first (the D-100 ruling asks for about 0.3 KB). Any change that touches the public entry chunk must run `npm --prefix web run build:budget` before and after, and the limit stays at 150 KB (D-42). CSS-only changes, such as a reduced-motion rule, do not touch the JS rows.
+
+## Staff-only icons stay out of public pages (Phase 14, plan 14-42, D-127, D-130)
+
+react-router 8.5.2 (the 14 D-127 security bump) grew the entry chunk every page loads by about 1.1 KB and put Privacy and Contact over 150 KB. All 73 icon drawings used to ship in that entry chunk, because `Icon` looked names up in one map.
+
+- `web/src/components/brand/icons.ts` holds only the drawings public pages use (`PUBLIC_ICONS`, 31 icons) and the lookup `findIcon`. `iconRegistry.test.tsx` pins the list.
+- `web/src/components/brand/allIcons.ts` holds the full set in App. D.5 order. `modules/admin/routes.tsx` (and the dev-only `parity-main.tsx`) call `registerAllIcons()` before any staff screen renders, so the staff drawings ship with the admin route chunk.
+- A staff-only icon drawn before that throws outside production. The test setup registers the full set for every test file except the public page and public layout tests (`src/modules/public/`, `src/layouts/PublicLayout`), so a public page that draws a staff icon fails its test. The shipped build draws an empty box of the same size instead of crashing.
+- To use a new icon on a public page, add it to `PUBLIC_ICONS` and to the pinned list.
+
+Figures after plan 14-42 (production build): Home 145.37 KB, Products 142.27, Gallery 143.22, Contact 146.91, Privacy 146.54, Terms 144.67, Accessibility 144.23, Not found 137.97; admin 232.98 of 250; Quote form 43.92 of 45 (44.48 in the budget build).
+
 ## Lighthouse first visit with the consent bar (Phase 12, plan 12-24)
 
-*Phase 12.1 note: the cookie bar was removed (D-54), so a first visit no longer shows a bar and the "Bar" columns below are a record only. The gate itself is unchanged.*
+*Phase 12.1 note: the consent bar was removed (D-54), so a first visit no longer shows a bar and the "Bar" columns below are a record only. The gate itself is unchanged.*
 
 Lighthouse starts every page with an empty browser, so it always scores the honest first visit: the consent bar is showing. The question was whether the bar costs score, and whether its text becomes the LCP element on a phone. It does neither in a way that matters: the bar text was never the LCP element, and the bar adds 0 to about 160 ms of simulated LCP, inside the 200 to 400 ms run-to-run noise on this machine.
 
@@ -267,7 +300,7 @@ Lighthouse starts every page with an empty browser, so it always scores the hone
 | `/gallery` | **0.91**, 3124 | **0.94**, 2715 | **0.93**, 2937 | the first gallery photo (`img`), loaded from Cloudinary |
 | `/contact` | **0.93**, 2569 | 0.96, 2286 | 0.95, 2508 | the lead paragraph under the h1 |
 
-Accessibility, best practices and SEO were 1 on every page in every run. TBT stayed under 200 ms (the highest was 199 ms on `/` in run 1) and CLS under 0.05 (`/products` 0.041, `/contact` 0.043, as in Phase 11). Run 1 started right after another executor's test coverage run ended, which is the likely reason it is the slowest. **No run was fully green: `/gallery` missed the 0.95 performance score in all three.**
+Accessibility, best practices and SEO were 1 on every page in every run. TBT stayed under 200 ms (the highest was 199 ms on `/` in run 1) and CLS under 0.05 (`/products` 0.041, `/contact` 0.043, as in Phase 11; plan 14-41 later took both to about 0.001, see "The layout shift is gone" below). Run 1 started right after another executor's test coverage run ended, which is the likely reason it is the slowest. **No run was fully green: `/gallery` missed the 0.95 performance score in all three.**
 
 **Why `/gallery` misses.** On `CSPS_Dev` its LCP element is a real gallery photo fetched from `res.cloudinary.com` over the internet (about 0.5 s waiting for the request to start and 0.3 to 0.7 s to load it). With the seeded test data (`CSPS_E2E`, below) the Gallery's LCP element is its h1 and the page scores 0.96 to 0.97. The bar is not the cause.
 
@@ -311,6 +344,38 @@ One font request was useless: Barlow Condensed has no peso sign (U+20B1, checked
 
 The numbers move by 200 to 400 ms between runs of the same build on this shared machine, and the font requests of the four pages are the same before and after, so the two columns show noise and not a gain. FCP is 1970 to 2260 ms on every page and LCP follows it by 150 to 300 ms, so the limit is the first paint, which waits for the entry script, the CSS and about 100 KB of fonts on the simulated link. The next step that keeps the look is font subsetting, which needs a tool and the owner's yes (D-124).
 
+## Brand font files (Phase 14, plan 14-39, R-33, D-120)
+
+The app no longer imports the @fontsource stylesheets. `web/src/ui/base.css` (which `app.css` imports, D-33) declares one brand `@font-face` for each file in `web/src/assets/fonts/fonts.json`, in that order:
+
+- **The latin files are cut down.** For each face the app uses (Archivo Variable, and Barlow Condensed 600, 700, 800 and 800 italic), the latin file keeps the whole @fontsource latin range and drops the glyphs nothing can reach. Every kept glyph has the same outline, width and hinting as before (checked at seven weights for Archivo), so nothing on screen moves.
+- **The peso sign has its own small Archivo file.** Archivo's peso lives in its latin-ext file, so before this change a price made the browser download that whole file (32.6 KB) for one character. Now the peso comes from `archivo-peso-wght-normal.woff2` (1.3 KB). Barlow Condensed has no peso glyph, so no Barlow face claims U+20B1 and the peso falls through to Archivo, as before.
+- **The latin-ext and vietnamese files are unchanged.** `base.css` points at the @fontsource files in `node_modules` for them, with the peso left out of their ranges. A page downloads them only when its text has such a character, exactly as before.
+
+| File | @fontsource source | Cut file |
+|---|---|---|
+| Archivo Variable latin | 34,928 B | 32,800 B |
+| Archivo Variable peso sign | 32,608 B (latin-ext file) | 1,312 B |
+| Barlow Condensed 600 latin | 22,308 B | 21,208 B |
+| Barlow Condensed 700 latin | 22,444 B | 21,324 B |
+| Barlow Condensed 800 latin | 22,464 B | 21,284 B |
+| Barlow Condensed 800 italic latin | 23,780 B | 22,652 B |
+
+**Making the files again** (only on this PC, only when an @fontsource version changes): create the tool folder once with `python -m venv tools/fonts/.venv` and `tools/fonts/.venv/Scripts/python -m pip install --only-binary=:all: --require-hashes --no-deps -r tools/fonts/requirements.txt`, then run `tools/fonts/.venv/Scripts/python -I tools/fonts/subset_fonts.py`. It reads the installed @fontsource files, checks every kept glyph against its source and stops on any difference, and writes the cut files, `OFL.txt` and `fonts.json`. `--check` rebuilds in memory and compares with the committed files, `fonts.json` included, and fails on any other file in the folder. The script's own tests are `tools/fonts/test_subset_fonts.py` (`tools/fonts/.venv/Scripts/python -I -B -m unittest discover -s tools/fonts`). `web/scripts/fonts-subset.test.ts` fails until `fonts.json`, the files and the `base.css` faces agree with the pinned @fontsource versions, so a font package bump cannot slip through with stale files. A different fontTools or brotli version needs the owner's yes first (D-120).
+
+**What the pages download, and Lighthouse** (`npm --prefix web run lighthouse` on seeded `CSPS_E2E`, mobile profile, this machine, 2026-12-02; font bytes are the transfer sizes Lighthouse records; LCP is report-only by D-29 and its target stays 2000 ms):
+
+| Page | Font bytes before | Font bytes after | Performance before | Performance after (3 runs) | LCP before | LCP after (3 runs) | CLS after |
+|---|---|---|---|---|---|---|---|
+| `/` | 103,936 B (4 files) | 98,380 B (4 files) | 0.94 | 0.95, 0.93, 0.95 | 2409 ms | 2368, 2350, 2354 ms | 0.0043, 0.0043, 0.0000 |
+| `/products` | 137,371 B (5 files) | 100,509 B (5 files) | 0.97 | 0.95, 0.96, 0.95 | 2271 ms | 2265, 2402, 2440 ms | 0.0409 |
+| `/gallery` | 81,448 B (3 files) | 77,093 B (3 files) | 0.97 | 0.97, 0.96, 0.97 | 2272 ms | 2268, 2280, 2274 ms | 0.0125, 0.0186, 0.0125 |
+| `/contact` | 103,977 B (4 files) | 98,442 B (4 files) | 0.93 | 0.94, 0.93, 0.92 | 2777 ms | 2666, 2766, 2799 ms | 0.0432 |
+
+Accessibility, best practices and SEO were 1 on every page in every run, and TBT stayed between 0 and 57 ms. The third run is the final code, with the faces in `base.css`. `/products` downloads about 37 KB less, because its price no longer pulls Archivo's latin-ext file; the other pages download about 5 KB less. LCP did not move beyond the usual 200 to 400 ms noise, because the first paint still waits for the entry script and the CSS (FCP 1930 to 2290 ms). `/contact` stays under 0.95 on performance and `/` dips under it in some runs, as before this change (see the plan 14-36 note in the phase deferred items). Those are not fixed here, and no limit was moved.
+
+**The layout shift is gone.** Plan 14-41 (D-121) removed Arial Narrow from the Barlow fallback face. CLS is now 0.0011 on `/products` and 0.0009 on `/contact` (Lighthouse, same setup, 2026-12-02), so the "CLS after" column above is out of date for those two pages. The shift came from the fallback face: its size was measured for Arial, but on a PC with Arial Narrow the browser used the narrower font, so the headline fitted on one line while loading and took two once Barlow Condensed arrived. The `@layout-shift` e2e spec guards it (see [e2e.md](e2e.md#7-tags)).
+
 ## Chunk file names
 
 The entry chunk holds a list of every lazy chunk's file name, so the browser can preload a route's chunks when it opens the route. Every public page downloads that list, and it grows with each admin chunk. To keep it short, `chunkFileNames` in `web/vite.config.ts` names chunks this way (pinned in `src/test/build-config.node.test.ts`):
@@ -341,11 +406,13 @@ What a build is comes from its **Vite mode only** (`MODES` in `web/vite.config.t
 | `npm run build` | `production` | `src/Csps.Server/wwwroot` (what ships) | public JS, admin JS and CSS, plus the "no dev code" rules below |
 | `npm run build:budget` | `budget` | `web/.budget-dist` (git-ignored) | public JS, admin JS and CSS with the admin routes built in |
 | `npm run build:e2e` (run by `npm run e2e`) | `e2e` | `web/.e2e-dist` (git-ignored) | the same as the budget build |
-| `npm run parity` (its app build) | `parity` | `web/.parity-dist` (git-ignored) | the same, with the parity page added |
+| `npm run parity` (its app build) | `parity` | `web/.parity-dist` (git-ignored) | the same, with the parity page added, except that the public JS size is shown and not checked (14 D-104) |
 
 `npm run verify` runs `build` and then `build:budget`, so both are checked every time.
 
-**The parity page is in the parity build only** (orchestrator-approved measurement fix, 2026-10-13). `parity.html` is a test-only page that imports nearly every component. Built into the budget and e2e builds, it reshaped the shared chunks the public route loads and added about 0.3 KB that no visitor ever downloads. So the budget and e2e builds have `index.html` as their only entry and measure the **shipped topology** with the admin routes added, and they fail if a second entry appears. The parity build keeps the page as a second entry, still meets every limit, and never measures the page as a route. The limits themselves did not change.
+**The parity page is in the parity build only** (orchestrator-approved measurement fix, 2026-10-13). `parity.html` is a test-only page that imports nearly every component. Built into the budget and e2e builds, it reshaped the shared chunks the public route loads and added about 0.3 KB that no visitor ever downloads. So the budget and e2e builds have `index.html` as their only entry and measure the **shipped topology** with the admin routes added, and they fail if a second entry appears. The parity build keeps the page as a second entry and never measures the page as a route. The limits themselves did not change.
+
+**The parity build does not check the public JS size (14 D-104, owner 2026-11-29).** The parity build is look-only and never ships. It leaves out the initial-chunk grouping (`codeSplitting` is off when `parityEntry` is true in `vite.config.ts`), so its public rows measure more than the shipped build: Privacy reached 150.41 KB and stopped `npm run parity`. Since D-104 the parity build still prints every public row, with the result `not checked (D-104)` and a note under the table, and it still checks admin JS, the quote form piece, CSS and every rule in the next section. The `budget`, `e2e` and `production` builds keep the 150 KB public limit exactly (D-42, D-74), and no limit value moved. `budget.test.ts` pins both sides: 150.1 KB passes in the parity build and fails in the production and budget builds.
 
 ## Rules that fail the build besides the limits
 
@@ -372,6 +439,7 @@ Every build writes its numbers to the git-ignored `artifacts/budget/` folder at 
 
 - `budget.json`: the latest build,
 - `budget.<mode>.json`: the latest build of each mode (`budget.production.json`, `budget.budget.json`, `budget.e2e.json`, `budget.parity.json`).
+- `graph.<mode>.json`: the chunk graph of that build with its real module ids (plan 14-22). Post-build tests read it to check a rule against the ids the bundler really reports.
 
 Each file holds `mode`, `build` (`production`, `dev-routes` or `parity`), the `limits`, `publicJs`, `adminJs`, `css`, every measurement with its file list, the `errors` and the `notes`. The build also prints the size table.
 

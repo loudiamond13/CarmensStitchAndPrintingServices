@@ -8,6 +8,7 @@ using Csps.Domain.Orders;
 using Csps.Domain.Time;
 using Csps.Infrastructure.Images;
 using Csps.Infrastructure.Persistence;
+using Csps.Infrastructure.Persistence.Locking;
 using Microsoft.EntityFrameworkCore;
 
 namespace Csps.Infrastructure.Content;
@@ -41,6 +42,8 @@ public sealed class TestingSiteContentSeeder(CspsDbContext context, TimeProvider
     private const string DemoClosureNote = "Demo holiday";
 
     private const string E2EPrefix = "E2E-";
+
+    private const string LockBusyMessage = "The demo reset could not get the site-content lock in time.";
 
     /// <summary>The text every demo customer value contains, so a spec can prove none of them reaches a public page.</summary>
     public const string PrivateMarker = "PRIVATE-DEMO";
@@ -120,43 +123,58 @@ public sealed class TestingSiteContentSeeder(CspsDbContext context, TimeProvider
             throw new InvalidOperationException(TestingDatabaseGuard.Refusal);
         }
 
-        // One reset at a time: the matrix test calls this route from several callers at once.
+        // One reset at a time: the matrix test calls this route from several callers at once. The reset also runs in one transaction
+        // that takes the site-content lock first, like every real site-content writer, so a writer such as the share-picture removal
+        // commits before the reset reads the settings row, and the reset never saves over a row version that has changed.
         await Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var settings = await context.SiteSettings.SingleAsync(cancellationToken).ConfigureAwait(false);
-            var changes = settings.UpdateBusinessInfo(Demo, time.GetUtcNow()).Value;
-            settings.SetSharePicture(new LinePhotoFile(NewDemoPhotoId($"csps-test/demo/{Guid.NewGuid():N}"), DemoShareWidth, DemoShareHeight, 120_000, "jpg"));
-
-            // The old rows go first, so the unique number and main indexes never see two rows at once.
-            context.SitePhoneNumbers.RemoveRange(await context.SitePhoneNumbers.ToListAsync(cancellationToken).ConfigureAwait(false));
-            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            context.SitePhoneNumbers.AddRange(changes.Phones);
-            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-
-            foreach (var day in await context.OpeningHours.ToListAsync(cancellationToken).ConfigureAwait(false))
+            var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            await using (transaction.ConfigureAwait(false))
             {
-                // The demo hours are always valid, so the result carries no error to handle.
-                _ = day.SetHours(day.DayOfWeek <= 6 ? DemoOpens : null, day.DayOfWeek <= 6 ? DemoCloses : null);
+                await DatabaseLocks.TakeAsync(context, DatabaseLocks.SiteContent, time.GetUtcNow(), DatabaseLocks.DefaultWait, LockBusyMessage, cancellationToken)
+                    .ConfigureAwait(false);
+                await ResetUnderLockAsync(cancellationToken).ConfigureAwait(false);
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             }
-
-            // Exactly one demo closure, 20 days after the business today, so the Contact page has one to list.
-            var (zone, source) = TimeZoneResolver.Resolve(settings.TimeZoneId);
-            var today = new BusinessClock(zone, source, time.GetUtcNow()).Today;
-            context.ShopClosures.RemoveRange(await context.ShopClosures.ToListAsync(cancellationToken).ConfigureAwait(false));
-            context.ShopClosures.Add(ShopClosure.Create(today.AddDays(DemoClosureDaysAhead), null, DemoClosureNote, today, time.GetUtcNow()).Value);
-
-            await ResetProductLinesAsync(cancellationToken).ConfigureAwait(false);
-            await ResetTestimonialsAsync(cancellationToken).ConfigureAwait(false);
-            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-
-            await ResetDemoOrdersAsync(cancellationToken).ConfigureAwait(false);
-            await ResetDemoUploadsAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {
             Gate.Release();
         }
+    }
+
+    // The whole reset, run inside the transaction that holds the site-content lock.
+    private async Task ResetUnderLockAsync(CancellationToken cancellationToken)
+    {
+        var settings = await context.SiteSettings.SingleAsync(cancellationToken).ConfigureAwait(false);
+        var changes = settings.UpdateBusinessInfo(Demo, time.GetUtcNow()).Value;
+        settings.SetSharePicture(new LinePhotoFile(NewDemoPhotoId($"csps-test/demo/{Guid.NewGuid():N}"), DemoShareWidth, DemoShareHeight, 120_000, "jpg"));
+
+        // The old rows go first, so the unique number and main indexes never see two rows at once.
+        context.SitePhoneNumbers.RemoveRange(await context.SitePhoneNumbers.ToListAsync(cancellationToken).ConfigureAwait(false));
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        context.SitePhoneNumbers.AddRange(changes.Phones);
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        foreach (var day in await context.OpeningHours.ToListAsync(cancellationToken).ConfigureAwait(false))
+        {
+            // The demo hours are always valid, so the result carries no error to handle.
+            _ = day.SetHours(day.DayOfWeek <= 6 ? DemoOpens : null, day.DayOfWeek <= 6 ? DemoCloses : null);
+        }
+
+        // Exactly one demo closure, 20 days after the business today, so the Contact page has one to list.
+        var (zone, source) = TimeZoneResolver.Resolve(settings.TimeZoneId);
+        var today = new BusinessClock(zone, source, time.GetUtcNow()).Today;
+        context.ShopClosures.RemoveRange(await context.ShopClosures.ToListAsync(cancellationToken).ConfigureAwait(false));
+        context.ShopClosures.Add(ShopClosure.Create(today.AddDays(DemoClosureDaysAhead), null, DemoClosureNote, today, time.GetUtcNow()).Value);
+
+        await ResetProductLinesAsync(cancellationToken).ConfigureAwait(false);
+        await ResetTestimonialsAsync(cancellationToken).ConfigureAwait(false);
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        await ResetDemoOrdersAsync(cancellationToken).ConfigureAwait(false);
+        await ResetDemoUploadsAsync(cancellationToken).ConfigureAwait(false);
     }
 
     // The five demo orders are made new, so a run always ends with the same facts. The old ones go first (their photos, items and gallery

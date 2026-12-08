@@ -48,6 +48,8 @@ const transportMessage = 'Only src/core/api may import the HTTP transport (WEB-0
 const apiClientMessage = 'Only module services (src/modules/*/services) may import apiClient (WEB-04).';
 const cssImportMessage =
   'D-33: no stylesheet imports; style with utilities. Only App.tsx and the dev parity entry import @/ui/app.css.';
+const navigateMessage =
+  'Use useTransitionNavigate from @/hooks/useTransitionNavigate (PERF-07); URL-state-only files are listed in this rule.';
 
 // The ban on direct fetch/XMLHttpRequest member access. src/core/api/http/** (the HTTP transport itself) drops only
 // this entry, so every other ban still fires there.
@@ -193,9 +195,9 @@ const restrictedImportPaths = [
 /**
  * The no-restricted-imports entry. `transport` lifts the core/api/http ban (core/api only) and `apiClient` lifts the
  * apiClient ban (module services only); `appCss` lets the one stylesheet entry through (App.tsx only); `referenceCss`
- * lets the parity reference entry import its test-only stylesheet (visual/reference/main.tsx only). Fontsource weight
- * files are always allowed (PERF-05).
- * @param {{ transport: boolean, apiClient: boolean, appCss: boolean, referenceCss?: boolean }} allow
+ * lets the parity reference entry import its test-only stylesheet (visual/reference/main.tsx only). `navigate` lets the
+ * listed plain-navigation files import useNavigate (PERF-07). Fontsource weight files are always allowed (PERF-05).
+ * @param {{ transport: boolean, apiClient: boolean, appCss: boolean, referenceCss?: boolean, navigate?: boolean }} allow
  * @returns {import('eslint').Linter.RuleEntry}
  */
 function importBans(allow) {
@@ -219,8 +221,33 @@ function importBans(allow) {
       message: transportMessage,
     });
   }
-  return ['error', { paths: restrictedImportPaths, patterns }];
+  const paths =
+    allow.navigate === true
+      ? restrictedImportPaths
+      : [...restrictedImportPaths, { name: 'react-router', importNames: ['useNavigate'], message: navigateMessage }];
+  return ['error', { paths, patterns }];
 }
+
+/**
+ * The only files that may import useNavigate (PERF-07, UI-SPEC W4). Every page change started in code fades through
+ * useTransitionNavigate; these keep plain navigation, each for the reason beside it.
+ */
+const plainNavigateFiles = [
+  // The hook itself wraps useNavigate.
+  'src/hooks/useTransitionNavigate.ts',
+  // The Gallery photo viewer: same-page URL state and history Back, never a fade (14 D-33).
+  'src/modules/public/hooks/useLightboxHistory.ts',
+  // The session-ended redirect (14 D-101) and the topbar search on Orders, which changes URL state only (14 D-33).
+  'src/layouts/AdminLayout.tsx',
+  // The session-ended redirect is instant (14 D-101).
+  'src/layouts/AuthLayout.tsx',
+  // The load-time redirect is not a move the person starts (14 D-101).
+  'src/modules/admin/pages/NewPasswordPage.tsx',
+  // Get a Quote stays plain because of the public JS budget (14 D-100).
+  'src/components/navigation/SiteHeader.tsx',
+  // The test router drives a plain navigation to prove the guard blocks it.
+  'src/modules/admin/hooks/useUnsavedChangesGuard.test.tsx',
+];
 
 const appFiles = ['src/**/*.{ts,tsx}', 'visual/**/*.{ts,tsx}'];
 
@@ -325,6 +352,14 @@ export const architectureRules = [
     files: ['visual/reference/**'],
     rules: {
       'no-restricted-syntax': ['error', ...syntaxBans.filter((ban) => !markupBans.has(ban))],
+    },
+  },
+  {
+    // The listed files may import useNavigate (PERF-07); every other import ban still applies.
+    name: 'csps/restrictions/plain-navigate',
+    files: plainNavigateFiles,
+    rules: {
+      'no-restricted-imports': importBans({ transport: false, apiClient: false, appCss: false, navigate: true }),
     },
   },
 ];

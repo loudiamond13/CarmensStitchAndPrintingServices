@@ -1,12 +1,19 @@
 // @vitest-environment node
 // Pins the Conventional Commits check (OPS-01): the PR title and every non-merge commit subject in base..head must read
 // `type(scope)!: summary`, or be a git `Revert "..."` subject. Each refusal names what is wrong, and the PR title only ever
-// arrives through env.
+// arrives through env. One commit the owner listed by full id is skipped (14 D-159).
 import { describe, expect, it } from 'vitest';
-import { checkSubject, CONVENTIONAL_TYPES, main } from './commit-lint.mjs';
+import { checkSubject, CONVENTIONAL_TYPES, LISTED_COMMITS, main } from './commit-lint.mjs';
 
 const BASE = 'a'.repeat(40);
 const HEAD = 'b'.repeat(40);
+const LISTED_ID = 'd1bbe4ae895894f7bcb10dfbe858585e494d02e9';
+const LISTED_SUBJECT = 'wip(14-26): rescue the keyboard pass spec and the parked owner questions';
+
+/** Builds `git log --format="%H %s"` output: a distinct 40-character id, one space, then each subject. */
+function logLines(...subjects: string[]): string {
+  return subjects.map((subject, index) => `${(index + 1).toString(16).padStart(40, 'c')} ${subject}\n`).join('');
+}
 
 /** A fake spawn that answers with one planned result and records what was run. */
 function harness(result: { status: number | null; stdout?: string } | 'throw') {
@@ -92,15 +99,19 @@ describe('checkSubject refuses', () => {
 
 describe('main', () => {
   it('lists subjects without merges for base..head, passes a clean history and exits 0', () => {
-    const { calls, logs, errors, deps } = harness({ status: 0, stdout: 'feat(03-01): a\nfix: b\n' });
+    const { calls, logs, errors, deps } = harness({ status: 0, stdout: logLines('feat(03-01): a', 'fix: b') });
     expect(main(env, deps)).toBe(0);
-    expect(calls).toEqual([{ command: 'git', args: ['log', '--no-merges', '--format=%s', `${BASE}..${HEAD}`] }]);
+    expect(calls).toEqual([{ command: 'git', args: ['log', '--no-merges', '--format=%H %s', `${BASE}..${HEAD}`] }]);
     expect(errors).toEqual([]);
     expect(logs.join('\n')).toContain('2 commit subjects');
+    expect(logs.join('\n')).not.toContain('skipped');
   });
 
   it('exits 1 and prints every offending subject with its reason, title included', () => {
-    const { errors, deps } = harness({ status: 0, stdout: 'feat(03-01): a\nUpdate stuff\nFeat: y\n' });
+    const { errors, deps } = harness({
+      status: 0,
+      stdout: logLines('feat(03-01): a', 'Update stuff', 'Feat: y'),
+    });
     expect(main({ ...env, PR_TITLE: 'Fix things' }, deps)).toBe(1);
     const text = errors.join('\n');
     expect(text).toContain('PR title');
@@ -111,7 +122,7 @@ describe('main', () => {
   });
 
   it('exits 1 for an empty or missing PR title', () => {
-    const { errors, deps } = harness({ status: 0, stdout: 'fix: b\n' });
+    const { errors, deps } = harness({ status: 0, stdout: logLines('fix: b') });
     expect(main({ BASE_SHA: BASE, HEAD_SHA: HEAD }, deps)).toBe(1);
     expect(errors.join('\n')).toContain('PR title');
   });
@@ -143,5 +154,67 @@ describe('main', () => {
   it('checks only the title when the range holds no commits', () => {
     const { deps } = harness({ status: 0, stdout: '' });
     expect(main(env, deps)).toBe(0);
+  });
+});
+
+describe('the owner-listed commit (14 D-159)', () => {
+  it('lists exactly one frozen commit with its reason', () => {
+    expect(LISTED_COMMITS).toHaveLength(1);
+    expect(LISTED_COMMITS[0]?.sha).toBe(LISTED_ID);
+    expect(LISTED_COMMITS[0]?.reason).toContain('14 D-159');
+    expect(Object.isFrozen(LISTED_COMMITS)).toBe(true);
+    expect(Object.isFrozen(LISTED_COMMITS[0])).toBe(true);
+  });
+
+  it('skips that commit by its full id, logs the skip and exits 0', () => {
+    const { logs, errors, deps } = harness({
+      status: 0,
+      stdout: `${LISTED_ID} ${LISTED_SUBJECT}\n${logLines('fix: b')}`,
+    });
+    expect(main(env, deps)).toBe(0);
+    expect(errors).toEqual([]);
+    const text = logs.join('\n');
+    expect(text).toContain('skipped listed commit d1bbe4ae');
+    expect(text).toContain('14 D-159');
+    expect(text).toContain('the PR title and 1 commit subjects follow Conventional Commits');
+    expect(text).toContain('1 listed commit skipped');
+  });
+
+  it('matches the listed id in upper case too', () => {
+    const { errors, deps } = harness({ status: 0, stdout: `${LISTED_ID.toUpperCase()} ${LISTED_SUBJECT}\n` });
+    expect(main(env, deps)).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
+  it('still fails the same wip subject under any other commit id', () => {
+    const { errors, deps } = harness({ status: 0, stdout: `${'e'.repeat(40)} ${LISTED_SUBJECT}\n` });
+    expect(main(env, deps)).toBe(1);
+    const text = errors.join('\n');
+    expect(text).toContain(LISTED_SUBJECT);
+    expect(text).toContain('"wip"');
+  });
+
+  it('never skips an id that only shares the listed id up to its last character', () => {
+    const nearMiss = `${LISTED_ID.slice(0, 39)}8`;
+    const { errors, deps } = harness({ status: 0, stdout: `${nearMiss} ${LISTED_SUBJECT}\n` });
+    expect(main(env, deps)).toBe(1);
+    expect(errors.join('\n')).toContain('"wip"');
+  });
+
+  it('never skips a shorter id that starts the same way', () => {
+    const { errors, deps } = harness({ status: 0, stdout: `${LISTED_ID.slice(0, 8)} ${LISTED_SUBJECT}\n` });
+    expect(main(env, deps)).toBe(1);
+    expect(errors.join('\n')).toContain('wip');
+  });
+
+  it('checks a log line without a leading commit id as a whole subject', () => {
+    const { errors, deps } = harness({ status: 0, stdout: 'wip: x\n' });
+    expect(main(env, deps)).toBe(1);
+    expect(errors.join('\n')).toContain('wip: x');
+  });
+
+  it('never skips the PR title, even when it holds the listed subject', () => {
+    const { deps } = harness({ status: 0, stdout: '' });
+    expect(main({ ...env, PR_TITLE: LISTED_SUBJECT }, deps)).toBe(1);
   });
 });

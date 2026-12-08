@@ -239,6 +239,20 @@ describe('budgetPlugin (PERF-01)', () => {
     expect(logged.info.join('\n')).toContain('public JS');
   });
 
+  it('writes the chunk graph with its module ids next to the summary, so a post-build test can read the real ids (14-22)', async () => {
+    const reportDir = temporaryDirectory();
+    const plugin = budgetPlugin({ build: 'production', reportDir });
+    await generate(plugin, 'production', bundle('export const main = 1;'), { info: [] });
+
+    const graph = JSON.parse(readFileSync(path.join(reportDir, 'graph.production.json'), 'utf8')) as {
+      chunks: { fileName: string; moduleIds: string[]; isEntry: boolean }[];
+      assets: { fileName: string }[];
+    };
+    expect(graph.chunks.length).toBeGreaterThan(0);
+    expect(graph.chunks.some((chunk) => chunk.isEntry && chunk.moduleIds.length > 0)).toBe(true);
+    expect(graph.assets.length).toBeGreaterThan(0);
+  });
+
   it('writes the JSON summary before failing, so an over-budget build still leaves its numbers', async () => {
     const reportDir = temporaryDirectory();
     const plugin = budgetPlugin({ build: 'production', reportDir });

@@ -1,12 +1,16 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Text.Json;
+using Csps.Application.Security;
 using Csps.Domain.Content;
 using Csps.Domain.Identity;
 using Csps.Server.Composition;
 using Csps.Server.IntegrationTests.Content;
+using Csps.Server.IntegrationTests.Http;
 using Csps.Testing;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Serilog.Events;
 
 namespace Csps.Server.IntegrationTests.Testing;
 
@@ -371,6 +375,45 @@ public sealed class TestingSiteContentTests(CspsDatabase database) : IClassFixtu
         var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         body.ShouldContain("only runs on");
         body.ShouldNotContain(databaseName);
+    }
+
+    // G-06 (14 D-68): the authorization matrix sends resets and a Manager's share-picture removals at the same time, and both change
+    // the settings row. Every reset must answer 204 and every removal 204 or 404, however the calls interleave.
+    [Fact]
+    public async Task ParallelResetsAndSharePictureRemovalsAllSucceed()
+    {
+        Assert.SkipUnless(BuildFlavor.HasTestingFeatures, "Release builds have no Testing routes.");
+        await using var factory = CspsApiFactory.ForDatabase(database.ConnectionString);
+        using var client = factory.CreateClient();
+        var manager = await TestSessions.StartAsync(factory, Roles.Manager);
+        (await client.GetAsync(new Uri("/health", UriKind.Relative), TestContext.Current.CancellationToken)).Dispose();
+
+        var results = new ConcurrentBag<(bool IsReset, HttpStatusCode Status, string Body)>();
+        try
+        {
+            await Parallel.ForEachAsync(
+                Enumerable.Range(0, 80),
+                new ParallelOptions { MaxDegreeOfParallelism = 16, CancellationToken = TestContext.Current.CancellationToken },
+                async (index, cancellationToken) =>
+                {
+                    var isReset = index % 2 == 0;
+                    using var request = isReset
+                        ? new HttpRequestMessage(HttpMethod.Post, new Uri(Route, UriKind.Relative))
+                        : ApiRequests.Create(HttpMethod.Delete, SharePictureRig.Route, manager.AccessToken);
+                    using var response = await client.SendAsync(request, cancellationToken);
+                    results.Add((isReset, response.StatusCode, await response.Content.ReadAsStringAsync(cancellationToken)));
+                });
+        }
+        finally
+        {
+            await SharePictureRig.ClearAsync(database);
+        }
+
+        var errors = string.Join("\n---\n", factory.Sink.Events.Where(static e => e.Level >= LogEventLevel.Error && e.Exception is not null).Select(static e => e.Exception!.ToString()).Take(2));
+        results.Where(result => result.IsReset && result.Status != HttpStatusCode.NoContent)
+            .Select(result => $"{(int)result.Status} {result.Body}").ShouldBeEmpty($"Every reset answers 204.\nServer errors:\n{errors}");
+        results.Where(result => !result.IsReset && result.Status is not (HttpStatusCode.NoContent or HttpStatusCode.NotFound))
+            .Select(result => $"{(int)result.Status} {result.Body}").ShouldBeEmpty($"Every removal answers 204 or 404.\nServer errors:\n{errors}");
     }
 
     private async Task<List<string>> UploadFactsAsync()

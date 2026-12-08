@@ -1,6 +1,6 @@
 # Runbook: create the first Manager on an empty database
 
-*Created: 2026-10-15T07:36:00-05:00 · Updated: 2026-10-19T03:20:00-05:00*
+*Created: 2026-10-15T07:36:00-05:00 · Updated: 2026-11-28T20:50:00-06:00*
 
 A new CSPS database has no staff accounts, so nobody can sign in. The `bootstrap-manager` command creates the first Manager and queues one email invite. The Manager opens the link, sets a password, and signs in with the 6-digit code that CSPS emails (AUTH-12, D-29).
 
@@ -56,7 +56,7 @@ A connection argument such as `--connection` is rejected. Close the terminal, or
 
 If the only Manager is locked or deleted, the command runs and creates a new Manager. That is the recovery path.
 
-The command never touches a `BetsLLC_*` database, `CSPS_Legacy_Restore` or a SQL Server system database. On this machine it works only on `CSPS_Dev`, `CSPS_E2E` and `CSPS_Test_<guid>`.
+The command never touches a `BetsLLC_*` database, `CSPS_Legacy_Restore` or a SQL Server system database. On this machine it works only on `CSPS_Dev`, `CSPS_E2E` and `CSPS_Test_<guid>`. One more name is allowed (14 D-102): `CSPS_Zap`, the throwaway database of the CI security scan, only on a SQL Server container addressed as `127.0.0.1,<port>` or `localhost,<port>`. On LocalDB or any other server it is refused, and it still needs `--confirm-database CSPS_Zap`.
 
 ## After it runs
 

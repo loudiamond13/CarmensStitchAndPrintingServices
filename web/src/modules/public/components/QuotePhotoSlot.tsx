@@ -1,10 +1,11 @@
 // The photo area of the quote form (UI-SPEC Q2, D-43). Before the first tap it is a label and one Choose Photos button that opens the
 // file chooser at once. The picker, its checks and the upload code load as one piece while the visitor chooses; the chosen files are
 // checked by that piece, then the picker lists them. Until then the form's handle waits for that check (review W5 CR-01).
-import { useId, useImperativeHandle, useRef, useState, type ChangeEvent, type Ref } from 'react';
+import { useEffect, useId, useImperativeHandle, useRef, useState, type ChangeEvent, type Ref } from 'react';
 import { Button } from '@/components/actions/Button';
+import { sizeText } from '@/utils/fileSize';
 import { PUBLIC_COPY } from '../copy';
-import type { QuotePhotoLimits } from '../hooks/useQuoteTicket';
+import { BUILT_IN_PHOTO_LIMITS, type QuotePhotoLimits } from '../hooks/useQuoteTicket';
 import type { FirstPick } from '../quotePhotoKit';
 import type { QuotePhotoPickerHandle } from './QuotePhotoPicker';
 import { loadQuotePhotoKit, type QuotePhotoKit } from './lazyQuotePhotoKit';
@@ -36,6 +37,7 @@ interface Loaded extends FirstPick {
 
 export function QuotePhotoSlot({ photos, onChange, disabled, limits, handleRef }: QuotePhotoSlotProps) {
   const labelId = useId();
+  const hintId = useId();
   const input = useRef<HTMLInputElement>(null);
   const chooseRef = useRef<HTMLButtonElement>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -44,6 +46,21 @@ export function QuotePhotoSlot({ photos, onChange, disabled, limits, handleRef }
   const picker = useRef<QuotePhotoPickerHandle>(null);
   // The first pick while the photo piece loads and checks it: the photos it added, or none when the piece did not load.
   const first = useRef<Promise<readonly File[]>>(undefined);
+  // The rules line shows the ticket's limits once they are read, and the built-in ones until then.
+  const [shown, setShown] = useState<QuotePhotoLimits>(BUILT_IN_PHOTO_LIMITS);
+
+  useEffect(() => {
+    let live = true;
+    void limits().then(
+      (read) => {
+        if (live && read !== undefined) setShown(read);
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [limits]);
 
   useImperativeHandle(handleRef, () => ({
     clearErrors: () => {
@@ -100,6 +117,7 @@ export function QuotePhotoSlot({ photos, onChange, disabled, limits, handleRef }
           variant="secondary"
           icon="image"
           aria-disabled={disabled}
+          aria-describedby={hintId}
           pending={status === 'loading'}
           onClick={() => {
             input.current?.click();
@@ -108,7 +126,9 @@ export function QuotePhotoSlot({ photos, onChange, disabled, limits, handleRef }
           {COPY.choosePhotos}
         </Button>
       </div>
-      <p className={photoCountClasses}>{COPY.hint('10 MB', 5)}</p>
+      <p id={hintId} className={photoCountClasses}>
+        {COPY.hint(sizeText(shown.maxBytes), shown.maxPhotos)}
+      </p>
       {status === 'failed' && (
         <p role="alert" className={photoCountClasses}>
           {PUBLIC_COPY.contact.formLoadFailed.body}

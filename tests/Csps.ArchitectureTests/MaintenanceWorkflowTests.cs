@@ -4,7 +4,8 @@ namespace Csps.ArchitectureTests;
 
 /// <summary>
 /// JOB-01 rules for the daily maintenance run (01 D-10, D-21, D-22): a scheduled and manual workflow with no token
-/// rights, one repository secret that reaches the script through env only, and the runbooks (threats T-09-54 to T-09-58).
+/// rights, one secret held in the main-only maintenance environment (14 D-79) that reaches the script through env only,
+/// and the runbooks (threats T-09-54 to T-09-58, T-14-66).
 /// </summary>
 public sealed class MaintenanceWorkflowTests
 {
@@ -45,7 +46,7 @@ public sealed class MaintenanceWorkflowTests
     }
 
     [Fact]
-    public void OneJobOnAPinnedRunnerWithATimeoutAndNoEnvironment()
+    public void OneJobOnAPinnedRunnerWithATimeoutInTheMaintenanceEnvironment()
     {
         var lines = WorkflowText.Lines(WorkflowPath);
         WorkflowText.Jobs(lines).Select(job => job.Id).ToList().ShouldBe(["run"]);
@@ -56,9 +57,9 @@ public sealed class MaintenanceWorkflowTests
         job.Lines.ShouldContain("    timeout-minutes: 20");
         job.Lines.Where(line => line.TrimStart().StartsWith("if:", StringComparison.Ordinal)).Select(line => line.Trim()).ToList()
             .ShouldBe(["if: github.ref == 'refs/heads/main'"], "The only condition is the branch guard: an accidental Run workflow from another branch must not read MAINTENANCE_KEY, and the daily schedule always runs on main.");
-        lines.ShouldNotContain(
-            line => line.TrimStart().StartsWith("environment:", StringComparison.Ordinal),
-            "A production environment's required reviewer would hold every cron run (Pitfall 17).");
+        lines.Where(line => line.TrimStart().StartsWith("environment:", StringComparison.Ordinal)).ToList()
+            .ShouldBe(["    environment: maintenance"], "14 D-79: the job runs in the main-only maintenance environment and no other; the owner gives it no reviewer, which would hold every cron run (Pitfall 17).");
+        lines.ShouldNotContain(line => line.Contains("production", StringComparison.Ordinal), "The production environment's reviewer would hold every cron run.");
     }
 
     [Fact]
@@ -166,7 +167,7 @@ public sealed class MaintenanceWorkflowTests
     public void TheRunbooksDescribeTheWorkflow()
     {
         var runbook = string.Join('\n', WorkflowText.Lines(RunbookPath));
-        foreach (var phrase in new[] { "17 19 * * *", "Run now", "60 days", "delayed", "red run", "MAINTENANCE_KEY", "SITE_ORIGIN" })
+        foreach (var phrase in new[] { "17 19 * * *", "Run now", "60 days", "delayed", "red run", "MAINTENANCE_KEY", "SITE_ORIGIN", "maintenance environment", "Deployment branches" })
         {
             runbook.ShouldContain(phrase, Case.Sensitive, $"{RunbookPath} must explain: {phrase}.");
         }

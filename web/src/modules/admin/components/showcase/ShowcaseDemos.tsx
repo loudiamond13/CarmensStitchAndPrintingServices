@@ -24,7 +24,7 @@ import {
   type ToastInput,
   type ToastTone,
 } from '@/components';
-import { ICONS, type IconName } from '@/components/brand/icons';
+import { ICONS, type IconName } from '@/components/brand/allIcons';
 import { AUTH_COPY } from '@/modules/admin/authCopy';
 import { SignOutDeviceDialog } from '@/modules/admin/components/SignOutDeviceDialog';
 import { SignOutDialog } from '@/modules/admin/components/SignOutDialog';
@@ -46,6 +46,7 @@ import { Phase5Demos } from './Phase5Demos';
 import { Phase6Demos } from './Phase6Demos';
 import { Phase8Demos } from './Phase8Demos';
 import { Phase9Demos } from './Phase9Demos';
+import { Phase14Demos } from './Phase14Demos';
 import { SHOWCASE_COPY } from './showcaseCopy';
 import type { ShowcaseSectionId } from './showcaseSections';
 
@@ -532,6 +533,7 @@ export const EXTRA_CASES: Readonly<Partial<Record<ShowcaseSectionId, readonly Ex
   feedback: [
     { id: 'showcase-toast-triggers', Component: ToastTriggers },
     { id: 'showcase-confirm-delete-payment', Component: DeletePaymentDemo, demo: true },
+    { id: 'showcase-update-banner', Component: Phase14Demos, demo: true },
   ],
   media: [{ id: 'showcase-lazy-image-loaded', Component: LoadedLazyImage }],
   auth: [{ id: 'showcase-session-toasts', Component: SessionToastTriggers }],
