@@ -138,6 +138,8 @@ test('@pwa after signed-in use the caches hold no /api answer and no page but th
 
   // Offline, an /api request fails: nothing answers it from a cache.
   guard.expectFailure('/api/v1/site-settings');
+  // Let the page's photo downloads finish first, so cutting the signal does not fail them (14 D-165).
+  await page.waitForLoadState('networkidle');
   await page.context().setOffline(true);
   try {
     const outcome: unknown = await page.evaluate(
@@ -452,6 +454,8 @@ async function expectOfflineScreen(page: Page, path: string): Promise<void> {
 
 /** Runs `work` with the browser context offline, and puts the signal back whatever happens. */
 async function withNoSignal(page: Page, work: () => Promise<void>): Promise<void> {
+  // Let the page's photo downloads finish first, so cutting the signal does not fail them (14 D-165).
+  await page.waitForLoadState('networkidle');
   await page.context().setOffline(true);
   try {
     await work();
