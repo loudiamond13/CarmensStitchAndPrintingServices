@@ -28,7 +28,7 @@
     "review": "node scripts/owner-review.mjs"
   },
   "overrides": {
-    "axe-core": "4.14.1",
+    "axe-core": "4.13.0",
     "http-cache-semantics": "4.3.0",
     "source-map-js": "1.2.2",
     "tar": "8.0.5",
@@ -49,7 +49,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.1",
+    "@axe-core/playwright": "4.13.0",
     "@babel/core": "7.29.7",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.1",
@@ -66,7 +66,7 @@
     "@typescript/native": "npm:typescript@7.0.2",
     "@vitejs/plugin-react": "6.3.0",
     "@vitest/coverage-v8": "5.1.1",
-    "axe-core": "4.14.1",
+    "axe-core": "4.13.0",
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "10.11.0",
     "eslint-config-prettier": "10.1.8",
