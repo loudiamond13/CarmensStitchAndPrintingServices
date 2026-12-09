@@ -1,6 +1,6 @@
 # Manual accessibility passes: keyboard, NVDA and VoiceOver
 
-*Created: 2026-11-27T21:18:50-06:00 · Updated: 2026-12-09T06:10:00-06:00*
+*Created: 2026-11-27T21:18:50-06:00 · Updated: 2026-12-09T06:11:00-06:00*
 
 This page is the script and the results record for the hand-run accessibility passes (A11Y-05, 14 D-08 to D-10). The automated checks (axe, Lighthouse, the keyboard tests) catch a lot. They cannot say what a screen reader actually speaks, so a person has to listen.
 
@@ -218,95 +218,95 @@ Every result starts as "Not run". Fill in the Keyboard, NVDA and VoiceOver colum
 
 | Flow | Step | Keyboard | NVDA | VoiceOver | Outcome | Date |
 |---|---|---|---|---|---|---|
-| Flow 1 | 1.1 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 1 | 1.2 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 1 | 1.3 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 1 | 1.4 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 1 | 1.5 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 1 | 1.6 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 1 | 1.7 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 1 | 1.8 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 1 | 1.9 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 1 | 1.10 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 1 | 1.11 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 1 | 1.12 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 1 | 1.13 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 1 | 1.14 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 1 | 1.15 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 1 | 1.16 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 1 | 1.17 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 2 | 2.1 | Pass | Pass | Not run | Keyboard walk: the first Tab after the page change lands on the Email field, not the skip link. Script corrected (14 D-142). | 2026-12-09 |
-| Flow 2 | 2.2 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 2 | 2.3 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 2 | 2.4 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 2 | 2.5 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 2 | 2.6 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 2 | 2.7 | Pass | Pass | Not run | Keyboard walk: Confirm new password has its own Show password button after it, so there are two. Script corrected (14 D-142). | 2026-12-09 |
-| Flow 2 | 2.8 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 2 | 2.9 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 2 | 2.10 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 3 | 3.1 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 3 | 3.2 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 3 | 3.3 | Pass | Pass | Not run | Keyboard walk: Address (optional) is a one-line field, not multi line. Script corrected (14 D-142). | 2026-12-09 |
-| Flow 3 | 3.4 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 3 | 3.5 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 3 | 3.6 | Pass | Pass | Not run | Keyboard walk: the form opens with an empty Item 1, so Add Item makes Item 2, and no Preview mark shows beside Items subtotal. Script corrected (14 D-142). | 2026-12-09 |
-| Flow 3 | 3.7 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 3 | 3.8 | Pass | Pass | Not run | Keyboard walk: a new order has four tabs, so Items is 1 of 4. Refunds is a fifth tab only when the order has refunds or is overpaid. Script corrected (14 D-142). | 2026-12-09 |
-| Flow 4 | 4.1 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 4 | 4.2 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 4 | 4.3 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 4 | 4.4 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 4 | 4.5 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 4 | 4.6 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 4 | 4.7 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 4 | 4.8 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 4 | 4.9 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 4 | 4.10 | Pass | Pass | Not run | Keyboard walk: focus starts in a box that asks for the order number before the delete button works. Script corrected (14 D-142). | 2026-12-09 |
-| Flow 5 | 5.1 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 5 | 5.2 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 5 | 5.3 | Pass | Pass | Not run | Keyboard walk: one extra Tab stop between Close and Date, the dialog body (a scrollable area with tabindex 0). Shows only while the dialog body scrolls. Script corrected (14 D-144). | 2026-12-09 |
-| Flow 5 | 5.4 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 5 | 5.5 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 5 | 5.6 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 5 | 5.7 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 5 | 5.8 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 6 | 6.1 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 6 | 6.2 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 6 | 6.3 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 6 | 6.4 | Pass | Pass | Not run | Keyboard walk: the photo rules line was not the button's description. It is now linked with aria-describedby and the walk checks it (14 D-143). | 2026-12-09 |
-| Flow 6 | 6.5 | Pass | Pass | Not run | Keyboard walk: Take Photo and Choose Photos show on touch screens only. A PC window shows the drop zone with a browse button. Script corrected (14 D-142). The browse button is described by the rules line (14 D-146). | 2026-12-09 |
-| Flow 6 | 6.6 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 6 | 6.7 | Pass | Pass | Not run | Keyboard walk: the file picker is the browse button on a PC (see 6.5). Script corrected (14 D-142). | 2026-12-09 |
-| Flow 6 | 6.8 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 6 | 6.9 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 6 | 6.10 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 6 | 6.11 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 6 | 6.12 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 7 | 7.1 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 7 | 7.2 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 7 | 7.3 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 7 | 7.4 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 7 | 7.5 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 7 | 7.6 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 7 | 7.7 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 7 | 7.8 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 7 | 7.9 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 7 | 7.10 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 7 | 7.11 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 8 | 8.1 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 8 | 8.2 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 8 | 8.3 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 8 | 8.4 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 8 | 8.5 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 8 | 8.6 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 8 | 8.7 | Pass | Pass | Not run | Keyboard walk: the Internal notes hint was not the note box's description. It is now linked with aria-describedby and the walk checks it (14 D-143). | 2026-12-09 |
-| Flow 8 | 8.8 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 8 | 8.9 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 8 | 8.10 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 8 | 8.11 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 8 | 8.12 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 8 | 8.13 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 1 | 1.1 | Pass | Pass | Pass |  | 2026-12-09 |
+| Flow 1 | 1.2 | Pass | Pass | Pass |  | 2026-12-09 |
+| Flow 1 | 1.3 | Pass | Pass | Pass |  | 2026-12-09 |
+| Flow 1 | 1.4 | Pass | Pass | Pass |  | 2026-12-09 |
+| Flow 1 | 1.5 | Pass | Pass | Pass |  | 2026-12-09 |
+| Flow 1 | 1.6 | Pass | Pass | Pass |  | 2026-12-09 |
+| Flow 1 | 1.7 | Pass | Pass | Pass |  | 2026-12-09 |
+| Flow 1 | 1.8 | Pass | Pass | Pass |  | 2026-12-09 |
+| Flow 1 | 1.9 | Pass | Pass | Pass |  | 2026-12-09 |
+| Flow 1 | 1.10 | Pass | Pass | Pass |  | 2026-12-09 |
+| Flow 1 | 1.11 | Pass | Pass | Pass |  | 2026-12-09 |
+| Flow 1 | 1.12 | Pass | Pass | Pass |  | 2026-12-09 |
+| Flow 1 | 1.13 | Pass | Pass | Pass |  | 2026-12-09 |
+| Flow 1 | 1.14 | Pass | Pass | Pass |  | 2026-12-09 |
+| Flow 1 | 1.15 | Pass | Pass | Pass |  | 2026-12-09 |
+| Flow 1 | 1.16 | Pass | Pass | Pass |  | 2026-12-09 |
+| Flow 1 | 1.17 | Pass | Pass | Pass |  | 2026-12-09 |
+| Flow 2 | 2.1 | Pass | Pass | Pass | Keyboard walk: the first Tab after the page change lands on the Email field, not the skip link. Script corrected (14 D-142). | 2026-12-09 |
+| Flow 2 | 2.2 | Pass | Pass | Pass |  | 2026-12-09 |
+| Flow 2 | 2.3 | Pass | Pass | Pass |  | 2026-12-09 |
+| Flow 2 | 2.4 | Pass | Pass | Pass |  | 2026-12-09 |
+| Flow 2 | 2.5 | Pass | Pass | Pass |  | 2026-12-09 |
+| Flow 2 | 2.6 | Pass | Pass | Pass |  | 2026-12-09 |
+| Flow 2 | 2.7 | Pass | Pass | Pass | Keyboard walk: Confirm new password has its own Show password button after it, so there are two. Script corrected (14 D-142). | 2026-12-09 |
+| Flow 2 | 2.8 | Pass | Pass | Pass |  | 2026-12-09 |
+| Flow 2 | 2.9 | Pass | Pass | Pass |  | 2026-12-09 |
+| Flow 2 | 2.10 | Pass | Pass | Pass |  | 2026-12-09 |
+| Flow 3 | 3.1 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 3 | 3.2 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 3 | 3.3 | Pass | Pass | Not run | Keyboard walk: Address (optional) is a one-line field, not multi line. Script corrected (14 D-142). VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 3 | 3.4 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 3 | 3.5 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 3 | 3.6 | Pass | Pass | Not run | Keyboard walk: the form opens with an empty Item 1, so Add Item makes Item 2, and no Preview mark shows beside Items subtotal. Script corrected (14 D-142). VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 3 | 3.7 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 3 | 3.8 | Pass | Pass | Not run | Keyboard walk: a new order has four tabs, so Items is 1 of 4. Refunds is a fifth tab only when the order has refunds or is overpaid. Script corrected (14 D-142). VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 4 | 4.1 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 4 | 4.2 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 4 | 4.3 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 4 | 4.4 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 4 | 4.5 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 4 | 4.6 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 4 | 4.7 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 4 | 4.8 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 4 | 4.9 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 4 | 4.10 | Pass | Pass | Not run | Keyboard walk: focus starts in a box that asks for the order number before the delete button works. Script corrected (14 D-142). VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 5 | 5.1 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 5 | 5.2 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 5 | 5.3 | Pass | Pass | Not run | Keyboard walk: one extra Tab stop between Close and Date, the dialog body (a scrollable area with tabindex 0). Shows only while the dialog body scrolls. Script corrected (14 D-144). VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 5 | 5.4 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 5 | 5.5 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 5 | 5.6 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 5 | 5.7 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 5 | 5.8 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 6 | 6.1 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 6 | 6.2 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 6 | 6.3 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 6 | 6.4 | Pass | Pass | Not run | Keyboard walk: the photo rules line was not the button's description. It is now linked with aria-describedby and the walk checks it (14 D-143). VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 6 | 6.5 | Pass | Pass | Not run | Keyboard walk: Take Photo and Choose Photos show on touch screens only. A PC window shows the drop zone with a browse button. Script corrected (14 D-142). The browse button is described by the rules line (14 D-146). VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 6 | 6.6 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 6 | 6.7 | Pass | Pass | Not run | Keyboard walk: the file picker is the browse button on a PC (see 6.5). Script corrected (14 D-142). VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 6 | 6.8 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 6 | 6.9 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 6 | 6.10 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 6 | 6.11 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 6 | 6.12 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 7 | 7.1 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 7 | 7.2 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 7 | 7.3 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 7 | 7.4 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 7 | 7.5 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 7 | 7.6 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 7 | 7.7 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 7 | 7.8 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 7 | 7.9 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 7 | 7.10 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 7 | 7.11 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 8 | 8.1 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 8 | 8.2 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 8 | 8.3 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 8 | 8.4 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 8 | 8.5 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 8 | 8.6 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 8 | 8.7 | Pass | Pass | Not run | Keyboard walk: the Internal notes hint was not the note box's description. It is now linked with aria-describedby and the walk checks it (14 D-143). VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 8 | 8.8 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 8 | 8.9 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 8 | 8.10 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 8 | 8.11 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 8 | 8.12 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
+| Flow 8 | 8.13 | Pass | Pass | Not run | VoiceOver: Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). | 2026-12-09 |
 
 ## Device checks (real phones)
 
@@ -314,11 +314,11 @@ These checks need a real phone, so only the owner runs them (A11Y-05). Run them 
 
 | Check | Do this | Pass when | Result | Date | Outcome |
 |---|---|---|---|---|---|
-| D.1 | On an iPhone, take or pick a HEIC photo that has a location. On the TEST order, press Choose Photos and add it. Save the order. Then open the photo on the order and save it to the phone. | The photo shows upright on the order. In the phone's Photos app, the info for the saved copy shows no location. | Not run |  |  |
-| D.2 | On a phone, open the TEST order, press Take Photo and take a 12 MP photo (the phone's normal photo size, not a lower setting). Add it and save the order. | The camera opens, the 12 MP photo uploads and shows on the order, and no error appears. | Not run |  |  |
-| D.3 | On an Android phone, add a JPEG photo that has a location to the TEST order. Save the order. Then open the photo on the order and save it to the phone. | The photo uploads. The saved copy has no location in the phone's file or gallery details. | Not run |  |  |
-| D.4 | On an iPhone in Safari, with VoiceOver off, open the live site's Contact page. Scroll down to the Inquiry form and tap the Message box. Do not type or send anything. | The keyboard opens and the whole Message box shows above it. The page moves once to bring the box into view and then stays still. It does not jump up and down while the keyboard opens (14 D-110). | Not run |  |  |
-| D.5 | On an Android phone in Chrome, open a new Incognito tab, so the site's fonts are not saved yet, and open the live site's Products page. Watch the big headline while the page appears. Then do the same for the Contact page in a new Incognito tab. If you never see the headline's letters change, the fonts came too fast to see: try a slower connection, or ask Claude for the steps to slow the page down from a PC. | You see the headline's letters change shape once, when the brand font arrives. The headline keeps the same number of lines, and the text and pictures under it do not move up or down (14 D-122). If after three tries you never see the letters change, write Not run with the reason "fonts too fast to see". | Not run |  |  |
+| D.1 | On an iPhone, take or pick a HEIC photo that has a location. On the TEST order, press Choose Photos and add it. Save the order. Then open the photo on the order and save it to the phone. | The photo shows upright on the order. In the phone's Photos app, the info for the saved copy shows no location. | Not run |  | Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). |
+| D.2 | On a phone, open the TEST order, press Take Photo and take a 12 MP photo (the phone's normal photo size, not a lower setting). Add it and save the order. | The camera opens, the 12 MP photo uploads and shows on the order, and no error appears. | Not run |  | Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). |
+| D.3 | On an Android phone, add a JPEG photo that has a location to the TEST order. Save the order. Then open the photo on the order and save it to the phone. | The photo uploads. The saved copy has no location in the phone's file or gallery details. | Not run |  | Moved to the end of Phase 17: no data is created on the live site before the legacy data is migrated (14 D-169). |
+| D.4 | On an iPhone in Safari, with VoiceOver off, open the live site's Contact page. Scroll down to the Inquiry form and tap the Message box. Do not type or send anything. | The keyboard opens and the whole Message box shows above it. The page moves once to bring the box into view and then stays still. It does not jump up and down while the keyboard opens (14 D-110). | Pass | 2026-12-09 |  |
+| D.5 | On an Android phone in Chrome, open a new Incognito tab, so the site's fonts are not saved yet, and open the live site's Products page. Watch the big headline while the page appears. Then do the same for the Contact page in a new Incognito tab. If you never see the headline's letters change, the fonts came too fast to see: try a slower connection, or ask Claude for the steps to slow the page down from a PC. | You see the headline's letters change shape once, when the brand font arrives. The headline keeps the same number of lines, and the text and pictures under it do not move up or down (14 D-122). If after three tries you never see the letters change, write Not run with the reason "fonts too fast to see". | Pass | 2026-12-09 |  |
 
 ## Sign-off
 
