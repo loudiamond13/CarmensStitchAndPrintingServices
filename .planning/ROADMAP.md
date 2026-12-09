@@ -1,6 +1,6 @@
 # Roadmap: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-05T09:41:00-06:00*
+*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-09T06:20:00-06:00*
 
 ## Overview
 
@@ -65,7 +65,8 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 10: Admin Dashboard** - Greeting, KPIs, income vs expenses chart, orders by status, recent orders, staff money on hand and coworker transfers (completed 2026-11-13)
 - [x] **Phase 11: Public Site & Content Management** - Home/Products/Gallery/Contact from database content, OG/JSON-LD in server HTML, Manager content editing (completed 2026-11-26)
 - [x] **Phase 12: Consent, Analytics & Legal** - Cookie consent with GPC and clear-my-data, consented analytics, metrics dashboard, DRAFT legal pages (completed 2026-11-21)
-- [x] **Phase 13: Quote Inquiries** - Get a Quote form with safe attachments, staff notification, admin inbox, convert to order, retention (completed 2026-11-26)
+- [x] **Phase 13: Quote Inquiries** - Get a Quote form with safe attachments, staff notification, admin inbox, convert to order, retention
+ (completed 2026-11-26)
 - [ ] **Phase 14: Hardening & Release Readiness** - Full security review and ZAP, manual accessibility passes, PWA, View Transitions, runbooks and DSR/breach procedures
 - [ ] **Phase 15: Legacy Discovery & Mapping** - Read-only restore, `LEGACY-SCHEMA.md`, owner-approved `LEGACY-MAPPING.md`
 - [ ] **Phase 16: Legacy Data Import** - Test-driven idempotent ETL from the verified `.bak`, image and user migration, 100% reconciliation, a timed local dress rehearsal
@@ -1503,7 +1504,7 @@ Plans:
 
 **Research flag:** Standard patterns (checklist-driven).
 
-**Plans:** 40/43 plans executed in 13 waves (planned 2026-11-27, revised 2026-11-27; plan 14-15 was split into 14-15 and 14-30; gap plans 14-31 to 14-41 added 2026-12-01 for the builds the owner chose in the D-26 pack; gap plan 14-43 added 2026-12-05 for the two gaps in 14-VERIFICATION.md). The gap plans run in waves 7 to 9 and are in the `depends_on` of plan 14-26, which checks this first and stops, naming the build, if one is missing. Plan 14-40 waits for the first live restore drill (14-17). Waves 11 to 13 run after `/gsd-ship 14` opens the pull request; plan 14-27 stops with no SUMMARY if no pull request is open, and plans 14-28 and 14-29 stop unless the plan before them finished without a PARKED outcome.
+**Plans:** 43/43 plans executed in 13 waves (planned 2026-11-27, revised 2026-11-27; plan 14-15 was split into 14-15 and 14-30; gap plans 14-31 to 14-41 added 2026-12-01 for the builds the owner chose in the D-26 pack; gap plan 14-43 added 2026-12-05 for the two gaps in 14-VERIFICATION.md). The gap plans run in waves 7 to 9 and are in the `depends_on` of plan 14-26, which checks this first and stops, naming the build, if one is missing. Plan 14-40 waits for the first live restore drill (14-17). Waves 11 to 13 run after `/gsd-ship 14` opens the pull request; plan 14-27 stops with no SUMMARY if no pull request is open, and plans 14-28 and 14-29 stop unless the plan before them finished without a PARKED outcome.
 
 **Verification:** the `/gsd-verify-work 14` run that gates `/gsd-ship 14` (workflow step 4) covers waves 1 to 10. Phase 14 is not marked complete, and Phase 15 does not start, until plans 14-27, 14-28 and 14-29 each have a SUMMARY with no PARKED outcome. A second `/gsd-verify-work 14` after wave 13 checks the release evidence: CodeQL and ZAP on the pull request, the gated deploy, the live audit, the screen-reader passes and the owner's signatures.
 
@@ -1560,11 +1561,11 @@ Plans:
 - [x] 14-26-PLAN.md: phase gate: every build, test, budget, Lighthouse and e2e project green; the keyboard pass recorded
 **Wave 11** (after the pull request is open; 14-27 stops without it; gap plan 14-43 runs before `/gsd-ship 14`)
 - [x] 14-43-PLAN.md: a measured Roboto stand-in face for Android headlines, and the 14-28 record lines for D-110, D-122 and D-82 (D-122, D-152)
-- [ ] 14-27-PLAN.md: release evidence: CodeQL, ZAP, the gated deploy and the live audit
+- [x] 14-27-PLAN.md: release evidence: CodeQL, ZAP, the gated deploy and the live audit
 **Wave 12** (after the release deploy)
-- [ ] 14-28-PLAN.md: the owner's NVDA, VoiceOver and device checks recorded
+- [x] 14-28-PLAN.md: the owner's NVDA, VoiceOver and device checks recorded
 **Wave 13**
-- [ ] 14-29-PLAN.md: the owner signs the security checklist and the screen-reader record
+- [x] 14-29-PLAN.md: the owner signs the security checklist and the screen-reader record
 
 **UI hint**: yes
 
@@ -1641,7 +1642,7 @@ Plans:
 **Mode:** mvp
 **Depends on**: Phase 16
 **Requirements**: CUT-01, CUT-02, CUT-03
-**Carried over from Phase 13 (D-52; first Phase 11 D-133, then Phase 12 D-49):** at the end of this phase, the owner adds the first public Gallery photo on the live site, opens `/gallery` on a phone and checks the photo shows, loads from res.cloudinary.com, and the browser shows no CSP error (Phase 13 UAT 23). Owner only, no code.
+**Carried over from Phase 13 (D-52; first Phase 11 D-133, then Phase 12 D-49):** at the end of this phase, the owner adds the first public Gallery photo on the live site, opens `/gallery` on a phone and checks the photo shows, loads from res.cloudinary.com, and the browser shows no CSP error (Phase 13 UAT 23). Owner only, no code. Phase 14 release-gates step 5 (c) and (d) are this same check, moved here by 14 D-168 (owner, 2026-12-09): no orders or photos are created on the live site before the legacy data is migrated. Also carried over by 14 D-169 (owner, 2026-12-09): the phone photo checks D.1 to D.3 (Phase 14 release-gates step 6) and VoiceOver flows 3 to 8 in `docs/operations/a11y-manual-passes.md`, run on the live site after the migration. Release-gates step 6 and the D-76 row of the security checklist close then. Also by 14 D-173 (owner, 2026-12-09): set the Web Deploy certificate pin `WEBDEPLOY_CERT_SHA256` and prove it with a dry run, or rule on it (14 D-39), then the owner signs the Phase 14 security checklist (`docs/operations/security-checklist.md`) once its D-39 and D-76 rows are Done.
 **Success Criteria** (what must be TRUE):
   1. **Production ready.** Before the window, production has:
      - a least-privilege production SQL login
