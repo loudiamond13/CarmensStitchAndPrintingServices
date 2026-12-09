@@ -1,6 +1,6 @@
 # Manual accessibility passes: keyboard, NVDA and VoiceOver
 
-*Created: 2026-11-27T21:18:50-06:00 · Updated: 2026-12-09T06:14:00-06:00*
+*Created: 2026-11-27T21:18:50-06:00 · Updated: 2026-12-09T06:16:00-06:00*
 
 This page is the script and the results record for the hand-run accessibility passes (A11Y-05, 14 D-08 to D-10). The automated checks (axe, Lighthouse, the keyboard tests) catch a lot. They cannot say what a screen reader actually speaks, so a person has to listen.
 
@@ -324,4 +324,4 @@ These checks need a real phone, so only the owner runs them (A11Y-05). Run them 
 
 When every step and every device check has a result and every Fail has an outcome, read this page and reply "signed" in chat. Claude then adds one line at the end of this section, in the form `Signed: owner, yyyy-MM-dd`, with no name, email or device id (14 D-22). The device checks count like the flow steps: a Fail needs an outcome, and a Not run needs a reason.
 
-Not signed yet.
+Signed: owner, 2026-12-09
