@@ -3,19 +3,19 @@ gsd_state_version: "1.0"
 current_phase: 14
 current_phase_name: Hardening & Release Readiness
 status: executing
-stopped_at: Phase 14 released (merge 0456d1ba, deploy 48118004520); 14-27 complete, 14-28 and 14-29 wait for the owner
-last_updated: "2026-12-09T11:20:00.000Z"
+stopped_at: Phase 14 released; 14-27 and 14-28 complete, 14-29 sign-off waits for the owner
+last_updated: "2026-12-09T12:16:00.000Z"
 last_activity: 2026-12-09
-last_activity_desc: Plan 14-27 complete, release evidence recorded
+last_activity_desc: Plan 14-28 complete, screen-reader and device results recorded
 state_head: 3005c363fd9842a1354e26ab6536363a8eb3c158
 progress:
   total_phases: 19
   completed_phases: 12
   total_plans: 460
-  completed_plans: 458
+  completed_plans: 459
   percent: 63
 created: "2026-10-07T00:08:54-05:00"
-updated: "2026-12-09T05:20:00-06:00"
+updated: "2026-12-09T06:16:00-06:00"
 ---
 
 # Project State
@@ -30,9 +30,10 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 ## Current Position
 
 Phase: 14 (Hardening & Release Readiness) — EXECUTING
-Plan: 41 of 43 (14-27 complete; 14-28 and 14-29 need the owner)
-Status: Released 2026-12-08 (deploy-20261208172521-0456d1b); 14-28 device and screen-reader checks, then 14-29 sign-off
-Last activity: 2026-12-09 - Completed plan 14-27: ZAP on main, deploy, live audit and the live log check all passed; D-39 pin and the maintenance key stay Pending for the owner
+Plan: 42 of 43 (14-27 and 14-28 complete; 14-29 sign-off needs the owner)
+Status: Released 2026-12-08 (deploy-20261208172521-0456d1b); 14-29 sign-off next. The checks that create live data moved to Phase 17 (D-168, D-169)
+Last activity: 2026-12-09 - Completed plan 14-28: NVDA 89 of 89 Pass, VoiceOver flows 1 and 2 Pass, D.4 and D.5 Pass, staff app install Pass; rulings D-168 to D-171
+Previous: 2026-12-09 - Completed plan 14-27: ZAP on main, deploy, live audit and the live log check all passed; D-39 pin and the maintenance key stay Pending for the owner
 Previous: 2026-12-07 - Completed quick task 261207-7ss: fixed the third PR #36 CI run (worker spec in its own Chromium project with the certificate switch, font settle that skips missing local faces; D-162, D-163)
 
 Progress: [██████░░░░] 63%

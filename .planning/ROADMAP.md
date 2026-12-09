@@ -1,6 +1,6 @@
 # Roadmap: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-09T05:20:00-06:00*
+*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-09T06:16:00-06:00*
 
 ## Overview
 
@@ -1504,7 +1504,7 @@ Plans:
 
 **Research flag:** Standard patterns (checklist-driven).
 
-**Plans:** 41/43 plans executed in 13 waves (planned 2026-11-27, revised 2026-11-27; plan 14-15 was split into 14-15 and 14-30; gap plans 14-31 to 14-41 added 2026-12-01 for the builds the owner chose in the D-26 pack; gap plan 14-43 added 2026-12-05 for the two gaps in 14-VERIFICATION.md). The gap plans run in waves 7 to 9 and are in the `depends_on` of plan 14-26, which checks this first and stops, naming the build, if one is missing. Plan 14-40 waits for the first live restore drill (14-17). Waves 11 to 13 run after `/gsd-ship 14` opens the pull request; plan 14-27 stops with no SUMMARY if no pull request is open, and plans 14-28 and 14-29 stop unless the plan before them finished without a PARKED outcome.
+**Plans:** 42/43 plans executed in 13 waves (planned 2026-11-27, revised 2026-11-27; plan 14-15 was split into 14-15 and 14-30; gap plans 14-31 to 14-41 added 2026-12-01 for the builds the owner chose in the D-26 pack; gap plan 14-43 added 2026-12-05 for the two gaps in 14-VERIFICATION.md). The gap plans run in waves 7 to 9 and are in the `depends_on` of plan 14-26, which checks this first and stops, naming the build, if one is missing. Plan 14-40 waits for the first live restore drill (14-17). Waves 11 to 13 run after `/gsd-ship 14` opens the pull request; plan 14-27 stops with no SUMMARY if no pull request is open, and plans 14-28 and 14-29 stop unless the plan before them finished without a PARKED outcome.
 
 **Verification:** the `/gsd-verify-work 14` run that gates `/gsd-ship 14` (workflow step 4) covers waves 1 to 10. Phase 14 is not marked complete, and Phase 15 does not start, until plans 14-27, 14-28 and 14-29 each have a SUMMARY with no PARKED outcome. A second `/gsd-verify-work 14` after wave 13 checks the release evidence: CodeQL and ZAP on the pull request, the gated deploy, the live audit, the screen-reader passes and the owner's signatures.
 
@@ -1563,7 +1563,7 @@ Plans:
 - [x] 14-43-PLAN.md: a measured Roboto stand-in face for Android headlines, and the 14-28 record lines for D-110, D-122 and D-82 (D-122, D-152)
 - [x] 14-27-PLAN.md: release evidence: CodeQL, ZAP, the gated deploy and the live audit
 **Wave 12** (after the release deploy)
-- [ ] 14-28-PLAN.md: the owner's NVDA, VoiceOver and device checks recorded
+- [x] 14-28-PLAN.md: the owner's NVDA, VoiceOver and device checks recorded
 **Wave 13**
 - [ ] 14-29-PLAN.md: the owner signs the security checklist and the screen-reader record
 
