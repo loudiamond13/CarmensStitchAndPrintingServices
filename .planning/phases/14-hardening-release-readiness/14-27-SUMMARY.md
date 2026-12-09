@@ -4,7 +4,7 @@ plan: 27
 subsystem: release, security checklist
 tags: [sec-05, release, zap, live-audit, lighthouse, d-01, d-24, d-38, d-39, d-44]
 created: "2026-12-09T05:20:00-06:00"
-updated: "2026-12-09T06:00:00-06:00"
+updated: "2026-12-09T06:30:00-06:00"
 status: complete
 requires:
   - phase: 14-hardening-release-readiness
@@ -24,7 +24,7 @@ key-files:
 
 # Plan 14-27 summary: the release evidence
 
-*Created: 2026-12-09T05:20:00-06:00 · Updated: 2026-12-09T06:00:00-06:00*
+*Created: 2026-12-09T05:20:00-06:00 · Updated: 2026-12-09T06:30:00-06:00*
 
 Phase 14 is live. Every run of the release passed. The checklist now holds the evidence. It is still unsigned, and one row (the D-39 certificate pin) waits for the owner.
 
@@ -63,7 +63,7 @@ Lighthouse, mobile, on the live site:
 | /terms | 1 | 1 | 1 | 0.98 | 1939 ms |
 | /accessibility | 1 | 1 | 1 | 0.96 | 2353 ms |
 
-The /accessibility page also scored 1 for agentic browsing, with CLS 0 and TBT 0 ms. Performance and LCP are report only (14 D-133, D-29), so the audit passed. Two pages are under 0.95: `/` at 0.92 and `/products` at 0.82. The /products score is below the 0.92 to 0.95 range that D-133 accepted. Under 14 D-44, the owner re-runs those two pages from their own PC before any shortfall is put down to the host.
+The /accessibility page also scored 1 for agentic browsing, with CLS 0 and TBT 0 ms. Performance and LCP are report only (14 D-133, D-29), so the audit passed. Two pages are under 0.95: `/` at 0.92 and `/products` at 0.82. The /products score is below the 0.92 to 0.95 range that D-133 accepted. The 14 D-44 re-run from the owner's PC (2026-12-09, 3 runs each) gave `/` 0.84 to 0.90 and `/products` 0.81 to 0.83, so the host is not the cause: the first product photo on /products is lazy-loaded, and the hero headline on / waits for the app and the font. Both are on the after-release follow-up list in `deferred-items.md` (14 D-154).
 
 Live ZAP alerts, all already in `.github/zap/rules.tsv`, so no row was added:
 
@@ -88,4 +88,3 @@ Live ZAP alerts, all already in `.github/zap/rules.tsv`, so no row was added:
 ## Open for the owner
 
 1. D-39: set the certificate pin secret, or give a ruling.
-2. D-44: re-run Lighthouse for `/` and `/products` from your own PC.
