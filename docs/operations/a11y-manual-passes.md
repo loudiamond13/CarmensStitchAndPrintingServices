@@ -1,6 +1,6 @@
 # Manual accessibility passes: keyboard, NVDA and VoiceOver
 
-*Created: 2026-11-27T21:18:50-06:00 · Updated: 2026-12-09T07:00:00-06:00*
+*Created: 2026-11-27T21:18:50-06:00 · Updated: 2026-12-09T06:10:00-06:00*
 
 This page is the script and the results record for the hand-run accessibility passes (A11Y-05, 14 D-08 to D-10). The automated checks (axe, Lighthouse, the keyboard tests) catch a lot. They cannot say what a screen reader actually speaks, so a person has to listen.
 
@@ -271,42 +271,42 @@ Every result starts as "Not run". Fill in the Keyboard, NVDA and VoiceOver colum
 | Flow 5 | 5.6 | Pass | Pass | Not run |  | 2026-12-09 |
 | Flow 5 | 5.7 | Pass | Pass | Not run |  | 2026-12-09 |
 | Flow 5 | 5.8 | Pass | Pass | Not run |  | 2026-12-09 |
-| Flow 6 | 6.1 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 6 | 6.2 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 6 | 6.3 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 6 | 6.4 | Pass | Not run | Not run | Keyboard walk: the photo rules line was not the button's description. It is now linked with aria-describedby and the walk checks it (14 D-143). | 2026-12-04 |
-| Flow 6 | 6.5 | Pass | Not run | Not run | Keyboard walk: Take Photo and Choose Photos show on touch screens only. A PC window shows the drop zone with a browse button. Script corrected (14 D-142). The browse button is described by the rules line (14 D-146). | 2026-12-04 |
-| Flow 6 | 6.6 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 6 | 6.7 | Pass | Not run | Not run | Keyboard walk: the file picker is the browse button on a PC (see 6.5). Script corrected (14 D-142). | 2026-12-04 |
-| Flow 6 | 6.8 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 6 | 6.9 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 6 | 6.10 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 6 | 6.11 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 6 | 6.12 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 7 | 7.1 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 7 | 7.2 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 7 | 7.3 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 7 | 7.4 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 7 | 7.5 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 7 | 7.6 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 7 | 7.7 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 7 | 7.8 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 7 | 7.9 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 7 | 7.10 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 7 | 7.11 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 8 | 8.1 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 8 | 8.2 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 8 | 8.3 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 8 | 8.4 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 8 | 8.5 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 8 | 8.6 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 8 | 8.7 | Pass | Not run | Not run | Keyboard walk: the Internal notes hint was not the note box's description. It is now linked with aria-describedby and the walk checks it (14 D-143). | 2026-12-04 |
-| Flow 8 | 8.8 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 8 | 8.9 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 8 | 8.10 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 8 | 8.11 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 8 | 8.12 | Pass | Not run | Not run |  | 2026-12-04 |
-| Flow 8 | 8.13 | Pass | Not run | Not run |  | 2026-12-04 |
+| Flow 6 | 6.1 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 6 | 6.2 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 6 | 6.3 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 6 | 6.4 | Pass | Pass | Not run | Keyboard walk: the photo rules line was not the button's description. It is now linked with aria-describedby and the walk checks it (14 D-143). | 2026-12-09 |
+| Flow 6 | 6.5 | Pass | Pass | Not run | Keyboard walk: Take Photo and Choose Photos show on touch screens only. A PC window shows the drop zone with a browse button. Script corrected (14 D-142). The browse button is described by the rules line (14 D-146). | 2026-12-09 |
+| Flow 6 | 6.6 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 6 | 6.7 | Pass | Pass | Not run | Keyboard walk: the file picker is the browse button on a PC (see 6.5). Script corrected (14 D-142). | 2026-12-09 |
+| Flow 6 | 6.8 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 6 | 6.9 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 6 | 6.10 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 6 | 6.11 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 6 | 6.12 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 7 | 7.1 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 7 | 7.2 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 7 | 7.3 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 7 | 7.4 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 7 | 7.5 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 7 | 7.6 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 7 | 7.7 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 7 | 7.8 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 7 | 7.9 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 7 | 7.10 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 7 | 7.11 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 8 | 8.1 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 8 | 8.2 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 8 | 8.3 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 8 | 8.4 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 8 | 8.5 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 8 | 8.6 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 8 | 8.7 | Pass | Pass | Not run | Keyboard walk: the Internal notes hint was not the note box's description. It is now linked with aria-describedby and the walk checks it (14 D-143). | 2026-12-09 |
+| Flow 8 | 8.8 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 8 | 8.9 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 8 | 8.10 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 8 | 8.11 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 8 | 8.12 | Pass | Pass | Not run |  | 2026-12-09 |
+| Flow 8 | 8.13 | Pass | Pass | Not run |  | 2026-12-09 |
 
 ## Device checks (real phones)
 
