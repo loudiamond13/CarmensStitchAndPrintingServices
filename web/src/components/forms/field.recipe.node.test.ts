@@ -130,8 +130,8 @@ describe('picker recipe (D-63: Select and date boxes)', () => {
   });
 
   it('darkens the icon from --ink-muted to --ink on focus within the box and on hover while enabled', () => {
-    const focus = `${classSelector('group-focus-within/picker:text-ink')}:is(${GROUP}:focus-within *)`;
-    const hover = `${classSelector('group-hover/picker:group-has-[:is(select,input):enabled]/picker:text-ink')}:is(${GROUP}:hover *):is(${GROUP}:has(:is(:is(select, input):enabled)) *)`;
+    const focus = `:is(${GROUP}:focus-within ${classSelector('group-focus-within/picker:text-ink')})`;
+    const hover = `:is(${GROUP}:has(:is(:is(select, input):enabled)) :is(${GROUP}:hover ${classSelector('group-hover/picker:group-has-[:is(select,input):enabled]/picker:text-ink')}))`;
 
     expect(declarations(classSelector('text-ink-muted'))).toContain('color: var(--ink-muted)');
     expect(declarations(focus)).toContain('color: var(--ink)');

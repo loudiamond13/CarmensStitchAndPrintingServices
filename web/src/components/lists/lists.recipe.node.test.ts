@@ -63,7 +63,7 @@ describe('lists recipe (App. C toolbar and responsive table)', () => {
   });
 
   it('drops the cell rule on the last row through the row group (D-38) and keeps no opacity anywhere (D-02)', () => {
-    expect(css).toContain(`${classSelector('group-last/row:border-b-0')}:is(:where(.group\\/row):last-child *)`);
+    expect(css).toContain(`:is(:where(.group\\/row):last-child ${classSelector('group-last/row:border-b-0')})`);
     expect(recipeTokens.filter((entry) => entry.token.includes('opacity'))).toEqual([]);
   });
 

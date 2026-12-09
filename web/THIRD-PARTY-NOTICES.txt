@@ -317,7 +317,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@tanstack/query-core@5.103.2
+@tanstack/query-core@5.108.4
 License: MIT
 Repository: https://github.com/TanStack/query
 --------------------------------------------------------------------------------
@@ -344,7 +344,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@tanstack/react-query@5.103.2
+@tanstack/react-query@5.108.4
 License: MIT
 Repository: https://github.com/TanStack/query
 --------------------------------------------------------------------------------
@@ -677,7 +677,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-lucide-react@1.53.0
+lucide-react@1.79.0
 License: ISC
 Repository: https://github.com/lucide-icons/lucide
 --------------------------------------------------------------------------------
@@ -726,7 +726,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-nuqs@2.10.1
+nuqs@2.10.3
 License: MIT
 Repository: https://github.com/47ng/nuqs
 --------------------------------------------------------------------------------
@@ -753,7 +753,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-react@19.3.0
+react@19.3.1
 License: MIT
 Repository: https://github.com/react/react
 --------------------------------------------------------------------------------
@@ -780,7 +780,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-react-dom@19.3.0
+react-dom@19.3.1
 License: MIT
 Repository: https://github.com/react/react
 --------------------------------------------------------------------------------

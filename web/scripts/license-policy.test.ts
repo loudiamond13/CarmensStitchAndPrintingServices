@@ -419,7 +419,7 @@ describe('license-gate.mjs', () => {
       const result = spawnSync(process.execPath, [gate, '--exceptions', strict], { encoding: 'utf8' });
 
       expect(result.status).toBe(1);
-      expect(result.stderr).toContain("axe-core@4.13.0: license 'MPL-2.0' is not allowed in this tree.");
+      expect(result.stderr).toContain("axe-core@4.14.1: license 'MPL-2.0' is not allowed in this tree.");
       expect(result.stderr).toContain("argparse@2.0.1: license 'Python-2.0' is not allowed in this tree.");
     } finally {
       rmSync(folder, { recursive: true, force: true });

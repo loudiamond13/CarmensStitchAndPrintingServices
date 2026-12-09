@@ -188,7 +188,7 @@ describe('third-party-notices.mjs', () => {
   it('--check exits 1 and names the first differing package when the file drifts, and --write fixes it', () => {
     const folder = mkdtempSync(path.join(tmpdir(), 'csps-notices-'));
     const file = path.join(folder, 'THIRD-PARTY-NOTICES.txt');
-    writeFileSync(file, readFileSync(committed, 'utf8').replace(/^react-dom@19\.3\.0$/m, 'react-dom@19.2.0'));
+    writeFileSync(file, readFileSync(committed, 'utf8').replace(/^react-dom@19\.3\.1$/m, 'react-dom@19.2.0'));
     try {
       const drifted = spawnSync(process.execPath, [script, '--check', '--file', file], { encoding: 'utf8' });
       expect(drifted.status).toBe(1);

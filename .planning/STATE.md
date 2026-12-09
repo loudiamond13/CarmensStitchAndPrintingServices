@@ -4,7 +4,7 @@ current_phase: 14
 current_phase_name: Hardening & Release Readiness
 status: executing
 stopped_at: Phase 14 plans 43 of 43 complete; phase close (verify-work) next
-last_updated: "2026-12-09T12:16:00.000Z"
+last_updated: "2026-12-09T18:30:00.000Z"
 last_activity: 2026-12-09
 last_activity_desc: Plan 14-29 complete, sign-off recorded
 state_head: 3005c363fd9842a1354e26ab6536363a8eb3c158
@@ -1004,6 +1004,12 @@ Decisions are logged in the PROJECT.md Key Decisions table. Recent decisions tha
 - [Phase 14]: 14 D-142 and D-143 (owner, 2026-12-04): correct the a11y record scripts to the built screens; link the 6.4 and 8.7 hints with aria-describedby. Follow-up work after plan 14-26. Done 2026-12-04.
 - [Phase 14]: 14 D-144 (owner, 2026-12-04): the Add Expense dialog's scrolling body is added to step 5.3 of the a11y record. Done.
 - [Phase 14]: 14 D-145 (owner, 2026-12-04): the e2e guard ignores Firefox's "Layout was forced before the page was fully loaded" warning only when its file is `debugger eval code`, with self-tests and a docs/web/e2e.md row. Done. Owner questions E and F (browse button description, scrolling body stop in other dialogs) are open in deferred-items.md.
+- [Deps]: Owner rulings (2026-12-09, Dependabot PR #37): take only the minor and patch updates; 20 web packages moved, recorded in docs/dependencies.json approvals. Dependabot now skips major versions for npm. Not taken: typescript 7 (tools/openapi-gen; openapi-typescript 7.13.0 needs TypeScript 5), @hookform/resolvers 7, @babel/core 8, @testing-library/jest-dom 8, jsdom 31, @types/node 26.
+- [Deps]: Follow-up (owner, 2026-12-09): typescript-eslint stays at 8.70.1. 8.74.0 flags 16 spots: Zod `message` (authSchemas.ts), MediaQueryList addListener/removeListener in three test stubs, Playwright `noWaitAfter` (motion.spec.ts), loose JSDoc types in scripts/e2e.mjs and scripts/lighthouse.mjs, and React Router `viewTransition` (useTransitionNavigate.ts), which needs a plan to move to React `<ViewTransition>`. Fix these before the next Dependabot npm PR.
+- [Deps]: Follow-up (owner, 2026-12-09): react-hook-form stays at 7.89.0. 7.92.0 puts the Contact quote form at 45.81 KB, over its 45 KB budget (44.42 KB today). Trim the quote form chunk or bring a budget change to the owner before taking it.
+- [Deps]: Ruling (owner, 2026-12-09): lighthouse stays at 13.5.0. 13.6.0 brings in sentry 0.50.0 (through @sentry/node) under FSL-1.1, which is outside the allowed licenses; recheck each new lighthouse version before taking it.
+- [Deps]: Ruling (owner, 2026-12-09): eslint stays at 10.11.0. 10.15.0 brings in minimatch 11.0.9 (GHSA-3924-r96c-gp9w, low); take eslint once minimatch 11.0.10 or later is past the 14-day cool-down.
+- [Deps]: Flakes seen in the full web run on 2026-12-09 (dependency PR): "Saving" tests in OrderItemModal.test.tsx (add mode, Esc and scrim ignored) and ExpenseModal.test.tsx (E2 second press), and GalleryPage.test.tsx lightbox focus return each failed once under full load and passed alone (OrderItemModal 3 of 3). Recorded, not fixed.
 
 ### Pending Todos
 

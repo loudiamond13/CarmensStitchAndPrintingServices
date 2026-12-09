@@ -31,6 +31,10 @@ updates:
       interval: "monthly"
     cooldown:
       default-days: 14
+    # Major versions are planned upgrades, not monthly bumps (owner, 2026-12-09, PR #37).
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       npm:
         patterns:
