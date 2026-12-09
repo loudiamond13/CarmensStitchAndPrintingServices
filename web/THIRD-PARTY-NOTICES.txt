@@ -726,7 +726,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-nuqs@2.10.3
+nuqs@2.10.1
 License: MIT
 Repository: https://github.com/47ng/nuqs
 --------------------------------------------------------------------------------

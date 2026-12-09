@@ -4,7 +4,7 @@ current_phase: 14
 current_phase_name: Hardening & Release Readiness
 status: executing
 stopped_at: Phase 14 plans 43 of 43 complete; phase close (verify-work) next
-last_updated: "2026-12-09T20:17:00.000Z"
+last_updated: "2026-12-09T20:40:00.000Z"
 last_activity: 2026-12-09
 last_activity_desc: Plan 14-29 complete, sign-off recorded
 state_head: 3005c363fd9842a1354e26ab6536363a8eb3c158
@@ -15,7 +15,7 @@ progress:
   completed_plans: 460
   percent: 63
 created: "2026-10-07T00:08:54-05:00"
-updated: "2026-12-09T14:17:00-06:00"
+updated: "2026-12-09T14:40:00-06:00"
 ---
 
 # Project State
@@ -1004,7 +1004,7 @@ Decisions are logged in the PROJECT.md Key Decisions table. Recent decisions tha
 - [Phase 14]: 14 D-142 and D-143 (owner, 2026-12-04): correct the a11y record scripts to the built screens; link the 6.4 and 8.7 hints with aria-describedby. Follow-up work after plan 14-26. Done 2026-12-04.
 - [Phase 14]: 14 D-144 (owner, 2026-12-04): the Add Expense dialog's scrolling body is added to step 5.3 of the a11y record. Done.
 - [Phase 14]: 14 D-145 (owner, 2026-12-04): the e2e guard ignores Firefox's "Layout was forced before the page was fully loaded" warning only when its file is `debugger eval code`, with self-tests and a docs/web/e2e.md row. Done. Owner questions E and F (browse button description, scrolling body stop in other dialogs) are open in deferred-items.md.
-- [Deps]: Owner rulings (2026-12-09, Dependabot PR #37): take only the minor and patch updates; 18 web packages moved, recorded in docs/dependencies.json approvals. Dependabot now skips major versions for npm. Not taken: typescript 7 (tools/openapi-gen; openapi-typescript 7.13.0 needs TypeScript 5), @hookform/resolvers 7, @babel/core 8, @testing-library/jest-dom 8, jsdom 31, @types/node 26.
+- [Deps]: Owner rulings (2026-12-09, Dependabot PR #37): take only the minor and patch updates; 17 web packages moved (nuqs held, see the PR #39 owner backlog), recorded in docs/dependencies.json approvals. Dependabot now skips major versions for npm. Not taken: typescript 7 (tools/openapi-gen; openapi-typescript 7.13.0 needs TypeScript 5), @hookform/resolvers 7, @babel/core 8, @testing-library/jest-dom 8, jsdom 31, @types/node 26.
 - [Deps]: Follow-up (owner, 2026-12-09): typescript-eslint stays at 8.70.1. 8.74.0 flags 16 spots: Zod `message` (authSchemas.ts), MediaQueryList addListener/removeListener in three test stubs, Playwright `noWaitAfter` (motion.spec.ts), loose JSDoc types in scripts/e2e.mjs and scripts/lighthouse.mjs, and React Router `viewTransition` (useTransitionNavigate.ts), which needs a plan to move to React `<ViewTransition>`. Fix these before the next Dependabot npm PR.
 - [Deps]: Follow-up (owner, 2026-12-09): react-hook-form stays at 7.89.0. 7.92.0 puts the Contact quote form at 45.81 KB, over its 45 KB budget (44.42 KB today). Trim the quote form chunk or bring a budget change to the owner before taking it.
 - [Deps]: Ruling (owner, 2026-12-09): lighthouse stays at 13.5.0. 13.6.0 brings in sentry 0.50.0 (through @sentry/node) under FSL-1.1, which is outside the allowed licenses; recheck each new lighthouse version before taking it.
@@ -1014,9 +1014,9 @@ Decisions are logged in the PROJECT.md Key Decisions table. Recent decisions tha
 
 ### Pending Todos
 
-PR #39 owner backlog (away mode, parked 2026-12-09; nothing here was auto-approved; PR #39 is not merged):
+PR #39 owner backlog (away mode, parked 2026-12-09; nothing here was auto-approved):
 
-- **nuqs 2.10.3 hold (your call):** the e2e test `@visitor-stats This year is written to the URL, a reload keeps it, and Back and Forward bring it back` failed in desktop Chrome in 2 of 3 CI runs on PR #39 (after a trip to the Dashboard, Back shows "Last 30 days" instead of "This year"). It never failed on any earlier branch. Locally: nuqs 2.10.3 failed 1 of 40 runs, main's 2.10.1 passed 30 of 30. nuqs 2.10.3 rewrote how it syncs its state with the URL (a new "flushed" update map, and a changed check for when to take the URL's value), which fits a Back-button race. Question: (A) hold nuqs at 2.10.1 and merge the other 17 updates (recommended: same as the other holds, and it removes the failure), (B) keep 2.10.3 and fix the page or test first, or (C) keep 2.10.3 and merge with the failure recorded as a flake.
+- [x] **Ruled (owner, 2026-12-09, "Hold nuqs at 2.10.1"): nuqs stays at 2.10.1; the other 17 updates go in with PR #39.** The visitor-stats Back and Forward e2e test failed in desktop Chrome in 2 of 3 CI runs with nuqs 2.10.3 and never before; locally 2.10.3 failed 1 of 40 and 2.10.1 passed 30 of 30. 2.10.3 changed how nuqs syncs its state with the URL. Recheck the Back and Forward test before taking any later nuqs.
 - [Test bug, follow-up] `QuoteRequestNoteTests.TheStoredRetryAnswerHoldsNoVisitorDetailsOrNoteText` failed once in CI on PR #39: it checks that the stored retry answer never contains "0917" (part of the test phone number), but that answer also holds random ids, which can contain those digits. Not a data leak. Fix: check the full test phone number instead of a four-digit piece.
 
 Phase 13 owner backlog (away mode, parked 2026-11-23; nothing here was auto-approved; the full list of owner choices is in `.planning/phases/999.9-owner-items-parked-during-phase-13-execution/DECISIONS.md`):

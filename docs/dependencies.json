@@ -105,7 +105,7 @@
     {
       "date": "2026-12-09",
       "by": "owner",
-      "scope": "npm minor and patch updates from Dependabot PR #37 (owner answers \"Minor/patch only (Recommended)\" and \"Yes, all 24 (Recommended)\", then \"Hold typescript-eslint (Recommended)\" \"Hold react-hook-form (Recommended)\" \"Hold lighthouse (Recommended)\" \"Hold eslint (Recommended)\" and \"Hold axe, fix later (Recommended)\"): 18 web packages moved to the versions in packages (react and react-dom 19.3.1, vite 8.3.8, vitest and @vitest/coverage-v8 5.1.1, and the rest). Checked on 2026-12-09: each version at least 15 days old, licenses MIT, ISC or Apache-2.0, none deprecated, no advisory covers any of them. typescript-eslint stays at 8.70.1: 8.74.0 flags 16 spots in our code, including the page-change fade (React Router viewTransition), so its move is a follow-up. react-hook-form stays at 7.89.0: 7.92.0 puts the quote form at 45.81 KB, over its 45 KB budget (44.42 KB today), so it waits for a follow-up. lighthouse stays at 13.5.0: 13.6.0 brings in sentry 0.50.0 under FSL-1.1, which is not an allowed license. eslint stays at 10.11.0: 10.15.0 brings in minimatch 11.0.9 (GHSA-3924-r96c-gp9w, low, fixed in 11.0.10, which is still in its cool-down). axe-core and @axe-core/playwright stay at 4.13.0: 4.14 turns on the label-content-name-mismatch rule (WCAG 2.5.3 Label in Name), which flags real findings in the admin menu links, the quote-count badge link and a dashboard tile; fix those first, then take 4.14. The six major jumps in PR #37 (typescript 7 in tools/openapi-gen, @hookform/resolvers 7, @babel/core 8, @testing-library/jest-dom 8, jsdom 31, @types/node 26) are not taken; Dependabot now skips major versions so each gets its own planned upgrade. Any other version needs a new owner yes."
+      "scope": "npm minor and patch updates from Dependabot PR #37 (owner answers \"Minor/patch only (Recommended)\" and \"Yes, all 24 (Recommended)\", then \"Hold typescript-eslint (Recommended)\" \"Hold react-hook-form (Recommended)\" \"Hold lighthouse (Recommended)\" \"Hold eslint (Recommended)\" and \"Hold axe, fix later (Recommended)\", then \"Hold nuqs at 2.10.1\"): 17 web packages moved to the versions in packages (react and react-dom 19.3.1, vite 8.3.8, vitest and @vitest/coverage-v8 5.1.1, and the rest). Checked on 2026-12-09: each version at least 15 days old, licenses MIT, ISC or Apache-2.0, none deprecated, no advisory covers any of them. typescript-eslint stays at 8.70.1: 8.74.0 flags 16 spots in our code, including the page-change fade (React Router viewTransition), so its move is a follow-up. react-hook-form stays at 7.89.0: 7.92.0 puts the quote form at 45.81 KB, over its 45 KB budget (44.42 KB today), so it waits for a follow-up. lighthouse stays at 13.5.0: 13.6.0 brings in sentry 0.50.0 under FSL-1.1, which is not an allowed license. eslint stays at 10.11.0: 10.15.0 brings in minimatch 11.0.9 (GHSA-3924-r96c-gp9w, low, fixed in 11.0.10, which is still in its cool-down). axe-core and @axe-core/playwright stay at 4.13.0: 4.14 turns on the label-content-name-mismatch rule (WCAG 2.5.3 Label in Name), which flags real findings in the admin menu links, the quote-count badge link and a dashboard tile; fix those first, then take 4.14. nuqs stays at 2.10.1: with 2.10.3 the Visitor Stats Back and Forward e2e test failed in 2 of 3 CI runs (Back showed the default range), and 2.10.3 changed how nuqs syncs its state with the URL. The six major jumps in PR #37 (typescript 7 in tools/openapi-gen, @hookform/resolvers 7, @babel/core 8, @testing-library/jest-dom 8, jsdom 31, @types/node 26) are not taken; Dependabot now skips major versions so each gets its own planned upgrade. Any other version needs a new owner yes."
     }
   ],
   "packages": [
@@ -1128,16 +1128,16 @@
     },
     {
       "id": "nuqs",
-      "version": "2.10.3",
+      "version": "2.10.1",
       "kind": "npm",
       "manifest": "web",
       "scope": "runtime",
       "purpose": "Type-safe list-page state (filters, search, sort, page, page size, tab, view) in the URL query string through the React Router v8 adapter (WEB-10).",
       "license": "MIT",
       "publisher": "47ng (npm maintainer franky47, François Best)",
-      "legitimacy": "6.2M weekly downloads; source github.com/47ng/nuqs; npm provenance attested; no install scripts; not deprecated; no npm advisory at install (npm audit 0, 2026-10-08); moved from 2.10.1 on 2026-12-09 (owner yes, Dependabot PR #37): no advisory for this version, not deprecated, past the 14-day cool-down",
-      "published": "2026-11-10",
-      "adopted": "2026-12-09",
+      "legitimacy": "6.2M weekly downloads; source github.com/47ng/nuqs; npm provenance attested; no install scripts; not deprecated; no npm advisory at install (npm audit 0, 2026-10-08)",
+      "published": "2026-08-25",
+      "adopted": "2026-10-08",
       "coolDown": "aged"
     },
     {
