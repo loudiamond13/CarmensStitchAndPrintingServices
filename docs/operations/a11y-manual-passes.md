@@ -1,6 +1,6 @@
 # Manual accessibility passes: keyboard, NVDA and VoiceOver
 
-*Created: 2026-11-27T21:18:50-06:00 · Updated: 2026-12-09T06:11:00-06:00*
+*Created: 2026-11-27T21:18:50-06:00 · Updated: 2026-12-09T06:14:00-06:00*
 
 This page is the script and the results record for the hand-run accessibility passes (A11Y-05, 14 D-08 to D-10). The automated checks (axe, Lighthouse, the keyboard tests) catch a lot. They cannot say what a screen reader actually speaks, so a person has to listen.
 
@@ -62,10 +62,10 @@ Be careful with the sign-in code (flow 1). Ten wrong codes in an hour, counted a
 - Results depend on the exact versions, so write each version here when you run the passes.
 
 - Keyboard pass browser and version: Chromium 153.0.8010.12 and Firefox 155.0 (Playwright), 2026-12-04
-- NVDA version: (write at run time)
-- Windows browser and version: (write at run time)
-- iPhone model and iOS version: (write at run time)
-- Android phone and Chrome version: (write at run time)
+- NVDA version: 2026.3.2, 2026-12-09
+- Windows browser and version: Google Chrome 159.0.8154.59, 2026-12-09
+- iPhone model and iOS version: iPhone 18 Pro / Pro Max, iOS 27.2.1, 2026-12-09
+- Android phone and Chrome version: Samsung Galaxy S26 Ultra and Galaxy Z Fold 8, Google Chrome for Android 159.0.8154.58, 2026-12-09
 
 ## Flow 1: Sign in with the emailed code
 
