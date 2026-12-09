@@ -4,14 +4,14 @@ plan: 27
 subsystem: release, security checklist
 tags: [sec-05, release, zap, live-audit, lighthouse, d-01, d-24, d-38, d-39, d-44]
 created: "2026-12-09T05:20:00-06:00"
-updated: "2026-12-09T05:50:00-06:00"
+updated: "2026-12-09T06:00:00-06:00"
 status: complete
 requires:
   - phase: 14-hardening-release-readiness
     provides: "14-26 phase gate; pull request 36"
 provides:
   - "The release evidence in docs/operations/security-checklist.md: D-38, live ZAP, live headers, OpenAPI 404 and D-24 rows Done"
-  - "Two rows kept Pending with a reason: D-39 (the certificate pin secret is not set) and D-79 (the maintenance key: step 1 Done with ruling D-167, steps 2 and 3 wait for the owner)"
+  - "One row kept Pending with a reason: D-39 (the certificate pin secret is not set); the D-79 maintenance key row is Done (ruling D-167)"
 affects: [14-28, 14-29]
 key-files:
   created:
@@ -24,9 +24,9 @@ key-files:
 
 # Plan 14-27 summary: the release evidence
 
-*Created: 2026-12-09T05:20:00-06:00 · Updated: 2026-12-09T05:50:00-06:00*
+*Created: 2026-12-09T05:20:00-06:00 · Updated: 2026-12-09T06:00:00-06:00*
 
-Phase 14 is live. Every run of the release passed. The checklist now holds the evidence. It is still unsigned, and two rows wait for the owner.
+Phase 14 is live. Every run of the release passed. The checklist now holds the evidence. It is still unsigned, and one row (the D-39 certificate pin) waits for the owner.
 
 ## Task 1: the pull request was clean
 
@@ -79,7 +79,7 @@ Live ZAP alerts, all already in `.github/zap/rules.tsv`, so no row was added:
 
 - Done: D-38 (deploy needs a ZAP pass), Live ZAP scan, live X-Frame-Options and CSP, OpenAPI and Scalar 404, D-24 (Data Protection keys encrypted).
 - Pending, D-39 certificate pin: the `WEBDEPLOY_CERT_SHA256` secret is not set, so the fingerprint comparison has never run. The owner either sets it and runs a dry run, or rules on it (next ruling number D-167).
-- Pending, D-79 maintenance key: before this plan, the `maintenance` environment had no `MAINTENANCE_KEY` and no repository secret of that name existed, so the daily Maintenance run failed every day from 2026-11-27. On 2026-12-09 the owner added the secret. The first try failed because the name had two underscores (`MAINTENANCE__KEY`, the host's style). After the rename, Maintenance run 48292356556 passed and removed 1 photo from storage. The owner waived the main-only branch rule (14 D-167). Release-gates step 1 is Done; steps 2 and 3 wait for the owner's photo count.
+- Done, D-79 maintenance key: before this plan, the `maintenance` environment had no `MAINTENANCE_KEY` and no repository secret of that name existed, so the daily Maintenance run failed every day from 2026-11-27. On 2026-12-09 the owner added the secret. The first try failed because the name had two underscores (`MAINTENANCE__KEY`, the host's style). After the rename, Maintenance run 48292356556 passed and removed 1 photo from storage. The owner waived the main-only branch rule (14 D-167). Release-gates steps 1 to 3 are Done. The owner skipped the photo count (step 2), so the row turned Done on 2026-12-09.
 
 ## Found along the way
 
@@ -89,4 +89,3 @@ Live ZAP alerts, all already in `.github/zap/rules.tsv`, so no row was added:
 
 1. D-39: set the certificate pin secret, or give a ruling.
 2. D-44: re-run Lighthouse for `/` and `/products` from your own PC.
-3. Release-gates step 2: the count of the stuck photo removals, or a note that it was skipped (the first green run removed 1 photo).
