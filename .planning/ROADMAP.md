@@ -1642,7 +1642,7 @@ Plans:
 **Mode:** mvp
 **Depends on**: Phase 16
 **Requirements**: CUT-01, CUT-02, CUT-03
-**Carried over from Phase 13 (D-52; first Phase 11 D-133, then Phase 12 D-49):** at the end of this phase, the owner adds the first public Gallery photo on the live site, opens `/gallery` on a phone and checks the photo shows, loads from res.cloudinary.com, and the browser shows no CSP error (Phase 13 UAT 23). Owner only, no code. Phase 14 release-gates step 5 (c) and (d) are this same check, moved here by 14 D-168 (owner, 2026-12-09): no orders or photos are created on the live site before the legacy data is migrated.
+**Carried over from Phase 13 (D-52; first Phase 11 D-133, then Phase 12 D-49):** at the end of this phase, the owner adds the first public Gallery photo on the live site, opens `/gallery` on a phone and checks the photo shows, loads from res.cloudinary.com, and the browser shows no CSP error (Phase 13 UAT 23). Owner only, no code. Phase 14 release-gates step 5 (c) and (d) are this same check, moved here by 14 D-168 (owner, 2026-12-09): no orders or photos are created on the live site before the legacy data is migrated. Also carried over by 14 D-169 (owner, 2026-12-09): the phone photo checks D.1 to D.3 (Phase 14 release-gates step 6) and VoiceOver flows 3 to 8 in `docs/operations/a11y-manual-passes.md`, run on the live site after the migration. Release-gates step 6 and the D-76 row of the security checklist close then.
 **Success Criteria** (what must be TRUE):
   1. **Production ready.** Before the window, production has:
      - a least-privilege production SQL login

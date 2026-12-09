@@ -1,6 +1,6 @@
 # Manual accessibility passes: keyboard, NVDA and VoiceOver
 
-*Created: 2026-11-27T21:18:50-06:00 · Updated: 2026-12-05T09:12:00-06:00*
+*Created: 2026-11-27T21:18:50-06:00 · Updated: 2026-12-09T07:00:00-06:00*
 
 This page is the script and the results record for the hand-run accessibility passes (A11Y-05, 14 D-08 to D-10). The automated checks (axe, Lighthouse, the keyboard tests) catch a lot. They cannot say what a screen reader actually speaks, so a person has to listen.
 
@@ -24,7 +24,7 @@ Where each pass runs (14 D-10):
   ```
 
   If the preflight says another project is using a port, wait. Never stop another project's programs.
-- **VoiceOver:** every flow, on the iPhone, against the live site.
+- **VoiceOver:** every flow, on the iPhone, against the live site. Until the legacy data is migrated, no data is created on the live site (14 D-168, D-169), so in plan 14-28 VoiceOver runs flows 1 and 2 only. Flows 3 to 8 run at the end of Phase 17 and read "Not run" until then, with 14 D-169 as the reason.
 - **Sign-in codes** arrive by real email, on both the dev copy and the live site. Keep your mailbox open.
 
 Test data on the live site:
@@ -310,7 +310,7 @@ Every result starts as "Not run". Fill in the Keyboard, NVDA and VoiceOver colum
 
 ## Device checks (real phones)
 
-These checks need a real phone, so only the owner runs them (A11Y-05). Run them in plan 14-28, with the NVDA and VoiceOver passes, on the live site. D.1 to D.3 are photo checks (14 D-76): use a TEST order, as in How to run the passes, delete it afterwards as in flow 4, and use a harmless test picture, never a real customer's photo. D.4 (14 D-110) and D.5 (14 D-122) only look at pages and send nothing. Write the result as Pass, Fail or Not run, the date as `yyyy-MM-dd`, and for a Fail what happened. A Not run needs a reason in Outcome in a signed record.
+These checks need a real phone, so only the owner runs them (A11Y-05). Run them in plan 14-28, with the NVDA and VoiceOver passes, on the live site. D.1 to D.3 add photos to an order, so they move to the end of Phase 17 (14 D-169) and read "Not run" until then; D.4 and D.5 run in plan 14-28. D.1 to D.3 are photo checks (14 D-76): use a TEST order, as in How to run the passes, delete it afterwards as in flow 4, and use a harmless test picture, never a real customer's photo. D.4 (14 D-110) and D.5 (14 D-122) only look at pages and send nothing. Write the result as Pass, Fail or Not run, the date as `yyyy-MM-dd`, and for a Fail what happened. A Not run needs a reason in Outcome in a signed record.
 
 | Check | Do this | Pass when | Result | Date | Outcome |
 |---|---|---|---|---|---|
