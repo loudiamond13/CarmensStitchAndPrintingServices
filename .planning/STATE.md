@@ -4,7 +4,7 @@ current_phase: 14
 current_phase_name: Hardening & Release Readiness
 status: executing
 stopped_at: Phase 14 plans 43 of 43 complete; phase close (verify-work) next
-last_updated: "2026-12-09T18:30:00.000Z"
+last_updated: "2026-12-09T20:17:00.000Z"
 last_activity: 2026-12-09
 last_activity_desc: Plan 14-29 complete, sign-off recorded
 state_head: 3005c363fd9842a1354e26ab6536363a8eb3c158
@@ -15,7 +15,7 @@ progress:
   completed_plans: 460
   percent: 63
 created: "2026-10-07T00:08:54-05:00"
-updated: "2026-12-09T06:20:00-06:00"
+updated: "2026-12-09T14:17:00-06:00"
 ---
 
 # Project State
@@ -1013,6 +1013,11 @@ Decisions are logged in the PROJECT.md Key Decisions table. Recent decisions tha
 - [Deps]: Flakes seen in the full web run on 2026-12-09 (dependency PR): "Saving" tests in OrderItemModal.test.tsx (add mode, Esc and scrim ignored) and ExpenseModal.test.tsx (E2 second press), and GalleryPage.test.tsx lightbox focus return each failed once under full load and passed alone (OrderItemModal 3 of 3). Recorded, not fixed.
 
 ### Pending Todos
+
+PR #39 owner backlog (away mode, parked 2026-12-09; nothing here was auto-approved; PR #39 is not merged):
+
+- **nuqs 2.10.3 hold (your call):** the e2e test `@visitor-stats This year is written to the URL, a reload keeps it, and Back and Forward bring it back` failed in desktop Chrome in 2 of 3 CI runs on PR #39 (after a trip to the Dashboard, Back shows "Last 30 days" instead of "This year"). It never failed on any earlier branch. Locally: nuqs 2.10.3 failed 1 of 40 runs, main's 2.10.1 passed 30 of 30. nuqs 2.10.3 rewrote how it syncs its state with the URL (a new "flushed" update map, and a changed check for when to take the URL's value), which fits a Back-button race. Question: (A) hold nuqs at 2.10.1 and merge the other 17 updates (recommended: same as the other holds, and it removes the failure), (B) keep 2.10.3 and fix the page or test first, or (C) keep 2.10.3 and merge with the failure recorded as a flake.
+- [Test bug, follow-up] `QuoteRequestNoteTests.TheStoredRetryAnswerHoldsNoVisitorDetailsOrNoteText` failed once in CI on PR #39: it checks that the stored retry answer never contains "0917" (part of the test phone number), but that answer also holds random ids, which can contain those digits. Not a data leak. Fix: check the full test phone number instead of a four-digit piece.
 
 Phase 13 owner backlog (away mode, parked 2026-11-23; nothing here was auto-approved; the full list of owner choices is in `.planning/phases/999.9-owner-items-parked-during-phase-13-execution/DECISIONS.md`):
 
