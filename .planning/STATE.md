@@ -3,19 +3,19 @@ gsd_state_version: "1.0"
 current_phase: 14
 current_phase_name: Hardening & Release Readiness
 status: executing
-stopped_at: Phase 14 verified (20/20); pull request opened, waiting for 14-27 to 14-29
-last_updated: "2026-12-07T12:06:12.330Z"
-last_activity: 2026-12-05
-last_activity_desc: Phase 14 verified, security audited, pull request opened
+stopped_at: Phase 14 released (merge 0456d1ba, deploy 48118004520); 14-27 complete, 14-28 and 14-29 wait for the owner
+last_updated: "2026-12-09T11:20:00.000Z"
+last_activity: 2026-12-09
+last_activity_desc: Plan 14-27 complete, release evidence recorded
 state_head: 3005c363fd9842a1354e26ab6536363a8eb3c158
 progress:
   total_phases: 19
   completed_phases: 12
   total_plans: 460
-  completed_plans: 457
+  completed_plans: 458
   percent: 63
 created: "2026-10-07T00:08:54-05:00"
-updated: "2026-12-07T06:20:00-06:00"
+updated: "2026-12-09T05:20:00-06:00"
 ---
 
 # Project State
@@ -30,9 +30,10 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 ## Current Position
 
 Phase: 14 (Hardening & Release Readiness) — EXECUTING
-Plan: 40 of 43 (14-27 to 14-29 run after the pull request; they need the owner)
-Status: Verified (14-VERIFICATION.md passed 20/20; 14-SECURITY.md 0 open); release plans wait for the owner
-Last activity: 2026-12-07 - Completed quick task 261207-7ss: fixed the third PR #36 CI run (worker spec in its own Chromium project with the certificate switch, font settle that skips missing local faces; D-162, D-163)
+Plan: 41 of 43 (14-27 complete; 14-28 and 14-29 need the owner)
+Status: Released 2026-12-08 (deploy-20261208172521-0456d1b); 14-28 device and screen-reader checks, then 14-29 sign-off
+Last activity: 2026-12-09 - Completed plan 14-27: ZAP on main, deploy, live audit and the live log check all passed; D-39 pin and the maintenance key stay Pending for the owner
+Previous: 2026-12-07 - Completed quick task 261207-7ss: fixed the third PR #36 CI run (worker spec in its own Chromium project with the certificate switch, font settle that skips missing local faces; D-162, D-163)
 
 Progress: [██████░░░░] 63%
 
