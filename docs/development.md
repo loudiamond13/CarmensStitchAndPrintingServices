@@ -1,6 +1,6 @@
 # Developer guide: from a fresh clone to a running API
 
-*Created: 2026-10-07T13:02:24-05:00 · Updated: 2026-11-28T07:53:00-06:00*
+*Created: 2026-10-07T13:02:24-05:00 · Updated: 2026-12-10T12:00:00-06:00*
 
 This page takes a new developer from `git clone` to a running, tested CSPS API on a Windows machine. Follow the steps in order. Every command runs from the repository root in a normal terminal (Windows PowerShell 5.1 or PowerShell 7).
 
@@ -10,7 +10,7 @@ This page takes a new developer from `git clone` to a running, tested CSPS API o
 
 | Tool | Version | Notes |
 |------|---------|-------|
-| .NET SDK | 10.0.401 | Pinned in `global.json` with `rollForward: latestPatch`, so any later 10.0.4xx patch works. Tests run on Microsoft.Testing.Platform (`dotnet test --project ...`). |
+| .NET SDK | 10.0.405 | Pinned in `global.json` with `rollForward: latestPatch`, so any later 10.0.4xx patch works. 10.0.405 carries runtime 10.0.16, which the self-contained site package ships (14 D-176). Tests run on Microsoft.Testing.Platform (`dotnet test --project ...`). |
 | SQL Server 2025 Express LocalDB | 2025 | Provides `sqllocaldb`. CSPS uses the default instance, `(localdb)\MSSQLLocalDB`, shared with TheBETSLLC. |
 | Windows PowerShell | 5.1 | Every script in `tools/scripts` runs on 5.1 (and on PowerShell 7). |
 | Git | any recent | |
