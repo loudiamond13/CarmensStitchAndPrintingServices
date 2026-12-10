@@ -71,7 +71,7 @@
     {
       "number": "14",
       "name": "Hardening & Release Readiness",
-      "status": "in_progress"
+      "status": "complete"
     },
     {
       "number": "15",
@@ -91,8 +91,8 @@
   ],
   "next": {
     "command": "/gsd-progress --next",
-    "label": "Advance to the next step",
-    "reason": "Phase 16 of 19 · 63% · executing"
+    "label": "Advance to the next step (verify)",
+    "reason": "Phase 10 of 19 · 68% · ready to verify"
   },
-  "updated_at": "2026-12-04T18:31:49.339Z"
+  "updated_at": "2026-12-10T01:38:42.727Z"
 }
