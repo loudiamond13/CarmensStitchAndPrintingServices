@@ -1,10 +1,10 @@
 ---
 phase: 14-hardening-release-readiness
 created: "2026-12-05T08:45:00-06:00"
-updated: "2026-12-05T13:00:00-06:00"
-verified: 2026-12-05T19:00:00Z
+updated: "2026-12-09T19:50:00-06:00"
+verified: 2026-12-10T01:50:00Z
 status: passed
-score: 20/20 must-haves verified
+score: 15/17 must-haves verified
 covered_files:
   - ".github/workflows/deploy.yml"
   - ".github/workflows/live-audit.yml"
@@ -64,8 +64,11 @@ covered_files:
   - ".planning/phases/14-hardening-release-readiness/14-26-PLAN.md"
   - ".planning/phases/14-hardening-release-readiness/14-26-SUMMARY.md"
   - ".planning/phases/14-hardening-release-readiness/14-27-PLAN.md"
+  - ".planning/phases/14-hardening-release-readiness/14-27-SUMMARY.md"
   - ".planning/phases/14-hardening-release-readiness/14-28-PLAN.md"
+  - ".planning/phases/14-hardening-release-readiness/14-28-SUMMARY.md"
   - ".planning/phases/14-hardening-release-readiness/14-29-PLAN.md"
+  - ".planning/phases/14-hardening-release-readiness/14-29-SUMMARY.md"
   - ".planning/phases/14-hardening-release-readiness/14-30-PLAN.md"
   - ".planning/phases/14-hardening-release-readiness/14-30-SUMMARY.md"
   - ".planning/phases/14-hardening-release-readiness/14-31-PLAN.md"
@@ -95,6 +98,7 @@ covered_files:
   - ".planning/phases/14-hardening-release-readiness/14-43-PLAN.md"
   - ".planning/phases/14-hardening-release-readiness/14-43-SUMMARY.md"
   - "docs/audit-exceptions.json"
+  - "docs/dependencies.json"
   - "docs/operations/a11y-manual-passes.md"
   - "docs/operations/backup-restore.md"
   - "docs/operations/breach-response.md"
@@ -118,11 +122,14 @@ covered_files:
   - "tests/Csps.ArchitectureTests/SecurityReviewDocTests.cs"
   - "tools/Csps.CiMailbox/Program.cs"
   - "tools/scripts/Restore-BackupDrill.ps1"
+  - "web/.npmrc"
   - "web/e2e/fixtures.ts"
   - "web/e2e/keyboard-flows.spec.ts"
   - "web/e2e/layout-shift.spec.ts"
   - "web/e2e/pwa.spec.ts"
   - "web/e2e/reduced-motion.spec.ts"
+  - "web/package-lock.json"
+  - "web/package.json"
   - "web/public/manifest.webmanifest"
   - "web/scripts/deploy.mjs"
   - "web/scripts/font-metrics.mjs"
@@ -146,213 +153,189 @@ covered_files:
   - "web/visual/reference/rulings.css"
   - "web/visual/reference/rulings.test.ts"
   - "web/vite.config.ts"
-covered_digest: "v4:sha256:e939d88046b38d0b7bba8ec5aee2502ed96880ba92a9966cf917fbb951692a8d"
+covered_digest: "v4:sha256:061e1a260293fcd784914d3a36c005d95766cba2621c81ae54c3ba5c0814e5c0"
 behavior_unverified: 0
 overrides_applied: 0
 re_verification:
-  previous_status: gaps_found
-  previous_score: 18/20
-  gaps_closed:
-    - "Every build the owner ruled for Phase 14 is built, or a plan carries it, so no owner ruling is left open at release (14 D-26): D-122 is built in plan 14-43"
-    - "Every owner-ruled check that belongs to the plan 14-28 pass is written into that plan or the record the owner follows: D-110 (D.4) and D-82 parts 2 and 3 (steps 1.5 and 1.9) are in the record, pinned by tests, and in 14-28-PLAN.md"
+  previous_status: passed
+  previous_score: 20/20
+  gaps_closed: []
   gaps_remaining: []
   regressions: []
+deferred:
+  - truth: "SC1: the owner has signed the security checklist"
+    addressed_in: "Phase 17"
+    evidence: "Owner ruling 14 D-173 (2026-12-09): the checklist is signed at the end of Phase 17 once the D-39 (certificate pin) and D-76 (live setup) rows are Done. ROADMAP.md Phase 17 section carries it: 'then the owner signs the Phase 14 security checklist ... once its D-39 and D-76 rows are Done'. The owner accepted this at UAT test 16 (pass)."
+  - truth: "SC2: screen-reader passes are recorded on both NVDA and VoiceOver for every critical flow (VoiceOver flows 3 to 8 and the phone photo checks D.1 to D.3)"
+    addressed_in: "Phase 17"
+    evidence: "Owner ruling 14 D-169 (2026-12-09): checks that create data on the live site move to the end of Phase 17. ROADMAP.md Phase 17 section: 'the phone photo checks D.1 to D.3 (Phase 14 release-gates step 6) and VoiceOver flows 3 to 8 ... run on the live site after the migration'. Each Not run row in the record cites 14 D-169."
 human_verification: []
 ---
 
 # Phase 14: Hardening & Release Readiness Verification Report
 
-*Created: 2026-12-05T08:45:00-06:00 · Updated: 2026-12-05T13:00:00-06:00*
+*Created: 2026-12-05T08:45:00-06:00 · Updated: 2026-12-09T19:50:00-06:00*
 
 **Phase Goal:** The complete app, still on an empty database, is proven ready for release: reviewed end to end for security, accessible under manual testing, installable for staff, and backed by runbooks.
-**Verified:** 2026-12-05T19:00:00Z (branch `claude/gsd-execute-phase-14-4b540b`, HEAD `5d231586`)
-**Status:** passed (for the work before the pull request; the release steps stay with plans 14-27 to 14-29)
-**Re-verification:** Yes. After gap plan 14-43. The previous report (commit aa517d4a) was gaps_found, 18 of 20.
-**Mode:** MVP phase (ROADMAP `Mode: mvp`). The goal is an outcome sentence, not a user story, so the five roadmap success criteria are verified, split into the part that can be proven before the release and the part plans 14-27 to 14-29 carry after the pull request.
+**Verified:** 2026-12-10T01:50:00Z (2026-12-09 19:50 -06:00), branch `docs/phase-14-uat`, on `origin/main` 4be14330 plus two docs commits
+**Status:** passed, with two owner-ruled deferrals to Phase 17 (see Deferred Items)
+**Re-verification:** Yes. The report of 2026-12-05 (passed, 20 of 20) went stale because plans 14-27 to 14-29 changed three covered files (PR #38), and PR #39 took 17 npm updates. This run checks those changes and the release evidence.
+**Mode:** MVP phase (ROADMAP `Mode: mvp`). The goal is an outcome sentence, not a user story, so the five roadmap success criteria are the contract.
 
 ## Verdict in plain words
 
-Both gaps are closed, and I checked each one in the code and the records myself, not from the SUMMARY.
+The release happened, the evidence is recorded, and nothing regressed. I checked the records and the code myself, not the SUMMARY text.
 
-1. **D-122, the Roboto stand-in face, is built.** `web/src/ui/base.css` now has a face "Barlow Condensed Roboto Fallback" that uses local Roboto only, with measured values, and it sits right after the Arial face in the headline font stack. Tests check the values and the stack, and no Roboto file is in the repository.
-2. **D-110 and D-82 are written where plan 14-28 runs them.** The a11y record has device checks D.4 (iPhone keyboard on the Contact page Message box) and D.5 (Android headlines), and NVDA steps 1.5 and 1.9 ask the owner for the two D-82 decisions. A test pins each line, and 14-28-PLAN.md runs and records them.
-
-Nothing regressed. Plan 14-43 changed 10 files outside `.planning`, all about fonts, the layout-shift check and the a11y record. I ran the tests for those files and the record and guard tests: all pass. No new real bug, security issue or broken test was found, so under D-154 the new observations below are after-release follow-ups, not gaps.
-
-## Previous gaps, checked again
-
-### Gap 1: D-122, the Roboto stand-in face (CLOSED)
-
-| Check | Evidence |
-|-------|----------|
-| The face exists with measured values | `web/src/ui/base.css` lines 368 to 376: `font-family: "Barlow Condensed Roboto Fallback"; src: local("Roboto"), local("Roboto Regular"), local("Roboto-Regular"); size-adjust: 74.62%; ascent-override: 134.02%; descent-override: 26.8%; line-gap-override: 0%;` |
-| It is in the fallback chain, right after the Arial face | `base.css` lines 144 to 146: `--font-display: "Barlow Condensed", "Barlow Condensed Fallback", "Barlow Condensed Roboto Fallback", "Archivo Variable", "Arial Narrow", sans-serif;` |
-| The numbers are measured, not guessed | `web/scripts/font-metrics.mjs` line 87: `RECORDED_ROBOTO` (Roboto Regular from googlefonts/roboto-2, 2048 units per em, display width 1125.4, body 904.5572139303482). The 14-43 SUMMARY records two independent readers (Python and Node) giving the same numbers. `font-metrics.test.ts` line 203 "carries the measured Roboto stand-in values (14 D-122)" recomputes the face from the brand font and the recorded width on every run |
-| The reference rulings match | `web/visual/reference/rulings.css` lines 52 to 68 carry the same face and stack; `rulings.test.ts` passes |
-| The layout-shift check looks at it | `web/e2e/layout-shift.spec.ts` lines 168 to 174 assert one Roboto face listing `local("Roboto")` and the stack order `['Barlow Condensed', ARIAL_FACE, ROBOTO_FACE]` in every engine. The "with only the Roboto stand-in" cases (lines 182 to 205) skip only when the machine has no local Roboto, with the reason "device check D.5 covers Android (14 D-122)" |
-| The download stayed out of git (D-152) | `git ls-files -- ':(icase)*roboto*'` prints nothing; no `.ttf` or `.otf` file is tracked. The 14-43 diff names the scratch folder only as `<scratchpad>/...` |
-| The ruling is closed in the record | `14-CONTEXT.md` D-122: "Built in plan 14-43 (2026-12-05)", with the commits. D-152 and D-153 are written with dated owner answers |
-| Owner's checkpoint outcome | D-153: keep the face. The one move over 1 px (24 px on /contact at 360 px) comes from the body face, not the Roboto face, and is on the after-release list in `deferred-items.md` |
-
-### Gap 2: D-110 and D-82 for the plan 14-28 pass (CLOSED)
-
-| Check | Evidence |
-|-------|----------|
-| D-110 has a device check | `docs/operations/a11y-manual-passes.md` line 320, D.4: "On an iPhone in Safari ... tap the Message box ... It does not jump up and down while the keyboard opens (14 D-110)." Not run, no date |
-| D-122 has a device check | Line 321, D.5: Android phone in Chrome, Products and Contact headlines keep their lines (14 D-122). Not run |
-| D-82 part 2 is asked at step 1.5 | Line 80: "After the NVDA run, decide (14 D-82, R-34 part 2) ... Claude records your choice as a dated ruling." |
-| D-82 part 3 is asked at step 1.9 | Line 84: "After the NVDA run, decide (14 D-82, R-34 part 3) ... Claude records your choice as a dated ruling." |
-| Tools line for Android | Line 68: "Android phone and Chrome version:" |
-| A test pins each line | `A11yManualRecordTests.cs` line 303 (rows D.1 to D.5), lines 322 to 329 (D.4 and D.5 words, "14 D-110", "14 D-122"), lines 153 to 166 (steps 1.5 and 1.9, "14 D-82", "dated ruling"), line 45 (Android tool line). `ReleaseChecklistDocTests.cs` `PhotoCheckRows()` keeps the D-76 live setup row on D.1 to D.3 |
-| Plan 14-28 runs and records them | `14-28-PLAN.md`: `depends_on: ["14-27", "14-43"]`; truths at lines 26 to 28 (D-110, D-122, D-82); Task 1 runs D.1 to D.5 and asks for both D-82 decisions; Task 2 records them as dated rulings under the next free number (D-156) |
+1. **Release evidence (14-27).** The pull request had zero CodeQL alerts and a passing ZAP scan. The release deploy ran only after a green ZAP run for the same commit. The live audit passed. The Data Protection warning is absent from the live logs. The checklist rows quote run ids and dates.
+2. **Screen readers and phones (14-28).** NVDA passed 89 of 89 steps for all eight flows. VoiceOver passed 27 of 27 steps for flows 1 and 2 on the live site. Device checks D.4 and D.5 passed. The staff app was installed on an iPhone and an Android phone.
+3. **Sign-off (14-29).** The screen-reader record is signed ("Signed: owner, 2026-12-09"). The security checklist is **not** signed. By owner ruling 14 D-173 it is signed at the end of Phase 17, because two rows (D-39 certificate pin and D-76 live phone photo checks) wait until then.
+4. **Two parts of the roadmap contract are not met today.** ROADMAP success criterion 1 says "the owner has signed the security checklist". Success criterion 2 says NVDA and VoiceOver passes are recorded for the critical flows. Both were moved by owner rulings (D-173, D-169), recorded in ROADMAP.md under Phase 17, and accepted at UAT (test 16 pass). Under Step 9b they are deferred items, not gaps. They are the only reason the score is 15 of 17. Phase 17 must close them.
+5. **No PARKED outcome.** None of 14-27, 14-28 or 14-29 has one. The word "parked" appears only for the D-39 certificate pin row, which is a Pending checklist row with a recorded reason, not a plan outcome.
 
 ## Goal Achievement
 
-### Observable Truths (before the release)
+### Observable Truths
 
 | # | Truth | Status | Evidence |
 |---|-------|--------|----------|
-| 1 | SC1: the full CWE Top 25 (2025) and ATT&CK review is recorded, with a test for each mitigation | VERIFIED | Unchanged since the last report. `SecurityReviewDocTests` re-run today: passes (part of 114 of 114) |
-| 2 | SC1: CodeQL is clean in our own code before the pull request | VERIFIED (pre-release part) | Unchanged. Zero alerts on the pull request is plan 14-27 |
-| 3 | SC1: a ZAP baseline scan is built and gates the release | VERIFIED (pre-release part) | Unchanged (no workflow or deploy file touched by 14-43). Real scan results are plan 14-27 |
-| 4 | SC1: the security checklist is ready for the owner to sign | VERIFIED (pre-release part) | `SecurityChecklistDocTests` re-run: passes. The signature is plan 14-29. `14-SECURITY.md` (new): status verified, 0 open threats, 13 rows carried |
-| 5 | SC2: the keyboard-only pass is recorded for the eight critical flows | VERIFIED | Record still holds the 2026-12-04 Pass cells (rows 1.5 and 1.9 still Pass on 2026-12-04, lines 225 and 229). `A11yManualRecordTests` re-run: passes |
-| 6 | SC2: no known WCAG 2.2 AA issue or OD-14 item is open before the screen reader passes | VERIFIED (pre-release part) | Unchanged. New NVDA and VoiceOver findings are plan 14-28 |
-| 7 | SC3: staff can install the admin portal | VERIFIED (pre-release part) | Unchanged (no PWA file touched). Real phone install is plan 14-28 |
-| 8 | SC3: the worker caches only static assets and the app shell | VERIFIED | Unchanged; the orchestrator's verify at 9db6c48a ran `pwa-build.test.ts` among its 12,810 tests |
-| 9 | SC3: a "new version available, reload" prompt appears after a deploy | VERIFIED (pre-release part) | Unchanged. Seeing it after the release is plan 14-28 |
-| 10 | SC4: route changes use View Transitions where supported | VERIFIED | Unchanged |
-| 11 | SC4: all motion stops under `prefers-reduced-motion` (D-30 exception) | VERIFIED | Unchanged; the base.css edit adds only a `@font-face` and a stack entry, no motion |
-| 12 | SC5: Manager procedures for data requests and breach response sit beside the other runbooks | VERIFIED | Unchanged. `OperationsRunbookTests` re-run: passes |
-| 13 | SC5: budgets and Lighthouse are re-audited locally, and the live audit is built | VERIFIED (pre-release part) | Orchestrator at 9db6c48a: every budget ok (public 138.04 to 146.99 of 150 KB, admin 233.16 of 250, Quote form 44.42 of 45, CSS 20.71 of 35). Lighthouse local: a11y, best practices and SEO 1 on all four pages, CLS max 0.0072 (/gallery), Performance report-only (contact 0.93, waived under D-133). The live run is plan 14-27 |
-| 14 | D-25: the full e2e suite is green on every project, each failure fixed or recorded | VERIFIED | Unchanged. After 14-43, `@layout-shift` on five projects: 20 passed, 20 skipped (orchestrator, 9db6c48a). The skips are the Roboto-only cases on a PC with no Roboto, by design |
-| 15 | The full gates pass: build, format, .NET, web verify, OpenAPI types | VERIFIED | The confirmation owed last time is now quoted: .NET full suite 11,362 total, 0 failed, 2 skipped (orchestrator, after a08b5cf5, before 14-43). 14-43 changed only architecture tests among .NET projects: 603 of 603 after the merge. Web verify exit 0, 481 files, 12,810 tests. `dotnet format --verify-no-changes` exit 0 (14-43 SUMMARY) |
-| 16 | D-23: OpenAPI and Scalar answer 404 in Production | VERIFIED | Unchanged (no server file touched) |
-| 17 | D-06: ZAP and Lighthouse visits are not counted | VERIFIED | Unchanged |
-| 18 | D-07, D-40, D-148: the restore drill script and runbook exist, and the first drill ran | VERIFIED | Unchanged |
-| 19 | Every build the owner ruled for Phase 14 is built or carried by a plan (D-26) | VERIFIED | Was FAILED. D-122 built in plan 14-43 (see Gap 1). D-151 to D-155 are written with dated owner answers. D-153 and D-154 send their items to the after-release list; D-155 skips the separate UI review for Phase 14 only |
-| 20 | Every owner-ruled check meant for plan 14-28 is written where 14-28 runs it | VERIFIED | Was FAILED. D.4 (D-110), D.5 (D-122), steps 1.5 and 1.9 (D-82) are in the record and the 14-28 plan, each pinned by a test (see Gap 2) |
+| 1 | SC1: the full CWE Top 25 (2025) and ATT&CK review is recorded, with a test for each mitigation | VERIFIED | `docs/operations/security-review.md` plus `SecurityReviewDocTests`. Re-run today in the architecture suite filter: 119 of 119 passed (includes `SecurityReviewDocTests`, `SecurityChecklistDocTests`, `A11yManualRecordTests`, `ReleaseChecklistDocTests`, `OperationsRunbookTests`, `ZapWorkflowTests`). Orchestrator: full architecture suite 603 of 603 |
+| 2 | SC1: CodeQL is clean | VERIFIED | Checklist row (Done, 2026-12-07): CodeQL run 47816725565 on pull request 36 had 0 open alerts; secret scanning 0 open. 14-27-SUMMARY repeats it. Run ids are recorded evidence from GitHub, not re-queried by me (no network call made) |
+| 3 | SC1: ZAP baseline has no high or critical findings | VERIFIED | Checklist rows: PR ZAP run 47816725639 (3 Info signed out, 1 Info signed in), ZAP on main 48116496278, live audit run 48118584643 (3 Info, 0 failing). Every alert has a row in `.github/zap/rules.tsv`. The workflows and their tests (`ZapWorkflowTests` passed today) are in the repo |
+| 4 | SC1: the owner has signed the security checklist | DEFERRED to Phase 17 | `docs/operations/security-checklist.md` Sign-off section is empty. D-39 and D-76 rows are Pending (lines read today). Owner ruling 14 D-173; ROADMAP Phase 17 carries it; UAT test 16 pass. `SecurityChecklistDocTests` forbids signing while a row is Pending, so the unsigned state is enforced, not accidental |
+| 5 | SC2: keyboard-only and NVDA passes are recorded for all eight critical flows | VERIFIED | `docs/operations/a11y-manual-passes.md` Results table: Keyboard and NVDA read Pass on every step of flows 1 to 8 (dated 2026-12-09). NVDA 2026.3.2 with Chrome 159, versions recorded. `grep -c "\| Fail \|"` on the record: 0. `A11yManualRecordTests` passes |
+| 6 | SC2: VoiceOver is recorded for every critical flow | DEFERRED to Phase 17 | Flows 1 and 2 (sign-in with the emailed code, forgot password): Pass on every step. Flows 3 to 8 (order create, payment, expense, quote with consent, gallery, quote inbox): Not run, each row citing 14 D-169, because they would create data on the live site (14 D-168). The record is signed with those rows Not run, which its own rules allow when a reason is written |
+| 7 | SC2: no WCAG 2.2 AA issue or OD-14 item is open | VERIFIED | No Fail row anywhere in the record, so no step needs an outcome. D-82 decisions closed as rulings D-170 and D-171 (keep as built). Keyboard-walk corrections recorded under D-142 to D-146 |
+| 8 | SC3: staff can install the admin portal | VERIFIED | `web/public/manifest.webmanifest` and icons exist; head tags via `useAdminHeadTags.ts`. 14-28: installed on iPhone and Android, icon, name, top bar colour, sign-in asked, offline screen in airplane mode all Pass (owner: "All passed"). `docs/operations/install-staff-app.md` exists |
+| 9 | SC3: the service worker caches only static assets and the app shell, never API or authenticated answers | VERIFIED | `web/scripts/pwa-config.ts` rules. Run today: `pwa-config.test.ts` 25 passed, `pwa-build.test.ts` 11 passed, `pwa-kill-switch` and `pwa-offline-settle` covered by the orchestrator's full run. vite-plugin-pwa stayed at 2.0.0 in PR #39 |
+| 10 | SC3: a "new version available, reload" prompt appears after a deploy | VERIFIED | `UpdateBanner.tsx` and `useAppUpdate.ts` exist. VoiceOver step 1.15 (live) reads Pass on 2026-12-09. Covered by tests in the orchestrator's full run |
+| 11 | SC4: route changes use View Transitions where supported | VERIFIED | `viewTransitionGuard.ts`, `useTransitionNavigate.ts`, `UiLink.tsx`. Run today: `viewTransitionGuard.test.ts` 9, `useTransitionNavigate.test.ts` 7 passed |
+| 12 | SC4: all motion stops under `prefers-reduced-motion` | VERIFIED | `usePrefersReducedMotion.ts` (8 tests passed today) and the source scan `motion-inventory.node.test.ts` (passed today, with `font-metrics.test.ts` and `rulings.test.ts`: 104 of 104) |
+| 13 | SC5: Manager procedures for data requests and breach response sit beside the other runbooks | VERIFIED | `data-requests.md`, `breach-response.md`, `break-glass-mail.md`, `lockout.md` exist; `OperationsRunbookTests` passed today |
+| 14 | SC5: budgets and Lighthouse are re-audited across the public pages | VERIFIED | Live Lighthouse, mobile, seven pages (run 48118584643): accessibility, best practices and SEO all 1. Performance 0.82 to 0.98 and LCP are report-only (14 D-133, D-29). `/` 0.92 and `/products` 0.82 are under 0.95; both are on the after-release list in `deferred-items.md` (14 D-154) |
+| 15 | Plans 14-27, 14-28, 14-29 each have a SUMMARY and none has a PARKED outcome | VERIFIED | All three SUMMARYs exist with `status: complete`. 14-27 quotes the deploy run id for merge commit 0456d1ba (48118004520), as 14-28 required. `grep -i parked`: only the D-39 row wording. 14-UAT.md: 55 of 55 passed, 0 issues |
+| 16 | The earlier gap closures still hold (D-122 stand-in face, D-110 and D-82 record lines) | VERIFIED | `base.css` line 145 stack and line 369 `@font-face` for "Barlow Condensed Roboto Fallback" present. Record has D.4 and D.5 with Pass dated 2026-12-09, and steps 1.5 and 1.9 closed by D-170 and D-171 |
+| 17 | The changes since the last report (PRs #38 and #39) broke nothing | VERIFIED | #38 touched only docs and planning records; their doc tests pass (119 of 119). #39 changed `web/package.json` (17 minor or patch bumps, no major), the lock file, notices, two recipe tests, the Dependabot config and `web/.npmrc`; no source under `web/src` outside two test files. Orchestrator: full web run 12,837 passed; one failure, `third-party-notices.test.ts` timing out at 120 s under load, then 21 of 21 passed alone in 25 s (same flake class as 14 D-68). I re-ran `audit-policy`, `pwa-build`, `pwa-config`, `no-long-dash` and the motion and font tests: all pass |
 
-**Score:** 20/20 truths verified (0 present but behavior-unverified).
+**Score:** 15/17 truths verified, 2 deferred by owner ruling to Phase 17 (0 present but behavior-unverified).
 
-### Release steps carried by plans 14-27 to 14-29 (after the pull request)
+The truth count differs from the last report (20) because the roadmap criteria are now split by what the release evidence shows. The two items that were "carried by plans 14-27 to 14-29" last time are now resolved: every release step is Done with evidence except the parts that are exactly the two deferred items above.
 
-These depend on the open pull request, the merge, the deploy or the owner. They are not gaps. Each is carried by a plan with an owner checkpoint, and that plan stops if the one before it did not finish cleanly.
+### Deferred Items
 
-| # | Release step | Success criterion | Carried by |
-|---|--------------|-------------------|------------|
-| 1 | Zero open CodeQL alerts on the pull request head, quoted with the query and date (D-85: no dismissal without the owner) | SC1 | 14-27 |
-| 2 | Zero open secret scanning alerts | SC1 | 14-27 |
-| 3 | A completed, green `zap.yml` run, every alert with an outcome in `rules.tsv`; a High or Medium alert fixed or accepted by the owner by name | SC1 | 14-27 |
-| 4 | The release deploy ran only after a successful `zap.yml` run for its exact commit (D-38), with the certificate check on (D-39, D-107) | SC1 | 14-27 |
-| 5 | The live audit: Lighthouse mobile on all seven public pages, live passive ZAP, the 404 and single X-Frame-Options checks (D-05, D-44) | SC1, SC5 | 14-27 |
-| 6 | The live logs show no unencrypted key warning (D-24) | SC1 | 14-27 |
-| 7 | NVDA (every flow, owner's PC, CSPS_Dev) and VoiceOver (every flow, iPhone, live site), step by step, with tool versions; every Fail has an outcome and every WCAG 2.2 AA failure is fixed or brought to the owner | SC2 | 14-28 |
-| 8 | Device checks D.1 to D.3 (photos on real phones, D-76, D-98) and the live test data clean-up (D-10) | SC2 | 14-28 |
-| 9 | Device check D.4: the Contact page Message box does not jump on a real iPhone (D-110) | SC2 | 14-28 (added by 14-43) |
-| 10 | Device check D.5: the Products and Contact headlines keep their lines on a real Android phone (D-122); a Fail goes to the owner with the 14-43 trial numbers | SC4, SC5 | 14-28 (added by 14-43) |
-| 11 | The owner's two D-82 decisions at NVDA steps 1.5 (Show password) and 1.9 (code screen focus), recorded as dated rulings from D-156 | SC2 | 14-28 (added by 14-43) |
-| 12 | The staff app installed on an iPhone (and Android or PC if at hand): icon, name, top bar, sign in again, offline screen; the update banner seen after the release | SC3 | 14-28 |
-| 13 | The owner reads the review sentences (D-86) and accepts AR-09-01 to AR-09-05 (D-83) | SC1 | 14-29 |
-| 14 | Every named acceptance the release needed is a dated ruling before the signature | SC1, SC2 | 14-29 |
-| 15 | `Signed: owner, <date>` on the security checklist and on the screen reader record, only when no row is Pending (D-22) | SC1, SC2 | 14-29 |
+Not yet met, but explicitly carried by a later phase with an owner ruling. They do not change the status.
 
-**Timing item for plan 14-27 (not a gap):** the npm audit exceptions GHSA-qxr8-q827-836c and GHSA-c859-jr93-m5j4 (D-126) have `reviewBy: 2026-12-14` in `docs/audit-exceptions.json`. If 14-27's CI runs after that date with no fixed version, the audit gate fails. Check or renew with the owner before then. The D-47 pair runs to 2026-12-28.
+| # | Item | Addressed In | Evidence |
+|---|------|-------------|----------|
+| 1 | Owner signature on the security checklist (SC1); rows D-39 (certificate pin `WEBDEPLOY_CERT_SHA256` set and proven by a dry run, or ruled on) and D-76 (release-gates step 6, phone photo checks D.1 to D.3) | Phase 17 | 14 D-173, D-169; ROADMAP.md Phase 17 "Carried over" paragraph; UAT test 16 |
+| 2 | VoiceOver flows 3 to 8 and device checks D.1 to D.3 on the live site (SC2) | Phase 17 | 14 D-168, D-169; ROADMAP.md Phase 17 "Carried over" paragraph |
+
+Caution for the caller: Phase 17's own numbered success criteria do not list these items. They sit in the phase's "Carried over" paragraph. If Phase 17 is planned from the success criteria alone, they could be missed. The ROADMAP Phase 14 success criteria text also still reads "The owner has signed the security checklist"; consider a note there that points to D-173.
+
+### Release steps (the 15 listed last time), now
+
+| # | Release step | Status | Evidence |
+|---|--------------|--------|----------|
+| 1 | Zero open CodeQL alerts on the PR head | Done | Run 47816725565, 0 alerts (14-27) |
+| 2 | Zero open secret scanning alerts | Done | 0 on 2026-12-07 |
+| 3 | A green `zap.yml` run, every alert has an outcome | Done | Runs 47816725639 and 48116496278 |
+| 4 | Release deploy only after a ZAP pass for its commit, certificate check on | Done, with one caveat | Deploy 48118004520 after ZAP 48116496278. Web Deploy's own certificate check was on. The extra fingerprint pin did not run because the secret is not set (D-39, Pending, deferred) |
+| 5 | Live audit | Done | Run 48118584643: 404 on `/openapi/v1.json` and `/scalar`, one X-Frame-Options DENY, strict CSP, Lighthouse seven pages, live ZAP |
+| 6 | No unencrypted key warning in live logs | Done | Owner read the logs for 2026-12-08 and 2026-12-09 |
+| 7 | NVDA (all flows) and VoiceOver, with versions | NVDA done; VoiceOver flows 1 and 2 done, 3 to 8 deferred | Record |
+| 8 | Device checks D.1 to D.3 and live test data clean-up | Deferred (D-169); no live test data was created (D-168) | Record |
+| 9 | D.4 iPhone Contact message box | Done | Pass 2026-12-09 |
+| 10 | D.5 Android headlines | Done | Pass 2026-12-09 |
+| 11 | The two D-82 decisions | Done | D-170, D-171 |
+| 12 | Staff app installed; update banner | Done | 14-28; step 1.15 |
+| 13 | Review sentences and AR-09-01 to AR-09-05 accepted | Done | D-172; six checklist rows Done, 2026-12-09 |
+| 14 | Every named acceptance is a dated ruling before signing | Done | D-167 to D-173 |
+| 15 | `Signed: owner, <date>` on the checklist and the screen-reader record | Record signed; checklist deferred | `Signed: owner, 2026-12-09` present in the record; none in the checklist |
 
 ### Required Artifacts
 
 | Artifact | Expected | Status | Details |
 |----------|----------|--------|---------|
-| Earlier artifacts (security review, checklist, a11y record, keyboard spec, manifest, worker config, banner, offline screen, fades, scans, runbooks, drill, D-151 reset) | as in the previous report | VERIFIED | No regression: 14-43 touched none of them except the a11y record, which still passes its test |
-| `web/src/ui/base.css` Roboto face | D-122 face and stack | VERIFIED | Was MISSING. Lines 144 to 146 and 368 to 376 |
-| `web/scripts/font-metrics.mjs` `RECORDED_ROBOTO` | measured Roboto widths | VERIFIED | Line 87; used by the CLI (line 393) and the test |
-| `web/visual/reference/rulings.css` | same face in the reference | VERIFIED | Lines 52 to 68 |
-| `web/e2e/layout-shift.spec.ts` | Roboto face checked in every engine | VERIFIED | Lines 168 to 205 |
-| `docs/operations/a11y-manual-passes.md` D.4, D.5, steps 1.5 and 1.9 | 14-28 record lines | VERIFIED | Lines 68, 80, 84, 313 to 321 |
+| `docs/operations/security-checklist.md` | Every row Done or Pending with reason; unsigned while Pending | VERIFIED | Two Pending rows (D-39, D-76), each with its reason and owner path; rest Done with run ids and dates; Sign-off empty |
+| `docs/operations/a11y-manual-passes.md` | Scripts, results, device checks, signed record | VERIFIED | 8 flows; results filled; D.1 to D.3 Not run with D-169; D.4, D.5 Pass; `Signed: owner, 2026-12-09` |
+| `docs/web/release-gates.md` | Section 5 steps with outcomes | VERIFIED | Steps 1 to 5 Done, step 6 deferred (per 14-28); `ReleaseChecklistDocTests` passes |
+| Phase 14 runbooks (data requests, breach, break-glass mail, lockout, backup-restore, install staff app) | Exist and keep to the rulings | VERIFIED | Files present; `OperationsRunbookTests` passes |
+| PWA, motion, font and layout artifacts listed in `covered_files` | As in the earlier report | VERIFIED | Present; their tests pass today (see spot-checks) |
+| ZAP and live-audit workflows, `rules.tsv` | Present, tested | VERIFIED | `ZapWorkflowTests` passes |
 
 ### Key Link Verification
 
 | From | To | Via | Status |
 |------|----|-----|--------|
-| `--font-display` | "Barlow Condensed Roboto Fallback" face | third entry of the stack, after the Arial face | WIRED |
-| `font-metrics.mjs` `RECORDED_ROBOTO` | `base.css` values | `font-metrics.test.ts` recomputes the face and compares to within 0.01 points | WIRED |
-| `base.css` | `rulings.css` | `rulings.test.ts` and `font-metrics.test.ts` read both | WIRED |
-| `layout-shift.spec.ts` | the page's Roboto face | reads `CSSFontFaceRule` sources and the h1 computed stack | WIRED |
-| `a11y-manual-passes.md` D.4, D.5, 1.5, 1.9 | `14-28-PLAN.md` Task 1 and Task 2 | plan names the rows and the D-156 ruling number source | WIRED |
-| `A11yManualRecordTests`, `ReleaseChecklistDocTests` | the record | row and phrase checks | WIRED |
-| Earlier links (banner, worker, offline screen, manifest, deploy to ZAP, weekly to ZAP, keyboard spec to record, doc tests, ledger reset) | | | WIRED (unchanged) |
+| Checklist rows | `SecurityChecklistDocTests` | evidence paths must exist; signing blocked while a row is Pending | WIRED (test passes) |
+| A11y record | `A11yManualRecordTests`, `ReleaseChecklistDocTests` | row and phrase checks, reasons for Not run | WIRED (tests pass) |
+| Checklist D-172 and D-167 rows | `14-CONTEXT.md` rulings | `#D-NNN` anchors with "(owner, date)" | WIRED (test passes) |
+| Deferred items | ROADMAP.md Phase 17 | "Carried over" paragraph names D-168, D-169, D-173 | WIRED (read today) |
+| `deploy.yml` | `zap.yml` | deploy needs a passing ZAP run for the commit | WIRED (workflow tests pass; run ids quoted) |
+| `--font-display` | Roboto stand-in face | third entry of the stack | WIRED |
+| `pwa-config.ts` | built worker | never caches `/api` | WIRED (`pwa-config.test.ts`, `pwa-build.test.ts`) |
 
 ### Data-Flow Trace (Level 4)
 
-Not applicable. 14-43 adds a font face (CSS only) and record lines. No screen that shows server data changed.
+Not applicable to this verification. Nothing changed since the last report that renders server data (the docs and dependency bumps only).
 
-### Behavioral Spot-Checks (run by me, 2026-12-05, HEAD 5d231586)
+### Behavioral Spot-Checks (run by me, 2026-12-09)
 
-No dev server, Playwright or full suite was started. `CSPS_TEST_SQL=localdb` was set only inside the .NET command.
+No dev server, Playwright run or full suite was started. `CSPS_TEST_SQL=localdb` was set only inside the .NET command.
 
 | Behavior | Command | Result | Status |
 |----------|---------|--------|--------|
-| D-122 face values, stack, reference rulings, font files, no long dash | `npm --prefix web run test -- --run scripts/font-metrics.test.ts visual/reference/rulings.test.ts scripts/fonts-subset.test.ts src/test/no-long-dash.node.test.ts` | Test Files 4 passed (4), Tests 122 passed (122) | PASS |
-| Record lines (D.4, D.5, 1.5, 1.9, Android tool line), release checklist, runbooks, security docs, isolation guard | `dotnet test --project tests/Csps.ArchitectureTests` with `--filter-class` A11yManualRecordTests, ReleaseChecklistDocTests, OperationsRunbookTests, SecurityReviewDocTests, SecurityChecklistDocTests, IsolationLevelGuardTests | total 114, failed 0, succeeded 114, skipped 0 | PASS |
-| No Roboto font file tracked | `git ls-files -- ':(icase)*roboto*'` and a search for tracked `.ttf` or `.otf` | nothing | PASS |
-| No local path, user name or email added since aa517d4a | search of the added lines in `git diff aa517d4a..HEAD` | only the placeholder `<scratchpad>/...` and the instruction text that forbids such paths | PASS |
+| Checklist, record, release-gates, runbooks, security review and ZAP workflow tests | `dotnet test --project tests/Csps.ArchitectureTests` with `--filter-class` for A11yManualRecordTests, ReleaseChecklistDocTests, SecurityChecklistDocTests, OperationsRunbookTests, SecurityReviewDocTests, ZapWorkflowTests | total 119, failed 0, succeeded 119 | PASS |
+| PWA cache rules, build, audit policy, no long dash | `npx vitest run scripts/pwa-build.test.ts scripts/audit-policy.test.ts src/test/no-long-dash.node.test.ts` | 3 files, 30 tests passed | PASS |
+| View transitions, reduced motion hook, PWA config | `npx vitest run src/core/routes/viewTransitionGuard.test.ts src/hooks/useTransitionNavigate.test.ts src/hooks/usePrefersReducedMotion.test.ts scripts/pwa-config.test.ts` | 4 files, 49 tests passed | PASS |
+| Motion source scan, font stand-in, reference rulings | `npx vitest run scripts/font-metrics.test.ts visual/reference/rulings.test.ts src/test/motion-inventory.node.test.ts` | 3 files, 104 tests passed | PASS |
+| No Fail row in the a11y record | `grep -c "\| Fail \|"` | 0 | PASS |
+| No debt marker in the three changed docs | `grep -n -E "TBD\|FIXME\|XXX"` on the three files | none | PASS |
 
-Gate evidence from the orchestrator at 9db6c48a (quoted, not re-run by me): `@layout-shift` 20 passed and 20 skipped on five projects; web verify exit 0 (481 files, 12,810 tests, budgets ok); architecture tests 603 of 603; Lighthouse local a11y, best practices and SEO 1, CLS max 0.0072; .NET full suite 11,362 total, 0 failed, 2 skipped (before 14-43).
+Quoted from the orchestrator (not re-run by me): architecture suite 603 passed, 0 failed; web `npx vitest run` 12,837 passed, 1 timed out under load (`third-party-notices.test.ts`), 21 of 21 alone.
 
 ### Probe Execution
 
-Not applicable: no `scripts/*/tests/probe-*.sh` exists, and no plan declares a probe.
+Not applicable: no `scripts/*/tests/probe-*.sh` exists and no plan declares a probe.
 
 ### Requirements Coverage
 
+All five IDs appear in PLAN frontmatter (`requirements:`): SEC-05 in 21 plans, A11Y-05 in 11, PERF-06 in 9, PERF-07 in 12, LEGAL-06 in 4. All five are mapped to Phase 14 in REQUIREMENTS.md (lines 373, 489, 494, 500, 501). No orphaned requirement.
+
 | Requirement | Source plans | Description | Status | Evidence |
 |-------------|-------------|-------------|--------|----------|
-| SEC-05 | 14-01, 03, 04, 05, 12, 19, 20, 21, 25, 26 (and 14-27, 14-29) | CWE Top 25 / ATT&CK review, CodeQL clean, ZAP baseline, signed checklist | Pre-release part SATISFIED; release part carried by 14-27 and 14-29 | Truths 1 to 4 |
-| A11Y-05 | 14-09, 14-26, 14-43 (and 14-28, 14-29) | keyboard and screen reader passes recorded | Keyboard SATISFIED; NVDA, VoiceOver, D.4 and the D-82 decisions carried by 14-28 | Truths 5, 6, 20 |
-| PERF-06 | 14-02, 13, 22, 23, 24, 35 (and 14-28) | installable admin PWA, static-only cache, update prompt | SATISFIED in code; device install carried by 14-28 | Truths 7 to 9 |
-| PERF-07 | 14-06, 15, 16, 30, 43 | View Transitions, reduced motion, no font layout shift | SATISFIED; the Android check D.5 carried by 14-28 | Truths 10, 11, 19 |
-| LEGAL-06 | 14-07 | DSR and breach procedures with owner notification | SATISFIED | Truth 12 |
+| SEC-05 | 14-01, 03, 04, 05, 12, 19, 20, 21, 25, 26, 27, 29 | CWE Top 25 and ATT&CK review, CodeQL clean, ZAP baseline with no high or critical, signed security checklist | SATISFIED except the owner's signature, which is deferred to Phase 17 (14 D-173) | Truths 1 to 4 |
+| A11Y-05 | 14-09, 26, 28, 29, 43 | Keyboard and screen-reader (NVDA and VoiceOver) passes recorded for critical flows before release | SATISFIED for keyboard and NVDA (all flows) and VoiceOver flows 1 and 2; VoiceOver flows 3 to 8 deferred to Phase 17 (14 D-169) | Truths 5 to 7 |
+| PERF-06 | 14-02, 13, 22, 23, 24, 35, 28 | Installable admin PWA, static-only cache, update prompt | SATISFIED | Truths 8 to 10 |
+| PERF-07 | 14-06, 15, 16, 30, 43 | View Transitions, reduced motion | SATISFIED | Truths 11, 12 |
+| LEGAL-06 | 14-07 | Data request and breach procedures with owner notification | SATISFIED | Truth 13 |
 
-No orphaned requirement.
+Note for the orchestrator: REQUIREMENTS.md still shows these five as unticked and "Pending". Ticking LEGAL-06, PERF-06 and PERF-07 is justified now. SEC-05 and A11Y-05 each have one owner-ruled part waiting for Phase 17, so whether to tick them now or after Phase 17 is the owner's call.
 
 ### Anti-Patterns Found
 
 | File | Line | Pattern | Severity | Impact |
 |------|------|---------|----------|--------|
-| The 10 non-planning files changed by 14-43 | | `TBD`, `FIXME`, `XXX`, `TODO`, `HACK` | none found | |
-| `web/e2e/layout-shift.spec.ts` | 191 | conditional `test.skip` | Info | Skips only when the page's own Roboto face fails to load (no local Roboto), with a stated reason; the real Android proof is D.5. Not a hidden failure |
-| `14-43-SUMMARY.md` | frontmatter `actuals`, `duration`; Performance line | `TBD` metric fields, body `Updated` line not moved, a leftover `<!-- gsd:write-continue -->` marker | Info | Bookkeeping in a planning file, not code; see follow-up F-4 |
-| `web/.npmrc` | terser line | cool-down exclusion due to come out after 2026-12-04 (D-128) | Info | Carried from the last report; housekeeping |
+| The three changed docs | | `TBD`, `FIXME`, `XXX` | none found | |
+| `14-43-SUMMARY.md` | frontmatter `tokens`, `commits`, `duration`; line 66; line 220 | `TBD` fields and a leftover `<!-- gsd:write-continue -->` marker | Info | Planning-record bookkeeping, not code. Already follow-up F-4 in the last report; still open. Carried, not a gap |
+| `web/.npmrc` | terser line | cool-down exclusion due to come out after 2026-12-04 (D-128) | Info | Carried housekeeping; PR #39 edited this file (lucide-react pin note) and left it |
 
-### Earlier warnings, status now
+### Warnings and follow-ups (none blocks)
 
-- **W-1 (audit exception expiry):** still open as a timing item for 14-27 (see above).
-- **W-2 (budget room):** Quote form 44.42 of 45.00 KB. Unchanged; the next quote form change will likely go over.
-- **W-3 (e2e bookkeeping in STATE.md):** still open; the 09-30 full e2e item is still unticked. Follow-up F-5.
-- **W-4 (backlog tracking):** the D-131 drill repeat and the D-129 `<ViewTransition>` move are still only in `deferred-items.md`. Follow-up F-5.
-- **W-5 (first real run of the D-148 drill count):** unchanged; the next owner drill.
-- **W-6 (ship workflow):** closed. `/gsd-secure-phase 14` produced `14-SECURITY.md` (verified, 0 open). The separate `/gsd-ui-review 14` is skipped for this ship by owner ruling D-155.
-
-### After-release follow-ups (14 D-154)
-
-None of these is a real bug, a security issue or a broken test, so none is a gap.
-
-- **F-1 (already listed, D-153):** /contact moves 24 px at 360 px when Archivo loads (body face, not the Roboto face). In `deferred-items.md`.
-- **F-2 (already listed):** a Roboto stand-in for body text ("Archivo Roboto Fallback"), using the recorded body width. In `deferred-items.md`; needs an owner ruling first.
-- **F-3 (new):** the layout-shift guard tests 390 and 1440 px only, so it does not see the F-1 move at 360 px. Part of F-1's "test 360 px in the guard" option; add it to that entry.
-- **F-4 (new, bookkeeping):** `14-43-SUMMARY.md` still has `TBD` for tokens, commits and duration, an end time of "TBD" in Performance, a body `Updated` line that was not moved, and a leftover `<!-- gsd:write-continue -->` marker. Fill them in or remove them.
-- **F-5 (carried W-3, W-4):** tick the STATE.md e2e items with the 14-26 evidence (or run one clean full e2e if the owner wants it), and copy the D-131 and D-129 follow-ups into the STATE backlog.
-- **F-6 (new, bookkeeping):** `14-SECURITY.md` rows T-14-77 (downloaded Roboto file) and T-14-78 (scratch path in tracked files) are marked "carried (14-43)". 14-43 is done and I found the evidence for both (no Roboto file tracked; only `<scratchpad>/...` placeholders), so the security report can mark them closed when it is next updated.
+- **W-1, timing, act soon:** three npm audit exceptions in `docs/audit-exceptions.json` (GHSA-qxr8-q827-836c, GHSA-c859-jr93-m5j4 under D-126, and GHSA-c6wh-w8c3-cv3g under D-158) have `reviewBy: 2026-12-14`, five days from today. If no fixed version exists by then, the audit gate fails and CI goes red. Renew with the owner or fix before 2026-12-14. The D-47 pair runs to 2026-12-28.
+- **W-2, Phase 17 must not drop the deferrals:** see the caution under Deferred Items. D-39 also needs the owner to set `WEBDEPLOY_CERT_SHA256` or rule on it.
+- **W-3, live Performance below 0.95** on `/` (0.92) and `/products` (0.82). Report-only by owner rulings D-133 and D-29. On the after-release list.
+- **W-4, bookkeeping:** F-4 (14-43-SUMMARY `TBD` fields); F-5 (STATE.md e2e items and backlog copies); `docs/dependencies.json` and the lock file changed in PR #39 after the checklist's dependency row was dated 2026-12-05, but the gate tests (`audit-policy`, `package-check`, license gates) passed in the full run, so the Done status stands.
+- **Carried from earlier:** Quote form bundle at 44.42 of 45.00 KB leaves little room (W-2 last time).
 
 ### Human Verification Required
 
-None outside plans 14-27 to 14-29. Every manual step this phase needs (live audit, screen readers, device checks D.1 to D.5, the D-82 decisions, the staff app install, the signatures) is listed under "Release steps carried by plans 14-27 to 14-29" and carried by a plan with an owner checkpoint.
+None. The owner's UAT is complete (55 of 55 passed, 0 issues, including test 16 accepting the unsigned checklist under D-173). The remaining manual items (D.1 to D.3, VoiceOver flows 3 to 8, certificate pin, checklist signature) are deferred to Phase 17 by owner ruling and are listed above.
 
 ### Gaps Summary
 
-No gaps remain. Gap 1 (D-122) is built and tested in plan 14-43. Gap 2 (D-110 and D-82) is written into the a11y record and plan 14-28, with tests that pin each line. The previously owed full .NET run is quoted green. The phase is verified as `passed` for the work before the pull request. The release itself still depends on plans 14-27 to 14-29, and 14-27 should run, or renew the D-126 audit exceptions, before 2026-12-14.
+No gaps. Every must-have is either verified in the code and records or deferred to Phase 17 by a dated owner ruling that the ROADMAP carries. The phase goal, proven ready for release on an empty database, holds: the release is live, scanned and audited, installable, signed off on the screen-reader side, and backed by runbooks. The security checklist signature and the VoiceOver passes on data-creating flows remain open on purpose and belong to Phase 17.
 
 ---
 
-_Verified: 2026-12-05T19:00:00Z_
+_Verified: 2026-12-10T01:50:00Z_
 _Verifier: Claude (gsd-verifier)_
