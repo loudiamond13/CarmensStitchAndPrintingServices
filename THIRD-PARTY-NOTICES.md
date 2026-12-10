@@ -16,7 +16,7 @@ Packages: 89
 | Azure.Identity | 1.17.1 | MIT | https://github.com/Azure/azure-sdk-for-net/blob/Azure.Identity_1.17.1/sdk/identity/Azure.Identity/README.md |
 | BouncyCastle.Cryptography | 2.7.0 | MIT | https://www.bouncycastle.org/stable/nuget/csharp/website |
 | CloudinaryDotNet | 1.29.3 | MIT | https://cloudinary.com/ |
-| FluentValidation | 12.1.1 | Apache-2.0 | https://fluentvalidation.net/ |
+| FluentValidation | 12.2.0 | Apache-2.0 | https://fluentvalidation.net/ |
 | Humanizer.Core | 2.14.1 | MIT | https://github.com/Humanizr/Humanizer |
 | MailKit | 4.18.1 | MIT | http://www.mimekit.net/ |
 | Microsoft.AspNetCore.Authentication.JwtBearer | 10.0.16 | MIT | https://asp.net/ |

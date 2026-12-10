@@ -1,6 +1,6 @@
 # Dependencies: what we use and why it costs nothing
 
-*Created: 2026-10-07T08:46:51-05:00 · Updated: 2026-12-10T14:00:00-06:00*
+*Created: 2026-10-07T08:46:51-05:00 · Updated: 2026-12-10T14:30:00-06:00*
 
 This page explains, in plain words, the outside software CSPS is built with and the rules for adding more. The machine-readable list is `docs/dependencies.json`. An automated test (`DependencyRegistryTests`) fails the build if that list and the project's actual pins ever disagree.
 
@@ -65,6 +65,8 @@ On **2026-10-14** the owner approved the .NET 10.0.13 security update and the tw
 
 On **2026-12-10** the owner approved the .NET 10.0.16 security update, the Microsoft.Bcl.Cryptography pin and the SDK 10.0.405 pin (14 D-176). It is recorded under `approvals`.
 
+Also on **2026-12-10** the owner approved the minor and patch updates from Dependabot pull requests 41 (npm) and 46 (NuGet): 9 web packages and 6 .NET packages and tools. The bigger jumps (MailKit 5, Serilog.AspNetCore 11, Scalar 3, the .NET 11 Microsoft.Extensions packages and dotnet-ef 11) stay where they are and each becomes its own planned upgrade. The full list is recorded under `approvals`.
+
 ## Phase 4 packages (approved 2026-10-14)
 
 For staff sign-in, the owner approved these packages on **2026-10-14** (decision D-36), before anything was installed. Every one is free: MIT or Apache-2.0 means free to use in a business, and we only keep the author's notice in `THIRD-PARTY-NOTICES.md`.
@@ -72,7 +74,7 @@ For staff sign-in, the owner approved these packages on **2026-10-14** (decision
 | Package | What it does for the shop | License |
 |---------|---------------------------|---------|
 | Microsoft.AspNetCore.Identity.EntityFrameworkCore 10.0.13 | Stores staff accounts and roles in the database and handles password hashing and lockout after too many wrong tries. | MIT |
-| FluentValidation 12.1.1 | Checks each request (email, password, sign-in code) against clear rules before the server acts on it. | Apache-2.0 |
+| FluentValidation 12.2.0 | Checks each request (email, password, sign-in code) against clear rules before the server acts on it. | Apache-2.0 |
 | MailKit 4.18.1 | Sends the sign-in code emails over an encrypted connection. | MIT |
 | MimeKit 4.18.1 | Builds the email messages that MailKit sends. Pinned so MailKit cannot quietly pull a different version. | MIT |
 | BouncyCastle.Cryptography 2.7.0 | The encryption code MimeKit uses. Pinned for the same reason. | MIT |
@@ -80,7 +82,7 @@ For staff sign-in, the owner approved these packages on **2026-10-14** (decision
 | Microsoft.Extensions.Diagnostics.Testing 10.10.0 | Tests only. Lets a test read the log and prove that no secret or code is ever written to it. Never ships. | MIT |
 | react-hook-form 7.89.0 (web) | Keeps the state of each form in the browser: what was typed and which fields have errors. | MIT |
 | zod 4.6.7 (web) | Checks every field in the browser before anything is sent, with the same rules the server checks (OR-3). | MIT |
-| @hookform/resolvers 5.9.1 (web) | Connects the zod rules to the form so errors show next to the field. | MIT |
+| @hookform/resolvers 5.9.2 (web) | Connects the zod rules to the form so errors show next to the field. | MIT |
 | msw 3.0.1 (web, tests only) | Fakes the server in tests and fails any test that tries a real network call. Never ships. | MIT |
 
 **Security exception.** Identity.EntityFrameworkCore 10.0.13 was published on 2026-10-13, so it is younger than the 14-day wait. It is a Microsoft security servicing release (D-35) that matches the other 10.0.13 pins, and the owner approved it on 2026-10-14 (D-36). Its registry record says `accepted:` and it reaches 14 days on 2026-10-27.
