@@ -99,7 +99,7 @@ public sealed partial class BuildConfigTests
         using var document = JsonDocument.Parse(File.ReadAllText(RepoRoot.PathOf("global.json")));
         var root = document.RootElement;
 
-        root.GetProperty("sdk").GetProperty("version").GetString().ShouldBe("10.0.401");
+        root.GetProperty("sdk").GetProperty("version").GetString().ShouldBe("10.0.405");
         root.GetProperty("sdk").GetProperty("rollForward").GetString().ShouldBe("latestPatch");
         root.GetProperty("test").GetProperty("runner").GetString().ShouldBe("Microsoft.Testing.Platform");
     }

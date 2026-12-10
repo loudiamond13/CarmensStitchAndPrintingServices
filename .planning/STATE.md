@@ -1,21 +1,21 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 14
-current_phase_name: Hardening & Release Readiness
-status: executing
-stopped_at: Phase 14 plans 43 of 43 complete; phase close (verify-work) next
-last_updated: "2026-12-09T20:40:00.000Z"
+current_phase: 15
+current_phase_name: Legacy Discovery & Mapping
+status: ready_to_plan
+stopped_at: Phase 14 complete, ready to discuss Phase 15
+last_updated: "2026-12-10T01:38:42.567Z"
 last_activity: 2026-12-09
-last_activity_desc: Plan 14-29 complete, sign-off recorded
-state_head: 3005c363fd9842a1354e26ab6536363a8eb3c158
+last_activity_desc: Phase 14 complete (UAT 55 of 55, verifier passed, D-174)
+state_head: 32c0d8fafb695406c132223c2093594b22b08a78
 progress:
   total_phases: 19
-  completed_phases: 12
+  completed_phases: 13
   total_plans: 460
   completed_plans: 460
-  percent: 63
+  percent: 68
 created: "2026-10-07T00:08:54-05:00"
-updated: "2026-12-09T14:40:00-06:00"
+updated: "2026-12-09T19:50:00-06:00"
 ---
 
 # Project State
@@ -25,24 +25,24 @@ updated: "2026-12-09T14:40:00-06:00"
 See: .planning/PROJECT.md (updated 2026-10-31)
 
 **Core value:** Staff can record every order (items, payments, discounts, expenses, images) and always see correct, server-computed totals and balances. Existing production data is carried over with zero loss.
-**Current focus:** Phase 14 — Hardening & Release Readiness
+**Current focus:** Phase 15: Legacy Discovery & Mapping
 
 ## Current Position
 
-Phase: 14 (Hardening & Release Readiness) — EXECUTING
-Plan: 43 of 43 (all plans complete)
-Status: All plans complete; released 2026-12-08. Screen-reader record signed; the security checklist is signed at the end of Phase 17 (D-173). Next: close Phase 14, then Phase 15
-Last activity: 2026-12-09 - Completed plan 14-29: screen-reader record signed, D-172 acceptances, security checklist signing moved to Phase 17 (D-173)
+Phase: 15 (Legacy Discovery & Mapping)
+Plan: Not started
+Status: Ready to discuss. Phase 9 is still open (09-UAT partial, 09-VERIFICATION stale); close it with /gsd-execute-phase 9 then /gsd-verify-work 9 when the owner chooses.
+Last activity: 2026-12-09 - Phase 14 complete: UAT 55 of 55, verifier re-run passed (15 of 17, two parts carried to Phase 17 by D-169 and D-173), D-174 accepts the squash-merge TDD gate report
 Previous: 2026-12-09 - Completed plan 14-28: NVDA 89 of 89 Pass, VoiceOver flows 1 and 2 Pass, D.4 and D.5 Pass, staff app install Pass; rulings D-168 to D-171
 Previous: 2026-12-09 - Completed plan 14-27: ZAP on main, deploy, live audit and the live log check all passed; D-39 pin and the maintenance key stay Pending for the owner
 Previous: 2026-12-07 - Completed quick task 261207-7ss: fixed the third PR #36 CI run (worker spec in its own Chromium project with the certificate switch, font settle that skips missing local faces; D-162, D-163)
 
-Progress: [██████░░░░] 63%
+Progress: [███████░░░] 68%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 384
+- Total plans completed: 427
 - Average duration: -
 - Total execution time: 0.0 hours
 
@@ -64,6 +64,7 @@ Progress: [██████░░░░] 63%
 | 12.1 | 17 | - | - |
 | 13 | 27 | - | - |
 | 11 | 39 | - | - |
+| 14 | 43 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -1004,6 +1005,7 @@ Decisions are logged in the PROJECT.md Key Decisions table. Recent decisions tha
 - [Phase 14]: 14 D-142 and D-143 (owner, 2026-12-04): correct the a11y record scripts to the built screens; link the 6.4 and 8.7 hints with aria-describedby. Follow-up work after plan 14-26. Done 2026-12-04.
 - [Phase 14]: 14 D-144 (owner, 2026-12-04): the Add Expense dialog's scrolling body is added to step 5.3 of the a11y record. Done.
 - [Phase 14]: 14 D-145 (owner, 2026-12-04): the e2e guard ignores Firefox's "Layout was forced before the page was fully loaded" warning only when its file is `debugger eval code`, with self-tests and a docs/web/e2e.md row. Done. Owner questions E and F (browse button description, scrolling body stop in other dialogs) are open in deferred-items.md.
+- [Phase 14]: 14 D-174 (owner, 2026-12-09): Phase 14 is marked complete although the TDD review gate flags plan 14-04; the gate reads the squashed main commit, and the phase branch has test(14-04) 6ac16044 before feat(14-04) c74a5bd8. UAT 55 of 55, verifier re-run passed.
 - [Deps]: Owner rulings (2026-12-09, Dependabot PR #37): take only the minor and patch updates; 17 web packages moved (nuqs held, see the PR #39 owner backlog), recorded in docs/dependencies.json approvals. Dependabot now skips major versions for npm. Not taken: typescript 7 (tools/openapi-gen; openapi-typescript 7.13.0 needs TypeScript 5), @hookform/resolvers 7, @babel/core 8, @testing-library/jest-dom 8, jsdom 31, @types/node 26.
 - [Deps]: Follow-up (owner, 2026-12-09): typescript-eslint stays at 8.70.1. 8.74.0 flags 16 spots: Zod `message` (authSchemas.ts), MediaQueryList addListener/removeListener in three test stubs, Playwright `noWaitAfter` (motion.spec.ts), loose JSDoc types in scripts/e2e.mjs and scripts/lighthouse.mjs, and React Router `viewTransition` (useTransitionNavigate.ts), which needs a plan to move to React `<ViewTransition>`. Fix these before the next Dependabot npm PR.
 - [Deps]: Follow-up (owner, 2026-12-09): react-hook-form stays at 7.89.0. 7.92.0 puts the Contact quote form at 45.81 KB, over its 45 KB budget (44.42 KB today). Trim the quote form chunk or bring a budget change to the owner before taking it.
@@ -1013,6 +1015,8 @@ Decisions are logged in the PROJECT.md Key Decisions table. Recent decisions tha
 - [Deps]: Flakes seen in the full web run on 2026-12-09 (dependency PR): "Saving" tests in OrderItemModal.test.tsx (add mode, Esc and scrim ignored) and ExpenseModal.test.tsx (E2 second press), and GalleryPage.test.tsx lightbox focus return each failed once under full load and passed alone (OrderItemModal 3 of 3). Recorded, not fixed.
 
 ### Pending Todos
+
+- [ ] **Owner, before 2026-12-14:** three npm audit exceptions expire on 2026-12-14 (GHSA-qxr8-q827-836c, GHSA-c859-jr93-m5j4, GHSA-c6wh-w8c3-cv3g in docs/audit-exceptions.json). After that date CI fails the audit gate unless each is renewed with a ruling or fixed by an update. Found by the Phase 14 verifier re-run (2026-12-09).
 
 PR #39 owner backlog (away mode, parked 2026-12-09; nothing here was auto-approved):
 
@@ -1293,8 +1297,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-05T19:05:00.000Z
-Stopped at: Phase 14 pull request open; next is plan 14-27 Task 1 (CodeQL, secret scanning and CI ZAP on the pull request), then the owner merges, deploys and runs the live audit. The D-126 audit exceptions expire 2026-12-14.
+Last session: 2026-12-09T19:50:00-06:00
+Stopped at: Phase 14 complete, ready to discuss Phase 15
 Resume file: None
 
 Handoff for the next `/gsd-execute-phase 9` run (2026-11-04):

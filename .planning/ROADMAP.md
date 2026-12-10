@@ -67,7 +67,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 12: Consent, Analytics & Legal** - Cookie consent with GPC and clear-my-data, consented analytics, metrics dashboard, DRAFT legal pages (completed 2026-11-21)
 - [x] **Phase 13: Quote Inquiries** - Get a Quote form with safe attachments, staff notification, admin inbox, convert to order, retention
  (completed 2026-11-26)
-- [ ] **Phase 14: Hardening & Release Readiness** - Full security review and ZAP, manual accessibility passes, PWA, View Transitions, runbooks and DSR/breach procedures
+- [x] **Phase 14: Hardening & Release Readiness** - Full security review and ZAP, manual accessibility passes, PWA, View Transitions, runbooks and DSR/breach procedures (completed 2026-12-09)
 - [ ] **Phase 15: Legacy Discovery & Mapping** - Read-only restore, `LEGACY-SCHEMA.md`, owner-approved `LEGACY-MAPPING.md`
 - [ ] **Phase 16: Legacy Data Import** - Test-driven idempotent ETL from the verified `.bak`, image and user migration, 100% reconciliation, a timed local dress rehearsal
 - [ ] **Phase 17: Legacy Data Cutover** - The legacy data import runs on the live CSPS database with the owner present, with a rollback plan and post-go-live monitoring; CSPS has served the live site since Phase 3
@@ -1504,7 +1504,7 @@ Plans:
 
 **Research flag:** Standard patterns (checklist-driven).
 
-**Plans:** 43/43 plans executed in 13 waves (planned 2026-11-27, revised 2026-11-27; plan 14-15 was split into 14-15 and 14-30; gap plans 14-31 to 14-41 added 2026-12-01 for the builds the owner chose in the D-26 pack; gap plan 14-43 added 2026-12-05 for the two gaps in 14-VERIFICATION.md). The gap plans run in waves 7 to 9 and are in the `depends_on` of plan 14-26, which checks this first and stops, naming the build, if one is missing. Plan 14-40 waits for the first live restore drill (14-17). Waves 11 to 13 run after `/gsd-ship 14` opens the pull request; plan 14-27 stops with no SUMMARY if no pull request is open, and plans 14-28 and 14-29 stop unless the plan before them finished without a PARKED outcome.
+**Plans:** 43/43 plans complete in 13 waves (planned 2026-11-27, revised 2026-11-27; plan 14-15 was split into 14-15 and 14-30; gap plans 14-31 to 14-41 added 2026-12-01 for the builds the owner chose in the D-26 pack; gap plan 14-43 added 2026-12-05 for the two gaps in 14-VERIFICATION.md). The gap plans run in waves 7 to 9 and are in the `depends_on` of plan 14-26, which checks this first and stops, naming the build, if one is missing. Plan 14-40 waits for the first live restore drill (14-17). Waves 11 to 13 run after `/gsd-ship 14` opens the pull request; plan 14-27 stops with no SUMMARY if no pull request is open, and plans 14-28 and 14-29 stop unless the plan before them finished without a PARKED outcome.
 
 **Verification:** the `/gsd-verify-work 14` run that gates `/gsd-ship 14` (workflow step 4) covers waves 1 to 10. Phase 14 is not marked complete, and Phase 15 does not start, until plans 14-27, 14-28 and 14-29 each have a SUMMARY with no PARKED outcome. A second `/gsd-verify-work 14` after wave 13 checks the release evidence: CodeQL and ZAP on the pull request, the gated deploy, the live audit, the screen-reader passes and the owner's signatures.
 
@@ -1740,7 +1740,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 17. Decimal insertion
 | 11. Public Site & Content Management | 39/39 | Complete    | 2026-11-26 |
 | 12. Consent, Analytics & Legal | 32/32 | Complete    | 2026-11-21 |
 | 13. Quote Inquiries | 27/27 | Complete    | 2026-11-26 |
-| 14. Hardening & Release Readiness | 39/42 | In Progress | - |
+| 14. Hardening & Release Readiness | 43/43 | Complete    | 2026-12-09 |
 | 15. Legacy Discovery & Mapping | 0/TBD | Not started | - |
 | 16. Legacy Data Import | 0/TBD | Not started | - |
 | 17. Legacy Data Cutover | 0/TBD | Not started | - |
