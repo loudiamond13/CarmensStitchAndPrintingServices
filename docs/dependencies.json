@@ -111,6 +111,11 @@
       "date": "2026-12-10",
       "by": "owner",
       "scope": "Security update (14 D-176): every 10.0.13 package in Directory.Packages.props (EF Core SqlServer and Design, DataProtection.EntityFrameworkCore, JwtBearer, OpenApi, Identity.EntityFrameworkCore, Mvc.Testing, and the Pkcs and Xml crypto pins) and the dotnet-ef tool bumped to 10.0.16, plus a new central pin Microsoft.Bcl.Cryptography 10.0.16 that lifts the vulnerable 10.0.2 copy Microsoft.IdentityModel.Tokens pulls in. The SDK pin in global.json moves from 10.0.401 to 10.0.405, the band that ships runtime 10.0.16, so the self-contained win-x64 package carries the patched runtime. 10.0.16 was published 2026-12-08, so each record carries a security-fix cool-down exception. Advisories: GHSA-47j5-f64q-w7xc (CVE-2026-136581), GHSA-jhxf-6qff-p2jg (CVE-2026-128145). All MIT. The 10.0.16 packages also move five transitive packages, approved the same day: Microsoft.Data.SqlClient 6.1.7 to 6.1.8 (published 2026-10-28), Microsoft.OpenApi 2.12.2 to 2.13.0 (published 2026-10-19), and System.Configuration.ConfigurationManager, System.Diagnostics.EventLog and System.Security.Cryptography.ProtectedData 9.0.11 to 9.0.21 (published 2026-10-13). All MIT, no advisories, not deprecated, cool-down met. Microsoft.Data.SqlClient.SNI.runtime stays 6.0.3 and Microsoft.Identity.Client stays 4.84.2, so the license exceptions do not change."
+    },
+    {
+      "date": "2026-12-10",
+      "by": "owner",
+      "scope": "GitHub Actions updates from Dependabot PR #40 (owner answer \"Approve all 4 (Recommended)\"), approved after a check of each exact version (age, advisories, license, tag match, release notes). All MIT, all past the 14-day cool-down, no advisories, each commit is the one its release tag points to: github/codeql-action init and analyze v4.39.5 (915412ff23e8b7659517e607487dbeae018f2934, published 2026-11-24; only updates the CodeQL bundle to 2.27.6), zizmorcore/zizmor-action v0.9.2 (1b4550e929643b8b26a62303c6bd64814271a4f1, 2026-11-24; the workflow still pins zizmor 1.30.1, so the newer default zizmor 1.33.1 is not used), actions/dependency-review-action v5.0.1 (bbc44d14a204704ccc493733616cd1e93a0321ec, 2026-11-17; better error text and its own dependency updates). codeql-action v4.39.6 (2026-12-09) is inside the cool-down."
     }
   ],
   "packages": [
