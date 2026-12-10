@@ -19,12 +19,12 @@ Packages: 89
 | FluentValidation | 12.1.1 | Apache-2.0 | https://fluentvalidation.net/ |
 | Humanizer.Core | 2.14.1 | MIT | https://github.com/Humanizr/Humanizer |
 | MailKit | 4.18.1 | MIT | http://www.mimekit.net/ |
-| Microsoft.AspNetCore.Authentication.JwtBearer | 10.0.13 | MIT | https://asp.net/ |
-| Microsoft.AspNetCore.DataProtection.EntityFrameworkCore | 10.0.13 | MIT | https://asp.net/ |
-| Microsoft.AspNetCore.Identity.EntityFrameworkCore | 10.0.13 | MIT | https://asp.net/ |
-| Microsoft.AspNetCore.OpenApi | 10.0.13 | MIT | https://asp.net/ |
+| Microsoft.AspNetCore.Authentication.JwtBearer | 10.0.16 | MIT | https://asp.net/ |
+| Microsoft.AspNetCore.DataProtection.EntityFrameworkCore | 10.0.16 | MIT | https://asp.net/ |
+| Microsoft.AspNetCore.Identity.EntityFrameworkCore | 10.0.16 | MIT | https://asp.net/ |
+| Microsoft.AspNetCore.OpenApi | 10.0.16 | MIT | https://asp.net/ |
 | Microsoft.Bcl.AsyncInterfaces | 8.0.0 | MIT | https://dot.net/ |
-| Microsoft.Bcl.Cryptography | 10.0.2 | MIT | https://dot.net/ |
+| Microsoft.Bcl.Cryptography | 10.0.16 | MIT | https://dot.net/ |
 | Microsoft.Build.Framework | 18.0.2 | MIT | http://go.microsoft.com/fwlink/?LinkId=624683 |
 | Microsoft.CodeAnalysis.Analyzers | 3.11.0 | MIT | https://github.com/dotnet/roslyn-analyzers |
 | Microsoft.CodeAnalysis.BannedApiAnalyzers | 5.6.0 | MIT | https://github.com/dotnet/roslyn |
@@ -33,19 +33,19 @@ Packages: 89
 | Microsoft.CodeAnalysis.CSharp.Workspaces | 5.0.0 | MIT | https://github.com/dotnet/roslyn |
 | Microsoft.CodeAnalysis.Workspaces.Common | 5.0.0 | MIT | https://github.com/dotnet/roslyn |
 | Microsoft.CodeAnalysis.Workspaces.MSBuild | 5.0.0 | MIT | https://github.com/dotnet/roslyn |
-| Microsoft.Data.SqlClient | 6.1.7 | MIT | https://aka.ms/sqlclientproject |
+| Microsoft.Data.SqlClient | 6.1.8 | MIT | https://aka.ms/sqlclientproject |
 | Microsoft.Data.SqlClient.SNI.runtime | 6.0.3 | [Microsoft Software License Terms - Microsoft.Data.SqlClient.SNI Library](https://www.nuget.org/packages/Microsoft.Data.SqlClient.SNI.runtime/6.0.3/license) | https://aka.ms/sqlclientproject |
-| Microsoft.EntityFrameworkCore | 10.0.13 | MIT | https://docs.microsoft.com/ef/core/ |
-| Microsoft.EntityFrameworkCore.Abstractions | 10.0.13 | MIT | https://docs.microsoft.com/ef/core/ |
-| Microsoft.EntityFrameworkCore.Analyzers | 10.0.13 | MIT | https://docs.microsoft.com/ef/core/ |
-| Microsoft.EntityFrameworkCore.Design | 10.0.13 | MIT | https://docs.microsoft.com/ef/core/ |
-| Microsoft.EntityFrameworkCore.Relational | 10.0.13 | MIT | https://docs.microsoft.com/ef/core/ |
-| Microsoft.EntityFrameworkCore.SqlServer | 10.0.13 | MIT | https://docs.microsoft.com/ef/core/ |
+| Microsoft.EntityFrameworkCore | 10.0.16 | MIT | https://docs.microsoft.com/ef/core/ |
+| Microsoft.EntityFrameworkCore.Abstractions | 10.0.16 | MIT | https://docs.microsoft.com/ef/core/ |
+| Microsoft.EntityFrameworkCore.Analyzers | 10.0.16 | MIT | https://docs.microsoft.com/ef/core/ |
+| Microsoft.EntityFrameworkCore.Design | 10.0.16 | MIT | https://docs.microsoft.com/ef/core/ |
+| Microsoft.EntityFrameworkCore.Relational | 10.0.16 | MIT | https://docs.microsoft.com/ef/core/ |
+| Microsoft.EntityFrameworkCore.SqlServer | 10.0.16 | MIT | https://docs.microsoft.com/ef/core/ |
 | Microsoft.Extensions.AmbientMetadata.Application | 10.10.0 | MIT | https://dot.net/ |
 | Microsoft.Extensions.Caching.Hybrid | 10.10.0 | MIT | https://dot.net/ |
 | Microsoft.Extensions.Compliance.Abstractions | 10.10.0 | MIT | https://dot.net/ |
 | Microsoft.Extensions.DependencyInjection.AutoActivation | 10.10.0 | MIT | https://dot.net/ |
-| Microsoft.Extensions.DependencyModel | 10.0.13 | MIT | https://dot.net/ |
+| Microsoft.Extensions.DependencyModel | 10.0.16 | MIT | https://dot.net/ |
 | Microsoft.Extensions.Diagnostics.ExceptionSummarization | 10.10.0 | MIT | https://dot.net/ |
 | Microsoft.Extensions.Http.Diagnostics | 10.10.0 | MIT | https://dot.net/ |
 | Microsoft.Extensions.Http.Resilience | 10.10.0 | MIT | https://dot.net/ |
@@ -68,7 +68,7 @@ Packages: 89
 | Microsoft.IdentityModel.Protocols.OpenIdConnect | 8.19.2 | MIT | https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet |
 | Microsoft.IdentityModel.Tokens | 7.7.1 | MIT | https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet |
 | Microsoft.IdentityModel.Tokens | 8.19.2 | MIT | https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet |
-| Microsoft.OpenApi | 2.12.2 | MIT | https://github.com/Microsoft/OpenAPI.NET |
+| Microsoft.OpenApi | 2.13.0 | MIT | https://github.com/Microsoft/OpenAPI.NET |
 | Microsoft.SqlServer.Server | 1.0.0 | MIT | https://aka.ms/sqlclientproject |
 | Microsoft.VisualStudio.SolutionPersistence | 1.0.52 | MIT | https://github.com/microsoft/vs-solutionpersistence |
 | MimeKit | 4.18.1 | MIT | https://www.mimekit.net/ |
@@ -95,12 +95,12 @@ Packages: 89
 | System.Composition.Hosting | 9.0.0 | MIT | https://dot.net/ |
 | System.Composition.Runtime | 9.0.0 | MIT | https://dot.net/ |
 | System.Composition.TypedParts | 9.0.0 | MIT | https://dot.net/ |
-| System.Configuration.ConfigurationManager | 9.0.11 | MIT | https://dot.net/ |
+| System.Configuration.ConfigurationManager | 9.0.21 | MIT | https://dot.net/ |
 | System.IdentityModel.Tokens.Jwt | 7.7.1 | MIT | https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet |
 | System.IdentityModel.Tokens.Jwt | 8.19.2 | MIT | https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet |
 | System.Memory.Data | 8.0.1 | MIT | https://dot.net/ |
-| System.Security.Cryptography.Pkcs | 10.0.13 | MIT | https://dot.net/ |
-| System.Security.Cryptography.ProtectedData | 9.0.11 | MIT | https://dot.net/ |
+| System.Security.Cryptography.Pkcs | 10.0.16 | MIT | https://dot.net/ |
+| System.Security.Cryptography.ProtectedData | 9.0.21 | MIT | https://dot.net/ |
 
 ## Free Microsoft components that are not open source
 
