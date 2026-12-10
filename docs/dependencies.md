@@ -1,6 +1,6 @@
 # Dependencies: what we use and why it costs nothing
 
-*Created: 2026-10-07T08:46:51-05:00 · Updated: 2026-12-10T08:00:00-06:00*
+*Created: 2026-10-07T08:46:51-05:00 · Updated: 2026-12-10T14:00:00-06:00*
 
 This page explains, in plain words, the outside software CSPS is built with and the rules for adding more. The machine-readable list is `docs/dependencies.json`. An automated test (`DependencyRegistryTests`) fails the build if that list and the project's actual pins ever disagree.
 
@@ -54,12 +54,16 @@ We adopt a new version of a package only after it has been public for **at least
 - A security fix may skip the wait. When that happens, the entry says `accepted:` followed by the reason, so the exception is always written down.
 - **The .NET security update of 2026-10-14 (quick task 261014-gqz).** On 2026-10-13 Microsoft published fixes for security problems in two of its parts that the app uses behind the scenes: System.Security.Cryptography.Pkcs, which the SQL Server driver brings along, and System.Security.Cryptography.Xml, which Data Protection uses to lock the sign-in key ring. We moved the seven .NET pins that were at 10.0.12, plus the dotnet-ef tool, to 10.0.13. We also pinned those two parts at 10.0.13 directly, so the fixed version is used even where another package asks for an older one. The owner approved skipping the 14-day wait on 2026-10-14 because these are security fixes. Each record says `accepted:` with the advisory numbers (GHSA-2fmv-rv2c-59x7, GHSA-846f-f764-76mx, GHSA-7hqp-7c5m-4vq6, GHSA-c399-9853-6jmj and GHSA-r955-8q5j-3h83), and they reach 14 days on 2026-10-27.
 - **Three more parts moved along with it, and the owner approved them on 2026-10-14.** The 10.0.13 packages ask for newer versions of Microsoft.Data.SqlClient (6.1.6 to 6.1.7, published 2026-09-10), Microsoft.Data.SqlClient.SNI.runtime (6.0.2 to 6.0.3, published 2026-08-14, same Microsoft license terms as before) and Microsoft.OpenApi (2.12.0 to 2.12.2, published 2026-08-20, MIT). None has a known security advisory and all are well past 14 days old, so no cool-down exception is needed. SNI.runtime is the one that needed a new license approval, because the license exception is pinned to an exact version: `docs/license-exceptions.json` now names 6.0.3.
+- **The .NET security update of 2026-12-10 (14 D-176).** On 2026-12-08 Microsoft published .NET 10.0.16, which fixes two ways an attacker could crash the site: GHSA-47j5-f64q-w7xc (CVE-2026-136581, moderate, in ASP.NET Core and the staff-account library) and GHSA-jhxf-6qff-p2jg (CVE-2026-128145, high, in the .NET runtime and its JSON and crypto parts). We moved the nine .NET pins that were at 10.0.13, plus the dotnet-ef tool, to 10.0.16. We also pinned Microsoft.Bcl.Cryptography at 10.0.16, because the sign-in token library asks for the old 10.0.2. The SDK pin in `global.json` moves to 10.0.405, the SDK that carries runtime 10.0.16, because the live site ships its own copy of .NET: the site stays exposed until it is redeployed from this change. The owner approved skipping the 14-day wait on 2026-12-10 because these are security fixes. Each record says `accepted:` with the advisory numbers, and they reach 14 days on 2026-12-22. All are MIT.
+- **Five more parts moved along with it, and the owner approved them on 2026-12-10 (14 D-176).** The 10.0.16 packages ask for Microsoft.Data.SqlClient 6.1.8 (from 6.1.7, published 2026-10-28), Microsoft.OpenApi 2.13.0 (from 2.12.2, published 2026-10-19) and three Windows helper parts at 9.0.21 (from 9.0.11, published 2026-10-13: System.Configuration.ConfigurationManager, System.Diagnostics.EventLog and System.Security.Cryptography.ProtectedData). All are MIT, past 14 days old and have no known security advisory. The SQL Server driver still uses SNI.runtime 6.0.3 and Identity.Client 4.84.2, so `docs/license-exceptions.json` does not change.
 
 ## Owner approval
 
 The owner approved the full Phase 1 list on **2026-10-07**, before anything was downloaded (plan 01-01, package legitimacy gate). The Phase 2 web packages were approved on **2026-10-07** (D-25, plus two security overrides) and **2026-10-08** (D-34 lucide-react 1.53.0, D-36 the two Tailwind tooling plugins). Each approval is recorded in `docs/dependencies.json` under `approvals`.
 
 On **2026-10-14** the owner approved the .NET 10.0.13 security update and the two crypto pins (quick task 261014-gqz), together with the SqlClient 6.1.7, SNI.runtime 6.0.3 and Microsoft.OpenApi 2.12.2 moves that come with it. It is recorded under `approvals`.
+
+On **2026-12-10** the owner approved the .NET 10.0.16 security update, the Microsoft.Bcl.Cryptography pin and the SDK 10.0.405 pin (14 D-176). It is recorded under `approvals`.
 
 ## Phase 4 packages (approved 2026-10-14)
 

@@ -106,6 +106,11 @@
       "date": "2026-12-09",
       "by": "owner",
       "scope": "npm minor and patch updates from Dependabot PR #37 (owner answers \"Minor/patch only (Recommended)\" and \"Yes, all 24 (Recommended)\", then \"Hold typescript-eslint (Recommended)\" \"Hold react-hook-form (Recommended)\" \"Hold lighthouse (Recommended)\" \"Hold eslint (Recommended)\" and \"Hold axe, fix later (Recommended)\", then \"Hold nuqs at 2.10.1\"): 17 web packages moved to the versions in packages (react and react-dom 19.3.1, vite 8.3.8, vitest and @vitest/coverage-v8 5.1.1, and the rest). Checked on 2026-12-09: each version at least 15 days old, licenses MIT, ISC or Apache-2.0, none deprecated, no advisory covers any of them. typescript-eslint stays at 8.70.1: 8.74.0 flags 16 spots in our code, including the page-change fade (React Router viewTransition), so its move is a follow-up. react-hook-form stays at 7.89.0: 7.92.0 puts the quote form at 45.81 KB, over its 45 KB budget (44.42 KB today), so it waits for a follow-up. lighthouse stays at 13.5.0: 13.6.0 brings in sentry 0.50.0 under FSL-1.1, which is not an allowed license. eslint stays at 10.11.0: 10.15.0 brings in minimatch 11.0.9 (GHSA-3924-r96c-gp9w, low, fixed in 11.0.10, which is still in its cool-down). axe-core and @axe-core/playwright stay at 4.13.0: 4.14 turns on the label-content-name-mismatch rule (WCAG 2.5.3 Label in Name), which flags real findings in the admin menu links, the quote-count badge link and a dashboard tile; fix those first, then take 4.14. nuqs stays at 2.10.1: with 2.10.3 the Visitor Stats Back and Forward e2e test failed in 2 of 3 CI runs (Back showed the default range), and 2.10.3 changed how nuqs syncs its state with the URL. The six major jumps in PR #37 (typescript 7 in tools/openapi-gen, @hookform/resolvers 7, @babel/core 8, @testing-library/jest-dom 8, jsdom 31, @types/node 26) are not taken; Dependabot now skips major versions so each gets its own planned upgrade. Any other version needs a new owner yes."
+    },
+    {
+      "date": "2026-12-10",
+      "by": "owner",
+      "scope": "Security update (14 D-176): every 10.0.13 package in Directory.Packages.props (EF Core SqlServer and Design, DataProtection.EntityFrameworkCore, JwtBearer, OpenApi, Identity.EntityFrameworkCore, Mvc.Testing, and the Pkcs and Xml crypto pins) and the dotnet-ef tool bumped to 10.0.16, plus a new central pin Microsoft.Bcl.Cryptography 10.0.16 that lifts the vulnerable 10.0.2 copy Microsoft.IdentityModel.Tokens pulls in. The SDK pin in global.json moves from 10.0.401 to 10.0.405, the band that ships runtime 10.0.16, so the self-contained win-x64 package carries the patched runtime. 10.0.16 was published 2026-12-08, so each record carries a security-fix cool-down exception. Advisories: GHSA-47j5-f64q-w7xc (CVE-2026-136581), GHSA-jhxf-6qff-p2jg (CVE-2026-128145). All MIT. The 10.0.16 packages also move five transitive packages, approved the same day: Microsoft.Data.SqlClient 6.1.7 to 6.1.8 (published 2026-10-28), Microsoft.OpenApi 2.12.2 to 2.13.0 (published 2026-10-19), and System.Configuration.ConfigurationManager, System.Diagnostics.EventLog and System.Security.Cryptography.ProtectedData 9.0.11 to 9.0.21 (published 2026-10-13). All MIT, no advisories, not deprecated, cool-down met. Microsoft.Data.SqlClient.SNI.runtime stays 6.0.3 and Microsoft.Identity.Client stays 4.84.2, so the license exceptions do not change."
     }
   ],
   "packages": [
@@ -163,16 +168,16 @@
     },
     {
       "id": "dotnet-ef",
-      "version": "10.0.13",
+      "version": "10.0.16",
       "kind": "tool",
       "scope": "tool",
       "purpose": "EF Core command-line tool: add migrations, generate idempotent scripts.",
       "license": "MIT",
       "publisher": "Microsoft (nuget.org owner Microsoft, verified reserved prefix)",
       "legitimacy": "129M downloads, source github.com/dotnet/efcore; no slop signal",
-      "published": "2026-10-13",
-      "adopted": "2026-10-14",
-      "coolDown": "accepted: security servicing release 10.0.13, adopted with the patched System.Security.Cryptography.Pkcs and System.Security.Cryptography.Xml 10.0.13 (CVE-2026-70162, CVE-2026-84008, CVE-2026-96958, CVE-2026-96959, CVE-2026-96960) so every 10.0.x pin stays on one servicing level; owner-approved 2026-10-14 (quick 261014-gqz); 14 days old on 2026-10-27."
+      "published": "2026-12-08",
+      "adopted": "2026-12-10",
+      "coolDown": "accepted: security fix GHSA-47j5-f64q-w7xc (CVE-2026-136581, moderate, ASP.NET Core denial of service) and GHSA-jhxf-6qff-p2jg (CVE-2026-128145, high, .NET denial of service); servicing release 10.0.16 keeps every 10.0.x pin on one level; owner-approved 2026-12-10 (14 D-176); 14 days old on 2026-12-22."
     },
     {
       "id": "dotnet-reportgenerator-globaltool",
@@ -228,68 +233,81 @@
     },
     {
       "id": "Microsoft.AspNetCore.Authentication.JwtBearer",
-      "version": "10.0.13",
+      "version": "10.0.16",
       "kind": "nuget",
       "scope": "runtime",
       "purpose": "Validates bearer tokens so the default-deny policy can challenge and the authorization matrix can test roles.",
       "license": "MIT",
       "publisher": "Microsoft (nuget.org owner Microsoft, verified reserved prefix)",
       "legitimacy": "1,363M downloads, source github.com/dotnet/aspnetcore; no slop signal",
-      "published": "2026-10-13",
-      "adopted": "2026-10-14",
-      "coolDown": "accepted: security servicing release 10.0.13, adopted with the patched System.Security.Cryptography.Pkcs and System.Security.Cryptography.Xml 10.0.13 (CVE-2026-70162, CVE-2026-84008, CVE-2026-96958, CVE-2026-96959, CVE-2026-96960) so every 10.0.x pin stays on one servicing level; owner-approved 2026-10-14 (quick 261014-gqz); 14 days old on 2026-10-27."
+      "published": "2026-12-08",
+      "adopted": "2026-12-10",
+      "coolDown": "accepted: security fix GHSA-47j5-f64q-w7xc (CVE-2026-136581, moderate, ASP.NET Core denial of service) and GHSA-jhxf-6qff-p2jg (CVE-2026-128145, high, .NET denial of service); servicing release 10.0.16 keeps every 10.0.x pin on one level; owner-approved 2026-12-10 (14 D-176); 14 days old on 2026-12-22."
     },
     {
       "id": "Microsoft.AspNetCore.DataProtection.EntityFrameworkCore",
-      "version": "10.0.13",
+      "version": "10.0.16",
       "kind": "nuget",
       "scope": "runtime",
       "purpose": "Stores the Data Protection key ring in the database (PersistKeysToDbContext).",
       "license": "MIT",
       "publisher": "Microsoft (nuget.org owner Microsoft, verified reserved prefix)",
       "legitimacy": "59.8M downloads, source github.com/dotnet/aspnetcore; no slop signal",
-      "published": "2026-10-13",
-      "adopted": "2026-10-14",
-      "coolDown": "accepted: security servicing release 10.0.13, adopted with the patched System.Security.Cryptography.Pkcs and System.Security.Cryptography.Xml 10.0.13 (CVE-2026-70162, CVE-2026-84008, CVE-2026-96958, CVE-2026-96959, CVE-2026-96960) so every 10.0.x pin stays on one servicing level; owner-approved 2026-10-14 (quick 261014-gqz); 14 days old on 2026-10-27."
+      "published": "2026-12-08",
+      "adopted": "2026-12-10",
+      "coolDown": "accepted: security fix GHSA-47j5-f64q-w7xc (CVE-2026-136581, moderate, ASP.NET Core denial of service) and GHSA-jhxf-6qff-p2jg (CVE-2026-128145, high, .NET denial of service); servicing release 10.0.16 keeps every 10.0.x pin on one level; owner-approved 2026-12-10 (14 D-176); 14 days old on 2026-12-22."
     },
     {
       "id": "Microsoft.AspNetCore.Identity.EntityFrameworkCore",
-      "version": "10.0.13",
+      "version": "10.0.16",
       "kind": "nuget",
       "scope": "runtime",
       "purpose": "Staff accounts and roles in the database: password hashing, lockout and the user tables (AUTH-01).",
       "license": "MIT",
       "publisher": "Microsoft (nuget.org owner Microsoft, verified reserved prefix)",
       "legitimacy": "293.7M downloads, source github.com/dotnet/dotnet; no slop signal",
-      "published": "2026-10-13",
-      "adopted": "2026-10-14",
-      "coolDown": "accepted: security servicing release 10.0.13 (D-35), owner-approved 2026-10-14 (D-36); 14 days old on 2026-10-27"
+      "published": "2026-12-08",
+      "adopted": "2026-12-10",
+      "coolDown": "accepted: security fix GHSA-47j5-f64q-w7xc (CVE-2026-136581, moderate, ASP.NET Core denial of service) and GHSA-jhxf-6qff-p2jg (CVE-2026-128145, high, .NET denial of service); servicing release 10.0.16 keeps every 10.0.x pin on one level; owner-approved 2026-12-10 (14 D-176); 14 days old on 2026-12-22."
     },
     {
       "id": "Microsoft.AspNetCore.Mvc.Testing",
-      "version": "10.0.13",
+      "version": "10.0.16",
       "kind": "nuget",
       "scope": "test",
       "purpose": "WebApplicationFactory: hosts the real API pipeline in memory for integration tests.",
       "license": "MIT",
       "publisher": "Microsoft (nuget.org owner Microsoft, verified reserved prefix)",
       "legitimacy": "402M downloads, source github.com/dotnet/aspnetcore; no slop signal",
-      "published": "2026-10-13",
-      "adopted": "2026-10-14",
-      "coolDown": "accepted: security servicing release 10.0.13, adopted with the patched System.Security.Cryptography.Pkcs and System.Security.Cryptography.Xml 10.0.13 (CVE-2026-70162, CVE-2026-84008, CVE-2026-96958, CVE-2026-96959, CVE-2026-96960) so every 10.0.x pin stays on one servicing level; owner-approved 2026-10-14 (quick 261014-gqz); 14 days old on 2026-10-27."
+      "published": "2026-12-08",
+      "adopted": "2026-12-10",
+      "coolDown": "accepted: security fix GHSA-47j5-f64q-w7xc (CVE-2026-136581, moderate, ASP.NET Core denial of service) and GHSA-jhxf-6qff-p2jg (CVE-2026-128145, high, .NET denial of service); servicing release 10.0.16 keeps every 10.0.x pin on one level; owner-approved 2026-12-10 (14 D-176); 14 days old on 2026-12-22."
     },
     {
       "id": "Microsoft.AspNetCore.OpenApi",
-      "version": "10.0.13",
+      "version": "10.0.16",
       "kind": "nuget",
       "scope": "runtime",
       "purpose": "Built-in OpenAPI document, served in Development only (D-14).",
       "license": "MIT",
       "publisher": "Microsoft (nuget.org owner Microsoft, verified reserved prefix)",
       "legitimacy": "246M downloads, source github.com/dotnet/aspnetcore; no slop signal",
-      "published": "2026-10-13",
-      "adopted": "2026-10-14",
-      "coolDown": "accepted: security servicing release 10.0.13, adopted with the patched System.Security.Cryptography.Pkcs and System.Security.Cryptography.Xml 10.0.13 (CVE-2026-70162, CVE-2026-84008, CVE-2026-96958, CVE-2026-96959, CVE-2026-96960) so every 10.0.x pin stays on one servicing level; owner-approved 2026-10-14 (quick 261014-gqz); 14 days old on 2026-10-27."
+      "published": "2026-12-08",
+      "adopted": "2026-12-10",
+      "coolDown": "accepted: security fix GHSA-47j5-f64q-w7xc (CVE-2026-136581, moderate, ASP.NET Core denial of service) and GHSA-jhxf-6qff-p2jg (CVE-2026-128145, high, .NET denial of service); servicing release 10.0.16 keeps every 10.0.x pin on one level; owner-approved 2026-12-10 (14 D-176); 14 days old on 2026-12-22."
+    },
+    {
+      "id": "Microsoft.Bcl.Cryptography",
+      "version": "10.0.16",
+      "kind": "nuget",
+      "scope": "runtime",
+      "purpose": "Central transitive pin; no project references it directly. Lifts the copy that Microsoft.IdentityModel.Tokens 8.19.2 (under JwtBearer) asks for (10.0.2) to the patched 10.0.16.",
+      "license": "MIT",
+      "publisher": "Microsoft (nuget.org owner Microsoft, verified reserved prefix)",
+      "legitimacy": "456M downloads, source github.com/dotnet/runtime; no slop signal",
+      "published": "2026-12-08",
+      "adopted": "2026-12-10",
+      "coolDown": "accepted: security fix GHSA-47j5-f64q-w7xc (CVE-2026-136581, moderate, ASP.NET Core denial of service) and GHSA-jhxf-6qff-p2jg (CVE-2026-128145, high, .NET denial of service); servicing release 10.0.16 keeps every 10.0.x pin on one level; owner-approved 2026-12-10 (14 D-176); 14 days old on 2026-12-22."
     },
     {
       "id": "Microsoft.CodeAnalysis.BannedApiAnalyzers",
@@ -306,29 +324,29 @@
     },
     {
       "id": "Microsoft.EntityFrameworkCore.Design",
-      "version": "10.0.13",
+      "version": "10.0.16",
       "kind": "nuget",
       "scope": "build",
       "purpose": "Design-time services the dotnet-ef tool needs to build migrations (PrivateAssets all).",
       "license": "MIT",
       "publisher": "Microsoft (nuget.org owner Microsoft, verified reserved prefix)",
       "legitimacy": "1,075M downloads, source github.com/dotnet/efcore; no slop signal",
-      "published": "2026-10-13",
-      "adopted": "2026-10-14",
-      "coolDown": "accepted: security servicing release 10.0.13, adopted with the patched System.Security.Cryptography.Pkcs and System.Security.Cryptography.Xml 10.0.13 (CVE-2026-70162, CVE-2026-84008, CVE-2026-96958, CVE-2026-96959, CVE-2026-96960) so every 10.0.x pin stays on one servicing level; owner-approved 2026-10-14 (quick 261014-gqz); 14 days old on 2026-10-27."
+      "published": "2026-12-08",
+      "adopted": "2026-12-10",
+      "coolDown": "accepted: security fix GHSA-47j5-f64q-w7xc (CVE-2026-136581, moderate, ASP.NET Core denial of service) and GHSA-jhxf-6qff-p2jg (CVE-2026-128145, high, .NET denial of service); servicing release 10.0.16 keeps every 10.0.x pin on one level; owner-approved 2026-12-10 (14 D-176); 14 days old on 2026-12-22."
     },
     {
       "id": "Microsoft.EntityFrameworkCore.SqlServer",
-      "version": "10.0.13",
+      "version": "10.0.16",
       "kind": "nuget",
       "scope": "runtime",
       "purpose": "ORM and migrations runtime for SQL Server.",
       "license": "MIT",
       "publisher": "Microsoft (nuget.org owner Microsoft, verified reserved prefix)",
       "legitimacy": "1,035M downloads, source github.com/dotnet/efcore; no slop signal",
-      "published": "2026-10-13",
-      "adopted": "2026-10-14",
-      "coolDown": "accepted: security servicing release 10.0.13, adopted with the patched System.Security.Cryptography.Pkcs and System.Security.Cryptography.Xml 10.0.13 (CVE-2026-70162, CVE-2026-84008, CVE-2026-96958, CVE-2026-96959, CVE-2026-96960) so every 10.0.x pin stays on one servicing level; owner-approved 2026-10-14 (quick 261014-gqz); 14 days old on 2026-10-27."
+      "published": "2026-12-08",
+      "adopted": "2026-12-10",
+      "coolDown": "accepted: security fix GHSA-47j5-f64q-w7xc (CVE-2026-136581, moderate, ASP.NET Core denial of service) and GHSA-jhxf-6qff-p2jg (CVE-2026-128145, high, .NET denial of service); servicing release 10.0.16 keeps every 10.0.x pin on one level; owner-approved 2026-12-10 (14 D-176); 14 days old on 2026-12-22."
     },
     {
       "id": "Microsoft.Extensions.Caching.Hybrid",
@@ -531,29 +549,29 @@
     },
     {
       "id": "System.Security.Cryptography.Pkcs",
-      "version": "10.0.13",
+      "version": "10.0.16",
       "kind": "nuget",
       "scope": "runtime",
-      "purpose": "Central transitive pin; no project references it directly. Lifts the copies that Microsoft.Data.SqlClient 6.1.6 (asks for 9.0.11) and System.Security.Cryptography.Xml pull in to the patched 10.0.13.",
+      "purpose": "Central transitive pin; no project references it directly. Lifts the copies that Microsoft.Data.SqlClient 6.1.6 (asks for 9.0.11) and System.Security.Cryptography.Xml pull in to the patched 10.0.16.",
       "license": "MIT",
       "publisher": "Microsoft (nuget.org owner Microsoft, verified reserved prefix)",
       "legitimacy": "2,401M downloads, source github.com/dotnet/runtime; no slop signal",
-      "published": "2026-10-13",
-      "adopted": "2026-10-14",
-      "coolDown": "accepted: security fix GHSA-2fmv-rv2c-59x7 (CVE-2026-70162, moderate) and GHSA-846f-f764-76mx (CVE-2026-84008, high) in 9.0.11 and 10.0.12; owner-approved 2026-10-14 (quick 261014-gqz); 14 days old on 2026-10-27."
+      "published": "2026-12-08",
+      "adopted": "2026-12-10",
+      "coolDown": "accepted: security fix GHSA-47j5-f64q-w7xc (CVE-2026-136581, moderate, ASP.NET Core denial of service) and GHSA-jhxf-6qff-p2jg (CVE-2026-128145, high, .NET denial of service); servicing release 10.0.16 keeps every 10.0.x pin on one level; owner-approved 2026-12-10 (14 D-176); 14 days old on 2026-12-22."
     },
     {
       "id": "System.Security.Cryptography.Xml",
-      "version": "10.0.13",
+      "version": "10.0.16",
       "kind": "nuget",
       "scope": "runtime",
-      "purpose": "Central transitive pin; no project references it directly. Lifts the copy Microsoft.AspNetCore.DataProtection pulls in to the patched 10.0.13; Data Protection uses it to encrypt the key ring with the certificate.",
+      "purpose": "Central transitive pin; no project references it directly. Lifts the copy Microsoft.AspNetCore.DataProtection pulls in to the patched 10.0.16; Data Protection uses it to encrypt the key ring with the certificate.",
       "license": "MIT",
       "publisher": "Microsoft (nuget.org owner Microsoft, verified reserved prefix)",
       "legitimacy": "1,743M downloads, source github.com/dotnet/runtime; no slop signal",
-      "published": "2026-10-13",
-      "adopted": "2026-10-14",
-      "coolDown": "accepted: security fix GHSA-7hqp-7c5m-4vq6, GHSA-c399-9853-6jmj and GHSA-r955-8q5j-3h83 (CVE-2026-96958, CVE-2026-96959, CVE-2026-96960; high, denial of service) in 10.0.12; owner-approved 2026-10-14 (quick 261014-gqz); 14 days old on 2026-10-27."
+      "published": "2026-12-08",
+      "adopted": "2026-12-10",
+      "coolDown": "accepted: security fix GHSA-47j5-f64q-w7xc (CVE-2026-136581, moderate, ASP.NET Core denial of service) and GHSA-jhxf-6qff-p2jg (CVE-2026-128145, high, .NET denial of service); servicing release 10.0.16 keeps every 10.0.x pin on one level; owner-approved 2026-12-10 (14 D-176); 14 days old on 2026-12-22."
     },
     {
       "id": "Testcontainers.MsSql",
