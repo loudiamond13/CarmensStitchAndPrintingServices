@@ -13,10 +13,10 @@ public sealed class SecurityWorkflowTests
     private const string HygienePath = ".github/workflows/hygiene.yml";
     private const string WeeklyCron = "- cron: \"0 18 * * 0\"";
 
-    private const string CodeqlCommit = "33d7b85da1a04171e211befe2c739303b9a4c066";
-    private const string CodeqlVersion = "v4.39.3";
-    private const string DependencyReviewCommit = "a1d282b36b6f3519aa1f3fc636f609c47dddb294";
-    private const string DependencyReviewVersion = "v5.0.0";
+    private const string CodeqlCommit = "915412ff23e8b7659517e607487dbeae018f2934";
+    private const string CodeqlVersion = "v4.39.5";
+    private const string DependencyReviewCommit = "bbc44d14a204704ccc493733616cd1e93a0321ec";
+    private const string DependencyReviewVersion = "v5.0.1";
 
     private static readonly string[] CodeqlMatrix =
     [
@@ -131,7 +131,7 @@ public sealed class SecurityWorkflowTests
                 $"github/codeql-action/analyze@{CodeqlCommit} # {CodeqlVersion}",
                 $"github/codeql-action/init@{CodeqlCommit} # {CodeqlVersion}",
             ],
-            "Only init and analyze are approved, at the commit the v4.39.3 tag points to (not the tag object).");
+            "Only init and analyze are approved, at the commit the v4.39.5 tag points to (not the tag object).");
     }
 
     [Fact]
