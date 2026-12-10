@@ -4,10 +4,10 @@ current_phase: 15
 current_phase_name: Legacy Discovery & Mapping
 status: ready_to_plan
 stopped_at: Phase 14 complete, ready to discuss Phase 15
-last_updated: "2026-12-10T01:38:42.567Z"
-last_activity: 2026-12-09
+last_updated: "2026-12-10T19:49:39.637Z"
+last_activity: 2026-12-10
 last_activity_desc: Phase 14 complete (UAT 55 of 55, verifier passed, D-174)
-state_head: 32c0d8fafb695406c132223c2093594b22b08a78
+state_head: 8d3ba106fababa6a7748f56d608deb6f8a5170a9
 progress:
   total_phases: 19
   completed_phases: 13
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 Phase: 15 (Legacy Discovery & Mapping)
 Plan: Not started
 Status: Ready to discuss. Phase 9 is still open (09-UAT partial, 09-VERIFICATION stale); close it with /gsd-execute-phase 9 then /gsd-verify-work 9 when the owner chooses.
-Last activity: 2026-12-09 - Phase 14 complete: UAT 55 of 55, verifier re-run passed (15 of 17, two parts carried to Phase 17 by D-169 and D-173), D-174 accepts the squash-merge TDD gate report
+Last activity: 2026-12-10 - Quick 261210-idp: Dependabot PRs 40 to 46 handled on the owner rulings (actions approved, 9 npm and 6 NuGet updates taken, majors held)
 Previous: 2026-12-09 - Completed plan 14-28: NVDA 89 of 89 Pass, VoiceOver flows 1 and 2 Pass, D.4 and D.5 Pass, staff app install Pass; rulings D-168 to D-171
 Previous: 2026-12-09 - Completed plan 14-27: ZAP on main, deploy, live audit and the live log check all passed; D-39 pin and the maintenance key stay Pending for the owner
 Previous: 2026-12-07 - Completed quick task 261207-7ss: fixed the third PR #36 CI run (worker spec in its own Chromium project with the certificate switch, font settle that skips missing local faces; D-162, D-163)
@@ -1013,6 +1013,8 @@ Decisions are logged in the PROJECT.md Key Decisions table. Recent decisions tha
 - [Deps]: Ruling (owner, 2026-12-09): eslint stays at 10.11.0. 10.15.0 brings in minimatch 11.0.9 (GHSA-3924-r96c-gp9w, low); take eslint once minimatch 11.0.10 or later is past the 14-day cool-down.
 - [Deps]: Follow-up (owner, 2026-12-09, "Hold axe, fix later"): axe-core and @axe-core/playwright stay at 4.13.0. axe 4.14 enables label-content-name-mismatch (WCAG 2.5.3 Label in Name, level A) and PR #39 CI found real failures: the admin nav links built with aria-labelledby (Audit, Visitor Stats, Users, plus their tags), the Settings and Site Content links, the quote-count badge link (`-quotes-count`) and a dashboard tile (`.min-h-14`). Make each accessible name contain its visible words, then take axe 4.14 with that fix.
 - [Deps]: Flakes seen in the full web run on 2026-12-09 (dependency PR): "Saving" tests in OrderItemModal.test.tsx (add mode, Esc and scrim ignored) and ExpenseModal.test.tsx (E2 second press), and GalleryPage.test.tsx lightbox focus return each failed once under full load and passed alone (OrderItemModal 3 of 3). Recorded, not fixed.
+- [Deps]: Owner rulings (2026-12-10, Dependabot PRs #40, #41, #42, #46; quick 261210-idp): (1) "Approve all 4 (Recommended)": codeql-action init and analyze v4.39.5, zizmor-action v0.9.2 (zizmor stays 1.30.1) and dependency-review-action v5.0.1, added to the approved pins on PR #40. (2) "Take the 9 safe ones (Recommended)": from PR #41, @hookform/resolvers 5.9.2, lucide-react 1.80.0, react-router 8.5.3, @babel/core 7.29.13, @types/node 24.19.4, @types/react 19.3.3, vitest and @vitest/coverage-v8 5.1.2, jsdom 30.1.3; the 2026-12-09 holds stay (typescript-eslint, react-hook-form, lighthouse, eslint, axe 4.14, nuqs). (3) "Take the 6 small ones (Recommended)": from PR #46, coverlet.MTP 10.1.1, FluentValidation 12.2.0, xunit.runner.visualstudio 4.0.1, Microsoft.NET.Test.Sdk 18.11.1, ReportGenerator 5.6.1, nuget-license 4.0.19. Held as planned upgrades: MailKit 5.0.0, Serilog.AspNetCore 11.0.0, Scalar.AspNetCore 3.3.0, the .NET 11 Microsoft.Extensions 11.0.1 line (pulls System.Text.Json 11.0.0, high advisory GHSA-jhxf-6qff-p2jg; fix 11.0.1 in cool-down to 2026-12-22) and dotnet-ef 11.0.0. PR #42 closed as out of date (would move EF Core back to 10.0.15). PRs #41, #42, #46 closed in favor of one PR. (4) "Merge when green": the owner approved merging PR #40 and the update PR through Merge-PullRequest.ps1 once every check passes.
+- [Deps]: Flakes seen on 2026-12-10 (quick 261210-idp, server integration and web verify run side by side): `CreateUserEndpointTests.ARepeatedKeyAndBodyGivesTheFirstAnswerBackWithOneAccountOneInviteAndNoNewStamp` timed out on the 30 s mail-sink wait, and `third-party-notices.test.ts` "--check exits 1 ... --write fixes it" ran 220 s and failed. Each passed alone. Recorded, not fixed.
 
 ### Pending Todos
 
@@ -1282,6 +1284,7 @@ Phase 12.1 execution backlog (2026-11-18):
 | 261205-liu | Fix PR 36 CI: ZAP restore, cross-spawn 7.1.2, glob acceptance, commit-lint exception (D-156 to D-159) | 2026-12-05 | 7de075b1 | [261205-liu-fix-pr-36-ci-failures-zap-restore-cross-](./quick/261205-liu-fix-pr-36-ci-failures-zap-restore-cross-/) |
 | 261205-sj2 | Fix PR 36 CI: e2e build before vitest, ZAP signed-in token | 2026-12-05 | 889702ba | [261205-sj2-fix-pr-36-ci-e2e-build-before-vitest-zap](./quick/261205-sj2-fix-pr-36-ci-e2e-build-before-vitest-zap/) |
 | 261207-7ss | Fix the 31 PR 36 Playwright failures: Chromium cert flag for pwa.spec (D-162), font settle for local fallback faces (D-163) | 2026-12-07 | 3005c363 | [261207-7ss-fix-the-31-pr-36-playwright-failures-chr](./quick/261207-7ss-fix-the-31-pr-36-playwright-failures-chr/) |
+| 261210-idp | Dependabot PRs 40 to 46: approve 4 actions, take 9 npm and 6 NuGet updates, hold majors | 2026-12-10 | 8d3ba106 | [261210-idp-dependabot-prs-40-46-approve-actions-tak](./quick/261210-idp-dependabot-prs-40-46-approve-actions-tak/) |
 
 ### Roadmap Evolution
 
