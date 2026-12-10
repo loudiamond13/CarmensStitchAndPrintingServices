@@ -7,7 +7,7 @@ threats_open: 0
 asvs_level: 1
 block_on: high
 created: "2026-12-05T09:06:00-06:00"
-updated: "2026-12-09T20:15:00-06:00"
+updated: "2026-12-10T08:00:00-06:00"
 ---
 
 # Phase 14: Security
@@ -158,9 +158,9 @@ Delta re-audit 2026-12-07: commits 12608d33 to 4822e1fb. Plan 14-43 is done, so 
 |---------|------------|-----------|-------------|------|
 | AR-14-01 | T-14-04 | The manifest names only admin and icon paths, which are already public URLs. | Planner (owner to confirm at the 14-29 signing) | 2026-12-05 |
 | AR-14-02 | T-14-60 | Copy changes are static strings with no data. | Planner (owner to confirm at the 14-29 signing) | 2026-12-05 |
-| AR-14-03 | T-14-27 | Build-tool advisories under the dated exceptions in `docs/audit-exceptions.json`. The D-126 pair was renewed to 2026-12-28 (D-174). | Owner (14 D-35, D-47, D-126) | 2026-11-28 |
+| AR-14-03 | T-14-27 | Build-tool advisories under the dated exceptions in `docs/audit-exceptions.json`. The D-126 pair was renewed to 2026-12-28 (D-175). | Owner (14 D-35, D-47, D-126) | 2026-11-28 |
 | AR-14-04 | T-14-79 | The Roboto fallback face uses local() sources only, so nothing is fetched, and it shapes only the first paint. | Owner (14 D-153) | 2026-12-07 |
-| AR-14-05 | T-liu-03 | The glob advisory affects build time only, on the project's own folders, and the exception was renewed to 2026-12-28 (D-174). | Owner (14 D-158) | 2026-12-05 |
+| AR-14-05 | T-liu-03 | The glob advisory affects build time only, on the project's own folders, and the exception was renewed to 2026-12-28 (D-175). | Owner (14 D-158) | 2026-12-05 |
 | AR-14-06 | T-sj2-02 | ZAP matches the host name only, and the signed-in scan is passive and stays on localhost /api/v1. | Owner (14 D-161) | 2026-12-05 |
 | AR-14-07 | T-sj2-05 | The CI e2e build runs an existing script on locked, script-free installs with no secrets. | Owner (14 D-160) | 2026-12-05 |
 
@@ -174,13 +174,13 @@ Delta re-audit 2026-12-07: commits 12608d33 to 4822e1fb. Plan 14-43 is done, so 
 | 2026-12-07 | 140 | 131 | 0 (9 carried: 14-27, 14-28, 14-29) | gsd-security-auditor (delta) |
 
 Notes from the audit:
-- The D-126 audit exceptions (GHSA-qxr8-q827-836c, GHSA-c859-jr93-m5j4) were renewed to 2026-12-28 (D-174, owner, 2026-12-09). A CI run after that date fails the audit gate unless a fixed version exists or the owner extends them.
+- The D-126 audit exceptions (GHSA-qxr8-q827-836c, GHSA-c859-jr93-m5j4) were renewed to 2026-12-28 (D-175, owner, 2026-12-09). A CI run after that date fails the audit gate unless a fixed version exists or the owner extends them.
 - 14-17, 14-40 and 14-42 have no Threat Flags section, and 14-38, 14-39 and 14-41 title it "Threat model". The auditor read what each changed and found no new attack surface.
 - Not verifiable from git: the chat part of T-14-30 and T-14-75, and the preflight runs (taken from the SUMMARY records).
 
 Notes from the 2026-12-07 delta audit:
 - The sj2 executor ran `npm ci --prefix web --ignore-scripts` although its plan said to stop if node_modules was missing (`261205-sj2-SUMMARY.md:72`). It used the committed lock with scripts off and changed no package file, so no risk reached the repository. Accepted by the owner as no risk (14 D-164, 2026-12-07); the stop rule stays.
-- Expiry dates: the D-126 and D-158 audit exceptions end 2026-12-28 (renewed by D-174), and the cross-spawn waiver in `.npmrc` ages out 2026-12-13.
+- Expiry dates: the D-126 and D-158 audit exceptions end 2026-12-28 (renewed by D-175), and the cross-spawn waiver in `.npmrc` ages out 2026-12-13.
 - The full CI gate on 3f0fa5e9 passed (run 47816725481), which covers the license gate and the 7ss worker and visitor-stats tests.
 
 ---

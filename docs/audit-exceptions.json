@@ -20,7 +20,7 @@
     {
       "id": "GHSA-qxr8-q827-836c",
       "packages": ["glob"],
-      "reason": "Moderate. glob 13.0.6 is pulled in only by the lint and license tools and never ships to the browser. The fix (glob 14.0.6+) is a major version the tools do not support yet, the same case as GHSA-3g3m-2fjr-6pw4. Published 2026-12-01. Accepted by owner ruling 2026-12-02 (14 D-126, PR #34) to the same review date. Renewed by owner ruling 14 D-174 (2026-12-09): the fixed versions exist and are past the cool-down, but workbox-build 7.4.1 (newest) still needs glob 11 and license-checker-rseidelsohn 5.0.1 (newest stable) pins @npmcli/arborist 9.6.0, which needs minimatch 10 and glob 13. Check again on 2026-12-28, with the 14 D-47 pair.",
+      "reason": "Moderate. glob 13.0.6 is pulled in only by the lint and license tools and never ships to the browser. The fix (glob 14.0.6+) is a major version the tools do not support yet, the same case as GHSA-3g3m-2fjr-6pw4. Published 2026-12-01. Accepted by owner ruling 2026-12-02 (14 D-126, PR #34) to the same review date. Renewed by owner ruling 14 D-175 (2026-12-09): the fixed versions exist and are past the cool-down, but workbox-build 7.4.1 (newest) still needs glob 11 and license-checker-rseidelsohn 5.0.1 (newest stable) pins @npmcli/arborist 9.6.0, which needs minimatch 10 and glob 13. Check again on 2026-12-28, with the 14 D-47 pair.",
       "approved": "2026-12-09",
       "approvedBy": "owner",
       "reviewBy": "2026-12-28"
@@ -28,7 +28,7 @@
     {
       "id": "GHSA-c859-jr93-m5j4",
       "packages": ["minimatch"],
-      "reason": "Moderate. minimatch 10.2.6 is pulled in only by the ESLint stack and the license tool and never ships to the browser. The fix (minimatch 11.0.8+) is a major version; ESLint 10.11.0 still requires ^10.2.6, the same case as GHSA-g3hv-75wg-m249. Published 2026-12-01. Accepted by owner ruling 2026-12-02 (14 D-126, PR #34) to the same review date. Renewed by owner ruling 14 D-174 (2026-12-09): the fixed versions exist and are past the cool-down, but workbox-build 7.4.1 (newest) still needs glob 11 and license-checker-rseidelsohn 5.0.1 (newest stable) pins @npmcli/arborist 9.6.0, which needs minimatch 10 and glob 13. Check again on 2026-12-28, with the 14 D-47 pair.",
+      "reason": "Moderate. minimatch 10.2.6 is pulled in only by the ESLint stack and the license tool and never ships to the browser. The fix (minimatch 11.0.8+) is a major version; ESLint 10.11.0 still requires ^10.2.6, the same case as GHSA-g3hv-75wg-m249. Published 2026-12-01. Accepted by owner ruling 2026-12-02 (14 D-126, PR #34) to the same review date. Renewed by owner ruling 14 D-175 (2026-12-09): the fixed versions exist and are past the cool-down, but workbox-build 7.4.1 (newest) still needs glob 11 and license-checker-rseidelsohn 5.0.1 (newest stable) pins @npmcli/arborist 9.6.0, which needs minimatch 10 and glob 13. Check again on 2026-12-28, with the 14 D-47 pair.",
       "approved": "2026-12-09",
       "approvedBy": "owner",
       "reviewBy": "2026-12-28"
@@ -36,7 +36,7 @@
     {
       "id": "GHSA-c6wh-w8c3-cv3g",
       "packages": ["glob"],
-      "reason": "Moderate. An absolute ignore pattern is skipped when the root or working folder path contains braces. glob 11.1.0 (workbox-build through vite-plugin-pwa) and glob 13.0.6 (the lint and license tools) run only at build time on this project's own folders, which have no braces, and never ship to the browser. The only fix is glob 14.0.6, a major version the tools do not support yet, the same case as GHSA-qxr8-q827-836c. Accepted by owner ruling 14 D-158 (2026-12-05, PR #36) to the same review date. Renewed by owner ruling 14 D-174 (2026-12-09): the fixed versions exist and are past the cool-down, but workbox-build 7.4.1 (newest) still needs glob 11 and license-checker-rseidelsohn 5.0.1 (newest stable) pins @npmcli/arborist 9.6.0, which needs minimatch 10 and glob 13. Check again on 2026-12-28, with the 14 D-47 pair.",
+      "reason": "Moderate. An absolute ignore pattern is skipped when the root or working folder path contains braces. glob 11.1.0 (workbox-build through vite-plugin-pwa) and glob 13.0.6 (the lint and license tools) run only at build time on this project's own folders, which have no braces, and never ship to the browser. The only fix is glob 14.0.6, a major version the tools do not support yet, the same case as GHSA-qxr8-q827-836c. Accepted by owner ruling 14 D-158 (2026-12-05, PR #36) to the same review date. Renewed by owner ruling 14 D-175 (2026-12-09): the fixed versions exist and are past the cool-down, but workbox-build 7.4.1 (newest) still needs glob 11 and license-checker-rseidelsohn 5.0.1 (newest stable) pins @npmcli/arborist 9.6.0, which needs minimatch 10 and glob 13. Check again on 2026-12-28, with the 14 D-47 pair.",
       "approved": "2026-12-09",
       "approvedBy": "owner",
       "reviewBy": "2026-12-28"

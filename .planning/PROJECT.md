@@ -1,6 +1,6 @@
 # CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-06T23:20:28-05:00 · Updated: 2026-12-03T00:30:00-06:00*
+*Created: 2026-10-06T23:20:28-05:00 · Updated: 2026-12-09T19:50:00-06:00*
 
 ## What This Is
 
@@ -51,6 +51,8 @@ All existing production data is migrated in without loss. The API is client-agno
 
 - ✓ **Order screens:** Orders list with grid or table, URL search, filters, sort and paging, overdue and days-left from Manila today; New and Edit Order with a leave prompt on a dirty form; order detail page with customer card, live server totals, estimated profit (staff only), tabs and modals for items, payments, refunds, discounts and order expenses, 409 conflict banner with Load Latest; soft delete, Manager restore and typed-number permanent delete (ORD-01..ORD-11, ORD-15, ORD-21..23 screens) - Phase 8 (2026-10-31: UAT 7 checks, O1 two-staff check passed, gap G-08-5 closed by 08-25 to 08-29, threats_open 0, verification 8/8, rulings D-90 to D-97)
 
+- ✓ **Hardening and release readiness:** CWE Top 25 (2025) and ATT&CK review with a test per mitigation, CodeQL clean, passive ZAP in CI gating each deploy, live audit with Lighthouse on seven pages, installable staff app whose worker never keeps API or signed-in answers, update banner and offline screen, page fades that stop under reduced motion, keyboard and NVDA passes on all eight critical flows, restore drill, and runbooks for data requests, breaches, mail, lockouts and install (SEC-05, A11Y-05, PERF-06, PERF-07, LEGAL-06) - Phase 14 (2026-12-09: 43 plans, released 2026-12-08, UAT 55/55, verifier re-run passed 15 of 17 with the checklist signing and VoiceOver flows 3 to 8 carried to Phase 17 by D-173 and D-169, threats_open 0, ruling D-174)
+
 ### Active
 
 Every PRD requirement is in scope for this milestone. The IDs follow `CSPS-PRD.md` §6, and REQUIREMENTS.md expands them.
@@ -63,7 +65,6 @@ Every PRD requirement is in scope for this milestone. The IDs follow `CSPS-PRD.m
 - [ ] **Site content management (Manager only):** site settings, price list, public content (PUB-03)
 - [ ] **Analytics (reduced by Phase 12.1, D-53 to D-77):** no cookie banner, no consent, no clear-my-data; one anonymous daily page tally (path and day only), GPC honored by design (D-60), the Show Map tap saved in this browser (D-65), a smaller Manager Visitor Stats page (page views, top 5 pages, per day or month chart, `Date,Page,Page views` CSV), daily counts kept about 3 years (ANL-01..09 reworded in REQUIREMENTS.md). The unused visit, consent and speed tables stay until a separate owner yes (D-56, D-61, D-64). Phase 12 and Phase 12.1 ship together (D-62)
 - [ ] **Legal pages:** three pages (Privacy Policy with the cookies section folded in, Terms of Use, Accessibility Statement; D-72), versioned and marked DRAFT until the owner approves (PRD §13). **D-73 owner approval: open.** The Privacy Policy stays DRAFT; the review waits in the STATE.md Phase 12.1 owner backlog
-- [ ] **Hardening:** MITRE CWE/ATT&CK review, ZAP, manual a11y audit, performance budgets, backup/restore test, runbooks (PRD §11, §12, §7.1, §19)
 - [ ] **Legacy migration:** read-only discovery of the `.bak` → mapping that the owner approves → test-driven ETL → 100% reconciliation → local dress rehearsal (PRD §16)
 - [ ] **Legacy data cutover:** a runbook that imports the legacy data into the live CSPS database, executed with the owner present, plus post-go-live monitoring (PRD §19.4). CSPS itself replaces the legacy site in Phase 3
 
@@ -240,4 +241,4 @@ This document evolves at phase transitions and milestone boundaries.
 5. Update Context with current state
 
 ---
-*Last updated: 2026-10-31T00:30:00-05:00 after Phase 8 verification and transition*
+*Last updated: 2026-12-09T19:50:00-06:00 after Phase 14 verification and transition*

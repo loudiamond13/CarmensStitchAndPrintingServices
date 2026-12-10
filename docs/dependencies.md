@@ -1,6 +1,6 @@
 # Dependencies: what we use and why it costs nothing
 
-*Created: 2026-10-07T08:46:51-05:00 · Updated: 2026-12-09T20:15:00-06:00*
+*Created: 2026-10-07T08:46:51-05:00 · Updated: 2026-12-10T08:00:00-06:00*
 
 This page explains, in plain words, the outside software CSPS is built with and the rules for adding more. The machine-readable list is `docs/dependencies.json`. An automated test (`DependencyRegistryTests`) fails the build if that list and the project's actual pins ever disagree.
 
@@ -178,7 +178,7 @@ On the Phase 14 branch, **terser 5.51.3** (build only, through vite and workbox-
 
 On the same branch (PR #36), **cross-spawn 7.1.2** (eslint and the build's workbox-build glob, never shipped) moves in the lock file only for GHSA-w3gc-668g-rf8f (high). It was 6 days old, so the owner waived the rest of the cool-down as a security fix (14 D-157, owner, 2026-12-05), and the cross-spawn waiver in `web/.npmrc` now names 7.1.2. The new glob advisory GHSA-c6wh-w8c3-cv3g (moderate) is accepted to 2026-12-14, the same case as GHSA-qxr8-q827-836c (14 D-158).
 
-On 2026-12-09 the owner renewed GHSA-qxr8-q827-836c, GHSA-c859-jr93-m5j4 and GHSA-c6wh-w8c3-cv3g to 2026-12-28, the same date as the D-47 pair (14 D-174). The fixed glob and minimatch versions are old enough, but workbox-build and the license tool still need the older majors.
+On 2026-12-09 the owner renewed GHSA-qxr8-q827-836c, GHSA-c859-jr93-m5j4 and GHSA-c6wh-w8c3-cv3g to 2026-12-28, the same date as the D-47 pair (14 D-175). The fixed glob and minimatch versions are old enough, but workbox-build and the license tool still need the older majors.
 
 There is no separate `planned` list any more: everything approved so far is installed and in the main list.
 
