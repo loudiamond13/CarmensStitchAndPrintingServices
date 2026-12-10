@@ -1,6 +1,6 @@
 # API Coverage: GitHub REST API (through the gh CLI) and the ghcr.io registry
 
-*Created: 2026-11-27T08:52:00-06:00 · Updated: 2026-11-27T08:52:00-06:00*
+*Created: 2026-11-27T08:52:00-06:00 · Updated: 2026-12-09T10:00:00-06:00*
 
 > Full coverage by default. Opt-outs are explicit, reasoned decisions.
 
@@ -8,7 +8,7 @@ Phase 14 adds no new third-party service to the app. The detector fired on the G
 
 | capability | decision | reason |
 |---|---|---|
-| List workflow runs of zap.yml by commit and status (deploy.mjs findZapRun, plan 14-21) | INTEGRATE | |
+| List zap.yml runs by commit and status (deploy.mjs findZapRun, 14-21) | INTEGRATE | |
 | Read open code-scanning alerts for the pull request head (plan 14-27) | INTEGRATE | |
 | Read open secret-scanning alerts (plan 14-27) | INTEGRATE | |
 | Download workflow run artifacts (ZAP and live-audit reports, plan 14-27) | INTEGRATE | |
