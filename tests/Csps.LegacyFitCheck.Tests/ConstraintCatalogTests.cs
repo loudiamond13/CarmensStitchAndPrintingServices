@@ -56,6 +56,175 @@ public sealed class ConstraintCatalogTests
         }
     }
 
+    [Fact]
+    public async Task PrimaryKeysComeBackInKeyOrderSortedByTable()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyRestore.CreateAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            var facts = await ReadAsync(fake, token);
+
+            facts.PrimaryKeys.Single(static key => key.Table == "Orders").Columns.ShouldBe(["OrderId"]);
+            facts.PrimaryKeys.Single(static key => key.Table == "AspNetUserRoles").Columns.ShouldBe(["UserId", "RoleId"]);
+            facts.PrimaryKeys.Select(static key => key.Table).ShouldBe([.. facts.PrimaryKeys.Select(static key => key.Table).Order(StringComparer.Ordinal)]);
+        }
+    }
+
+    [Fact]
+    public async Task ATableWithNoKeyAndNoIndexShowsNoneInEveryColumn()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyRestore.CreateAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            await fake.ExecuteTestSqlAsync("CREATE TABLE SentinelKeyless ([Note] nvarchar(10) NULL)", token);
+
+            var lines = await SchemaRunLinesAsync(fake, token);
+
+            lines.ShouldContain("| SentinelKeyless | none | none | none |");
+        }
+    }
+
+    [Fact]
+    public async Task AUniqueIndexIsListedWithItsColumnsAndAPrimaryKeyIsNot()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyRestore.CreateAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            await fake.ExecuteTestSqlAsync("CREATE UNIQUE INDEX UX_Sentinel ON OrderTypes (OrderTypeName)", token);
+
+            var facts = await ReadAsync(fake, token);
+            var lines = await SchemaRunLinesAsync(fake, token);
+
+            facts.UniqueIndexes.ShouldHaveSingleItem().ShouldBe(new UniqueIndexFact("OrderTypes", "UX_Sentinel", ["OrderTypeName"]));
+            lines.ShouldContain("| OrderTypes | OrderTypeId | none | UX_Sentinel (OrderTypeName) |");
+        }
+    }
+
+    [Fact]
+    public async Task IdColumnsWithNoKeyAndNoLinkAreListedUntilALinkIsAdded()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyRestore.CreateAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            var before = await ReadAsync(fake, token);
+
+            before.UnlinkedIdColumns.ShouldContain(new UnlinkedIdColumn("Orders", "StatusId"));
+            before.UnlinkedIdColumns.ShouldContain(new UnlinkedIdColumn("Orders", "OrderTypeId"));
+            before.UnlinkedIdColumns.ShouldContain(new UnlinkedIdColumn("OrderItems", "OrderId"));
+            before.UnlinkedIdColumns.ShouldNotContain(new UnlinkedIdColumn("Orders", "OrderId"));
+
+            await fake.ExecuteTestSqlAsync(AddOrderLink, token);
+            var after = await ReadAsync(fake, token);
+
+            after.UnlinkedIdColumns.ShouldNotContain(new UnlinkedIdColumn("OrderItems", "OrderId"));
+            after.UnlinkedIdColumns.ShouldContain(new UnlinkedIdColumn("Orders", "StatusId"));
+        }
+    }
+
+    [Fact]
+    public async Task TheFactsFileListsTheUnlinkedIdColumnsOnOneLine()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyRestore.CreateAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            var lines = await SchemaRunLinesAsync(fake, token);
+
+            var line = lines.Single(static line => line.StartsWith("Id columns with no link: ", StringComparison.Ordinal));
+            line.ShouldContain("Orders.StatusId");
+            line.ShouldContain("Orders.OrderTypeId");
+        }
+    }
+
+    [Fact]
+    public async Task OtherObjectsAreCountedAndNamedByKind()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyRestore.CreateAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            var before = await SchemaRunLinesAsync(fake, token);
+
+            before.ShouldContain("## Other objects");
+            before.ShouldContain("Procedures: 1");
+            before.ShouldContain($"- Procedure: {FakeLegacyRestore.ProcedureName}");
+            before.ShouldContain("Views: 0");
+            before.ShouldContain("Functions: 0");
+            before.ShouldContain("Triggers: 0");
+
+            await fake.ExecuteTestSqlAsync("CREATE VIEW SentinelView AS SELECT 1 AS [One]", token);
+            await fake.ExecuteTestSqlAsync("CREATE FUNCTION SentinelFunction() RETURNS int AS BEGIN RETURN 1 END", token);
+            var facts = await ReadAsync(fake, token);
+            var after = await SchemaRunLinesAsync(fake, token);
+
+            facts.Objects.ShouldContain(new ObjectFact("View", "SentinelView"));
+            facts.Objects.ShouldContain(new ObjectFact("Function", "SentinelFunction"));
+            after.ShouldContain("Views: 1");
+            after.ShouldContain("Functions: 1");
+            after.ShouldContain("- View: SentinelView");
+        }
+    }
+
+    [Fact]
+    public async Task ATestViewDoesNotAppearAsATableOrAnIdColumnSource()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyRestore.CreateAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            await fake.ExecuteTestSqlAsync("CREATE VIEW SentinelView AS SELECT 1 AS [SentinelId]", token);
+
+            var facts = await ReadAsync(fake, token);
+
+            facts.UnlinkedIdColumns.ShouldNotContain(static column => column.Table == "SentinelView");
+        }
+    }
+
+    [Fact]
+    public async Task TwoRunsOnTheSameRestoreWriteTheSameFile()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyRestore.CreateAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            var first = await SchemaRunLinesAsync(fake, token);
+            var second = await SchemaRunLinesAsync(fake, token);
+
+            second.ShouldBe(first);
+        }
+    }
+
+    [Fact]
+    public void NoToolFileReadsAnObjectBody()
+    {
+        var toolRoot = Path.Combine(FindRepoRoot(), "tools", "Csps.LegacyFitCheck");
+        var offenders = Directory.EnumerateFiles(toolRoot, "*.cs", SearchOption.AllDirectories)
+            .Where(static file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .Where(static file => File.ReadLines(file)
+                .Where(static line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal))
+                .Any(static line => line.Contains("sql_modules", StringComparison.OrdinalIgnoreCase) || line.Contains("OBJECT_DEFINITION", StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+
+        offenders.ShouldBeEmpty("Only object names and counts are read, never a body.");
+    }
+
+    private static string FindRepoRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "Csps.slnx")))
+            {
+                return directory.FullName;
+            }
+        }
+
+        throw new InvalidOperationException("The repository root (Csps.slnx) was not found.");
+    }
+
     private static async Task<ConstraintFacts> ReadAsync(FakeLegacyRestore fake, CancellationToken token)
     {
         var context = DiscoveryDbContext.Open(fake.ConnectionString);
