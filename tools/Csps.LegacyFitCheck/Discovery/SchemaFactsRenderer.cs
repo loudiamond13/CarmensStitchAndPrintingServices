@@ -73,9 +73,39 @@ internal static class SchemaFactsRenderer
             var links = constraints.ForeignKeys
                 .Where(key => string.Equals(key.ChildTable, table.Name, StringComparison.Ordinal))
                 .Select(static key => $"{key.ChildColumn} -> {key.ParentTable}.{key.ParentColumn} ({key.DeleteRule})");
-            text.Append(CultureInfo.InvariantCulture, $"| {Cell(table.Name)} | {Cell(OrNone(primary))} | {Cell(OrNone(links, "; "))} | none |\n");
+            var indexes = constraints.UniqueIndexes
+                .Where(index => string.Equals(index.Table, table.Name, StringComparison.Ordinal))
+                .Select(static index => $"{index.Name} ({string.Join(", ", index.Columns)})");
+            text.Append(CultureInfo.InvariantCulture, $"| {Cell(table.Name)} | {Cell(OrNone(primary))} | {Cell(OrNone(links, "; "))} | {Cell(OrNone(indexes, "; "))} |\n");
+        }
+
+        AppendUnlinkedAndObjects(text, constraints);
+    }
+
+    private static void AppendUnlinkedAndObjects(StringBuilder text, ConstraintFacts constraints)
+    {
+        var unlinked = constraints.UnlinkedIdColumns.Select(static column => $"{column.Table}.{column.Column}");
+        text.Append('\n')
+            .Append(CultureInfo.InvariantCulture, $"Id columns with no link: {Cell(OrNone(unlinked))}\n")
+            .Append('\n')
+            .Append("## Other objects\n")
+            .Append('\n')
+            .Append(CultureInfo.InvariantCulture, $"Procedures: {CountOf(constraints, "Procedure")}\n")
+            .Append(CultureInfo.InvariantCulture, $"Views: {CountOf(constraints, "View")}\n")
+            .Append(CultureInfo.InvariantCulture, $"Functions: {CountOf(constraints, "Function")}\n")
+            .Append(CultureInfo.InvariantCulture, $"Triggers: {CountOf(constraints, "Trigger")}\n");
+        if (constraints.Objects.Count > 0)
+        {
+            text.Append('\n');
+            foreach (var item in constraints.Objects)
+            {
+                text.Append(CultureInfo.InvariantCulture, $"- {item.Kind}: {Cell(item.Name)}\n");
+            }
         }
     }
+
+    private static int CountOf(ConstraintFacts constraints, string kind) =>
+        constraints.Objects.Count(item => string.Equals(item.Kind, kind, StringComparison.Ordinal));
 
     private static string OrNone(IEnumerable<string> items, string separator = ", ")
     {

@@ -98,7 +98,10 @@ public sealed class ConstraintCatalogTests
             var facts = await ReadAsync(fake, token);
             var lines = await SchemaRunLinesAsync(fake, token);
 
-            facts.UniqueIndexes.ShouldHaveSingleItem().ShouldBe(new UniqueIndexFact("OrderTypes", "UX_Sentinel", ["OrderTypeName"]));
+            var index = facts.UniqueIndexes.ShouldHaveSingleItem();
+            index.Table.ShouldBe("OrderTypes");
+            index.Name.ShouldBe("UX_Sentinel");
+            index.Columns.ShouldBe(["OrderTypeName"]);
             lines.ShouldContain("| OrderTypes | OrderTypeId | none | UX_Sentinel (OrderTypeName) |");
         }
     }
