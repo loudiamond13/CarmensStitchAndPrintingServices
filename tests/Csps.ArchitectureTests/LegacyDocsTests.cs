@@ -1,14 +1,17 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace Csps.ArchitectureTests;
 
 /// <summary>
-/// Doc-lint for the Phase 15 legacy schema record (MIG-01, SC2). The repo is public, so the record holds counts and
-/// schema names only: these checks keep its shape, its timestamp line and its privacy.
+/// Doc-lint for the Phase 15 legacy schema record (MIG-01, SC2) and the legacy mapping (MIG-02, SC3). The repo is public, so
+/// both docs hold counts and schema names only: these checks keep their shape, their timestamp line and their privacy.
 /// </summary>
 public sealed class LegacyDocsTests
 {
     private const string SchemaPath = ".planning/LEGACY-SCHEMA.md";
+    private const string MappingPath = ".planning/LEGACY-MAPPING.md";
+    private const string NotMigrated = "Not migrated:";
     private const string RunbookPath = "docs/operations/legacy-fit-check.md";
     private const string RunbookHeading = "## Discovery runs (Phase 15)";
     private const string TablesHeading = "## Tables";
@@ -93,5 +96,83 @@ public sealed class LegacyDocsTests
 
         MarkdownDoc.HasTimestampLine(runbook).ShouldBeTrue("The runbook needs its '*Created: ... · Updated: ...*' line.");
         MarkdownDoc.PrivateDetailsIn(runbook).ShouldBeEmpty("The runbook is public: no email, path, server, address or host.");
+    }
+
+    [Fact]
+    public void LegacyMappingHasItsTimestampLine()
+    {
+        MarkdownDoc.HasTimestampLine(MarkdownDoc.Read(MappingPath)).ShouldBeTrue(
+            "LEGACY-MAPPING.md needs the '*Created: ... · Updated: ...*' line under its title.");
+    }
+
+    [Fact]
+    public void LegacyMappingHoldsNoPrivateDetail()
+    {
+        var text = MarkdownDoc.Read(MappingPath);
+
+        MarkdownDoc.PrivateDetailsIn(text).ShouldBeEmpty("The mapping is public: no email, path, server, address or host.");
+        text.Contains(PesoSign, StringComparison.Ordinal).ShouldBeFalse("The mapping holds no amount, so no peso sign.");
+    }
+
+    [Fact]
+    public void LegacyMappingWaitsForApprovalOrRecordsIt()
+    {
+        var approval = string.Join('\n', MarkdownDoc.SectionAfter(MarkdownDoc.Read(MappingPath), "## Approval"));
+
+        var waiting = approval.Contains("Waiting for the owner", StringComparison.Ordinal);
+        var approved = Regex.IsMatch(approval, @"Approved by the owner on \d{4}-\d{2}-\d{2}", RegexOptions.CultureInvariant)
+            && Regex.IsMatch(approval, @"\bD-\d+\b", RegexOptions.CultureInvariant);
+
+        (waiting || approved).ShouldBeTrue("'## Approval' must say 'Waiting for the owner' or 'Approved by the owner on <date>' with a D-number.");
+    }
+
+    [Fact]
+    public void LegacyMappingMapsEveryOrdersColumn()
+    {
+        var modeled = SchemaColumnsOf(MarkdownDoc.Read(SchemaPath), "Orders");
+        modeled.Count.ShouldBe(15, "LEGACY-SCHEMA.md lists 15 Orders columns.");
+
+        var (header, rows) = MarkdownDoc.TableAfter(MarkdownDoc.Read(MappingPath), "## Orders");
+        string.Join(" | ", header).ShouldBe("Legacy column | CSPS target | Rule");
+
+        var mapped = rows.Select(static row => row[0].Trim('`')).ToList();
+        foreach (var column in modeled)
+        {
+            mapped.ShouldContain(column, $"The Orders map has no row for the column {column}.");
+        }
+
+        foreach (var row in rows)
+        {
+            var target = row[1];
+            target.ShouldNotBeNullOrWhiteSpace($"The target of Orders.{row[0]} is empty.");
+            if (target.StartsWith(NotMigrated, StringComparison.Ordinal))
+            {
+                target[NotMigrated.Length..].Trim().ShouldNotBeEmpty($"Orders.{row[0]} says 'Not migrated:' with no reason.");
+            }
+        }
+    }
+
+    // The column names in the '### Table' section under '## Columns' of the schema record: the second cell of each table row.
+    private static List<string> SchemaColumnsOf(string schema, string table)
+    {
+        var lines = MarkdownDoc.Lines(schema);
+        var columns = MarkdownDoc.SectionRange(lines, "## Columns");
+        var start = Enumerable.Range(columns.Start, columns.End - columns.Start)
+            .First(index => string.Equals(lines[index].Trim(), $"### {table}", StringComparison.Ordinal));
+
+        var names = new List<string>();
+        for (var index = start + 1; index < columns.End && !lines[index].StartsWith('#'); index++)
+        {
+            if (lines[index].StartsWith('|') && !lines[index].Contains("---", StringComparison.Ordinal))
+            {
+                var cells = MarkdownDoc.Cells(lines[index]);
+                if (cells.Count > 1 && cells[0] != "#")
+                {
+                    names.Add(cells[1]);
+                }
+            }
+        }
+
+        return names;
     }
 }
