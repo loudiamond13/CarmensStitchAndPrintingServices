@@ -1,6 +1,6 @@
 # Roadmap: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-10T22:07:00-06:00*
+*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-11T14:12:00-06:00*
 
 ## Overview
 
@@ -1638,7 +1638,7 @@ Plans:
 
 ### Phase 16: Legacy Data Import
 
-**Goal**: Every legacy order, payment, discount, expense, image and user in the verified `.bak` is proven to land in the EF-migrated CSPS schema with 100% reconciliation by a timed local dress rehearsal, ready for the Phase 17 import into the database that already serves CSPS.
+**Goal**: Every legacy order, payment, discount and expense in the verified `.bak` is proven to land in the EF-migrated CSPS schema with 100% reconciliation by a timed local dress rehearsal, ready for the Phase 17 import into the database that already serves CSPS. The legacy images and users are listed and not migrated (15 D-09, D-17).
 **Mode:** mvp
 **Depends on**: Phase 15 (approved mapping)
 **Requirements**: MIG-03, MIG-04, MIG-05, MIG-06, MIG-07, MIG-08, MIG-09, MIG-10
@@ -1651,7 +1651,7 @@ Plans:
      - seeds the per-year counters so the next new order continues the sequence
 
      A second run changes nothing.
-  3. **Images and users.** Legacy images, if any, upload to Cloudinary with a resumable mapping, so an interrupted run resumes without duplicates. Legacy users, if any, become profiles. Their passwords aren't carried over unless verifiably compatible, and they're queued for "set your password" emails at go-live.
+  3. **Images and users.** The 3 legacy images and the 5 legacy accounts are not migrated. The reconciliation report lists them (15 D-09, D-17).
   4. **Reconciliation.** The report compares the legacy source with the new database:
      - row counts per entity
      - Σ items, payments, discounts, order expenses and company expenses
@@ -1665,9 +1665,9 @@ Plans:
 **Owner decisions to close at discuss step:**
 - Anything the approved `LEGACY-MAPPING.md` doesn't cover. New columns or tables, drops, renames and lossy type changes are one-way doors: stop and ask.
 - How each class of rejected row is treated.
-- Carry legacy dates into the import (D-111, P10-BL-01): each order's created time comes from the legacy order date and its status-changed time from the best legacy date (completion or last update), so the dashboard's "Completed this month" and "Recent orders" stay true after cut-over.
-- Ties in "Newest first" (phase 10 review IN-04): the orders list and the dashboard break a tie in created time by the order's GUID id, which SQL Server does not order by creation, so imported orders that share a created time sort in a stable but arbitrary order. Either give imported orders distinct created times (for example a per-row offset in import order) or accept that order for ties.
-- How imported legacy orders and numbers fit with the orders staff have already recorded in CSPS (order numbers, per-year counters, duplicates), and the name of the local rehearsal database (`CSPS_` prefix).
+- Carry legacy dates into the import (D-111, P10-BL-01): each order's created time comes from the legacy order date and its status-changed time from the best legacy date (completion or last update), so the dashboard's "Completed this month" and "Recent orders" stay true after cut-over. Settled by 15 D-05.
+- Ties in "Newest first" (phase 10 review IN-04): the orders list and the dashboard break a tie in created time by the order's GUID id, which SQL Server does not order by creation, so imported orders that share a created time sort in a stable but arbitrary order. Either give imported orders distinct created times (for example a per-row offset in import order) or accept that order for ties. Settled by 15 D-05 (a per-row offset in import order).
+- How imported legacy orders and numbers fit with the orders staff have already recorded in CSPS (order numbers, per-year counters, duplicates): settled by 15 D-01 and D-02. The name of the local rehearsal database (`CSPS_` prefix) stays open for the Phase 16 discuss step.
 
 **Owner prerequisites:**
 - The verified legacy `.bak` kept in Phase 3. The legacy database no longer exists on the host, so it is the only source.
@@ -1696,7 +1696,7 @@ Plans:
      3. ETL from the verified legacy `.bak` with 100% reconciliation
      4. deploy and smoke test
      5. the owner checks sample orders and totals
-  3. **Post-go-live.** After go-live, logs, errors and the key flows (sign-in, order create, payments) are monitored for the agreed period, and migrated users have received their set-password emails.
+  3. **Post-go-live.** After go-live, logs, errors and the key flows (sign-in, order create, payments) are monitored for the agreed period.
 
 **Owner decisions to close at discuss step:** The cutover window, the post-go-live monitoring period, how long to keep the legacy backup, and the point of no return (PRD §19.4).
 

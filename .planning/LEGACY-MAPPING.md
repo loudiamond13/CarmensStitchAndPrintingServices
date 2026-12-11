@@ -1,6 +1,6 @@
 # Legacy data mapping
 
-*Created: 2026-12-11T12:24:00-06:00 · Updated: 2026-12-11T14:08:00-06:00*
+*Created: 2026-12-11T12:24:00-06:00 · Updated: 2026-12-11T14:14:00-06:00*
 
 This page maps the old production database to the CSPS model (MIG-02, success criterion 3). It names tables, columns, rules and the owner rulings behind them. It holds no value, person's name, amount, address or credential. People appear only as "Legacy staff N". The repo is public.
 
@@ -707,7 +707,7 @@ These rulings are settled, and the real data shows where they matter. They are l
 
 ## Proposed roadmap and requirement wording
 
-These changes are the owner's call. Nothing was edited in `REQUIREMENTS.md` or `ROADMAP.md`. They are applied only after approval (plan 15-14). The current text is quoted from those files.
+These changes were the owner's call. The owner approved every row as written (D-38). They were applied to `REQUIREMENTS.md` and `ROADMAP.md` in plan 15-14, except the Phase 16 SC2 row: its current text is quoted as one line, but the file holds it as two bullets, so that row is not yet applied and waits for the owner. The "Current text" column shows the text before the edit.
 
 | Where | Current text | Proposed text | Basis |
 |---|---|---|---|
