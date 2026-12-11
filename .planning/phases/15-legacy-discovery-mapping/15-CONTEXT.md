@@ -1,6 +1,6 @@
 # Phase 15: Legacy Discovery & Mapping - Context
 
-*Created: 2026-12-10T19:18:00-06:00 · Updated: 2026-12-11T14:10:00-06:00*
+*Created: 2026-12-10T19:18:00-06:00 · Updated: 2026-12-11T14:20:00-06:00*
 
 **Gathered:** 2026-12-10
 **Status:** Ready for planning
@@ -69,6 +69,10 @@ The import itself, the reconciliation report and the dress rehearsal belong to P
 - **D-25:** **The rest of the Database section's fixed words join the allow-list** (D-23 follow-up). The third real run was still refused in section `Database`. The only fixed text left there is the restore name words and the read-only line: CSPS, Legacy, Restore, Read, only, yes. All six are added to the schema renderer's fixed vocabulary. The three numbers stay checked (number-only values under 7 digits are already skipped). (owner, 2026-12-11) **Reversibility:** reversible: words can be removed; no data is written.
 - **D-26:** **Accept the 2026-12-11 schema facts file although the engine read-only flag was off during that run** (D-24 stop). The run exited 0 with write evidence unchanged, so the tool's own read-only layers held; only the D-20 engine layer was missing. LEGACY-SCHEMA.md is written from `schema-facts-20261211-180740.md` with no new run, and says so in plain words. The flag was re-applied afterwards. The LocalDB error log shows the flag is lost when the instance restarts (11:19 and about 12:03), with no READ_WRITE command; the likely cause is that programs inside and outside the Claude app keep separate LocalDB settings. Confirming that cause is a follow-up before plan 15-11's real runs. (owner, 2026-12-11) **Reversibility:** reversible: the doc can be regenerated from a new run.
 - **D-27:** **Plan 15-11's real runs: check, re-mark, accept** (extends D-24 and D-26). Before and after each real run, `Restore-LegacyReceipt.ps1 -Status` is checked. If the read-only flag was dropped (a LocalDB restart), it is re-applied with the D-20 switch and the run is accepted when its write evidence says unchanged, because the tool's own read-only layers held. Each case is noted in the record. (owner, 2026-12-11) **Reversibility:** reversible: a run can be repeated.
+- **D-28:** **Unfinished-order marks (D-04)**: the owner marked no unfinished order as done, so none of the 60 unfinished orders (58 In Progress, 2 Open) is marked and all 60 stay live. The mapping has no legacy ids to cite for this. (owner, 2026-12-11) **Reversibility:** reversible: a mark can be added later and the review repeated.
+- **D-29:** **Owing orders marked done (Q2)**: asked, and the owner chose Delivered as the status rule should an owing order ever be marked done. No order is affected now. (owner, 2026-12-11) **Reversibility:** reversible: the rule can be changed before any order is marked.
+- **D-30:** **People pairs confirmed (D-07)**: the owner confirmed the pairs, with 0 overrides and no overrides file written. Legacy staff 1, 2, 3 and 4 go to the Legacy holder; Legacy staff 5 is matched by email. Ambiguous was 0. (owner, 2026-12-11) **Reversibility:** reversible: an overrides file can be added and the review repeated.
+- **D-31:** **Balance preview reviewed (D-13)**: the owner reviewed the preview and confirmed nothing was recorded in the live system since the Dec 3 backup. The live copy was then dropped, and the second `-Drop` printed "Nothing to drop." (owner, 2026-12-11) **Reversibility:** reversible: the live copy can be restored from the Dec 3 backup again.
 
 ### Claude's Discretion
 - The layout of LEGACY-SCHEMA.md and LEGACY-MAPPING.md, as long as every table and column is covered with counts and value shapes and no real customer data.
