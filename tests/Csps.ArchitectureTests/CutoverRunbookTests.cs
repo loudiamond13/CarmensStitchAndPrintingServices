@@ -130,6 +130,30 @@ public sealed partial class CutoverRunbookTests
             "The argument checks come before the -Status branch.");
     }
 
+    // D-20: the engine's read-only flag is set on the restore only, never on another database.
+    [Fact]
+    public void ReceiptScriptMarksOnlyTheRestoreReadOnly()
+    {
+        var script = ReadScript();
+        var parameters = ParamBlock(script);
+
+        MakeReadOnlySwitch().IsMatch(parameters).ShouldBeTrue("-MakeReadOnly must be a switch.");
+        parameters.ShouldContain("ParameterSetName = 'MarkReadOnly', Mandatory = $true", Case.Sensitive, "-MakeReadOnly alone needs its own parameter set.");
+        ForbiddenParameter().Matches(parameters).Select(match => match.Value).ShouldBeEmpty(
+            "The server and database stay fixed in the script even with -MakeReadOnly.");
+
+        var code = CodeOnly(script);
+        var statements = ReadOnlyStatement().Matches(code).Select(match => match.Groups["name"].Value).ToList();
+        statements.ShouldNotBeEmpty("The script must be able to set the restore read-only.");
+        statements.ShouldAllBe(name => string.Equals(name, "[CSPS_Legacy_Restore]", StringComparison.Ordinal));
+
+        code.LastIndexOf("Set-RestoreReadOnly", StringComparison.Ordinal).ShouldBeGreaterThan(
+            code.IndexOf("RESTORE DATABASE", StringComparison.Ordinal),
+            "With a restore, the flag is set after the restore.");
+        code.ShouldNotContain("READ_WRITE", Case.Sensitive, "The script never turns the flag off.");
+        script.ShouldContain("query plan cache", Case.Sensitive, "The help must say what the switch costs the shared instance (D-20).");
+    }
+
     [Fact]
     public void RunbookHasTheEightStepsInOrder()
     {
@@ -384,6 +408,12 @@ public sealed partial class CutoverRunbookTests
 
     [GeneratedRegex(@"\$(Server|Database|ConnectionString|Instance|DataSource)\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex ForbiddenParameter();
+
+    [GeneratedRegex(@"\[switch\]\s*\$MakeReadOnly\b", RegexOptions.CultureInvariant)]
+    private static partial Regex MakeReadOnlySwitch();
+
+    [GeneratedRegex(@"ALTER\s+DATABASE\s+(?<name>[^\s;]+)\s+SET\s+READ_ONLY", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex ReadOnlyStatement();
 
     [GeneratedRegex(@"DROP\s+DATABASE\s+(?<name>[^\s;]+)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex DropStatement();
