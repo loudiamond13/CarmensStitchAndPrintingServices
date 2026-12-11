@@ -152,6 +152,49 @@ public sealed class LegacyDocsTests
         }
     }
 
+    [Fact]
+    public void LegacyMappingNamesPeopleOnlyByPseudonym()
+    {
+        var text = MarkdownDoc.Read(MappingPath);
+        text.Contains('@', StringComparison.Ordinal).ShouldBeFalse("The mapping holds no '@': no email and no handle.");
+
+        var rows = SubsectionLines(text, "### People").Where(static line => line.StartsWith('|')).Skip(2).Select(MarkdownDoc.Cells).ToList();
+        rows.Count.ShouldBeGreaterThan(0, "'### People' needs the pseudonym table.");
+        foreach (var row in rows)
+        {
+            Regex.IsMatch(row[0], @"^Legacy staff [1-9]\d*$", RegexOptions.CultureInvariant).ShouldBeTrue(
+                $"The first cell of a People row must be 'Legacy staff N', not '{row[0]}'.");
+        }
+    }
+
+    [Fact]
+    public void LegacyMappingCitesEveryPhaseDecision()
+    {
+        var text = MarkdownDoc.Read(MappingPath);
+
+        for (var number = 1; number <= 19; number++)
+        {
+            var id = $"D-{number.ToString("00", CultureInfo.InvariantCulture)}";
+            MarkdownDoc.ContainsId(text, id).ShouldBeTrue($"LEGACY-MAPPING.md never cites {id}.");
+        }
+    }
+
+    // The lines under a '###' heading, up to the next heading of any level. The heading must appear once.
+    private static List<string> SubsectionLines(string text, string heading)
+    {
+        var lines = MarkdownDoc.Lines(text);
+        var starts = Enumerable.Range(0, lines.Length).Where(index => string.Equals(lines[index].Trim(), heading, StringComparison.Ordinal)).ToList();
+        starts.Count.ShouldBe(1, $"The doc must have exactly one '{heading}' heading (found {starts.Count}).");
+
+        var end = starts[0] + 1;
+        while (end < lines.Length && !lines[end].StartsWith('#'))
+        {
+            end++;
+        }
+
+        return lines[(starts[0] + 1)..end].ToList();
+    }
+
     // The column names in the '### Table' section under '## Columns' of the schema record: the second cell of each table row.
     private static List<string> SchemaColumnsOf(string schema, string table)
     {
