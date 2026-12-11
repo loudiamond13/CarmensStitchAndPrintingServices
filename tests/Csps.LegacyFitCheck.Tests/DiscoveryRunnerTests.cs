@@ -234,6 +234,66 @@ public sealed class DiscoveryRunnerTests
         }
     }
 
+    [Fact]
+    public async Task ARestoreThatMatchesTheModelReportsZeroUnknownAndZeroMissing()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyRestore.CreateAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            await fake.AddRowAsync(new FullOrdersRow { OrderId = 1, OrderName = FakeLegacyRestore.SentinelName + " Club" }, token);
+            var localRoot = NewLocalRoot();
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+
+            try
+            {
+                (await DiscoveryRunner.SchemaAsync(new DiscoveryTargets(fake.ConnectionString), localRoot, NewTime(), output, error, token)).ShouldBe(Program.Succeeded, error.ToString());
+
+                var file = Directory.EnumerateFiles(Path.Combine(localRoot, DiscoveryFolder), "schema-facts-*.md").ShouldHaveSingleItem();
+                var lines = await File.ReadAllLinesAsync(file, token);
+                lines.ShouldContain("## Model coverage");
+                lines.ShouldContain("Unknown tables: 0");
+                lines.ShouldContain("Unknown columns: 0");
+                lines.ShouldContain("Missing columns: 0");
+                (await File.ReadAllTextAsync(file, token)).ShouldNotContain(FakeLegacyRestore.SentinelName);
+            }
+            finally
+            {
+                DeleteRoot(localRoot);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task AColumnAddedToTheRestoreShowsUpInTheModelCoverageByName()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyRestore.CreateAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            await fake.ExecuteTestSqlAsync("ALTER TABLE [Orders] ADD [SentinelExtra] int NULL", token);
+            var localRoot = NewLocalRoot();
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+
+            try
+            {
+                (await DiscoveryRunner.SchemaAsync(new DiscoveryTargets(fake.ConnectionString), localRoot, NewTime(), output, error, token)).ShouldBe(Program.Succeeded, error.ToString());
+
+                var file = Directory.EnumerateFiles(Path.Combine(localRoot, DiscoveryFolder), "schema-facts-*.md").ShouldHaveSingleItem();
+                var lines = await File.ReadAllLinesAsync(file, token);
+                lines.ShouldContain("Unknown columns: 1");
+                lines.ShouldContain("- Orders.SentinelExtra");
+                lines.ShouldContain("Missing columns: 0");
+            }
+            finally
+            {
+                DeleteRoot(localRoot);
+            }
+        }
+    }
+
     private static string NewLocalRoot() => Path.Combine(Path.GetTempPath(), $"csps-discovery-{Guid.NewGuid():N}", "_local");
 
     private static FakeTimeProvider NewTime() => new(new DateTimeOffset(2026, 10, 29, 0, 0, 0, TimeSpan.Zero));
