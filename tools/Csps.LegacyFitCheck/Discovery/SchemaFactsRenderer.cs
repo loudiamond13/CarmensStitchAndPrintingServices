@@ -13,7 +13,7 @@ internal static class SchemaFactsRenderer
         "text", "decimal", "int", "datetime", "bool", "secret", "person", "column", "none", "User", "name", "Display", "Blank", "Other", "Users", "role", "Email", "Lockout", "set", "enabled", "Completed",
     ];
 
-    public static string Render(SchemaFacts facts, DateTimeOffset now, InventoryResult? coverage = null, ConstraintFacts? constraints = null, IReadOnlyList<ColumnShape>? shapes = null, PeopleMentionsResult? people = null, AnomalyCounts? anomalies = null)
+    public static string Render(SchemaFacts facts, DateTimeOffset now, InventoryResult? coverage = null, ConstraintFacts? constraints = null, IReadOnlyList<ColumnShape>? shapes = null, PeopleMentionsResult? people = null, AnomalyCounts? anomalies = null, ImageCounts? images = null)
     {
         ArgumentNullException.ThrowIfNull(facts);
 
@@ -79,6 +79,11 @@ internal static class SchemaFactsRenderer
             AppendAnomalies(text, anomalies);
         }
 
+        if (images is not null)
+        {
+            AppendImages(text, images);
+        }
+
         return text.ToString();
     }
 
@@ -114,6 +119,19 @@ internal static class SchemaFactsRenderer
             .Append(CultureInfo.InvariantCulture, $"Transfers: {anomalies.Transfers}\n")
             .Append(CultureInfo.InvariantCulture, $"Transfers with a blank side: {anomalies.TransfersWithBlankSide}\n")
             .Append(CultureInfo.InvariantCulture, $"Transfers with the same person on both sides: {anomalies.TransfersWithSamePerson}\n");
+    }
+
+    private static void AppendImages(StringBuilder text, ImageCounts images)
+    {
+        text.Append('\n')
+            .Append("## Image storage\n")
+            .Append('\n')
+            .Append(CultureInfo.InvariantCulture, $"Image rows: {images.Rows}\n")
+            .Append(CultureInfo.InvariantCulture, $"With a public id: {images.WithPublicId}\n")
+            .Append(CultureInfo.InvariantCulture, $"Cloudinary delivery URL: {images.CloudinaryDelivery} of {images.Rows}\n")
+            .Append(CultureInfo.InvariantCulture, $"Other URL: {images.OtherUrl}\n")
+            .Append(CultureInfo.InvariantCulture, $"Blank URL: {images.BlankUrl}\n")
+            .Append(CultureInfo.InvariantCulture, $"Orders with images: {images.OrdersWithImages}\n");
     }
 
     private static string TypeId(OrderTypeUse use) => use.OrderTypeId?.ToString(CultureInfo.InvariantCulture) ?? "none";

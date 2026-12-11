@@ -45,12 +45,12 @@ internal static class DiscoveryRunner
                 return Program.Failed;
             }
 
-            var rendered = SchemaFactsRenderer.Render(read.Facts, time.GetLocalNow(), read.Coverage, read.Constraints, read.Profile.Shapes, read.People, read.Anomalies);
+            var rendered = SchemaFactsRenderer.Render(read.Facts, time.GetLocalNow(), read.Coverage, read.Constraints, read.Profile.Shapes, read.People, read.Anomalies, read.Images);
             var allowedWords = read.Facts.Tables.Select(static table => table.Name)
                 .Concat(read.Profile.Shapes.Select(static shape => shape.Column))
                 .Concat(read.People.Accounts.PerRole.Select(static role => role.Role))
                 .Concat(SchemaFactsRenderer.Vocabulary);
-            if (PrivacySelfCheck.Check(rendered, read.Profile.TextValues.Concat(read.People.ReadValues), allowedWords) != PrivacyVerdict.Clean)
+            if (PrivacySelfCheck.Check(rendered, read.Profile.TextValues.Concat(read.People.ReadValues).Concat(read.ImageValues), allowedWords) != PrivacyVerdict.Clean)
             {
                 await error.WriteLineAsync("Failed: the facts held a personal value, so they were not written.").ConfigureAwait(false);
                 return Program.Failed;
@@ -85,16 +85,18 @@ internal static class DiscoveryRunner
                 var profile = await ColumnProfile.ProfileAsync(source, cancellationToken).ConfigureAwait(false);
                 var people = await PeopleMentions.CountAsync(source, cancellationToken).ConfigureAwait(false);
                 var anomalies = await Anomalies.ReadAsync(source, cancellationToken).ConfigureAwait(false);
+                var imageValues = new List<string>();
+                var images = await ImageFacts.ReadAsync(source, imageValues, cancellationToken).ConfigureAwait(false);
                 if (hooks?.BetweenEvidence is { } between)
                 {
                     await between(cancellationToken).ConfigureAwait(false);
                 }
 
                 var after = await WriteEvidence.CaptureAsync(source, cancellationToken).ConfigureAwait(false);
-                return new SchemaRead(facts, coverage, constraints, profile, people, anomalies, before, after);
+                return new SchemaRead(facts, coverage, constraints, profile, people, anomalies, images, imageValues, before, after);
             }
         }
     }
 
-    private sealed record SchemaRead(SchemaFacts Facts, InventoryResult Coverage, ConstraintFacts Constraints, ColumnProfileResult Profile, PeopleMentionsResult People, AnomalyCounts Anomalies, WriteEvidenceSnapshot Before, WriteEvidenceSnapshot After);
+    private sealed record SchemaRead(SchemaFacts Facts, InventoryResult Coverage, ConstraintFacts Constraints, ColumnProfileResult Profile, PeopleMentionsResult People, AnomalyCounts Anomalies, ImageCounts Images, IReadOnlyList<string> ImageValues, WriteEvidenceSnapshot Before, WriteEvidenceSnapshot After);
 }
