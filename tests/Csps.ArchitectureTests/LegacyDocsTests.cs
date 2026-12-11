@@ -35,6 +35,52 @@ public sealed class LegacyDocsTests
 
     private static readonly string[] RequiredTables =["Orders", "MoneyTransfers", "OrderImages", "__EFMigrationsHistory"];
 
+    // The final order of the '## ' headings of LEGACY-MAPPING.md.
+    private static readonly string[] MappingSections =
+    [
+        "## How to read this map",
+        "## Scope and gate",
+        "## AspNetRoleClaims",
+        "## AspNetRoles",
+        "## AspNetUserClaims",
+        "## AspNetUserLogins",
+        "## AspNetUserRoles",
+        "## AspNetUserTokens",
+        "## AspNetUsers",
+        "## Discounts",
+        "## Expenses",
+        "## MoneyTransfers",
+        "## OrderImages",
+        "## OrderItems",
+        "## OrderTypes",
+        "## Orders",
+        "## Payments",
+        "## Statuses",
+        "## __EFMigrationsHistory",
+        "## Value rules",
+        "## Received by rule (MIG-09)",
+        "## Paid by and creator attribution (MIG-10)",
+        "## Proposals",
+        "## Open questions for the owner",
+        "## Rulings real data stresses",
+        "## Proposed roadmap and requirement wording",
+        "## Approval",
+    ];
+
+    private static readonly string[] ValueRuleSubsections =
+    [
+        "### Order numbers",
+        "### Order status and unfinished orders",
+        "### Dates",
+        "### Totals",
+        "### Lists",
+        "### People",
+        "### Money on hand and transfers",
+        "### Who and when columns",
+        "### Deleted records",
+        "### Images",
+    ];
+
     [Fact]
     public void LegacySchemaHasItsTimestampLine()
     {
@@ -150,6 +196,200 @@ public sealed class LegacyDocsTests
                 target[NotMigrated.Length..].Trim().ShouldNotBeEmpty($"Orders.{row[0]} says 'Not migrated:' with no reason.");
             }
         }
+    }
+
+    [Fact]
+    public void LegacyMappingNamesPeopleOnlyByPseudonym()
+    {
+        var text = MarkdownDoc.Read(MappingPath);
+        text.Contains('@', StringComparison.Ordinal).ShouldBeFalse("The mapping holds no '@': no email and no handle.");
+
+        var rows = SubsectionLines(text, "### People").Where(static line => line.StartsWith('|')).Skip(2).Select(MarkdownDoc.Cells).ToList();
+        rows.Count.ShouldBeGreaterThan(0, "'### People' needs the pseudonym table.");
+        foreach (var row in rows)
+        {
+            Regex.IsMatch(row[0], @"^Legacy staff [1-9]\d*$", RegexOptions.CultureInvariant).ShouldBeTrue(
+                $"The first cell of a People row must be 'Legacy staff N', not '{row[0]}'.");
+        }
+    }
+
+    [Fact]
+    public void LegacyMappingCitesEveryPhaseDecision()
+    {
+        var text = MarkdownDoc.Read(MappingPath);
+
+        for (var number = 1; number <= 19; number++)
+        {
+            var id = $"D-{number.ToString("00", CultureInfo.InvariantCulture)}";
+            MarkdownDoc.ContainsId(text, id).ShouldBeTrue($"LEGACY-MAPPING.md never cites {id}.");
+        }
+    }
+
+    [Fact]
+    public void LegacyMappingHasEverySectionInOrder()
+    {
+        var lines = MarkdownDoc.Lines(MarkdownDoc.Read(MappingPath));
+        var headings = lines.Where(static line => line.StartsWith("## ", StringComparison.Ordinal)).Select(static line => line.Trim()).ToList();
+
+        headings.ShouldBe(MappingSections, ignoreOrder: false, customMessage: "LEGACY-MAPPING.md must hold these sections once each, in this order, with '## Approval' last.");
+
+        var valueRules = SubsectionHeadingsOf(lines, "## Value rules");
+        valueRules.ShouldBe(ValueRuleSubsections, ignoreOrder: false, customMessage: "'## Value rules' must hold these subsections once each, in this order.");
+
+        var (_, whoAndWhen) = TableUnder(lines, "### Who and when columns");
+        whoAndWhen.Count.ShouldBe(16, "D-18 lists 16 who-and-when columns.");
+    }
+
+    [Fact]
+    public void LegacyMappingProposesP1ToP10()
+    {
+        var lines = MarkdownDoc.Lines(MarkdownDoc.Read(MappingPath));
+        var proposals = SubsectionBlocks(lines, "## Proposals");
+
+        proposals.Keys.ShouldBe(Enumerable.Range(1, 10).Select(static number => $"P{number}"), ignoreOrder: false, customMessage: "'## Proposals' must hold P1 to P10, once each, in order.");
+        foreach (var (id, block) in proposals)
+        {
+            block.ShouldContain("What changes:", Case.Sensitive, $"{id} needs 'What changes:'.");
+            block.ShouldContain("Why:", Case.Sensitive, $"{id} needs 'Why:'.");
+            block.ShouldContain("Kind:", Case.Sensitive, $"{id} needs 'Kind:'.");
+            Regex.IsMatch(block, @"Door: [^\n]*(reversible|costly|additive)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant).ShouldBeTrue($"{id} needs a 'Door:' line with reversible, costly or additive.");
+        }
+
+        proposals["P2"].ShouldContain("security-sensitive", Case.Insensitive);
+        proposals["P6"].ShouldContain("additive schema", Case.Insensitive);
+        proposals["P6"].ShouldContain("owner's approval", Case.Insensitive);
+        proposals["P10"].ShouldContain("Ruled: D-20", Case.Sensitive);
+    }
+
+    [Fact]
+    public void LegacyMappingPutsEveryOpenQuestionToTheOwnerRecommendationFirst()
+    {
+        var lines = MarkdownDoc.Lines(MarkdownDoc.Read(MappingPath));
+        var questions = SubsectionBlocks(lines, "## Open questions for the owner");
+
+        for (var number = 1; number <= 10; number++)
+        {
+            questions.ShouldContainKey($"Q{number}");
+        }
+
+        var settled = new Dictionary<string, string> { ["Q2"] = "Ruled: D-29", ["Q8"] = "Ruled: D-20", ["Q9"] = "Ruled: D-21" };
+        foreach (var (id, block) in questions)
+        {
+            if (settled.TryGetValue(id, out var ruling))
+            {
+                block.ShouldContain(ruling, Case.Sensitive, $"{id} is settled and must show '{ruling}'.");
+                continue;
+            }
+
+            var recommended = block.IndexOf("Recommended:", StringComparison.Ordinal);
+            var others = block.IndexOf("Other options:", StringComparison.Ordinal);
+            recommended.ShouldBeGreaterThanOrEqualTo(0, $"{id} needs 'Recommended:'.");
+            others.ShouldBeGreaterThan(recommended, $"{id} needs 'Other options:' after the recommendation.");
+        }
+
+        MarkdownDoc.Lines(MarkdownDoc.Read(MappingPath)).Count(static line => line.Contains("Ruled: D-", StringComparison.Ordinal)).ShouldBeGreaterThanOrEqualTo(4);
+    }
+
+    [Fact]
+    public void LegacyMappingCitesTheExecutionRulings()
+    {
+        var text = MarkdownDoc.Read(MappingPath);
+
+        foreach (var id in new[] { "D-20", "D-21", "D-28", "D-29", "D-30", "D-31" })
+        {
+            MarkdownDoc.ContainsId(text, id).ShouldBeTrue($"LEGACY-MAPPING.md never cites {id}.");
+        }
+    }
+
+    [Fact]
+    public void LegacyMappingProposesTheRoadmapAndRequirementWording()
+    {
+        var lines = MarkdownDoc.Lines(MarkdownDoc.Read(MappingPath));
+        var (header, rows) = TableUnder(lines, "## Proposed roadmap and requirement wording");
+
+        string.Join(" | ", header).ShouldBe("Where | Current text | Proposed text | Basis");
+        var where = rows.Select(static row => row[0]).ToList();
+        foreach (var expected in new[] { "MIG-03", "MIG-04", "MIG-05", "MIG-06", "MIG-09", "MIG-10", "Phase 16 goal", "Phase 16 SC2", "Phase 16 SC3", "Phase 16 owner-decision bullets", "Phase 17 SC3" })
+        {
+            where.ShouldContain(row => row.Contains(expected, StringComparison.Ordinal), $"The wording table has no row for {expected}.");
+        }
+
+        foreach (var row in rows)
+        {
+            row[1].ShouldNotBeNullOrWhiteSpace($"The current text of '{row[0]}' is empty.");
+            row[2].ShouldNotBeNullOrWhiteSpace($"The proposed text of '{row[0]}' is empty.");
+        }
+    }
+
+    // The '### ' headings inside one '## ' section.
+    private static List<string> SubsectionHeadingsOf(string[] lines, string heading)
+    {
+        var (start, end) = MarkdownDoc.SectionRange(lines, heading);
+        return lines[start..end].Where(static line => line.StartsWith("### ", StringComparison.Ordinal)).Select(static line => line.Trim()).ToList();
+    }
+
+    // The '### Pn: ...' or '### Qn: ...' blocks of a '## ' section, keyed by their id in order, each as the text under the heading.
+    private static Dictionary<string, string> SubsectionBlocks(string[] lines, string heading)
+    {
+        var (start, end) = MarkdownDoc.SectionRange(lines, heading);
+        var blocks = new Dictionary<string, string>(StringComparer.Ordinal);
+        string? current = null;
+        var text = new System.Text.StringBuilder();
+        for (var index = start; index < end; index++)
+        {
+            var match = Regex.Match(lines[index], @"^### (?<id>[PQ]\d+)\b", RegexOptions.CultureInvariant);
+            if (lines[index].StartsWith("### ", StringComparison.Ordinal))
+            {
+                Flush();
+                current = match.Success ? match.Groups["id"].Value : null;
+                if (current is not null)
+                {
+                    blocks.ContainsKey(current).ShouldBeFalse($"{current} appears twice under '{heading}'.");
+                }
+            }
+
+            if (current is not null)
+            {
+                text.AppendLine(lines[index]);
+            }
+        }
+
+        Flush();
+        return blocks;
+
+        void Flush()
+        {
+            if (current is not null)
+            {
+                blocks[current] = text.ToString();
+            }
+
+            text.Clear();
+        }
+    }
+
+    // The first table under a '##' or '###' heading, up to the next heading of any level.
+    private static (List<string> Header, List<List<string>> Rows) TableUnder(string[] lines, string heading)
+    {
+        var table = SubsectionLines(string.Join('\n', lines), heading).Where(static line => line.StartsWith('|')).ToList();
+        table.Count.ShouldBeGreaterThanOrEqualTo(2, $"'{heading}' has no table.");
+        return (MarkdownDoc.Cells(table[0]), table.Skip(2).Select(MarkdownDoc.Cells).ToList());
+    }
+
+    // The lines under a '###' heading, up to the next heading of any level. The heading must appear once.
+    private static List<string> SubsectionLines(string text, string heading)
+    {
+        var lines = MarkdownDoc.Lines(text);
+        var starts = Enumerable.Range(0, lines.Length).Where(index => string.Equals(lines[index].Trim(), heading, StringComparison.Ordinal)).ToList();
+        starts.Count.ShouldBe(1, $"The doc must have exactly one '{heading}' heading (found {starts.Count}).");
+
+        var end = starts[0] + 1;
+        while (end < lines.Length && !lines[end].StartsWith('#'))
+        {
+            end++;
+        }
+
+        return lines[(starts[0] + 1)..end].ToList();
     }
 
     // The column names in the '### Table' section under '## Columns' of the schema record: the second cell of each table row.
