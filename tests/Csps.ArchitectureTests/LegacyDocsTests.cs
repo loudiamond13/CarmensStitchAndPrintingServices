@@ -338,14 +338,20 @@ public sealed class LegacyDocsTests
         for (var index = start; index < end; index++)
         {
             var match = Regex.Match(lines[index], @"^### (?<id>[PQ]\d+)\b", RegexOptions.CultureInvariant);
-            if (match.Success)
+            if (lines[index].StartsWith("### ", StringComparison.Ordinal))
             {
                 Flush();
-                current = match.Groups["id"].Value;
-                blocks.ContainsKey(current).ShouldBeFalse($"{current} appears twice under '{heading}'.");
+                current = match.Success ? match.Groups["id"].Value : null;
+                if (current is not null)
+                {
+                    blocks.ContainsKey(current).ShouldBeFalse($"{current} appears twice under '{heading}'.");
+                }
             }
 
-            text.AppendLine(lines[index]);
+            if (current is not null)
+            {
+                text.AppendLine(lines[index]);
+            }
         }
 
         Flush();

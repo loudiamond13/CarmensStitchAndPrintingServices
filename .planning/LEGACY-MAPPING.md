@@ -1,6 +1,6 @@
 # Legacy data mapping
 
-*Created: 2026-12-11T12:24:00-06:00 · Updated: 2026-12-11T13:50:00-06:00*
+*Created: 2026-12-11T12:24:00-06:00 · Updated: 2026-12-11T14:20:00-06:00*
 
 This page maps the old production database to the CSPS model (MIG-02, success criterion 3). It names tables, columns, rules and the owner rulings behind them. It holds no value, person's name, amount, address or credential. People appear only as "Legacy staff N". The repo is public.
 
@@ -451,6 +451,240 @@ Every migrated expense gets a Paid by, and every migrated record gets a created 
 | Money transfer | `MoneyTransfers.TransferBy`, else Legacy import | no legacy column: Q3 | `MoneyTransfers.UpdatedBy` and `UpdatedDate` |
 
 The reconciliation report covers every expense and every record. Keeping legacy times and creators needs proposals P2 and P3, because the normal save path stamps the current actor and the current clock.
+
+## Proposals
+
+Each proposal says what changes, why, the kind of change and how reversible it is. All are built in Phase 16, and only after the owner approves them. None is built now (success criterion 4). The owner decides each one: approve, change or reject. Claude's view is in the text and in the open questions.
+
+### P1: The audit display accepts the L form of the order number
+
+- What changes: the code that shows audit entries (`AuditChangeLines`) also accepts `ORD-{YYYY}-L{4 or more digits}`. The counter path for new orders stays as it is.
+- Why: without it, audit entries for a legacy order lose their order number, and the delete, restore and permanent-delete entries of a legacy order are dropped from the audit view (Pitfall 4). Orders, payments and money are not affected. The three options are written under Order numbers.
+- Kind: code (display only).
+- Door: reversible.
+
+### P2: The save path keeps stamps that an import sets
+
+- What changes: a narrow seam in the record stamp interceptor keeps the created and updated name and time on an added record that an import factory marked as pre-stamped. Request bodies still never reach entities.
+- Why: the normal save path stamps every new record with the current actor and the clock, so legacy creators and times (D-05, D-10, D-18) cannot survive without it. It needs a SEC-08 requirement amendment, a security review and new tests next to the existing forged-value tests.
+- Kind: code, security-sensitive. Written here as a proposal only, and built only after approval (T-15-39).
+- Door: costly after import, because imported data then carries the stamps.
+
+### P3: Import attribution on the order snapshot and its children
+
+- What changes: the import snapshot and its child records (items, payments, expenses, discounts) get created and updated name and time fields, set by the import factories.
+- Why: the snapshot has no such fields today, so P2 has nothing to keep.
+- Kind: domain code.
+- Door: reversible before import.
+
+### P4: Import paths for money transfers and company expenses
+
+- What changes: `MoneyTransfer.Import` and `CompanyExpense.Import` with named relaxations, as `Order.Import` has. The transfer path skips the balance and active checks and keeps the rule that the two sides differ. The company expense path skips the 30-day future date rule and the active payer and active category checks.
+- Why: the normal paths refuse legacy data (Pitfall 5, D-11). With the people pairs as ruled (D-30), all 6 transfers have the Legacy holder on both sides and cannot import as a transfer (question Q6). The company expense path is needed for the 189 company expenses.
+- Kind: domain code.
+- Door: reversible before import.
+
+### P5: The holder reads "Legacy import" on Recorded by and Last changed by
+
+- What changes: on Recorded by and Last changed by, the Legacy holder id shows "Legacy import". On Received by and Paid by it keeps "Legacy / unassigned".
+- Why: D-10 says unknown creators show "Legacy import" and reuses the holder record, so the name lookups would otherwise show the wrong words.
+- Kind: UI copy.
+- Door: reversible.
+
+### P6: A nullable LegacyId on company expenses and money transfers
+
+- What changes: a nullable `LegacyId` column with a unique index that only checks rows that have a value, on `CompanyExpenses` and `MoneyTransfers`. Orders use the unique `L` number. Children save inside their order's transaction.
+- Why: MIG-03 and a safe re-run of the import (a second run changes nothing). If the 6 transfers are skipped (question Q6), `MoneyTransfers.LegacyId` is not needed.
+- Kind: schema.
+- Door: an additive schema change. It is nullable and is not a drop, a rename or a lossy change, but it is still a schema change, so it needs the owner's approval. No migration is written in Phase 15.
+
+### P7: "Garments" is created and retired by the import step
+
+- What changes: the Phase 16 import looks for a product type named Garments (active or retired). If there is none, it creates it and retires it in the same transaction.
+- Why: a seed row would add an entry to every database (dev, E2E and tests), change the model snapshot, and could collide with the unique name if staff already added "Garments". The live copy has no Garments entry, so the import step will create it (D-14).
+- Kind: import step.
+- Door: reversible.
+
+### P8: The seeded Cash and Others entries are reused
+
+- What changes: nothing in code or schema. The import uses the ids of the seeded Cash method, the seeded order expense category Others and the seeded company expense category Others. It creates none of them.
+- Why: D-15 and D-16 name these entries. The live copy has all three.
+- Kind: mapping.
+- Door: reversible.
+
+### P9: Deleted payments and discount givers become order-note lines
+
+- What changes: each of the 3 deleted payments and each of the 52 discount givers becomes one line in the order's notes. Proposed forms: `Legacy payment removed: {date}, {amount}, received by {name}, removed by {name}.` and `Legacy discount "{reason}" given by {name}.` A name comes from the D-07 match or reads "Legacy import".
+- Why: CSPS payments have no soft delete and discounts have no giver field. D-18 and 07.1 D-35 and D-36 say these facts are kept as notes. The order notes hold 2000 characters. Question Q4 asks where the note goes.
+- Kind: mapping.
+- Door: reversible before import.
+
+### P10: The restores are marked read-only by the database engine
+
+- What changes: `CSPS_Legacy_Restore` and the live-copy restore are set to read-only right after restore, by a tested switch in the restore scripts. Phase 15 itself carries this.
+- Why: it adds a layer that refuses writes from any program, not only the discovery tool (SC1). Ruled: D-20 (question Q8, owner, 2026-12-11). The plan cache of the shared LocalDB instance is cleared briefly when the switch runs.
+- Kind: script.
+- Door: reversible (the switch can be undone with a read-write command).
+
+## Open questions for the owner
+
+Each open question lists Claude's recommendation first and the other options after it. Nothing here is decided for the owner. Q2, Q8 and Q9 were settled by earlier owner rulings, and each shows its ruling. Q1 and Q3 to Q7 and Q10 come from the research. Q11 to Q17 come from the executor review items (plans 15-13 and 15-17 to 15-18, listed in `15-OWNER-REVIEW-ITEMS.md`).
+
+### Q1: The status-changed time and updated time of an order (D-05, D-10)
+
+The legacy `Orders` table has no completion date and no updated date, so "completion, else last update" has no column to read (Pitfall 1). 89 of 91 orders have a part dated after the order.
+
+Recommended: the latest date found on the order's own parts (items, payments, discounts, expenses), never earlier than the order date, else the order date. It is the closest to D-05 that the data allows, and no part is ever dated before its order (0 cases).
+Other options: (2) the order's created time, which is simple but shows every order as changed the moment it was made. (3) The import time, which contradicts D-05 and is not recommended.
+
+### Q2: An owing order that is later marked done (D-04)
+
+Ruled: D-29 (owner, 2026-12-11). The owner chose Delivered ("a balance may still be owed") instead of a locked Completed. No order is affected now. D-28 records that no unfinished order was marked done.
+
+### Q3: The created time and updated stamp of a record with no legacy time (D-05, D-18, MIG-10)
+
+All 52 discounts have no date, 197 of 202 items have no created date, and payments, expenses and transfers have no created column at all. MIG-10 says to use the import time when there is no legacy date, while D-05 asks for old dates.
+
+Recommended: an item or a discount takes its order's created time. A payment, an expense or a transfer takes its own date (payment date, spent date, transfer date). A record gets an updated stamp only when the legacy row has an updated name or an updated time. Old records then stay in old time and none is dated before its order.
+Other options: (2) use the import time, which is the MIG-10 wording and makes every legacy record look as if it was made on the day of the import.
+
+### Q4: Where the note for a deleted payment or a discount giver goes (D-18, D-35, D-36)
+
+D-18 says a deleted payment's `DeletedBy` goes into that payment's note. CSPS payments have no soft delete and the legacy paid total leaves deleted payments out, so a deleted payment cannot import as a payment without breaking the D-06 comparison.
+
+Recommended: a line in the order's notes (proposal P9). It keeps every fact, and the notes have room (2000 characters).
+Other options: (2) put the giver text in the discount reason (100 characters; the longest legacy reason is 24) and keep the deleted payments as order notes only. (3) Drop the giver and deleted-payment details, which is not recommended because it breaks zero loss.
+
+### Q5: Who made the status-history change (07.1 D-37)
+
+Each order gets one status history row, and the legacy data has no status change record.
+
+Recommended: the matched `Orders.UpdatedBy`, else "Legacy import" (the Legacy holder).
+Other options: (2) always "Legacy import". (3) The matched `Orders.CreatedBy`.
+
+### Q6: Transfers whose two sides are both the Legacy holder (D-11, Pitfall 5)
+
+All 6 legacy transfers have the Legacy holder on both sides under the confirmed pairs (D-30), and CSPS refuses a transfer from an account to itself. 6 were skipped and 0 counted in the preview. Staff balances do not change either way (0 staff), because the holder never shows in a balance.
+
+Recommended: skip the 6 with a reconciliation note listing each by legacy id. Nothing is lost: the rows stay in the restored copy and the report. D-12 (no opening balances) stays true.
+Other options: (2) import them against a second hidden holder record for unmatched legacy staff. That needs a new hidden record, which touches D-09 and D-10. (3) Add overrides so some legacy staff match CSPS staff and the transfers get two different sides. The owner confirmed no overrides in D-30, so this would reopen that ruling.
+
+### Q7: P6 and P2 (additive schema and the stamp seam)
+
+P6 adds a nullable `LegacyId` column (additive schema). P2 changes how SEC-08 stamps are kept for imports (security-sensitive).
+
+Recommended: approve P6 as written, and approve P2 for Phase 16 on the condition that its security review passes before anything is imported.
+Other options: (2) approve P6 only and reject P2, so legacy records carry import-time stamps, which gives up D-05 and D-10 attribution. (3) Reject P6 and make re-runs safe another way, for example a separate mapping table, which is a bigger schema change.
+
+### Q8: Engine read-only on the restore (P10)
+
+Ruled: D-20 (owner, 2026-12-11). The restores are also marked read-only by the database engine, by a tested switch.
+
+### Q9: The name of the live-copy restore (D-13)
+
+Ruled: D-21 (owner, 2026-12-11). The Dec 3 live copy uses `CSPS_RestoreDrill` with the existing drill script.
+
+### Q10: The roadmap and requirement wording
+
+The wording changes are in the table at the end of this map. They are the owner's call, and nothing was edited.
+
+Recommended: approve the table as written, so Phase 16 and 17 match D-01, D-09, D-15, D-16 and D-17.
+Other options: (2) approve it row by row. (3) Leave the roadmap and requirement wording as it is and carry the narrowing in the Phase 16 plans only, which leaves the roadmap contradicting D-09 and D-17.
+
+### Q11: The count of payments that get the method Cash (D-15)
+
+D-15 says 152 legacy payments import as Cash. The schema record says "Payments with no method: 152" beside a table of 155 rows that has no method column. 152 is 155 minus the 3 deleted payments (the tool counts rows not marked deleted).
+
+Recommended: confirm that Cash applies to the 152 payments that import, and that the 3 deleted ones are not imported as payments, so they need no method.
+Other options: (2) import the 3 deleted payments as Cash payments too. All 155 then get a method, but the paid total no longer matches the legacy paid total, and D-06 stops the import, so it is not recommended.
+
+### Q12: The done flag on items (07.1 D-38)
+
+The summary of D-38 reads "items with a done flag (2) are dropped", while the 07.1 draft mapping drops only the flag.
+
+Recommended: follow the draft mapping. The 2 items import and only the flag is lost and listed in the report (zero loss of order lines).
+Other options: (2) drop the 2 items, which loses order lines. (3) Keep the flag as a note line on the order.
+
+### Q13: The second OrderTypes row
+
+No order and no item uses it (0 and 0).
+
+Recommended: leave it out, so CSPS gets no unused product type.
+Other options: (2) import it as a second retired product type, to keep every legacy list word.
+
+### Q14: The size of the per-row offset for ties (D-05)
+
+D-05 says "a small per-row offset". This copy has 0 tie groups.
+
+Recommended: leave the size to Phase 16, which tests it with a made-up tie.
+Other options: (2) the owner names the step now.
+
+### Q15: People matching and deactivated or deleted CSPS accounts (review items 4 and 17)
+
+The matching can propose a legacy user against a deactivated or deleted CSPS account, and the preview can credit one. The live copy has 1 staff member, matched, so nothing changes today.
+
+Recommended: flag it. The match stays, the private pairs list marks the account as inactive, and the owner confirms it with the pairs, as D-30 did.
+Other options: (2) skip such accounts, so the legacy user goes to the Legacy holder. (3) Keep matching them without a flag.
+
+### Q16: Edge cases the review figures leave out (review items 7 and 8)
+
+The totals check counts only stored totals that differ from the computed ones, not an order the import refuses or an order that stores no total. The unfinished list leaves out an order with no date or an unusual status, and shows an unfinished order with no items as owing with a zero balance. This copy has none of these.
+
+Recommended: have the Phase 16 reconciliation report each of these as its own line, so nothing is silent.
+Other options: (2) leave the figures as they are.
+
+### Q17: How money rows are matched to people in the preview (review items 15, 16, 18 and 19)
+
+The preview counts a payment or order expense whose order matches no order (only deleted orders are left out). It counts an expense with no order that is not marked company as an order expense. It matches user name first, then display name, and sends a value that equals only a legacy email to the Legacy holder. A user name held by two legacy users goes to the Legacy holder. This copy has 0 orphan rows and 0 expenses with no order.
+
+Recommended: confirm these as the matching rules for the import too.
+Other options: (2) change one or more of them.
+
+### Settled tool rulings and open follow-ups
+
+These change no mapping rule, and none is a new ruling.
+
+- **D-20 and D-21** settle P10, Q8 and Q9.
+- **D-22, D-23 and D-25** record that the privacy check names the section and never the value, and add fixed words to the schema facts allow-list.
+- **The read-only flag (D-24, D-26, D-27, review item 25).** The engine read-only flag on the legacy restore was found off after some runs, and it was re-applied each time. D-24 says to re-mark and re-check before each real run. D-26 accepts the schema facts file written while the flag was off, because the run's write evidence stayed unchanged. D-27 says to check, re-mark and accept for plan 15-11's runs. The flag changed from yes to no across the review run too, and was re-marked and accepted under D-27. The cause is not confirmed (the likely cause is a LocalDB restart, because programs inside and outside the Claude app keep separate LocalDB settings). That follow-up is open.
+- **Garments absent on the live copy.** D-14 and P7 already cover it.
+- **Tool-only review items** (1 to 3, 5, 6, 9 to 12, 14, 20, 23 and 24) stay in `15-OWNER-REVIEW-ITEMS.md`.
+
+## Rulings real data stresses
+
+These rulings are settled, and the real data shows where they matter. They are listed so the owner sees them again at approval.
+
+| Ruling | What the real data shows | Where it is handled |
+|---|---|---|
+| 07 D-22 and 07.1 D-41: import exceptions for the due date and the contact number | All 91 orders have no due date and no contact number, so both exceptions are used on every order. | Orders table, `Order.Import` |
+| D-06: totals are computed, any difference blocks | 0 differences on the restored copy and on the live copy. 0 completed orders with a stored balance. 27 unfinished orders owe money. | Totals, Q16 |
+| D-01: the `L` order number | All 91 orders carry the `L` form, so the audit display loses their number unless P1 is approved. | Order numbers, P1 |
+| D-05, D-10, D-18: legacy creators and times | Every imported record needs them, and the normal save path overwrites them. | P2, P3, Q7 |
+| D-07, D-30: matched people | 4 of 5 legacy users are unmatched and go to the Legacy holder, whose money never shows in a balance. | People |
+| D-11: legacy money counts in money on hand (costly) | 0 staff whose balance changes on the live copy. 6 transfers skipped because both sides are the holder. | Money on hand and transfers, P4, Q6 |
+| D-15: Cash (costly) | 155 payments, 152 with no method counted, 3 deleted. | Q11 |
+| D-18: dates that keep their legacy value | 52 of 52 discount dates and 197 of 202 item created dates are empty. | Q3 |
+| D-04, D-28: marks on unfinished orders | No mark was made, so all 60 unfinished orders stay live (D-03). | Order status and unfinished orders, Q2 |
+| D-05: ties | 0 tie groups, so the offset has nothing to separate today. | Dates, Q14 |
+| D-14: Garments | The live copy has no Garments entry, which D-14 expects. | Lists, P7 |
+
+## Proposed roadmap and requirement wording
+
+These changes are the owner's call. Nothing was edited in `REQUIREMENTS.md` or `ROADMAP.md`. They are applied only after approval (plan 15-14). The current text is quoted from those files.
+
+| Where | Current text | Proposed text | Basis |
+|---|---|---|---|
+| MIG-03 | Approved legacy-only columns (`LegacyId`, legacy order number) are added as nullable via normal migrations | Approved legacy-only columns (`LegacyId` on the tables the approved mapping names, proposal P6) are added as nullable via normal migrations. No legacy order number column is added: each legacy order carries its number in `Orders.Number` (15 D-01). | P6 approval, D-01 |
+| MIG-04 | The `tools/Csps.LegacyMigration` ETL is test-driven, idempotent and re-runnable, with `--dry-run`, batched transactions and clear logs. It writes through the domain into the EF-migrated database that already serves CSPS (live since Phase 3), preserving legacy keys and order numbers, and seeds the per-year order counters from them; how they fit with orders staff have already recorded in CSPS is settled at the Phase 16 discuss step | The `tools/Csps.LegacyMigration` ETL is test-driven, idempotent and re-runnable, with `--dry-run`, batched transactions and clear logs. It writes through the domain into the EF-migrated database that already serves CSPS (live since Phase 3), gives each legacy order the number `ORD-{year}-L{id}` (15 D-01) and leaves the per-year order counters untouched. Every legacy order is imported (15 D-02). | D-01, D-02 |
+| MIG-05 | Legacy images (if any) are uploaded to Cloudinary with a resumable mapping record | The 3 legacy order images are not migrated (15 D-17). They are listed in the reconciliation report with their legacy order. | D-17 |
+| MIG-06 | Legacy user accounts (if any) become profiles. Passwords are not carried over unless verifiably compatible, and users get a "set your password" email at go-live | No legacy account is migrated (15 D-09): no CSPS user, no password and no email. Legacy people are matched to existing CSPS staff (15 D-07, D-08) or to the Legacy / unassigned holder. | D-09 |
+| MIG-09 | Every migrated payment gets a Received by (ORD-22) under the rule in the approved `LEGACY-MAPPING.md`, because legacy payments probably name no receiver. Example rules: a designated "Legacy / unassigned" holder that can't sign in, or an owner-chosen staff user. No migrated payment is dropped or changed (amount, date, method, reference and order link stay exact), and MIG-07 reconciliation covers every one. The same ruling says whether migrated payments count toward money on hand (MONEY-01) | Change "(amount, date, method, reference and order link stay exact)" to "(amount, date, reference and order link stay exact, and the method is Cash, 15 D-15)". Add: "The 3 deleted legacy payments are kept as order notes, not as payments (15 D-18, proposal P9). Migrated payments count toward money on hand (15 D-11)." | D-11, D-15, D-18, P9 |
+| MIG-10 | Every migrated company expense and order expense gets a Paid by (CEXP-05, ORD-23), and every migrated record gets its SEC-08 attribution, under the rules in the approved `LEGACY-MAPPING.md` (owner, 2026-10-07). A record whose legacy creator is unknown is attributed to a fixed "Legacy import" identity that can't sign in. Its CreatedAt comes from the legacy timestamp where the mapping finds one (converted to UTC), otherwise from the import time. No migrated expense or record is dropped or changed (amount, date, category, description and order link stay exact), and MIG-07 reconciliation covers every one. The OD-15 ruling says who the Paid by is for migrated expenses, whether those expenses count toward money on hand (MONEY-01), and whether a legacy record that names its creator keeps that creator as a migrated user (MIG-06) | Change "(amount, date, category, description and order link stay exact)" to "(amount, date, description and order link stay exact, and the category is Others, 15 D-16)". Replace the last sentence with: "Paid by and creator follow 15 D-07 and D-10. Migrated expenses count toward money on hand (15 D-11). No legacy user is migrated (15 D-09)." The "otherwise from the import time" part follows question Q3. | D-07, D-09, D-10, D-11, D-16, Q3 |
+| Phase 16 goal | Every legacy order, payment, discount, expense, image and user in the verified `.bak` is proven to land in the EF-migrated CSPS schema with 100% reconciliation by a timed local dress rehearsal, ready for the Phase 17 import into the database that already serves CSPS. | Every legacy order, payment, discount and expense in the verified `.bak` is proven to land in the EF-migrated CSPS schema with 100% reconciliation by a timed local dress rehearsal, ready for the Phase 17 import into the database that already serves CSPS. The legacy images and users are listed and not migrated (15 D-09, D-17). | D-09, D-17 |
+| Phase 16 SC2 | writes through the domain factories, preserving legacy keys and order numbers; seeds the per-year counters so the next new order continues the sequence | writes through the domain factories, giving each legacy order the number `ORD-{year}-L{id}`; leaves the per-year counters untouched (legacy numbers use the `L` form, 15 D-01) | D-01 |
+| Phase 16 SC3 | **Images and users.** Legacy images, if any, upload to Cloudinary with a resumable mapping, so an interrupted run resumes without duplicates. Legacy users, if any, become profiles. Their passwords aren't carried over unless verifiably compatible, and they're queued for "set your password" emails at go-live. | **Images and users.** The 3 legacy images and the 5 legacy accounts are not migrated. The reconciliation report lists them (15 D-09, D-17). | D-09, D-17 |
+| Phase 16 owner-decision bullets | "Carry legacy dates into the import (D-111, P10-BL-01)...", "Ties in "Newest first" (phase 10 review IN-04)..." and "How imported legacy orders and numbers fit with the orders staff have already recorded in CSPS (order numbers, per-year counters, duplicates), and the name of the local rehearsal database (`CSPS_` prefix)." | Mark the dates, the ties and the order numbers as settled by 15 D-01, D-02 and D-05. The rehearsal database name stays open for the Phase 16 discuss step. | D-01, D-02, D-05 |
+| Phase 17 SC3 | **Post-go-live.** After go-live, logs, errors and the key flows (sign-in, order create, payments) are monitored for the agreed period, and migrated users have received their set-password emails. | **Post-go-live.** After go-live, logs, errors and the key flows (sign-in, order create, payments) are monitored for the agreed period. | D-09 |
 
 ## Approval
 
