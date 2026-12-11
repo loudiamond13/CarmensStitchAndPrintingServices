@@ -87,8 +87,8 @@ public sealed class ImageFactsTests
         var fake = await FakeLegacyRestore.CreateAsync(token);
         await using (fake.ConfigureAwait(true))
         {
-            // The facts print "Write evidence: unchanged", so a cloud name equal to that word would show up in the file.
-            await fake.AddRowAsync(new FullOrderImagesRow { ImageId = 2, OrderId = FakeLegacyRestore.InProgressOrderId, ImageUrl = "https://res.cloudinary.com/unchanged/image/upload/v1/x.jpg" }, token);
+            // The facts print "Procedures" in the other objects section, and it is not an allowed word, so a cloud name equal to it would show up in the file.
+            await fake.AddRowAsync(new FullOrderImagesRow { ImageId = 2, OrderId = FakeLegacyRestore.InProgressOrderId, ImageUrl = "https://res.cloudinary.com/Procedures/image/upload/v1/x.jpg" }, token);
             var localRoot = NewLocalRoot();
             using var output = new StringWriter();
             using var error = new StringWriter();
@@ -98,8 +98,8 @@ public sealed class ImageFactsTests
                 var exit = await DiscoveryRunner.SchemaAsync(new DiscoveryTargets(fake.ConnectionString), localRoot, NewTime(), output, error, token);
 
                 exit.ShouldBe(Program.Failed);
-                error.ToString().TrimEnd().ShouldBe("Failed: the facts held a personal value in section 'Database', so they were not written.");
-                error.ToString().ShouldNotContain("unchanged", Case.Insensitive);
+                error.ToString().TrimEnd().ShouldBe("Failed: the facts held a personal value in section 'Other objects', so they were not written.");
+                error.ToString().ShouldNotContain("Procedures", Case.Insensitive);
                 output.ToString().ShouldBeEmpty();
                 Directory.Exists(Path.Combine(localRoot, "legacy-discovery")).ShouldBeFalse();
             }
