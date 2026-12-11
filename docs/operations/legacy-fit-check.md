@@ -1,6 +1,6 @@
 # Guide: running the legacy fit check
 
-*Created: 2026-10-29T10:30:00-05:00 · Updated: 2026-10-29T12:50:00-05:00*
+*Created: 2026-10-29T10:30:00-05:00 · Updated: 2026-12-11T11:25:00-06:00*
 
 The legacy fit check (Phase 7.1) answers one question before Phase 8 builds on the order rules: which legacy records break the CSPS order and expense rules? It lists them. It changes nothing. This page says what it reads, what it writes, how to run it, and what to do with its two output files.
 
@@ -17,7 +17,7 @@ The legacy fit check (Phase 7.1) answers one question before Phase 8 builds on t
 
 | What | How |
 |---|---|
-| `CSPS_Legacy_Restore` on `(localdb)\MSSQLLocalDB` | Read only. One read transaction, never committed. The tool counts the tables, rows and index updates before and after, and fails the run if they differ. |
+| `CSPS_Legacy_Restore` on the default LocalDB instance | Read only. One read transaction, never committed. The tool counts the tables, rows and index updates before and after, and fails the run if they differ. |
 | `CSPS_Test_{guid}` on the same instance | Created at the start of the import step and dropped at the end. The run then asks the server again and fails if the database is still there. |
 | `_local/legacy-fit-check/` in the repository | The two output files below. Nothing else is written. |
 
@@ -28,7 +28,7 @@ The targets are fixed in code. No argument or environment variable can point the
 Run the shared-machine check and wait if another project is busy.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File C:\Work\dev-tools\preflight.ps1 -Ports 5180,5115,7028,5199
+powershell -NoProfile -ExecutionPolicy Bypass -File ..\dev-tools\preflight.ps1 -Ports 5180,5115,7028,5199
 ```
 
 The restore must already be in place. It is replaced only with `tools/scripts/Restore-LegacyReceipt.ps1`, and never over `CSPS_Dev`. The first real run waits for the owner's go-ahead (plan 07.1-10).
@@ -86,3 +86,60 @@ The script drops only names that match `^CSPS_Test_[0-9a-f-]{36}$` and are older
 - Within one field only the first message shows.
 - The figure rules of an order with a structural break are not judged.
 - The date reading (as stored, or moved to the business zone) is a provisional guess. The summary counts the records where the two readings differ, so the owner can rule on it.
+
+## Discovery runs (Phase 15)
+
+Phase 15 adds two more verbs to the same tool. They study the legacy database so the import can be mapped before it is built. Both are read only, like the fit check. Neither one ever writes to a database.
+
+| Verb | What it reads | What it writes |
+|---|---|---|
+| `-- schema` | The legacy restore: every table, column, key, link, row count, value shape, anomaly and the image storage. It never reads a value into a file. | One counts-only file, `schema-facts-{stamp}.md`. |
+| `-- review` | The legacy restore and the private copy of the live backup (the drill copy). It matches legacy staff to CSPS staff and lists unfinished orders and each staff member's money on hand before and after the import. | A counts-only summary, plus the private lists below. |
+
+Run the shared-machine check first, as in "Before a run", and wait if another project is busy. Then run one verb at a time from the repository root:
+
+```powershell
+dotnet run --project tools/Csps.LegacyFitCheck -- schema
+dotnet run --project tools/Csps.LegacyFitCheck -- review
+```
+
+The exit codes mean the same as for the fit check: 0 done, 1 failed, 2 refused (a database the tool may not use), 64 usage. A run that exits 1 with "held a personal value" found a real stored value in the text it was about to write, so it wrote nothing. Do not hunt for the value. Tell the developer.
+
+### Check the restore first
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-LegacyReceipt.ps1 -Status
+```
+
+It prints one line saying whether `CSPS_Legacy_Restore` is present and whether it is read only. It changes nothing. A restore made by the receipt script is marked read only in the database engine with the `-MakeReadOnly` switch (D-20). A later re-restore must use the switch again.
+
+### Output files
+
+Everything is written under `_local/legacy-discovery/`, which git ignores. Nothing in `_local/` is ever committed, uploaded or deployed.
+
+| File | Holds | Private? |
+|---|---|---|
+| `schema-facts-{stamp}.md` | Counts and schema names only. It feeds `.planning/LEGACY-SCHEMA.md`. | Counts only. Safe to read, and only after the run passed its own privacy check. |
+| `review-summary-{stamp}.md` | Counts and pseudonyms only. | Counts only. |
+| `people-pairs-{stamp}.md` | Which legacy staff member is proposed for which CSPS account. | Private. Real names. |
+| `unfinished-orders-{stamp}.md` | The orders that look unfinished, with their details. | Private. Real names and amounts. |
+| `balance-preview-{stamp}.md` | Each staff member's money on hand now and after the import. | Private. Real names and amounts. |
+| `people-overrides.md` | The owner's corrections to the proposed pairs. The owner writes it. | Private. Real accounts. |
+
+The overrides file has one line per correction, in the form `Legacy staff N: ` followed by a CSPS account email or the word `none`. Blank lines and lines that start with `#` or `*` are skipped. Any other line stops the run and names only the line number. The next `review` applies the file.
+
+### The live copy and how it is dropped
+
+The balance preview needs the live system's figures. The owner provides the live backup, and it is restored under one fixed name, `CSPS_RestoreDrill` (D-21), with the existing drill script. Add `-MakeReadOnly` so the engine refuses writes to the copy:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-BackupDrill.ps1 -BakPath _local\{backup file} -ExpectedOrders {n} -ExpectedUsers {n} -ExpectedQuoteRequests {n} -ExpectedMigration {name} -MakeReadOnly
+```
+
+A restore drill and the preview cannot run at the same time, because they share the name. When the owner has reviewed the lists, drop the copy:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-BackupDrill.ps1 -Drop
+```
+
+The script drops only `CSPS_RestoreDrill`, even when it is read only. A second `-Drop` changes nothing and prints a line that ends with `Nothing to drop.` The legacy restore itself stays in place.
