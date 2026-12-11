@@ -93,16 +93,16 @@ public sealed class ConstraintCatalogTests
         var fake = await FakeLegacyRestore.CreateAsync(token);
         await using (fake.ConfigureAwait(true))
         {
-            await fake.ExecuteTestSqlAsync("CREATE UNIQUE INDEX UX_Sentinel ON OrderTypes (OrderTypeName)", token);
+            await fake.ExecuteTestSqlAsync("CREATE UNIQUE INDEX UX_OrderTypeName ON OrderTypes (OrderTypeName)", token);
 
             var facts = await ReadAsync(fake, token);
             var lines = await SchemaRunLinesAsync(fake, token);
 
             var index = facts.UniqueIndexes.ShouldHaveSingleItem();
             index.Table.ShouldBe("OrderTypes");
-            index.Name.ShouldBe("UX_Sentinel");
+            index.Name.ShouldBe("UX_OrderTypeName");
             index.Columns.ShouldBe(["OrderTypeName"]);
-            lines.ShouldContain("| OrderTypes | OrderTypeId | none | UX_Sentinel (OrderTypeName) |");
+            lines.ShouldContain("| OrderTypes | OrderTypeId | none | UX_OrderTypeName (OrderTypeName) |");
         }
     }
 
