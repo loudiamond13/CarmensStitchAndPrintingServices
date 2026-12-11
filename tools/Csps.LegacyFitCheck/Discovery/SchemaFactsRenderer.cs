@@ -21,6 +21,8 @@ internal static class SchemaFactsRenderer
             .Append(CultureInfo.InvariantCulture, $"Tables: {facts.Tables.Count}\n")
             .Append(CultureInfo.InvariantCulture, $"Total rows: {facts.TotalRows}\n")
             .Append("Write evidence: unchanged\n")
+            .Append(CultureInfo.InvariantCulture, $"Compatibility level: {facts.CompatibilityLevel}\n")
+            .Append(facts.IsReadOnly ? "Read-only: yes\n" : "Read-only: no\n")
             .Append('\n')
             .Append("## Tables and row counts\n")
             .Append('\n')
@@ -31,8 +33,26 @@ internal static class SchemaFactsRenderer
             text.Append(CultureInfo.InvariantCulture, $"| {Cell(table.Name)} | {table.Rows} |\n");
         }
 
+        text.Append('\n').Append("## Columns\n");
+        foreach (var table in facts.Tables)
+        {
+            text.Append('\n')
+                .Append(CultureInfo.InvariantCulture, $"### {Cell(table.Name)}\n")
+                .Append('\n')
+                .Append("| # | Column | Type | Null | Length | Precision | Scale |\n")
+                .Append("|---|---|---|---|---|---|---|\n");
+            foreach (var column in table.Columns)
+            {
+                text.Append(CultureInfo.InvariantCulture, $"| {column.Position} | {Cell(column.Name)} | {Cell(column.DataType)} | {(column.IsNullable ? "yes" : "no")} | {Length(column.Length)} | {Number(column.Precision)} | {Number(column.Scale)} |\n");
+            }
+        }
+
         return text.ToString();
     }
+
+    private static string Length(int? length) => length is -1 ? "max" : Number(length);
+
+    private static string Number(int? value) => value?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
 
     private static string Cell(string value) =>
         value.Replace("|", "\\|", StringComparison.Ordinal).Replace("\r", " ", StringComparison.Ordinal).Replace("\n", " ", StringComparison.Ordinal);
