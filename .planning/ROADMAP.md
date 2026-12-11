@@ -1594,7 +1594,7 @@ Plans:
 
 **Research flag:** Needs research. The legacy schema is unknown by design.
 
-**Plans**: 4/19 plans executed in 11 waves (planned 2026-12-10, revised the same day after the plan check: smaller plans, the first real runs no longer wait for Q8 and Q9, restore checks through a script switch instead of ad hoc SQL; code plans lead with an end-to-end tracer task; TDD; owner gates in 15-02, 15-11 and 15-14)
+**Plans**: 5/19 plans executed in 11 waves (planned 2026-12-10, revised the same day after the plan check: smaller plans, the first real runs no longer wait for Q8 and Q9, restore checks through a script switch instead of ad hoc SQL; code plans lead with an end-to-end tracer task; TDD; owner gates in 15-02, 15-11 and 15-14)
 **Wave 1**
 - [x] 15-01-PLAN.md (wave 1): `schema` verb tracer: tables and row counts in a counts-only facts file; every runner never commits
 - [x] 15-02-PLAN.md (wave 1): owner decides Q8 (engine read-only) and Q9 (live-copy name), recorded as rulings
@@ -1604,7 +1604,7 @@ Plans:
 - [x] 15-15-PLAN.md (wave 2): column metadata, the restore script's `-Status` switch, first real `schema` run takes the full inventory
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 15-05-PLAN.md (wave 3): separate read-only discovery model and model coverage check, proven on Orders
+- [x] 15-05-PLAN.md (wave 3): separate read-only discovery model and model coverage check, proven on Orders
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 15-16-PLAN.md (wave 4): discovery model of all 17 tables, full fake restore, real run shows no unknown or missing column
@@ -1781,7 +1781,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 17. Decimal insertion
 | 12. Consent, Analytics & Legal | 32/32 | Complete    | 2026-11-21 |
 | 13. Quote Inquiries | 27/27 | Complete    | 2026-11-26 |
 | 14. Hardening & Release Readiness | 43/43 | Complete    | 2026-12-09 |
-| 15. Legacy Discovery & Mapping | 4/19 | In Progress | - |
+| 15. Legacy Discovery & Mapping | 5/19 | In Progress | - |
 | 16. Legacy Data Import | 0/TBD | Not started | - |
 | 17. Legacy Data Cutover | 0/TBD | Not started | - |
 
