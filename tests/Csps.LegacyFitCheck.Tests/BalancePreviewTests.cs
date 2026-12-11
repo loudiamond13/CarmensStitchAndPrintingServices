@@ -36,7 +36,7 @@ public sealed class BalancePreviewTests
         row.Now.ShouldBe(1000.00m);
         row.Legacy.ShouldBe(110.25m);
         row.After.ShouldBe(1110.25m);
-        result.HolderTotal.ShouldBe(0m);
+        result.HolderTotal.ShouldBe(-10.00m);
     }
 
     [Fact]

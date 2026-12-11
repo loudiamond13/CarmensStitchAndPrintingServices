@@ -1,4 +1,6 @@
+using System.Text.RegularExpressions;
 using Csps.Application.Money;
+using Csps.Domain.Identity;
 using Csps.LegacyFitCheck.Source;
 
 namespace Csps.LegacyFitCheck.Discovery;
@@ -35,13 +37,36 @@ internal sealed record BalancePreviewResult(IReadOnlyList<PreviewRow> Rows, deci
 }
 
 /// <summary>Finds the legacy user a person value in a money row means.</summary>
-internal static class LegacyPersonResolver
+internal static partial class LegacyPersonResolver
 {
     /// <summary>Matches the user name first, then a display name held by exactly one legacy user.</summary>
     /// <param name="value">The person text on a money row.</param>
     /// <param name="legacyUsers">The legacy users.</param>
     /// <returns>The legacy user id, or null when the value is blank, unknown or shared.</returns>
-    public static string? Resolve(string? value, IReadOnlyList<FullAspNetUsersRow> legacyUsers) => throw new NotImplementedException();
+    public static string? Resolve(string? value, IReadOnlyList<FullAspNetUsersRow> legacyUsers)
+    {
+        ArgumentNullException.ThrowIfNull(legacyUsers);
+
+        var wanted = Normalize(value);
+        if (wanted.Length == 0)
+        {
+            return null;
+        }
+
+        var byUserName = legacyUsers.Where(user => Normalize(user.UserName).Equals(wanted, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (byUserName.Count > 0)
+        {
+            return byUserName.Count == 1 ? byUserName[0].Id : null;
+        }
+
+        var byDisplayName = legacyUsers.Where(user => Normalize($"{user.FirstName} {user.LastName}").Equals(wanted, StringComparison.OrdinalIgnoreCase)).ToList();
+        return byDisplayName.Count == 1 ? byDisplayName[0].Id : null;
+    }
+
+    private static string Normalize(string? value) => value is null ? string.Empty : Whitespace().Replace(value.Trim(), " ");
+
+    [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
+    private static partial Regex Whitespace();
 }
 
 /// <summary>Adds the legacy money to each staff member's live sums and works out both balances with the ledger's one formula.</summary>
@@ -53,6 +78,99 @@ internal static class BalancePreview
     /// <param name="legacyUsers">The legacy users.</param>
     /// <param name="legacyMoney">The legacy money rows.</param>
     /// <returns>The preview.</returns>
-    public static BalancePreviewResult Build(IReadOnlyList<StaffMoneySums> liveSums, IReadOnlyList<PeoplePair> pairs, IReadOnlyList<FullAspNetUsersRow> legacyUsers, LegacyMoney legacyMoney) =>
-        throw new NotImplementedException();
+    public static BalancePreviewResult Build(IReadOnlyList<StaffMoneySums> liveSums, IReadOnlyList<PeoplePair> pairs, IReadOnlyList<FullAspNetUsersRow> legacyUsers, LegacyMoney legacyMoney)
+    {
+        ArgumentNullException.ThrowIfNull(liveSums);
+        ArgumentNullException.ThrowIfNull(pairs);
+        ArgumentNullException.ThrowIfNull(legacyUsers);
+        ArgumentNullException.ThrowIfNull(legacyMoney);
+
+        var added = liveSums.ToDictionary(static sums => sums.UserId, static _ => new Parts());
+        var holder = new Parts();
+        var staffByLegacyUser = pairs
+            .Where(static pair => !pair.Ambiguous && pair.MatchedStaffId is not null)
+            .ToDictionary(static pair => pair.LegacyUserId, static pair => pair.MatchedStaffId!.Value, StringComparer.Ordinal);
+
+        // Anything that does not reach a confirmed pair on the live copy stays with the Legacy holder.
+        Parts Route(string? person) =>
+            LegacyPersonResolver.Resolve(person, legacyUsers) is { } legacyId
+            && staffByLegacyUser.TryGetValue(legacyId, out var staffId)
+            && added.TryGetValue(staffId, out var parts)
+                ? parts
+                : holder;
+
+        var deletedPayments = 0;
+        foreach (var payment in legacyMoney.Payments)
+        {
+            if (payment.IsDeleted == true || legacyMoney.DeletedOrderIds.Contains(payment.OrderId))
+            {
+                deletedPayments++;
+                continue;
+            }
+
+            Route(payment.PaidTo).Received += payment.Amount;
+        }
+
+        foreach (var expense in legacyMoney.Expenses)
+        {
+            var parts = Route(expense.PaidBy);
+            if (expense.IsCompanyExpenses)
+            {
+                parts.CompanyExpensesPaid += expense.Amount;
+            }
+            else if (expense.OrderId is not { } orderId || !legacyMoney.DeletedOrderIds.Contains(orderId))
+            {
+                parts.OrderExpensesPaid += expense.Amount;
+            }
+        }
+
+        var counted = 0;
+        var skipped = 0;
+        foreach (var transfer in legacyMoney.Transfers)
+        {
+            var from = Route(transfer.TransferFrom);
+            var to = Route(transfer.TransferTo);
+            if (ReferenceEquals(from, holder) && ReferenceEquals(to, holder))
+            {
+                skipped++;
+                continue;
+            }
+
+            counted++;
+            from.TransfersOut += transfer.TransferAmount;
+            to.TransfersIn += transfer.TransferAmount;
+        }
+
+        var rows = liveSums
+            .Select(sums =>
+            {
+                var part = added[sums.UserId];
+                var now = sums.Balance();
+                var after = (sums with
+                {
+                    Received = sums.Received + part.Received,
+                    TransfersIn = sums.TransfersIn + part.TransfersIn,
+                    TransfersOut = sums.TransfersOut + part.TransfersOut,
+                    OrderExpensesPaid = sums.OrderExpensesPaid + part.OrderExpensesPaid,
+                    CompanyExpensesPaid = sums.CompanyExpensesPaid + part.CompanyExpensesPaid,
+                }).Balance();
+                return new PreviewRow(sums.UserId, sums.Name, now, after - now, after);
+            })
+            .ToList();
+        var holderBalance = new StaffMoneySums(LegacyHolder.Id, LegacyHolder.DisplayName, holder.Received, holder.TransfersIn, holder.TransfersOut, holder.OrderExpensesPaid, holder.CompanyExpensesPaid, 0m).Balance();
+        return new BalancePreviewResult(rows, holderBalance, counted, skipped, deletedPayments);
+    }
+
+    private sealed class Parts
+    {
+        public decimal Received { get; set; }
+
+        public decimal TransfersIn { get; set; }
+
+        public decimal TransfersOut { get; set; }
+
+        public decimal OrderExpensesPaid { get; set; }
+
+        public decimal CompanyExpensesPaid { get; set; }
+    }
 }
