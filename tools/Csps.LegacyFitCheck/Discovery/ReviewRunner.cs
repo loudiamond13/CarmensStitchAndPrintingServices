@@ -97,6 +97,7 @@ internal static class ReviewRunner
                     await using (liveTransaction.ConfigureAwait(false))
                     {
                         var staff = await LiveCopyReader.ReadStaffAsync(live, cancellationToken).ConfigureAwait(false);
+                        var listFacts = await LiveCopyReader.ReadListFactsAsync(live, cancellationToken).ConfigureAwait(false);
 
                         if (hooks?.BetweenEvidence is { } between)
                         {
@@ -106,7 +107,7 @@ internal static class ReviewRunner
                         var after = await WriteEvidence.CaptureAsync(source, cancellationToken).ConfigureAwait(false);
                         List<string?> values = [.. legacyNames.SelectMany(static user => new[] { user.UserName, user.Email, user.FirstName, user.LastName })];
                         values.AddRange(staff.SelectMany(static person => new[] { person.Email, person.FirstName, person.LastName }));
-                        return new ReviewRead(new ReviewSummary(legacyUsers, staff.Count), values, before, after);
+                        return new ReviewRead(new ReviewSummary(legacyUsers, staff.Count, listFacts), values, before, after);
                     }
                 }
             }
