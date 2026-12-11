@@ -438,6 +438,39 @@ public sealed class DiscoveryRunnerTests
     }
 
     [Fact]
+    public async Task AStoredValueThatIsOneOfTheRestoreNameOrReadOnlyWordsDoesNotStopTheRun()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyRestore.CreateAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            // D-25: the restore name and the read-only line print these six fixed words themselves, so a stored value equal to one reveals nothing.
+            string[] words = ["CSPS", "Legacy", "Restore", "Read", "only", "yes"];
+            for (var index = 0; index < words.Length; index++)
+            {
+                await fake.AddRowAsync(new FullOrdersRow { OrderId = 77 + index, Note = words[index] }, token);
+            }
+
+            var localRoot = NewLocalRoot();
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+
+            try
+            {
+                var exit = await DiscoveryRunner.SchemaAsync(new DiscoveryTargets(fake.ConnectionString), localRoot, NewTime(), output, error, token);
+
+                exit.ShouldBe(Program.Succeeded, error.ToString());
+                error.ToString().ShouldBeEmpty();
+                Directory.EnumerateFiles(Path.Combine(localRoot, DiscoveryFolder), "schema-facts-*.md").ShouldHaveSingleItem();
+            }
+            finally
+            {
+                DeleteRoot(localRoot);
+            }
+        }
+    }
+
+    [Fact]
     public async Task AStoredValueOutsideTheAllowListThatTheFactsPrintStillStopsTheRunAndNamesItsSection()
     {
         var token = TestContext.Current.CancellationToken;
