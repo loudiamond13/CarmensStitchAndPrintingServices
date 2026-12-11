@@ -2,6 +2,7 @@ using Csps.Application.Security;
 using Csps.Domain.Expenses;
 using Csps.Domain.Identity;
 using Csps.Domain.OrderLists;
+using Csps.Domain.Orders;
 using Csps.Testing;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -29,6 +30,8 @@ internal sealed class FakeLiveCopy : IAsyncDisposable
     private static readonly DateTimeOffset Now = new(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
 
     private readonly CspsDatabase _database;
+
+    private int _orderCount;
 
     private FakeLiveCopy(CspsDatabase database) => _database = database;
 
@@ -71,6 +74,19 @@ internal sealed class FakeLiveCopy : IAsyncDisposable
             context.ProductTypes.Add(entry);
             await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>Adds one made-up order with one payment received by the given staff member, so their money on hand is not zero.</summary>
+    public async Task AddPaymentAsync(Guid staffId, decimal amount, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        _orderCount++;
+        var spec = new SeedOrder($"ORD-2026-{_orderCount:D4}", OrderStatus.Pending)
+        {
+            Total = 5000m,
+            Payments = [new SeedMoney(new DateOnly(2026, 11, 1), amount)],
+        };
+        await OrderSeeding.AddAsync(_database, spec, staffId, Now).ConfigureAwait(false);
     }
 
     /// <summary>Removes the Legacy holder row, to stand for a copy that has not had the migration applied.</summary>

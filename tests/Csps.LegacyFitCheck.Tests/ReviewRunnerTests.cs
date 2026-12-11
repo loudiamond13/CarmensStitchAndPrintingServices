@@ -535,9 +535,120 @@ public sealed class ReviewRunnerTests
         outcome.Output.ShouldNotContain("SENTINEL", Case.Insensitive);
     }
 
+    [Fact]
+    public async Task TheGuardedLiveContextReadsTheLedgerSumsWithoutAGuardRefusal()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var live = await FakeLiveCopy.CreateAsync(token);
+        await using (live.ConfigureAwait(true))
+        {
+            await live.AddPaymentAsync(live.AdminId, 1000.00m, token);
+            var context = LiveCopyReader.Open(live.ConnectionString);
+            await using (context.ConfigureAwait(true))
+            {
+                var sums = await LiveCopyReader.ReadSumsAsync(context, [live.AdminId, live.ManagerId], token);
+
+                sums.Count.ShouldBe(2);
+                var admin = sums.Single(row => row.UserId == live.AdminId);
+                admin.Received.ShouldBe(1000.00m);
+                admin.Balance().ShouldBe(1000.00m);
+                sums.Single(row => row.UserId == live.ManagerId).Balance().ShouldBe(0m);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task TheRunWritesAPrivatePreviewWithNowLegacyAndAfterForEachStaffMember()
+    {
+        var outcome = await ReviewAsync(AddPreviewMoneyAsync);
+
+        outcome.Exit.ShouldBe(Program.Succeeded, outcome.Error);
+        var preview = outcome.Preview.ShouldNotBeNull();
+        var lines = preview.Split('\n');
+        lines[0].ShouldBe("# Legacy balance preview (private)");
+        lines[1].ShouldStartWith("*Created: ");
+        preview.ShouldContain("never committed");
+        preview.ShouldContain("Dec 3 backup");
+        lines.ShouldContain("| Staff | Now | Legacy | After |");
+        var manager = Array.IndexOf(lines, $"| {FakeLiveCopy.ManagerFirstName} {FakeLiveCopy.ManagerLastName} | ₱0.00 | ₱10.00 | ₱10.00 |");
+        var admin = Array.IndexOf(lines, $"| {FakeLiveCopy.AdminFirstName} {FakeLiveCopy.AdminLastName} | ₱1,000.00 | ₱90.25 | ₱1,090.25 |");
+        manager.ShouldBeGreaterThan(0);
+        admin.ShouldBeGreaterThan(manager);
+        lines.ShouldContain("Legacy holder (not in money on hand): ₱524.75");
+        preview.ShouldNotContain("opening", Case.Insensitive);
+    }
+
+    [Fact]
+    public async Task TheSummaryGainsThePreviewCountsAndStillHoldsNoAmount()
+    {
+        var outcome = await ReviewAsync(AddPreviewMoneyAsync);
+
+        outcome.Exit.ShouldBe(Program.Succeeded, outcome.Error);
+        var lines = outcome.SummaryLines;
+        lines.ShouldContain("Staff in the balance preview: 2");
+        lines.ShouldContain("Staff whose balance changes: 2");
+        lines.ShouldContain("Legacy transfers counted: 1");
+        lines.ShouldContain("Legacy transfers skipped (both sides Legacy holder): 2");
+        lines.ShouldContain("Deleted legacy payments left out: 1");
+        var summary = outcome.Summary.ShouldNotBeNull();
+        summary.ShouldNotContain("₱");
+        summary.ShouldNotContain("SENTINEL", Case.Insensitive);
+    }
+
+    [Fact]
+    public async Task WithNoLegacyMoneyOnPairedStaffNobodysBalanceChanges()
+    {
+        var outcome = await ReviewAsync(static _ => Task.CompletedTask);
+
+        outcome.Exit.ShouldBe(Program.Succeeded, outcome.Error);
+        outcome.SummaryLines.ShouldContain("Staff in the balance preview: 2");
+        outcome.SummaryLines.ShouldContain("Staff whose balance changes: 0");
+        outcome.Preview.ShouldNotBeNull().ShouldContain($"| {FakeLiveCopy.AdminFirstName} {FakeLiveCopy.AdminLastName} | ₱0.00 | ₱0.00 | ₱0.00 |");
+    }
+
+    [Fact]
+    public async Task TheConsoleNamesThePreviewByPathAndShowsCountsOnly()
+    {
+        var outcome = await ReviewAsync(AddPreviewMoneyAsync);
+
+        outcome.Exit.ShouldBe(Program.Succeeded, outcome.Error);
+        outcome.Output.ShouldContain("Balance preview (private, never committed): _local/legacy-discovery/balance-preview-");
+        outcome.Output.ShouldContain("Staff whose balance changes: 2");
+        outcome.Output.ShouldNotContain("₱");
+        outcome.Output.ShouldNotContain("SENTINEL", Case.Insensitive);
+        outcome.Output.ShouldNotContain("example.invalid", Case.Insensitive);
+    }
+
+    [Fact]
+    public async Task TheReviewSavesNothingToEitherCopyWhenItWritesThePreview()
+    {
+        var before = 0;
+        var outcome = await ReviewAsync(
+            async arrange =>
+            {
+                await AddPreviewMoneyAsync(arrange);
+                before = await arrange.Live.UserCountAsync(arrange.Token);
+            },
+            async arrange => (await arrange.Live.UserCountAsync(arrange.Token)).ShouldBe(before));
+
+        outcome.Exit.ShouldBe(Program.Succeeded, outcome.Error);
+    }
+
+    // User 4 (the live Admin) and user 5 (the live Manager) come from AddMatchedAndFlaggedUsersAsync. The admin holds 1,000.00 on the live copy.
+    private static async Task AddPreviewMoneyAsync(Arrange arrange)
+    {
+        await AddMatchedAndFlaggedUsersAsync(arrange);
+        await arrange.Live.AddPaymentAsync(arrange.Live.AdminId, 1000.00m, arrange.Token);
+        const string AdminLegacyName = "sentinel-4@example.invalid";
+        await arrange.Restore.AddRowAsync(new FullPaymentsRow { PaymentId = 10, OrderId = FakeLegacyRestore.CompletedOrderId, PaymentDate = new DateTime(2025, 6, 1), CreatedBy = AdminLegacyName, IsDeleted = false, Amount = 250.50m, PaidTo = AdminLegacyName }, arrange.Token);
+        await arrange.Restore.AddRowAsync(new FullExpensesRow { ExpenseId = 10, OrderId = FakeLegacyRestore.InProgressOrderId, Description = "Sample", IsCompanyExpenses = false, Amount = 100.25m, PaidBy = AdminLegacyName }, arrange.Token);
+        await arrange.Restore.AddRowAsync(new FullExpensesRow { ExpenseId = 11, Description = "Sample", IsCompanyExpenses = true, Amount = 50.00m, PaidBy = AdminLegacyName }, arrange.Token);
+        await arrange.Restore.AddRowAsync(new FullMoneyTransfersRow { MoneyTransfersId = 10, TransferFrom = AdminLegacyName, TransferTo = FakeLiveCopy.ManagerEmail, TransferDate = new DateTime(2025, 6, 2), TransferAmount = 10.00m }, arrange.Token);
+    }
+
     private sealed record Arrange(FakeLegacyRestore Restore, FakeLiveCopy Live, string LocalRoot, CancellationToken Token);
 
-    private sealed record Outcome(int Exit, string Output, string Error, string? Summary, string? Pairs, string? Unfinished)
+    private sealed record Outcome(int Exit, string Output, string Error, string? Summary, string? Pairs, string? Unfinished, string? Preview)
     {
         public string[] SummaryLines => Summary?.Split('\n') ?? [];
     }
@@ -559,7 +670,7 @@ public sealed class ReviewRunnerTests
                 {
                     await arrange(new Arrange(restore, live, localRoot, token));
                     var exit = await ReviewRunner.RunAsync(new DiscoveryTargets(restore.ConnectionString, live.ConnectionString), localRoot, NewTime(), output, error, token);
-                    var outcome = new Outcome(exit, output.ToString(), error.ToString(), await ReadFileAsync(localRoot, "review-summary-*.md", token), await ReadFileAsync(localRoot, "people-pairs-*.md", token), await ReadFileAsync(localRoot, "unfinished-orders-*.md", token));
+                    var outcome = new Outcome(exit, output.ToString(), error.ToString(), await ReadFileAsync(localRoot, "review-summary-*.md", token), await ReadFileAsync(localRoot, "people-pairs-*.md", token), await ReadFileAsync(localRoot, "unfinished-orders-*.md", token), await ReadFileAsync(localRoot, "balance-preview-*.md", token));
                     if (inspect is not null)
                     {
                         await inspect(new Arrange(restore, live, localRoot, token));
