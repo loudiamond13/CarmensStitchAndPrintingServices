@@ -116,7 +116,8 @@ public sealed class ReviewRunnerTests
             await using (context.ConfigureAwait(true))
             {
                 context.Users.Add(new ApplicationUser { Id = Guid.NewGuid(), FirstName = "SENTINEL-NEW", LastName = "SENTINEL-NEW" });
-                await Should.ThrowAsync<InvalidOperationException>(() => context.SaveChangesAsync(token));
+                var save = await Should.ThrowAsync<DbUpdateException>(() => context.SaveChangesAsync(token));
+                save.InnerException.ShouldBeOfType<InvalidOperationException>().Message.ShouldContain("read-only");
                 await Should.ThrowAsync<InvalidOperationException>(() => context.Users.ExecuteDeleteAsync(token));
             }
 
