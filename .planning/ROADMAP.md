@@ -1,6 +1,6 @@
 # Roadmap: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-11T14:12:00-06:00*
+*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-11T15:42:00-06:00*
 
 ## Overview
 
@@ -1647,8 +1647,8 @@ Plans:
   2. **ETL.** The `tools/Csps.LegacyMigration` ETL:
      - supports `--dry-run`
      - runs in batched transactions with clear logs
-     - writes through the domain factories, preserving legacy keys and order numbers
-     - seeds the per-year counters so the next new order continues the sequence
+     - writes through the domain factories, giving each legacy order the number `ORD-{year}-L{id}`
+     - leaves the per-year counters untouched (legacy numbers use the `L` form, 15 D-01)
 
      A second run changes nothing.
   3. **Images and users.** The 3 legacy images and the 5 legacy accounts are not migrated. The reconciliation report lists them (15 D-09, D-17).

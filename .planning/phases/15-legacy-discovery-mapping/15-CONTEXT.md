@@ -1,6 +1,6 @@
 # Phase 15: Legacy Discovery & Mapping - Context
 
-*Created: 2026-12-10T19:18:00-06:00 · Updated: 2026-12-11T14:06:00-06:00*
+*Created: 2026-12-10T19:18:00-06:00 · Updated: 2026-12-11T15:42:00-06:00*
 
 **Gathered:** 2026-12-10
 **Status:** Ready for planning
@@ -97,6 +97,8 @@ The import itself, the reconciliation report and the dress rehearsal belong to P
 - **D-53:** **P8, the seeded Cash and Others entries are reused**: approved as written. (owner, 2026-12-11) **Reversibility:** reversible.
 - **D-54:** **P9, deleted payments and discount givers become order-note lines**: approved as written. (owner, 2026-12-11) **Reversibility:** reversible before import.
 - **D-55:** **LEGACY-MAPPING.md approved**: the owner approved the whole map with every recommended option, and each proposal as written (D-32 to D-54). No import code existed at approval: the SC4 check passed before the gate was shown (no `tools/Csps.LegacyMigration` folder, no change under `src/`, no unexpected `tools/` change, no new project file; tool-source tests total 90, failed 0). Phase 16 builds the import from the approved map. (owner, 2026-12-11)
+- **D-56:** **Phase 16 SC2 wording applied**: the approved SC2 text replaces the two roadmap bullets on legacy keys and the per-year counters, since the map quoted them as one line. Legacy orders get `ORD-{year}-L{id}` and the counters stay untouched. (owner, 2026-12-11)
+- **D-57:** **MIG-10 created time aligned with D-33**: MIG-10 no longer says "the import time" for a record with no legacy time. An item or a discount takes its order's created time; a payment, an expense or a transfer takes its own date. (owner, 2026-12-11)
 
 ### Claude's Discretion
 - The layout of LEGACY-SCHEMA.md and LEGACY-MAPPING.md, as long as every table and column is covered with counts and value shapes and no real customer data.
