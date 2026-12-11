@@ -447,7 +447,7 @@ public sealed partial class FindingsTests : IDisposable
 
         report.Verdict.ShouldBe(PrivacyVerdict.HeldPersonalValue);
         report.Section.ShouldBe("User accounts");
-        report.Section.ShouldNotContain(Sentinel, Case.Insensitive);
+        report.Section.ShouldNotBeNull().ShouldNotContain(Sentinel, Case.Insensitive);
     }
 
     [Fact]
@@ -478,7 +478,7 @@ public sealed partial class FindingsTests : IDisposable
         var report = PrivacySelfCheck.Examine("# Facts\n\n## " + Sentinel + "\n", [Sentinel], []);
 
         report.Verdict.ShouldBe(PrivacyVerdict.HeldPersonalValue);
-        report.Section.ShouldNotContain(Sentinel, Case.Insensitive);
+        report.Section.ShouldNotBeNull().ShouldNotContain(Sentinel, Case.Insensitive);
     }
 
     [Fact]

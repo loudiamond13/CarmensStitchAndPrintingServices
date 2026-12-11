@@ -421,7 +421,7 @@ public sealed class DiscoveryRunnerTests
                 var exit = await DiscoveryRunner.SchemaAsync(new DiscoveryTargets(fake.ConnectionString), localRoot, NewTime(), output, error, token);
 
                 exit.ShouldBe(Program.Failed);
-                error.ToString().TrimEnd().ShouldBe("Failed: the facts held a personal value, in section 'Database', so they were not written.");
+                error.ToString().TrimEnd().ShouldBe("Failed: the facts held a personal value in section 'Database', so they were not written.");
                 error.ToString().ShouldNotContain("unchanged", Case.Insensitive);
                 output.ToString().ShouldBeEmpty();
                 Directory.Exists(Path.Combine(localRoot, DiscoveryFolder)).ShouldBeFalse();

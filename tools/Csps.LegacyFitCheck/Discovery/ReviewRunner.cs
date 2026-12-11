@@ -82,9 +82,10 @@ internal static class ReviewRunner
 
             var now = time.GetLocalNow();
             var rendered = ReviewRenderer.RenderSummary(read.Summary, now);
-            if (PrivacySelfCheck.Check(rendered, read.ReadValues, read.StatusWords) != PrivacyVerdict.Clean)
+            var privacy = PrivacySelfCheck.Examine(rendered, read.ReadValues, read.StatusWords);
+            if (privacy.Verdict != PrivacyVerdict.Clean)
             {
-                await error.WriteLineAsync("Failed: the summary held a personal value, so it was not written.").ConfigureAwait(false);
+                await error.WriteLineAsync($"Failed: the summary held a personal value in section '{privacy.Section}', so it was not written.").ConfigureAwait(false);
                 return Program.Failed;
             }
 
