@@ -324,6 +324,42 @@ public sealed class DiscoveryRunnerTests
         }
     }
 
+    [Fact]
+    public async Task EachValueShapeTableListsItsColumnsInTheDatabaseOrder()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyRestore.CreateAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            var localRoot = NewLocalRoot();
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+
+            try
+            {
+                (await DiscoveryRunner.SchemaAsync(new DiscoveryTargets(fake.ConnectionString), localRoot, NewTime(), output, error, token)).ShouldBe(Program.Succeeded, error.ToString());
+
+                var file = Directory.EnumerateFiles(Path.Combine(localRoot, DiscoveryFolder), "schema-facts-*.md").ShouldHaveSingleItem();
+                var lines = await File.ReadAllLinesAsync(file, token);
+                var columns = lines.SkipWhile(static line => line != "## Value shapes").SkipWhile(static line => line != "### AspNetUserClaims").Skip(4)
+                    .TakeWhile(static line => line.StartsWith('|'))
+                    .Select(static line => line.Split('|', StringSplitOptions.TrimEntries)[1])
+                    .ToList();
+
+                columns.ShouldBe(["Id", "UserId", "ClaimType", "ClaimValue"]);
+                lines.ShouldContain(static line => line.StartsWith("| ClaimType | text | 0 | 0 | 0 |  |", StringComparison.Ordinal));
+                var text = string.Join('\n', lines);
+                text.ShouldNotContain("1700");
+                text.ShouldNotContain("55.25");
+                text.ShouldNotContain("125.5");
+            }
+            finally
+            {
+                DeleteRoot(localRoot);
+            }
+        }
+    }
+
     private static string NewLocalRoot() => Path.Combine(Path.GetTempPath(), $"csps-discovery-{Guid.NewGuid():N}", "_local");
 
     private static FakeTimeProvider NewTime() => new(new DateTimeOffset(2026, 10, 29, 0, 0, 0, TimeSpan.Zero));

@@ -66,13 +66,13 @@ internal static class SchemaFactsRenderer
 
         if (shapes is not null)
         {
-            AppendValueShapes(text, shapes);
+            AppendValueShapes(text, facts, shapes);
         }
 
         return text.ToString();
     }
 
-    private static void AppendValueShapes(StringBuilder text, IReadOnlyList<ColumnShape> shapes)
+    private static void AppendValueShapes(StringBuilder text, SchemaFacts facts, IReadOnlyList<ColumnShape> shapes)
     {
         text.Append('\n').Append("## Value shapes\n");
         foreach (var table in shapes.GroupBy(static shape => shape.Table).OrderBy(static group => group.Key, StringComparer.Ordinal))
@@ -82,7 +82,8 @@ internal static class SchemaFactsRenderer
                 .Append('\n')
                 .Append("| Column | Kind | Rows | Nulls | Blanks | Longest | Edge spaces | >2 decimals | Negative | Zero | Time part | Manila day shift | Years | True |\n")
                 .Append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
-            foreach (var shape in table)
+            var positions = facts.Tables.Where(item => string.Equals(item.Name, table.Key, StringComparison.Ordinal)).SelectMany(static item => item.Columns).ToDictionary(static column => column.Name, static column => column.Position, StringComparer.Ordinal);
+            foreach (var shape in table.OrderBy(shape => positions.GetValueOrDefault(shape.Column, int.MaxValue)))
             {
                 var kind = shape.Note is null ? shape.Kind : $"{shape.Kind} ({shape.Note})";
                 var years = shape.EarliestYear is { } first && shape.LatestYear is { } last ? string.Create(CultureInfo.InvariantCulture, $"{first}-{last}") : string.Empty;

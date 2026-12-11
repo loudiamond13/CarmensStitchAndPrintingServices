@@ -269,7 +269,7 @@ public sealed class ColumnProfileTests
         {
             var shapes = (await ProfileAsync(fake, token)).Shapes.Where(static shape => shape.Table == "AspNetUserClaims").ToList();
 
-            shapes.Select(static shape => shape.Column).ShouldBe(["Id", "UserId", "ClaimType", "ClaimValue"]);
+            shapes.Select(static shape => shape.Column).ShouldBe(["Id", "UserId", "ClaimType", "ClaimValue"], ignoreOrder: true);
             shapes.ShouldAllBe(static shape => shape.Rows == 0 && shape.Nulls == 0);
             shapes.Single(static shape => shape.Column == "ClaimType").LongestText.ShouldBeNull();
         }

@@ -38,6 +38,7 @@ internal sealed record ColumnProfileResult(IReadOnlyList<ColumnShape> Shapes, IR
 internal static class ColumnProfile
 {
     private const int ShortestNumberKept = 7;
+    private const int ManilaShiftFromHour = 16;
 
     private static readonly MethodInfo EntityProfile = typeof(ColumnProfile).GetMethod(nameof(ProfileEntityAsync), BindingFlags.NonPublic | BindingFlags.Static)!;
 
@@ -76,15 +77,64 @@ internal static class ColumnProfile
             }
 
             var note = property.FindAnnotation(LegacyFullModel.PersonAnnotation)?.Value is true ? "person column" : null;
-            if (type == typeof(string))
+            var shape = type switch
             {
-                shapes.Add(await TextShapeAsync(set, table, column, name, rows, note, values, cancellationToken).ConfigureAwait(false));
-            }
-            else
-            {
-                shapes.Add(new ColumnShape(table, column, type.Name.ToLowerInvariant(), rows, 0, null, null, null, null, null, null, null, null, null, null, null, note));
-            }
+                _ when type == typeof(string) => await TextShapeAsync(set, table, column, name, rows, note, values, cancellationToken).ConfigureAwait(false),
+                _ when type == typeof(decimal) => await DecimalShapeAsync(set, table, column, name, rows, note, cancellationToken).ConfigureAwait(false),
+                _ when type == typeof(int) => await IntShapeAsync(set, table, column, name, rows, note, cancellationToken).ConfigureAwait(false),
+                _ when type == typeof(DateTime) => await DateShapeAsync(set, table, column, name, rows, note, cancellationToken).ConfigureAwait(false),
+                _ when type == typeof(DateTimeOffset) => await OffsetShapeAsync(set, table, column, name, rows, note, cancellationToken).ConfigureAwait(false),
+                _ when type == typeof(bool) => await FlagShapeAsync(set, table, column, name, rows, note, cancellationToken).ConfigureAwait(false),
+                _ => throw new NotSupportedException($"No profile for the column type {type.Name}."),
+            };
+            shapes.Add(shape);
         }
+    }
+
+    private static async Task<ColumnShape> DecimalShapeAsync<T>(IQueryable<T> set, string table, string column, string name, int rows, string? note, CancellationToken cancellationToken)
+        where T : class
+    {
+        var nulls = await set.CountAsync(row => EF.Property<decimal?>(row, name) == null, cancellationToken).ConfigureAwait(false);
+        var moreThanTwoDecimals = await set.CountAsync(row => EF.Property<decimal?>(row, name) != null && EF.Property<decimal?>(row, name) != Math.Round(EF.Property<decimal?>(row, name)!.Value, 2), cancellationToken).ConfigureAwait(false);
+        var negatives = await set.CountAsync(row => EF.Property<decimal?>(row, name) < 0, cancellationToken).ConfigureAwait(false);
+        var zeros = await set.CountAsync(row => EF.Property<decimal?>(row, name) == 0, cancellationToken).ConfigureAwait(false);
+        return new ColumnShape(table, column, "decimal", rows, nulls, null, null, null, moreThanTwoDecimals, negatives, zeros, null, null, null, null, null, note);
+    }
+
+    private static async Task<ColumnShape> IntShapeAsync<T>(IQueryable<T> set, string table, string column, string name, int rows, string? note, CancellationToken cancellationToken)
+        where T : class
+    {
+        var nulls = await set.CountAsync(row => EF.Property<int?>(row, name) == null, cancellationToken).ConfigureAwait(false);
+        var negatives = await set.CountAsync(row => EF.Property<int?>(row, name) < 0, cancellationToken).ConfigureAwait(false);
+        var zeros = await set.CountAsync(row => EF.Property<int?>(row, name) == 0, cancellationToken).ConfigureAwait(false);
+        return new ColumnShape(table, column, "int", rows, nulls, null, null, null, null, negatives, zeros, null, null, null, null, null, note);
+    }
+
+    // A stored time of 16:00 or later is the next day in Manila (UTC+8), which is where LegacyDates.ToManilaDate changes the date.
+    private static async Task<ColumnShape> DateShapeAsync<T>(IQueryable<T> set, string table, string column, string name, int rows, string? note, CancellationToken cancellationToken)
+        where T : class
+    {
+        var nulls = await set.CountAsync(row => EF.Property<DateTime?>(row, name) == null, cancellationToken).ConfigureAwait(false);
+        var withTimePart = await set.CountAsync(row => EF.Property<DateTime?>(row, name) != null && EF.Property<DateTime?>(row, name)!.Value.TimeOfDay != TimeSpan.Zero, cancellationToken).ConfigureAwait(false);
+        var dayShift = await set.CountAsync(row => EF.Property<DateTime?>(row, name) != null && EF.Property<DateTime?>(row, name)!.Value.Hour >= ManilaShiftFromHour, cancellationToken).ConfigureAwait(false);
+        var earliest = await set.Where(row => EF.Property<DateTime?>(row, name) != null).MinAsync(row => (int?)EF.Property<DateTime?>(row, name)!.Value.Year, cancellationToken).ConfigureAwait(false);
+        var latest = await set.Where(row => EF.Property<DateTime?>(row, name) != null).MaxAsync(row => (int?)EF.Property<DateTime?>(row, name)!.Value.Year, cancellationToken).ConfigureAwait(false);
+        return new ColumnShape(table, column, "datetime", rows, nulls, null, null, null, null, null, null, withTimePart, dayShift, earliest, latest, null, note);
+    }
+
+    private static async Task<ColumnShape> OffsetShapeAsync<T>(IQueryable<T> set, string table, string column, string name, int rows, string? note, CancellationToken cancellationToken)
+        where T : class
+    {
+        var nulls = await set.CountAsync(row => EF.Property<DateTimeOffset?>(row, name) == null, cancellationToken).ConfigureAwait(false);
+        return new ColumnShape(table, column, "datetimeoffset", rows, nulls, null, null, null, null, null, null, null, null, null, null, null, note);
+    }
+
+    private static async Task<ColumnShape> FlagShapeAsync<T>(IQueryable<T> set, string table, string column, string name, int rows, string? note, CancellationToken cancellationToken)
+        where T : class
+    {
+        var nulls = await set.CountAsync(row => EF.Property<bool?>(row, name) == null, cancellationToken).ConfigureAwait(false);
+        var trueCount = await set.CountAsync(row => EF.Property<bool?>(row, name) == true, cancellationToken).ConfigureAwait(false);
+        return new ColumnShape(table, column, "bool", rows, nulls, null, null, null, null, null, null, null, null, null, null, trueCount, note);
     }
 
     private static async Task<ColumnShape> TextShapeAsync<T>(IQueryable<T> set, string table, string column, string name, int rows, string? note, HashSet<string> values, CancellationToken cancellationToken)
