@@ -34,8 +34,39 @@ public sealed class DraftMappingTests
     {
         var mapped = Map(Order(42, orderDate: new DateTime(2025, 12, 31, 20, 0, 0, DateTimeKind.Unspecified)));
 
-        mapped.Snapshot.ShouldNotBeNull().Number.ShouldBe("ORD-2026-0042");
+        mapped.Snapshot.ShouldNotBeNull().Number.ShouldBe("ORD-2026-L0042");
         Single(mapped, FindingType.CannotMap, "order.no-number").LegacyKey.ShouldBe("Orders:42");
+    }
+
+    [Theory]
+    [InlineData(2025, 12, 31, 15, 59, 59, "ORD-2025-L0001")]
+    [InlineData(2025, 12, 31, 16, 0, 0, "ORD-2026-L0001")]
+    public void TheYearFollowsTheManilaDateAtTheNewYearBoundary(int year, int month, int day, int hour, int minute, int second, string expected)
+    {
+        var mapped = Map(Order(1, orderDate: new DateTime(year, month, day, hour, minute, second, DateTimeKind.Unspecified)));
+
+        mapped.Snapshot.ShouldNotBeNull().Number.ShouldBe(expected);
+    }
+
+    [Fact]
+    public void TheLegacyNumberKeepsEveryDigitOfALargeId()
+    {
+        var mapped = Map(Order(12345, orderDate: SameDay));
+
+        var number = mapped.Snapshot.ShouldNotBeNull().Number;
+        number.ShouldBe("ORD-2025-L12345");
+        number.Length.ShouldBeLessThanOrEqualTo(OrderNumber.MaxLength);
+    }
+
+    [Fact]
+    public void TwoOrdersWithTheSameNameAndDateBothMap()
+    {
+        var first = Map(Order(1, name: "Sample Club", orderDate: SameDay));
+        var second = Map(Order(2, name: "Sample Club", orderDate: SameDay));
+
+        var numbers = new[] { first.Snapshot.ShouldNotBeNull().Number, second.Snapshot.ShouldNotBeNull().Number };
+        numbers.Distinct().Count().ShouldBe(2);
+        first.Findings.Concat(second.Findings).ShouldNotContain(static finding => finding.RuleKey.Contains("duplicate", StringComparison.OrdinalIgnoreCase));
     }
 
     [Theory]
