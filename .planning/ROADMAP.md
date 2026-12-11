@@ -1594,7 +1594,7 @@ Plans:
 
 **Research flag:** Needs research. The legacy schema is unknown by design.
 
-**Plans**: 11/19 plans executed in 11 waves (planned 2026-12-10, revised the same day after the plan check: smaller plans, the first real runs no longer wait for Q8 and Q9, restore checks through a script switch instead of ad hoc SQL; code plans lead with an end-to-end tracer task; TDD; owner gates in 15-02, 15-11 and 15-14)
+**Plans**: 13/19 plans executed in 11 waves (planned 2026-12-10, revised the same day after the plan check: smaller plans, the first real runs no longer wait for Q8 and Q9, restore checks through a script switch instead of ad hoc SQL; code plans lead with an end-to-end tracer task; TDD; owner gates in 15-02, 15-11 and 15-14)
 **Wave 1**
 - [x] 15-01-PLAN.md (wave 1): `schema` verb tracer: tables and row counts in a counts-only facts file; every runner never commits
 - [x] 15-02-PLAN.md (wave 1): owner decides Q8 (engine read-only) and Q9 (live-copy name), recorded as rulings
@@ -1619,8 +1619,8 @@ Plans:
 - [x] 15-17-PLAN.md (wave 6): people pairs by pseudonym (D-07, D-08) with owner overrides
 
 **Wave 7** *(blocked on Wave 6 completion)*
-- [ ] 15-10-PLAN.md (wave 7): anomaly counts and image storage shape (D-17)
-- [ ] 15-09-PLAN.md (wave 7): private unfinished-order list (D-04) and totals blocker count (D-06)
+- [x] 15-10-PLAN.md (wave 7): anomaly counts and image storage shape (D-17)
+- [x] 15-09-PLAN.md (wave 7): private unfinished-order list (D-04) and totals blocker count (D-06)
 
 **Wave 8** *(blocked on Wave 7 completion)*
 - [ ] 15-12-PLAN.md (wave 8): LEGACY-SCHEMA.md from a fresh real run, with doc and coverage tests; runbook section
@@ -1781,7 +1781,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 17. Decimal insertion
 | 12. Consent, Analytics & Legal | 32/32 | Complete    | 2026-11-21 |
 | 13. Quote Inquiries | 27/27 | Complete    | 2026-11-26 |
 | 14. Hardening & Release Readiness | 43/43 | Complete    | 2026-12-09 |
-| 15. Legacy Discovery & Mapping | 11/19 | In Progress | - |
+| 15. Legacy Discovery & Mapping | 13/19 | In Progress | - |
 | 16. Legacy Data Import | 0/TBD | Not started | - |
 | 17. Legacy Data Cutover | 0/TBD | Not started | - |
 

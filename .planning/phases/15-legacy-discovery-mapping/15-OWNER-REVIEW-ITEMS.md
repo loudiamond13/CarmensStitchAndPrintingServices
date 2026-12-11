@@ -1,0 +1,28 @@
+# Phase 15: items for the owner at the approval gate (plan 15-14)
+
+*Created: 2026-12-11T09:10:00-06:00 · Updated: 2026-12-11T09:10:00-06:00*
+
+Raised by executors in waves 1 to 7. None blocked later plans. Each needs an owner outcome (accept, change, or defer) before approval.
+
+## Security posture
+
+1. **Privacy self-check allow-list (15-08).** Digit-only values under 7 characters and fixed words the facts file prints (table, column, role and heading names) are no longer checked, so harmless stored values like "Other" or "150" do not stop a run.
+2. **"Completed" added to the allow-list (15-10).** The plan's fixed line "Completed orders with a stored balance" collides with the stored status "Completed". The executor added it without stopping first.
+3. **Cloudinary resource word (15-10).** The fixed word after the cloud name (`image`, `video`, `raw`) is not checked. The cloud name, file names and other path parts still are.
+
+## Behavior choices
+
+4. **People matching ignores deactivated or deleted CSPS accounts (15-17).** A legacy user can be proposed against one. Skip, flag, or keep?
+5. **Overrides file format (15-17).** Blank lines and lines starting with `#` or `*` are skipped. Keep or make stricter?
+6. **Role words in the review summary (15-17).** If a real name is exactly Admin, Company, Employee or Manager, the summary is refused (fails safe).
+7. **Totals differences (15-09, D-06)** count only stored-total mismatches, not orders the import refuses or that store no total.
+8. **Unfinished list (15-09)** leaves out orders with no date or a status other than Open, In Progress or Completed. An unfinished order with no items shows as owing with a zero balance.
+9. **Model coverage mismatch (15-05)** is reported, not a run failure.
+10. **Precision column (15-15)** shows date precision for date types (datetime shows 3).
+11. **Lockout counts (15-08)** print both "Lockout set" and "Lockout enabled".
+
+## Other
+
+12. **Commit trailers.** Executor commits name `Claude Sonnet 5.5` (the model that did the work), not `Claude Opus 5.5`. Not rewritten.
+13. **Audit display and the L-form order number (15-03).** Not checked whether `AuditChangeLines.cs` shows `ORD-YYYY-L####` correctly (RESEARCH P1).
+14. **Composite foreign keys (15-06)** are paired by column position. That is exact for the single-column links in the legacy database.
