@@ -1,6 +1,6 @@
 # Phase 15: Legacy Discovery & Mapping - Context
 
-*Created: 2026-12-10T19:18:00-06:00 · Updated: 2026-12-11T06:20:00-06:00*
+*Created: 2026-12-10T19:18:00-06:00 · Updated: 2026-12-11T11:00:00-06:00*
 
 **Gathered:** 2026-12-10
 **Status:** Ready for planning
@@ -63,6 +63,7 @@ The import itself, the reconciliation report and the dress rehearsal belong to P
 ### Owner rulings during execution
 - **D-20:** **The restores are also marked read-only by the database engine** (Q8, P10). Restore-LegacyReceipt.ps1 and the live-copy restore script get a tested switch that marks the copy read-only right after restore. This adds a layer that refuses writes from any program, not only the discovery tool. Setting it briefly empties the query plan cache of the shared LocalDB instance, so TheBETSLLC recompiles its next queries; no data changes. A later re-restore must use the switch again. Plan 15-04 adds the switch. (owner, 2026-12-11) **Reversibility:** reversible: the switch can be dropped later, and it writes no data.
 - **D-21:** **The Dec 3 live copy uses CSPS_RestoreDrill** (Q9, D-13). The private balance preview restores the live backup under the existing drill name with the existing Restore-BackupDrill.ps1 script, which already restores, checks and drops that one name. The discovery tool allows only this database for the live copy (plan 15-07). A restore drill and the preview cannot run at the same time. (owner, 2026-12-11) **Reversibility:** reversible: the name can change later, and the copy is dropped after the preview.
+- **D-22:** **The privacy refusal names the section, never the value** (plan 15-12 blocker). The real `schema` run was refused because a stored value matched a word the facts print. A small fix makes the refusal say which facts section clashed, with no value, count of letters or position. The owner then approves any harmless word for the allow-list by name. The check stays strict otherwise. 15-12 resumes after the fix. (owner, 2026-12-11) **Reversibility:** reversible: the message text can change later; no data is written.
 
 ### Claude's Discretion
 - The layout of LEGACY-SCHEMA.md and LEGACY-MAPPING.md, as long as every table and column is covered with counts and value shapes and no real customer data.
