@@ -294,6 +294,36 @@ public sealed class DiscoveryRunnerTests
         }
     }
 
+    [Fact]
+    public async Task TheFactsFileHoldsTheValueShapeOfEveryOrdersColumnAndNeverTheName()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyRestore.CreateAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            var localRoot = NewLocalRoot();
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+
+            try
+            {
+                (await DiscoveryRunner.SchemaAsync(new DiscoveryTargets(fake.ConnectionString), localRoot, NewTime(), output, error, token)).ShouldBe(Program.Succeeded, error.ToString());
+
+                var file = Directory.EnumerateFiles(Path.Combine(localRoot, DiscoveryFolder), "schema-facts-*.md").ShouldHaveSingleItem();
+                var lines = await File.ReadAllLinesAsync(file, token);
+                lines.ShouldContain("## Value shapes");
+                var orders = lines.SkipWhile(static line => line != "## Value shapes").SkipWhile(static line => line != "### Orders").Skip(1).TakeWhile(static line => !line.StartsWith("###", StringComparison.Ordinal)).ToList();
+                orders.ShouldContain("| Column | Kind | Rows | Nulls | Blanks | Longest | Edge spaces | >2 decimals | Negative | Zero | Time part | Manila day shift | Years | True |");
+                orders.ShouldContain(line => line.StartsWith($"| OrderName | text | 3 | 0 | 0 | {FakeLegacyRestore.CompletedOrderName.Length} | 1 |", StringComparison.Ordinal));
+                (await File.ReadAllTextAsync(file, token)).ShouldNotContain(FakeLegacyRestore.SentinelName, Case.Insensitive);
+            }
+            finally
+            {
+                DeleteRoot(localRoot);
+            }
+        }
+    }
+
     private static string NewLocalRoot() => Path.Combine(Path.GetTempPath(), $"csps-discovery-{Guid.NewGuid():N}", "_local");
 
     private static FakeTimeProvider NewTime() => new(new DateTimeOffset(2026, 10, 29, 0, 0, 0, TimeSpan.Zero));
