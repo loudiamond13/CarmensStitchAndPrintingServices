@@ -6,7 +6,7 @@ namespace Csps.LegacyFitCheck.Discovery;
 /// <summary>Turns the schema facts into counts-only markdown. It prints names and counts and nothing the tables hold.</summary>
 internal static class SchemaFactsRenderer
 {
-    public static string Render(SchemaFacts facts, DateTimeOffset now)
+    public static string Render(SchemaFacts facts, DateTimeOffset now, InventoryResult? coverage = null)
     {
         ArgumentNullException.ThrowIfNull(facts);
 
@@ -23,8 +23,13 @@ internal static class SchemaFactsRenderer
             .Append("Write evidence: unchanged\n")
             .Append(CultureInfo.InvariantCulture, $"Compatibility level: {facts.CompatibilityLevel}\n")
             .Append(facts.IsReadOnly ? "Read-only: yes\n" : "Read-only: no\n")
-            .Append('\n')
-            .Append("## Tables and row counts\n")
+            .Append('\n');
+        if (coverage is not null)
+        {
+            AppendCoverage(text, coverage);
+        }
+
+        text.Append("## Tables and row counts\n")
             .Append('\n')
             .Append("| Table | Rows |\n")
             .Append("|---|---|\n");
@@ -48,6 +53,35 @@ internal static class SchemaFactsRenderer
         }
 
         return text.ToString();
+    }
+
+    private static void AppendCoverage(StringBuilder text, InventoryResult coverage)
+    {
+        text.Append("## Model coverage\n")
+            .Append('\n')
+            .Append(CultureInfo.InvariantCulture, $"Unknown tables: {coverage.UnknownTables.Count}\n")
+            .Append(CultureInfo.InvariantCulture, $"Unknown columns: {coverage.UnknownColumns.Count}\n")
+            .Append(CultureInfo.InvariantCulture, $"Missing columns: {coverage.MissingColumns.Count}\n")
+            .Append('\n');
+        AppendNames(text, "Unknown tables", coverage.UnknownTables);
+        AppendNames(text, "Unknown columns", coverage.UnknownColumns);
+        AppendNames(text, "Missing columns", coverage.MissingColumns);
+    }
+
+    private static void AppendNames(StringBuilder text, string heading, IReadOnlyList<string> names)
+    {
+        if (names.Count == 0)
+        {
+            return;
+        }
+
+        text.Append(CultureInfo.InvariantCulture, $"### {heading}\n").Append('\n');
+        foreach (var name in names)
+        {
+            text.Append(CultureInfo.InvariantCulture, $"- {Cell(name)}\n");
+        }
+
+        text.Append('\n');
     }
 
     private static string Length(int? length) => length is -1 ? "max" : Number(length);

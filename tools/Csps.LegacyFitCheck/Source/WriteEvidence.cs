@@ -21,21 +21,21 @@ internal static class WriteEvidence
     private const int HeapIndexId = 0;
     private const int ClusteredIndexId = 1;
 
-    public static async Task<WriteEvidenceSnapshot> CaptureAsync(LegacyDbContext context, CancellationToken cancellationToken)
+    public static async Task<WriteEvidenceSnapshot> CaptureAsync(DbContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        var userTables = context.CatalogTables.Where(table => !table.IsMsShipped);
+        var userTables = context.Set<CatalogTableRow>().Where(table => !table.IsMsShipped);
         var tables = await userTables.CountAsync(cancellationToken).ConfigureAwait(false);
         var rows = await (
             from table in userTables
-            join partition in context.CatalogPartitions on table.ObjectId equals partition.ObjectId
+            join partition in context.Set<CatalogPartitionRow>() on table.ObjectId equals partition.ObjectId
             where partition.IndexId == HeapIndexId || partition.IndexId == ClusteredIndexId
             select (long?)partition.Rows).SumAsync(cancellationToken).ConfigureAwait(false);
 
         // The usage id is widened to int for the compare, so the database id is never narrowed.
         var databaseId = await DatabaseIdAsync(context, context.Database.GetDbConnection().Database, cancellationToken).ConfigureAwait(false);
-        var updates = await context.CatalogIndexUsage
+        var updates = await context.Set<CatalogIndexUsageRow>()
             .Where(usage => usage.DatabaseId == databaseId)
             .SumAsync(usage => (long?)usage.UserUpdates, cancellationToken).ConfigureAwait(false);
 
@@ -43,9 +43,9 @@ internal static class WriteEvidence
     }
 
     /// <summary>Finds the server's id for the named database. Fails closed when the server does not list exactly one.</summary>
-    internal static async Task<int> DatabaseIdAsync(LegacyDbContext context, string databaseName, CancellationToken cancellationToken)
+    internal static async Task<int> DatabaseIdAsync(DbContext context, string databaseName, CancellationToken cancellationToken)
     {
-        var ids = await context.CatalogDatabases
+        var ids = await context.Set<CatalogDatabaseRow>()
             .Where(database => database.Name == databaseName)
             .Select(database => database.DatabaseId)
             .Take(2)
