@@ -45,7 +45,7 @@ internal static class DiscoveryRunner
                 return Program.Failed;
             }
 
-            var rendered = SchemaFactsRenderer.Render(read.Facts, time.GetLocalNow(), read.Coverage);
+            var rendered = SchemaFactsRenderer.Render(read.Facts, time.GetLocalNow(), read.Coverage, read.Constraints);
             var allowedWords = read.Facts.Tables.Select(static table => table.Name);
             if (PrivacySelfCheck.Check(rendered, [], allowedWords) != PrivacyVerdict.Clean)
             {
@@ -77,6 +77,7 @@ internal static class DiscoveryRunner
             {
                 var before = await WriteEvidence.CaptureAsync(source, cancellationToken).ConfigureAwait(false);
                 var facts = await SchemaCatalog.ReadAsync(source, databaseName, cancellationToken).ConfigureAwait(false);
+                var constraints = await ConstraintCatalog.ReadAsync(source, cancellationToken).ConfigureAwait(false);
                 var coverage = await InventoryCheck.CompareAsync(source, cancellationToken).ConfigureAwait(false);
                 if (hooks?.BetweenEvidence is { } between)
                 {
@@ -84,10 +85,10 @@ internal static class DiscoveryRunner
                 }
 
                 var after = await WriteEvidence.CaptureAsync(source, cancellationToken).ConfigureAwait(false);
-                return new SchemaRead(facts, coverage, before, after);
+                return new SchemaRead(facts, coverage, constraints, before, after);
             }
         }
     }
 
-    private sealed record SchemaRead(SchemaFacts Facts, InventoryResult Coverage, WriteEvidenceSnapshot Before, WriteEvidenceSnapshot After);
+    private sealed record SchemaRead(SchemaFacts Facts, InventoryResult Coverage, ConstraintFacts Constraints, WriteEvidenceSnapshot Before, WriteEvidenceSnapshot After);
 }

@@ -69,6 +69,98 @@ internal sealed class LegacyColumn
     public int OrdinalPosition { get; set; }
 }
 
+/// <summary>A row of INFORMATION_SCHEMA.TABLE_CONSTRAINTS.</summary>
+internal sealed class CatalogTableConstraintRow
+{
+    public string ConstraintSchema { get; set; } = string.Empty;
+
+    public string ConstraintName { get; set; } = string.Empty;
+
+    public string TableSchema { get; set; } = string.Empty;
+
+    public string TableName { get; set; } = string.Empty;
+
+    /// <summary>CONSTRAINT_TYPE, such as "PRIMARY KEY" or "FOREIGN KEY".</summary>
+    public string ConstraintType { get; set; } = string.Empty;
+}
+
+/// <summary>A row of INFORMATION_SCHEMA.KEY_COLUMN_USAGE: one column of one key.</summary>
+internal sealed class CatalogKeyColumnRow
+{
+    public string ConstraintSchema { get; set; } = string.Empty;
+
+    public string ConstraintName { get; set; } = string.Empty;
+
+    public string TableSchema { get; set; } = string.Empty;
+
+    public string TableName { get; set; } = string.Empty;
+
+    public string ColumnName { get; set; } = string.Empty;
+
+    public int OrdinalPosition { get; set; }
+}
+
+/// <summary>A row of INFORMATION_SCHEMA.REFERENTIAL_CONSTRAINTS: one foreign key.</summary>
+internal sealed class CatalogReferentialRow
+{
+    public string ConstraintSchema { get; set; } = string.Empty;
+
+    public string ConstraintName { get; set; } = string.Empty;
+
+    public string? UniqueConstraintSchema { get; set; }
+
+    public string? UniqueConstraintName { get; set; }
+
+    public string DeleteRule { get; set; } = string.Empty;
+}
+
+/// <summary>A row of sys.indexes.</summary>
+internal sealed class CatalogIndexRow
+{
+    public int ObjectId { get; set; }
+
+    public int IndexId { get; set; }
+
+    public string? Name { get; set; }
+
+    public bool IsUnique { get; set; }
+
+    public bool IsPrimaryKey { get; set; }
+}
+
+/// <summary>A row of sys.index_columns. KeyOrdinal is 0 for an included column.</summary>
+internal sealed class CatalogIndexColumnRow
+{
+    public int ObjectId { get; set; }
+
+    public int IndexId { get; set; }
+
+    public int ColumnId { get; set; }
+
+    public byte KeyOrdinal { get; set; }
+}
+
+/// <summary>A row of sys.columns: the name behind a column id.</summary>
+internal sealed class CatalogColumnRow
+{
+    public int ObjectId { get; set; }
+
+    public int ColumnId { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+}
+
+/// <summary>A row of sys.objects. Only the name and the type letters are read, never a definition.</summary>
+internal sealed class CatalogObjectRow
+{
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The type letters, such as "P", "V", "FN" or "TR".</summary>
+    public string Type { get; set; } = string.Empty;
+
+    public bool IsMsShipped { get; set; }
+}
+
 /// <summary>Keyless views of the SQL Server catalog, read with LINQ only. They hold the write evidence and the column list.</summary>
 internal static class CatalogViews
 {
@@ -127,6 +219,79 @@ internal static class CatalogViews
             entity.Property(row => row.NumericScale).HasColumnName("NUMERIC_SCALE");
             entity.Property(row => row.DatetimePrecision).HasColumnName("DATETIME_PRECISION");
             entity.Property(row => row.OrdinalPosition).HasColumnName("ORDINAL_POSITION");
+        });
+
+        builder.Entity<CatalogTableConstraintRow>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToView("TABLE_CONSTRAINTS", "INFORMATION_SCHEMA");
+            entity.Property(row => row.ConstraintSchema).HasColumnName("CONSTRAINT_SCHEMA");
+            entity.Property(row => row.ConstraintName).HasColumnName("CONSTRAINT_NAME");
+            entity.Property(row => row.TableSchema).HasColumnName("TABLE_SCHEMA");
+            entity.Property(row => row.TableName).HasColumnName("TABLE_NAME");
+            entity.Property(row => row.ConstraintType).HasColumnName("CONSTRAINT_TYPE");
+        });
+
+        builder.Entity<CatalogKeyColumnRow>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToView("KEY_COLUMN_USAGE", "INFORMATION_SCHEMA");
+            entity.Property(row => row.ConstraintSchema).HasColumnName("CONSTRAINT_SCHEMA");
+            entity.Property(row => row.ConstraintName).HasColumnName("CONSTRAINT_NAME");
+            entity.Property(row => row.TableSchema).HasColumnName("TABLE_SCHEMA");
+            entity.Property(row => row.TableName).HasColumnName("TABLE_NAME");
+            entity.Property(row => row.ColumnName).HasColumnName("COLUMN_NAME");
+            entity.Property(row => row.OrdinalPosition).HasColumnName("ORDINAL_POSITION");
+        });
+
+        builder.Entity<CatalogReferentialRow>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToView("REFERENTIAL_CONSTRAINTS", "INFORMATION_SCHEMA");
+            entity.Property(row => row.ConstraintSchema).HasColumnName("CONSTRAINT_SCHEMA");
+            entity.Property(row => row.ConstraintName).HasColumnName("CONSTRAINT_NAME");
+            entity.Property(row => row.UniqueConstraintSchema).HasColumnName("UNIQUE_CONSTRAINT_SCHEMA");
+            entity.Property(row => row.UniqueConstraintName).HasColumnName("UNIQUE_CONSTRAINT_NAME");
+            entity.Property(row => row.DeleteRule).HasColumnName("DELETE_RULE");
+        });
+
+        builder.Entity<CatalogIndexRow>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToView("indexes", "sys");
+            entity.Property(row => row.ObjectId).HasColumnName("object_id");
+            entity.Property(row => row.IndexId).HasColumnName("index_id");
+            entity.Property(row => row.Name).HasColumnName("name");
+            entity.Property(row => row.IsUnique).HasColumnName("is_unique");
+            entity.Property(row => row.IsPrimaryKey).HasColumnName("is_primary_key");
+        });
+
+        builder.Entity<CatalogIndexColumnRow>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToView("index_columns", "sys");
+            entity.Property(row => row.ObjectId).HasColumnName("object_id");
+            entity.Property(row => row.IndexId).HasColumnName("index_id");
+            entity.Property(row => row.ColumnId).HasColumnName("column_id");
+            entity.Property(row => row.KeyOrdinal).HasColumnName("key_ordinal");
+        });
+
+        builder.Entity<CatalogColumnRow>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToView("columns", "sys");
+            entity.Property(row => row.ObjectId).HasColumnName("object_id");
+            entity.Property(row => row.ColumnId).HasColumnName("column_id");
+            entity.Property(row => row.Name).HasColumnName("name");
+        });
+
+        builder.Entity<CatalogObjectRow>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToView("objects", "sys");
+            entity.Property(row => row.Name).HasColumnName("name");
+            entity.Property(row => row.Type).HasColumnName("type");
+            entity.Property(row => row.IsMsShipped).HasColumnName("is_ms_shipped");
         });
     }
 }

@@ -6,7 +6,7 @@ namespace Csps.LegacyFitCheck.Discovery;
 /// <summary>Turns the schema facts into counts-only markdown. It prints names and counts and nothing the tables hold.</summary>
 internal static class SchemaFactsRenderer
 {
-    public static string Render(SchemaFacts facts, DateTimeOffset now, InventoryResult? coverage = null)
+    public static string Render(SchemaFacts facts, DateTimeOffset now, InventoryResult? coverage = null, ConstraintFacts? constraints = null)
     {
         ArgumentNullException.ThrowIfNull(facts);
 
@@ -38,6 +38,11 @@ internal static class SchemaFactsRenderer
             text.Append(CultureInfo.InvariantCulture, $"| {Cell(table.Name)} | {table.Rows} |\n");
         }
 
+        if (constraints is not null)
+        {
+            AppendKeys(text, facts, constraints);
+        }
+
         text.Append('\n').Append("## Columns\n");
         foreach (var table in facts.Tables)
         {
@@ -53,6 +58,59 @@ internal static class SchemaFactsRenderer
         }
 
         return text.ToString();
+    }
+
+    private static void AppendKeys(StringBuilder text, SchemaFacts facts, ConstraintFacts constraints)
+    {
+        text.Append('\n')
+            .Append("## Keys and links\n")
+            .Append('\n')
+            .Append("| Table | Primary key | Foreign keys | Unique indexes |\n")
+            .Append("|---|---|---|---|\n");
+        foreach (var table in facts.Tables)
+        {
+            var primary = constraints.PrimaryKeys.Where(key => string.Equals(key.Table, table.Name, StringComparison.Ordinal)).SelectMany(static key => key.Columns);
+            var links = constraints.ForeignKeys
+                .Where(key => string.Equals(key.ChildTable, table.Name, StringComparison.Ordinal))
+                .Select(static key => $"{key.ChildColumn} -> {key.ParentTable}.{key.ParentColumn} ({key.DeleteRule})");
+            var indexes = constraints.UniqueIndexes
+                .Where(index => string.Equals(index.Table, table.Name, StringComparison.Ordinal))
+                .Select(static index => $"{index.Name} ({string.Join(", ", index.Columns)})");
+            text.Append(CultureInfo.InvariantCulture, $"| {Cell(table.Name)} | {Cell(OrNone(primary))} | {Cell(OrNone(links, "; "))} | {Cell(OrNone(indexes, "; "))} |\n");
+        }
+
+        AppendUnlinkedAndObjects(text, constraints);
+    }
+
+    private static void AppendUnlinkedAndObjects(StringBuilder text, ConstraintFacts constraints)
+    {
+        var unlinked = constraints.UnlinkedIdColumns.Select(static column => $"{column.Table}.{column.Column}");
+        text.Append('\n')
+            .Append(CultureInfo.InvariantCulture, $"Id columns with no link: {Cell(OrNone(unlinked))}\n")
+            .Append('\n')
+            .Append("## Other objects\n")
+            .Append('\n')
+            .Append(CultureInfo.InvariantCulture, $"Procedures: {CountOf(constraints, "Procedure")}\n")
+            .Append(CultureInfo.InvariantCulture, $"Views: {CountOf(constraints, "View")}\n")
+            .Append(CultureInfo.InvariantCulture, $"Functions: {CountOf(constraints, "Function")}\n")
+            .Append(CultureInfo.InvariantCulture, $"Triggers: {CountOf(constraints, "Trigger")}\n");
+        if (constraints.Objects.Count > 0)
+        {
+            text.Append('\n');
+            foreach (var item in constraints.Objects)
+            {
+                text.Append(CultureInfo.InvariantCulture, $"- {item.Kind}: {Cell(item.Name)}\n");
+            }
+        }
+    }
+
+    private static int CountOf(ConstraintFacts constraints, string kind) =>
+        constraints.Objects.Count(item => string.Equals(item.Kind, kind, StringComparison.Ordinal));
+
+    private static string OrNone(IEnumerable<string> items, string separator = ", ")
+    {
+        var joined = string.Join(separator, items);
+        return joined.Length == 0 ? "none" : joined;
     }
 
     private static void AppendCoverage(StringBuilder text, InventoryResult coverage)
