@@ -60,6 +60,36 @@ public sealed partial class ToolSourceRulesTests
         runner.ShouldNotContain(".Commit(");
     }
 
+    [Fact]
+    public void EveryRunnerHoldsAReadTransactionItNeverCommits()
+    {
+        var toolRoot = Path.Combine(FindRepoRoot(), ToolFolder);
+        var runners = Directory.EnumerateFiles(toolRoot, "*Runner.cs", SearchOption.AllDirectories)
+            .Select(file => Path.GetRelativePath(toolRoot, file).Replace(Path.DirectorySeparatorChar, '/'))
+            .Where(IsScanned)
+            .ToList();
+
+        runners.ShouldContain("FitCheckRunner.cs");
+        runners.ShouldContain("Discovery/DiscoveryRunner.cs");
+
+        var offenders = runners
+            .SelectMany(relative => RunnerOffences(File.ReadAllText(Path.Combine(toolRoot, relative))).Select(offence => $"{relative}: {offence}"))
+            .ToList();
+
+        offenders.ShouldBeEmpty("Every runner holds one read transaction and never commits it.");
+    }
+
+    [Theory]
+    [InlineData("var rows = 1;", "no BeginTransactionAsync")]
+    [InlineData("await source.Database.BeginTransactionAsync(ct); await transaction.CommitAsync(ct);", "CommitAsync")]
+    [InlineData("await source.Database.BeginTransactionAsync(ct); transaction.Commit();", ".Commit(")]
+    public void TheRunnerScannerFlagsAMissingTransactionOrACommit(string text, string expected) =>
+        RunnerOffences(text).ShouldContain(expected);
+
+    [Fact]
+    public void TheRunnerScannerAllowsATransactionThatIsNeverCommitted() =>
+        RunnerOffences("var transaction = await source.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);").ShouldBeEmpty();
+
     [Theory]
     [InlineData("await context.Database.ExecuteSqlRawAsync(\"DELETE FROM X\", ct);")]
     [InlineData("var rows = context.Orders.FromSqlRaw(\"SELECT * FROM Orders\");")]
@@ -157,6 +187,28 @@ public sealed partial class ToolSourceRulesTests
             }
 
             found.AddRange(Offences(code, relativePath));
+        }
+
+        return found;
+    }
+
+    // A runner must open a read transaction and never commit it.
+    private static List<string> RunnerOffences(string text)
+    {
+        var found = new List<string>();
+        if (!text.Contains("BeginTransactionAsync", StringComparison.Ordinal))
+        {
+            found.Add("no BeginTransactionAsync");
+        }
+
+        if (text.Contains("CommitAsync", StringComparison.Ordinal))
+        {
+            found.Add("CommitAsync");
+        }
+
+        if (text.Contains(".Commit(", StringComparison.Ordinal))
+        {
+            found.Add(".Commit(");
         }
 
         return found;
