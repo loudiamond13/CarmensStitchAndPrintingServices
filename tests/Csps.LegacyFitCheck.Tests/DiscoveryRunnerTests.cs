@@ -1,0 +1,248 @@
+using Csps.LegacyFitCheck.Discovery;
+using Csps.LegacyFitCheck.Source;
+using Csps.LegacyFitCheck.Tests.Fakes;
+using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Csps.LegacyFitCheck.Tests;
+
+/// <summary>The schema verb end to end on a fake restore. Made-up rows in a throwaway CSPS_Test database only.</summary>
+public sealed class DiscoveryRunnerTests
+{
+    private const string DiscoveryFolder = "legacy-discovery";
+
+    [Fact]
+    public async Task ADatabaseThatIsNotTheRestoreIsRefusedAndNothingIsWritten()
+    {
+        var targets = new DiscoveryTargets(new SqlConnectionStringBuilder
+        {
+            DataSource = LegacySource.LocalDbInstance,
+            InitialCatalog = "CSPS_Dev",
+            IntegratedSecurity = true,
+            ConnectTimeout = 1,
+        }.ConnectionString);
+        var localRoot = NewLocalRoot();
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        try
+        {
+            var exit = await DiscoveryRunner.SchemaAsync(targets, localRoot, NewTime(), output, error, TestContext.Current.CancellationToken);
+
+            exit.ShouldBe(Program.Refused);
+            error.ToString().ShouldStartWith("Refused: ");
+            output.ToString().ShouldBeEmpty();
+            Directory.Exists(Path.Combine(localRoot, DiscoveryFolder)).ShouldBeFalse();
+        }
+        finally
+        {
+            DeleteRoot(localRoot);
+        }
+    }
+
+    [Fact]
+    public async Task TheFakeRestoreGivesOneCountsOnlyFactsFileWithEveryTableAndItsRows()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyDatabase.CreateWithOneOrderAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            var localRoot = NewLocalRoot();
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+
+            try
+            {
+                var exit = await DiscoveryRunner.SchemaAsync(new DiscoveryTargets(fake.ConnectionString), localRoot, NewTime(), output, error, token);
+
+                exit.ShouldBe(Program.Succeeded, error.ToString());
+                var file = Directory.EnumerateFiles(Path.Combine(localRoot, DiscoveryFolder), "schema-facts-*.md").ShouldHaveSingleItem();
+                var lines = await File.ReadAllLinesAsync(file, token);
+                lines[0].ShouldBe("# Legacy schema facts (counts only)");
+                lines[1].ShouldStartWith("*Created: ");
+
+                lines.ShouldContain("Tables: 10");
+                lines.ShouldContain("Total rows: 5");
+                lines.ShouldContain("Write evidence: unchanged");
+                lines.ShouldContain("## Database");
+                lines.ShouldContain("## Tables and row counts");
+                lines.ShouldContain("| Table | Rows |");
+                lines.ShouldContain("| Orders | 1 |");
+                lines.ShouldContain("| AspNetUserRoles | 0 |");
+
+                var console = output.ToString();
+                console.ShouldContain("Schema facts (counts only): _local/legacy-discovery/schema-facts-");
+                console.ShouldContain("Tables: 10");
+                console.ShouldNotContain("SENTINEL", Case.Insensitive);
+                error.ToString().ShouldBeEmpty();
+            }
+            finally
+            {
+                DeleteRoot(localRoot);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task TablesAreListedInOrdinalNameOrder()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyDatabase.CreateWithOneOrderAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            var localRoot = NewLocalRoot();
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+
+            try
+            {
+                var exit = await DiscoveryRunner.SchemaAsync(new DiscoveryTargets(fake.ConnectionString), localRoot, NewTime(), output, error, token);
+
+                exit.ShouldBe(Program.Succeeded, error.ToString());
+                var file = Directory.EnumerateFiles(Path.Combine(localRoot, DiscoveryFolder), "schema-facts-*.md").ShouldHaveSingleItem();
+                var names = (await File.ReadAllLinesAsync(file, token))
+                    .SkipWhile(static line => line != "| Table | Rows |")
+                    .Skip(2)
+                    .Select(static line => line.Split('|', StringSplitOptions.TrimEntries)[1])
+                    .ToList();
+
+                names.Count.ShouldBe(10);
+                names.ShouldBe([.. names.Order(StringComparer.Ordinal)]);
+            }
+            finally
+            {
+                DeleteRoot(localRoot);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task TwoRunsOnTheSameRestoreDifferOnlyInTheTimestampLine()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyDatabase.CreateWithOneOrderAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            var localRoot = NewLocalRoot();
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+
+            try
+            {
+                var first = new FakeTimeProvider(new DateTimeOffset(2026, 10, 29, 0, 0, 0, TimeSpan.Zero));
+                var second = new FakeTimeProvider(new DateTimeOffset(2026, 10, 30, 8, 30, 0, TimeSpan.Zero));
+                (await DiscoveryRunner.SchemaAsync(new DiscoveryTargets(fake.ConnectionString), localRoot, first, output, error, token)).ShouldBe(Program.Succeeded, error.ToString());
+                (await DiscoveryRunner.SchemaAsync(new DiscoveryTargets(fake.ConnectionString), localRoot, second, output, error, token)).ShouldBe(Program.Succeeded, error.ToString());
+
+                var files = Directory.EnumerateFiles(Path.Combine(localRoot, DiscoveryFolder), "schema-facts-*.md").Order(StringComparer.Ordinal).ToList();
+                files.Count.ShouldBe(2);
+                var a = await File.ReadAllLinesAsync(files[0], token);
+                var b = await File.ReadAllLinesAsync(files[1], token);
+                a.Length.ShouldBe(b.Length);
+                var differing = a.Zip(b).Select(static (pair, index) => (pair, index)).Where(static item => item.pair.First != item.pair.Second).Select(static item => item.index).ToList();
+                differing.ShouldBe([1]);
+            }
+            finally
+            {
+                DeleteRoot(localRoot);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task AnEmptyTableIsListedWithZeroRowsAndNeverSkipped()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyDatabase.CreateWithOneOrderAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            var localRoot = NewLocalRoot();
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+
+            try
+            {
+                (await DiscoveryRunner.SchemaAsync(new DiscoveryTargets(fake.ConnectionString), localRoot, NewTime(), output, error, token)).ShouldBe(Program.Succeeded, error.ToString());
+
+                var file = Directory.EnumerateFiles(Path.Combine(localRoot, DiscoveryFolder), "schema-facts-*.md").ShouldHaveSingleItem();
+                var lines = await File.ReadAllLinesAsync(file, token);
+                string[] empty = ["Payments", "Discounts", "Expenses", "AspNetUsers", "AspNetRoles", "AspNetUserRoles"];
+                foreach (var table in empty)
+                {
+                    lines.ShouldContain($"| {table} | 0 |");
+                }
+            }
+            finally
+            {
+                DeleteRoot(localRoot);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ARestoreThatChangedDuringTheRunFailsAndWritesNoFile()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyDatabase.CreateWithOneOrderAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            var localRoot = NewLocalRoot();
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            var hooks = new FitCheckHooks(BetweenEvidence: ct => fake.AddOrderAsync(2, ct));
+
+            try
+            {
+                var exit = await DiscoveryRunner.SchemaAsync(new DiscoveryTargets(fake.ConnectionString), localRoot, NewTime(), output, error, token, hooks);
+
+                exit.ShouldBe(Program.Failed);
+                error.ToString().TrimEnd().ShouldBe("Failed: the restore changed during the run.");
+                Directory.Exists(Path.Combine(localRoot, DiscoveryFolder)).ShouldBeFalse();
+            }
+            finally
+            {
+                DeleteRoot(localRoot);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task TheFactsFileNeverHoldsAValueTheRestoreHolds()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyDatabase.CreateWithOneOrderAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            var localRoot = NewLocalRoot();
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+
+            try
+            {
+                (await DiscoveryRunner.SchemaAsync(new DiscoveryTargets(fake.ConnectionString), localRoot, NewTime(), output, error, token)).ShouldBe(Program.Succeeded, error.ToString());
+
+                var file = Directory.EnumerateFiles(Path.Combine(localRoot, DiscoveryFolder), "schema-facts-*.md").ShouldHaveSingleItem();
+                var text = await File.ReadAllTextAsync(file, token);
+                text.ShouldNotContain(FakeLegacyDatabase.SentinelName);
+                text.ShouldNotContain("₱");
+            }
+            finally
+            {
+                DeleteRoot(localRoot);
+            }
+        }
+    }
+
+    private static string NewLocalRoot() => Path.Combine(Path.GetTempPath(), $"csps-discovery-{Guid.NewGuid():N}", "_local");
+
+    private static FakeTimeProvider NewTime() => new(new DateTimeOffset(2026, 10, 29, 0, 0, 0, TimeSpan.Zero));
+
+    private static void DeleteRoot(string localRoot)
+    {
+        var root = Path.GetDirectoryName(localRoot);
+        if (root is not null && Directory.Exists(root))
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+}

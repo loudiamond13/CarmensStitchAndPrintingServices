@@ -45,6 +45,12 @@ internal static class FindingsWriter
         return WriteFileAsync(localRoot, "summary", summary, time, cancellationToken);
     }
 
+    internal const string DiscoverySubFolder = "legacy-discovery";
+
+    /// <summary>Skeleton for the RED commit.</summary>
+    public static Task<string> WriteDiscoveryFileAsync(string localRoot, string prefix, string text, TimeProvider time, CancellationToken cancellationToken) =>
+        Task.FromResult(string.Empty);
+
     /// <summary>
     /// Works out the full path of an output file and refuses anything that is not inside the findings folder of the _local folder.
     /// Paths are made full first, and the inside test needs a trailing separator, so a sibling such as _localx never passes.

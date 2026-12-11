@@ -183,6 +183,61 @@ public sealed partial class FindingsTests : IDisposable
     }
 
     [Fact]
+    public async Task ADiscoveryFileIsWrittenOnlyInsideTheDiscoveryFolderOfLocal()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var root = Path.Combine(_temp, "_local");
+
+        var path = await FindingsWriter.WriteDiscoveryFileAsync(root, "schema-facts", "counts", Time(), token);
+
+        path.ShouldStartWith("_local/legacy-discovery/schema-facts-");
+        path.ShouldEndWith(".md");
+        var file = Path.Combine(_temp, path.Replace('/', Path.DirectorySeparatorChar));
+        (await File.ReadAllTextAsync(file, token)).ShouldBe("counts");
+        Directory.Exists(Path.Combine(root, "legacy-fit-check")).ShouldBeFalse();
+        FindingsWriter.DiscoverySubFolder.ShouldBe("legacy-discovery");
+    }
+
+    [Fact]
+    public async Task ADiscoveryFileRefusesARootNotNamedLocal()
+    {
+        var token = TestContext.Current.CancellationToken;
+
+        foreach (var name in new[] { "other", "_localx", "x_local" })
+        {
+            await Should.ThrowAsync<InvalidOperationException>(() => FindingsWriter.WriteDiscoveryFileAsync(Path.Combine(_temp, name), "schema-facts", "x", Time(), token));
+            Directory.Exists(Path.Combine(_temp, name)).ShouldBeFalse();
+        }
+    }
+
+    [Fact]
+    public async Task ADiscoveryFolderThatIsALinkIsRefusedAndNothingIsWrittenThroughIt()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var root = Path.Combine(_temp, "_local");
+        var elsewhere = Path.Combine(_temp, "elsewhere");
+        Directory.CreateDirectory(root);
+        Directory.CreateDirectory(elsewhere);
+        CreateDirectoryLinkOrSkip(Path.Combine(root, "legacy-discovery"), elsewhere);
+
+        await Should.ThrowAsync<InvalidOperationException>(() => FindingsWriter.WriteDiscoveryFileAsync(root, "schema-facts", "x", Time(), token));
+        Directory.EnumerateFileSystemEntries(elsewhere).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ADiscoveryFileWithTheSameStampIsNotOverwritten()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var root = Path.Combine(_temp, "_local");
+        var time = Time();
+
+        var first = await FindingsWriter.WriteDiscoveryFileAsync(root, "schema-facts", "one", time, token);
+
+        await Should.ThrowAsync<InvalidOperationException>(() => FindingsWriter.WriteDiscoveryFileAsync(root, "schema-facts", "two", time, token));
+        (await File.ReadAllTextAsync(Path.Combine(_temp, first.Replace('/', Path.DirectorySeparatorChar)), token)).ShouldBe("one");
+    }
+
+    [Fact]
     public void ASummaryHoldingAReadValueInAnotherLetterCaseIsRefused()
     {
         PrivacySelfCheck.Check("Orders: sentinel-name-7q appears", [Sentinel], []).ShouldBe(PrivacyVerdict.HeldPersonalValue);
