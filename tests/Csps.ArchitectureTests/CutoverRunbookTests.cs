@@ -147,6 +147,9 @@ public sealed partial class CutoverRunbookTests
         statements.ShouldNotBeEmpty("The script must be able to set the restore read-only.");
         statements.ShouldAllBe(name => string.Equals(name, "[CSPS_Legacy_Restore]", StringComparison.Ordinal));
 
+        // With a default set, PowerShell picks it for a lone -MakeReadOnly and asks for -BakPath instead of marking the restore.
+        code.ShouldNotContain("DefaultParameterSetName", Case.Sensitive, "-MakeReadOnly alone only resolves to its own set when there is no default set.");
+
         code.LastIndexOf("Set-RestoreReadOnly", StringComparison.Ordinal).ShouldBeGreaterThan(
             code.IndexOf("RESTORE DATABASE", StringComparison.Ordinal),
             "With a restore, the flag is set after the restore.");
