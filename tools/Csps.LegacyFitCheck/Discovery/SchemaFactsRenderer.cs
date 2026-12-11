@@ -10,10 +10,10 @@ internal static class SchemaFactsRenderer
     public static readonly IReadOnlyList<string> Vocabulary =
     [
         "Table", "Column", "Kind", "Rows", "Nulls", "Blanks", "Longest", "Edge", "spaces", "decimals", "Negative", "Zero", "Time", "part", "Manila", "day", "shift", "Years", "True",
-        "text", "decimal", "int", "datetime", "bool", "secret", "person", "column", "none", "User", "name", "Display", "Blank", "Other", "Users", "role", "Email", "Lockout", "set", "enabled",
+        "text", "decimal", "int", "datetime", "bool", "secret", "person", "column", "none", "User", "name", "Display", "Blank", "Other", "Users", "role", "Email", "Lockout", "set", "enabled", "Completed",
     ];
 
-    public static string Render(SchemaFacts facts, DateTimeOffset now, InventoryResult? coverage = null, ConstraintFacts? constraints = null, IReadOnlyList<ColumnShape>? shapes = null, PeopleMentionsResult? people = null)
+    public static string Render(SchemaFacts facts, DateTimeOffset now, InventoryResult? coverage = null, ConstraintFacts? constraints = null, IReadOnlyList<ColumnShape>? shapes = null, PeopleMentionsResult? people = null, AnomalyCounts? anomalies = null, ImageCounts? images = null)
     {
         ArgumentNullException.ThrowIfNull(facts);
 
@@ -74,8 +74,67 @@ internal static class SchemaFactsRenderer
             AppendPeople(text, people);
         }
 
+        if (anomalies is not null)
+        {
+            AppendAnomalies(text, anomalies);
+        }
+
+        if (images is not null)
+        {
+            AppendImages(text, images);
+        }
+
         return text.ToString();
     }
+
+    private static void AppendAnomalies(StringBuilder text, AnomalyCounts anomalies)
+    {
+        text.Append('\n')
+            .Append("## Anomalies\n")
+            .Append('\n');
+        foreach (var orphan in anomalies.OrphanRows)
+        {
+            text.Append(CultureInfo.InvariantCulture, $"Orphan rows ({Cell(orphan.Table)}): {orphan.Rows}\n");
+        }
+
+        var typeItems = string.Join(", ", anomalies.OrderTypeUse.Select(static use => string.Create(CultureInfo.InvariantCulture, $"{TypeId(use)} {use.Items}")));
+        var typeOrders = string.Join(", ", anomalies.OrderTypeUse.Select(static use => string.Create(CultureInfo.InvariantCulture, $"{TypeId(use)} {use.Orders}")));
+        text.Append(CultureInfo.InvariantCulture, $"Orders sharing an order date: {anomalies.TieGroups} groups, {anomalies.TiedOrders} orders\n")
+            .Append(CultureInfo.InvariantCulture, $"Orders with a child dated after the order: {anomalies.OrdersWithChildAfter}\n")
+            .Append(CultureInfo.InvariantCulture, $"Child rows dated before their order: {anomalies.ChildRowsBefore}\n")
+            .Append(CultureInfo.InvariantCulture, $"Discounts with no date: {anomalies.DiscountsWithNoDate}\n");
+        foreach (var deleted in anomalies.DeletedRows)
+        {
+            text.Append(CultureInfo.InvariantCulture, $"Deleted rows ({Cell(deleted.Table)}): {deleted.Rows}\n");
+        }
+
+        text.Append(CultureInfo.InvariantCulture, $"Items marked done: {anomalies.ItemsDone}\n")
+            .Append(CultureInfo.InvariantCulture, $"Completed orders with a stored balance: {anomalies.CompletedWithBalance}\n")
+            .Append(CultureInfo.InvariantCulture, $"Items per order type row: {OrNone([typeItems])}\n")
+            .Append(CultureInfo.InvariantCulture, $"Orders per order type row: {OrNone([typeOrders])}\n")
+            .Append(CultureInfo.InvariantCulture, $"Payments with no method: {anomalies.PaymentsWithNoMethod}\n")
+            .Append(CultureInfo.InvariantCulture, $"Company expenses: {anomalies.CompanyExpenses}\n")
+            .Append(CultureInfo.InvariantCulture, $"Order expenses: {anomalies.OrderExpenses}\n")
+            .Append(CultureInfo.InvariantCulture, $"Order expenses with no order: {anomalies.OrderExpensesWithNoOrder}\n")
+            .Append(CultureInfo.InvariantCulture, $"Transfers: {anomalies.Transfers}\n")
+            .Append(CultureInfo.InvariantCulture, $"Transfers with a blank side: {anomalies.TransfersWithBlankSide}\n")
+            .Append(CultureInfo.InvariantCulture, $"Transfers with the same person on both sides: {anomalies.TransfersWithSamePerson}\n");
+    }
+
+    private static void AppendImages(StringBuilder text, ImageCounts images)
+    {
+        text.Append('\n')
+            .Append("## Image storage\n")
+            .Append('\n')
+            .Append(CultureInfo.InvariantCulture, $"Image rows: {images.Rows}\n")
+            .Append(CultureInfo.InvariantCulture, $"With a public id: {images.WithPublicId}\n")
+            .Append(CultureInfo.InvariantCulture, $"Cloudinary delivery URL: {images.CloudinaryDelivery} of {images.Rows}\n")
+            .Append(CultureInfo.InvariantCulture, $"Other URL: {images.OtherUrl}\n")
+            .Append(CultureInfo.InvariantCulture, $"Blank URL: {images.BlankUrl}\n")
+            .Append(CultureInfo.InvariantCulture, $"Orders with images: {images.OrdersWithImages}\n");
+    }
+
+    private static string TypeId(OrderTypeUse use) => use.OrderTypeId?.ToString(CultureInfo.InvariantCulture) ?? "none";
 
     private static void AppendPeople(StringBuilder text, PeopleMentionsResult people)
     {
