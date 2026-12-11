@@ -1,0 +1,142 @@
+# Phase 15: Legacy Discovery & Mapping - Context
+
+*Created: 2026-12-10T19:18:00-06:00 · Updated: 2026-12-10T19:18:00-06:00*
+
+**Gathered:** 2026-12-10
+**Status:** Ready for planning
+
+<domain>
+## Phase Boundary
+
+Phase 15 delivers two documents and an approval, and no import code:
+
+1. A read-only study of the verified legacy `.bak` in the local restore `CSPS_Legacy_Restore`, written up as `.planning/LEGACY-SCHEMA.md` (MIG-01).
+2. `.planning/LEGACY-MAPPING.md`, which maps every legacy table and column to the CSPS model or to "not migrated: reason" (MIG-02). It builds on the provisional `07.1-DRAFT-MAPPING.md` and applies the rulings below.
+3. The owner's dated approval of LEGACY-MAPPING.md. No ETL code is written before it (roadmap success criterion 4).
+
+The import itself, the reconciliation report and the dress rehearsal belong to Phase 16. The run on the live database belongs to Phase 17.
+
+</domain>
+
+<decisions>
+## Implementation Decisions
+
+### Already settled (carried forward, do not re-ask)
+- **C-28:** the restore is `CSPS_Legacy_Restore` on `(localdb)\MSSQLLocalDB`, never over `CSPS_Dev` (01 D-06).
+- **C-1:** many discounts per order (07 D-15). **OD-3:** seven statuses. Legacy "Open" maps to Pending, "In Progress" to In Production and "Completed" to Completed (07 D-01, 07.1 draft mapping).
+- **OD-4:** orders that are already overpaid import as they are, showing a customer credit (07 D-14). The real data has none.
+- **OD-7:** customer details live on each order (07 D-21). **C-14:** due date required, with an import exception. All 91 legacy orders have no due date and no contact number, and both import exceptions are kept (07 D-22, 07.1 D-41).
+- **Dates:** stored times are read as UTC and shown in Manila time (07.1 D-24).
+- **From the 7.1 rulings:** payer text goes into the payment notes (D-32). The discount giver becomes a note (D-36). The 3 deleted payments become notes (D-35). Items with a done flag (2) are dropped with a reconciliation note (D-38). One status history row is written per order (D-37). The discount cap stays in code only (D-27). No new import relaxation (D-42).
+- **Legacy names in committed docs:** table and column names may be committed (07.1 D-26). Values, people's names, emails, phones, notes and amounts may not.
+
+### Order numbers and old orders
+- **D-01:** Each legacy order gets the number **`ORD-{year}-L{legacy OrderId, 4 digits}`**, for example `ORD-2025-L0042`, where the year is the Manila year of the legacy order date. It can never clash with a CSPS-issued number, and the per-year counter for new orders is not touched. LEGACY-MAPPING.md must check that the CSPS order-number column and its validation accept this form, and propose the change if they do not. Replaces the trial scheme of 07.1 D-25 and settles C-15 for legacy data. (owner, 2026-12-10) — **Reversibility:** one-way — the numbers are written into imported records and shown to staff and customers.
+- **D-02:** **No duplicate check.** The owner confirms staff have not re-entered any legacy order in CSPS by hand, so every legacy order is imported. (owner, 2026-12-10)
+- **D-03:** **Unfinished legacy orders import as live orders**, like any CSPS order. Staff can add payments, change status and finish them in CSPS, and they count on the dashboard. (owner, 2026-12-10)
+- **D-04:** **The owner reviews the unfinished orders first.** The real data has 60 unfinished orders: 58 "In Progress" (33 fully paid, 25 owing money) and 2 "Open" (both owing). Before approving the mapping, the owner gets a private list in `_local/` only (legacy id, order date, status, balance; no customer names) and marks any that are really done. Those import as Completed, and the rest stay live under D-03. The owner's marks become a dated ruling that the mapping cites by legacy id. (owner, 2026-12-10)
+- **D-05:** **Old dates drive created and status-changed times** (D-111, P10-BL-01). Each order's created time is its legacy order date. Its status-changed time is the best legacy date (completion, else last update). Orders that share a created time get a small per-row offset in import order, so newest-first sorting is stable (settles the phase 10 IN-04 tie question). (owner, 2026-12-10)
+- **D-06:** **Totals: CSPS always computes, and any difference blocks.** If a legacy order's stored TotalAmount, PaidAmount, TotalDiscount, TotalBalance or TotalExpenses differs from what CSPS computes from its parts, the real run stops and lists that order for the owner to rule on. The 7.1 fit check found no such differences. The old "open orders summary" subtracted discounts twice, so old profit figures are not a reference. (owner, 2026-12-10)
+- **Facts from 2026-12-10 (counts only):** 31 Completed orders, all fully paid, so no "completed but unpaid" ruling is needed. No legacy order is marked deleted. If a re-read finds one, it imports as a soft-deleted CSPS order (zero loss).
+
+### Staff, attribution and money on hand (OD-15 final, MIG-09, MIG-10)
+- **D-07:** **Received by and Paid by: match real staff.** A legacy user who is a CSPS staff member today is credited to their CSPS account (confirms 07.1 D-33). LEGACY-MAPPING.md lists each legacy-to-CSPS pair by pseudonym ("Legacy staff 1" and so on), and the real pairs are in a `_local/` list the owner confirms. Unknown names, blank names and unmatched users go to the hidden "Legacy / unassigned" holder (07 D-37). This applies to payments, order expenses, company expenses and the from and to sides of transfers. (owner, 2026-12-10)
+- **D-08:** **Role rule for matching:** legacy **Company maps to CSPS Manager**, and legacy **Employee maps to CSPS Admin**. Legacy Admin maps to staff (07.1 D-33). Real data has 5 legacy users: 4 Admin, 1 Company, 0 Employee, 0 Manager. Matched by user name, the Company account appears in no payment, expense or transfer. LEGACY-SCHEMA.md should also check whether records name people by display name instead of user name. (owner, 2026-12-10)
+- **D-09:** **No new accounts.** The import creates no CSPS user, carries over no password and sends no "set your password" email. Matched people already have CSPS accounts, and everyone else is covered by the Legacy holder. This narrows MIG-06 and Phase 16 success criterion 3 (users); the roadmap wording is amended in planning. (owner, 2026-12-10) — **Reversibility:** reversible — accounts could still be added later by an Admin.
+- **D-10:** **Created by and updated by:** a legacy CreatedBy or UpdatedBy name that matches a CSPS staff member is used. Otherwise the record shows **"Legacy import"**, which **reuses the existing Legacy holder record** (07 D-37, settles MIG-10), so no new hidden record is made. **Updated at keeps the legacy updated time.** (owner, 2026-12-10)
+- **D-11:** **Legacy money counts in money on hand, all of it.** Imported payments, refunds (none known), order expenses and company expenses count toward the matched staff member's money on hand. The **6 legacy money transfers import as CSPS transfers** (from and to matched by D-07). Settles the OD-15 money-on-hand question. (owner, 2026-12-10) — **Reversibility:** costly — staff balances change at import, and undoing it means removing imported money records after staff have worked from the new balances.
+- **D-12:** **No opening balances.** Money on hand counts only recorded records, as today. (owner, 2026-12-10)
+- **D-13:** **Private balance preview before approval.** Phase 15 produces, in `_local/` only, each staff member's money on hand now and after the import. The "now" figures come from the live CSPS backup the Dec 3 live backup in `_local/` (file name not recorded here: it carries the host database id); the owner confirms nothing has been recorded since Dec 3. It is restored read-only under a `CSPS_`-prefixed name chosen in planning (never `CSPS_Dev`, never a `BetsLLC_*` name) and dropped afterwards. No amounts or names are committed. (owner, 2026-12-10)
+
+### List values
+- **D-14:** **Product type "Garments":** all 202 legacy items use it. Add **"Garments" as a retired product type** so old items keep their word and can be filtered, but it never appears in the picker. Settles 07.1 D-30. LEGACY-SCHEMA.md also records the second OrderTypes row and whether any order uses it. (owner, 2026-12-10)
+- **D-15:** **Payment method:** the 152 legacy payments with no method import as **Cash**. Settles 07.1 D-31. (owner, 2026-12-10) — **Reversibility:** costly — it is a guess written into the records and the payment-method reports.
+- **D-16:** **Expense categories:** all 455 legacy expenses (189 company, 266 order) import as **"Others"**, with no further sorting. Staff may recategorize later with the normal edit screens. Settles 07.1 D-34. (owner, 2026-12-10)
+
+### Leftovers
+- **D-17:** **The 3 legacy order images are left out** and listed in the reconciliation report. They sit in the old system's Cloudinary account (ImageUrl plus PublicId). This narrows MIG-05 and Phase 16 success criterion 3 (images); the roadmap wording is amended in planning. (owner, 2026-12-10)
+- **D-18:** **The 16 who-and-when columns left by 7.1 (D-39)** follow D-10: CreatedBy, UpdatedBy and DeletedBy are matched or become "Legacy import". CreatedDate, UpdatedDate, DiscountDate, UpdateDate and TransferDate keep their legacy values (read as UTC, D-24). DeletedBy on a deleted payment goes into that payment's note. The 3 "cannot map" columns (IsDone, DiscountedBy, StatusCategory) stay as ruled in 7.1 (dropped with a note, or kept as a note). (owner, 2026-12-10)
+
+### Source backups
+- **D-19:** The legacy source is `_local/legacy-20261006.bak` (SHA-256 starts `c9100fb0a39086fc`, matching the Phase 3 receipt). The control-panel download of 2026-10-06 in `_local/` is the same file (same checksum). Neither ever leaves `_local/`. (verified 2026-12-10)
+
+### Claude's Discretion
+- The layout of LEGACY-SCHEMA.md and LEGACY-MAPPING.md, as long as every table and column is covered with counts and value shapes and no real customer data.
+- How the restore is opened read-only (for example `ApplicationIntent=ReadOnly`, a fixed database name), reusing the 7.1 approach.
+- Whether Phase 15 reuses or extends `tools/Csps.LegacyFitCheck` to produce counts. It is read-only analysis, not ETL.
+- How the "Garments" retired value and the `L` order-number form are proposed (data seed or import step), as proposals inside LEGACY-MAPPING.md for the owner's approval.
+- The format of the private `_local/` lists (unfinished orders, people pairs, balance preview).
+
+</decisions>
+
+<canonical_refs>
+## Canonical References
+
+**Downstream agents MUST read these before planning or implementing.**
+
+### Phase scope and requirements
+- `.planning/ROADMAP.md`: Phase 15, 16 and 17 entries (what this phase must not take over)
+- `.planning/REQUIREMENTS.md`: MIG-01, MIG-02 (this phase); MIG-03 to MIG-10 (Phase 16, to stay consistent with)
+- `.planning/PROJECT.md`: owner decision table (OD-3, OD-4, OD-7, OD-15) and conflict table (C-1, C-2, C-14, C-15)
+- `.planning/research/SUMMARY.md`: C-28
+
+### Prior legacy work
+- `.planning/phases/07.1-legacy-fit-check-read-only/07.1-DRAFT-MAPPING.md`: the provisional column-by-column mapping this phase finalizes
+- `.planning/phases/07.1-legacy-fit-check-read-only/07.1-CONTEXT.md`: D-22 to D-46 (fit-check rulings sent to Phase 15)
+- `.planning/phases/07.1-legacy-fit-check-read-only/07.1-FINDINGS.md`: the counts-only fit-check summary
+- `.planning/phases/03-ci-cd-staging-deploy/03-CONTEXT.md`: D-03 and D-04 (legacy retired, `.bak` kept, receipt)
+- `.planning/phases/03-ci-cd-staging-deploy/03-18-SUMMARY.md`: the restore (17 tables, 988 rows)
+- `.planning/phases/01-hosting-verification-backend-foundation/01-CONTEXT.md`: D-06 (restore name)
+
+### Order, money and list rules
+- `.planning/phases/07-order-domain-api/07-CONTEXT.md`: D-01 to D-45, especially D-14, D-16 to D-19, D-21 to D-23, D-32, D-37
+- `.planning/phases/07-order-domain-api/07-18-SUMMARY.md`: `Order.Import`, its named relaxations and preserved numbers
+- `.planning/phases/06-company-expenses/06-CONTEXT.md`: payer rules (D-17, D-32, D-49)
+- `.planning/phases/10-admin-dashboard/`: D-111 and IN-04 (dashboard dates and sort ties)
+
+### Rules for every step
+- `CLAUDE.md` and `.claude/CLAUDE.md`: shared machine, `CSPS_` names, `_local/` never committed, preflight, public-repo guard
+
+</canonical_refs>
+
+<code_context>
+## Existing Code Insights
+
+### Reusable Assets
+- `tools/Csps.LegacyFitCheck`: read-only reader of `CSPS_Legacy_Restore`, with `DraftColumnMap`, `DraftMapping`, `LegacyDates`, `PeopleMatching` and `ListMatching`, all under tests.
+- `tools/scripts/Restore-LegacyReceipt.ps1`: the fixed-name read-only restore and receipt pattern.
+- `Order.Import` (Domain) and its named relaxations: missing contact number and missing due date.
+- The Legacy / unassigned holder: one seeded hidden user with a fixed id (07 D-37).
+
+### Established Patterns
+- Counts-only output for anything committed; full findings stay in `_local/` (07.1 D-02, D-22).
+- Manager-editable lists support retired values (07 D-19), which is how "Garments" lands.
+- Money on hand is a ledger union of payments received, refunds, transfers in and out, and company and order expenses (`src/Csps.Infrastructure/Money/`).
+
+### Integration Points
+- The order-number format and counter (07 D-23) must accept the `L` form from D-01.
+- Product types, payment methods and order expense categories are seeded lists with foreign keys from items, payments and expenses.
+- CSPS money transfers (`src/Csps.Application/Money/`) receive the 6 legacy transfers.
+
+</code_context>
+
+<specifics>
+## Specific Ideas
+
+- Real data counts (2026-12-10, read-only, counts only): 91 orders (31 Completed, 58 In Progress, 2 Open; none deleted); 202 items; 155 payments (3 deleted, 152 with no method); 52 discounts; 455 expenses (189 company, 266 order); 6 transfers; 3 images; 5 users (4 Admin, 1 Company).
+- The owner wants to see both the unfinished-order list and the balance preview privately before signing the mapping.
+
+</specifics>
+
+<deferred>
+## Deferred Ideas
+
+- **Roadmap wording:** narrow MIG-05 (images left out, D-17) and MIG-06 (no new accounts or emails, D-09), and Phase 16 success criterion 3, during Phase 15 planning or with `/gsd-phase` edit.
+- **Recategorizing old expenses** beyond "Others" (D-16): left to staff through the normal edit screens; no import work.
+
+</deferred>
+
+---
+
+*Phase: 15-legacy-discovery-mapping*
+*Context gathered: 2026-12-10*
