@@ -299,6 +299,286 @@ public sealed class ReviewRunnerTests
         }
     }
 
+    [Fact]
+    public async Task ThePeoplePairsFileHoldsTheRealPairsAndTheSummaryOnlyCounts()
+    {
+        var outcome = await ReviewAsync(AddMatchedAndFlaggedUsersAsync);
+
+        outcome.Exit.ShouldBe(Program.Succeeded, outcome.Error);
+        var pairs = outcome.Pairs.ShouldNotBeNull().Split('\n');
+        pairs[0].ShouldBe("# Legacy people pairs (private)");
+        pairs[1].ShouldStartWith("*Created: ");
+        outcome.Pairs.ShouldContain("never committed");
+        pairs.ShouldContain(line => line.StartsWith("| Legacy staff 1 | " + FakeLegacyRestore.AdminUserName + " |", StringComparison.Ordinal) && line.Contains("Legacy holder", StringComparison.Ordinal));
+        var matched = pairs.Single(line => line.StartsWith("| Legacy staff 4 |", StringComparison.Ordinal));
+        matched.ShouldContain(FakeLiveCopy.AdminEmail);
+        matched.ShouldContain("| email |");
+        matched.ShouldContain("| ok |");
+        var flagged = pairs.Single(line => line.StartsWith("| Legacy staff 5 |", StringComparison.Ordinal));
+        flagged.ShouldContain(FakeLiveCopy.ManagerEmail);
+        flagged.ShouldContain("| user name |");
+        flagged.ShouldContain("| flagged |");
+
+        var lines = outcome.SummaryLines;
+        lines.ShouldContain("Legacy users: 5");
+        lines.ShouldContain("Matched by email: 1");
+        lines.ShouldContain("Matched by user name: 1");
+        lines.ShouldContain("Matched by display name: 0");
+        lines.ShouldContain("Unmatched (Legacy holder): 3");
+        lines.ShouldContain("Ambiguous: 0");
+        lines.ShouldContain("Role rule flags: 1");
+        lines.ShouldContain("Owner overrides applied: 0");
+    }
+
+    [Fact]
+    public async Task ThePseudonymTableInTheSummaryHoldsRolesAndMatchStateButNoNames()
+    {
+        var outcome = await ReviewAsync(AddMatchedAndFlaggedUsersAsync);
+
+        outcome.Exit.ShouldBe(Program.Succeeded, outcome.Error);
+        var lines = outcome.SummaryLines;
+        lines.ShouldContain("## People by pseudonym");
+        lines.ShouldContain("| Pseudonym | Legacy role | Matched | CSPS role | Matched by | Role check | Ambiguous |");
+        lines.ShouldContain("| Legacy staff 1 | Admin | no | none | none | n/a | no |");
+        lines.ShouldContain("| Legacy staff 2 | Company | no | none | none | n/a | no |");
+        lines.ShouldContain("| Legacy staff 4 | Admin | yes | Admin | email | ok | no |");
+        lines.ShouldContain("| Legacy staff 5 | Employee | yes | Manager | user name | flagged | no |");
+        var summary = outcome.Summary.ShouldNotBeNull();
+        summary.ShouldNotContain("SENTINEL", Case.Insensitive);
+        summary.ShouldNotContain("example.invalid", Case.Insensitive);
+    }
+
+    [Fact]
+    public async Task TheConsoleShowsCountsAndPathsOnly()
+    {
+        var outcome = await ReviewAsync(AddMatchedAndFlaggedUsersAsync);
+
+        outcome.Exit.ShouldBe(Program.Succeeded, outcome.Error);
+        outcome.Output.ShouldContain("People pairs (private, never committed): _local/legacy-discovery/people-pairs-");
+        outcome.Output.ShouldContain("Ambiguous: 0");
+        outcome.Output.ShouldContain("Role rule flags: 1");
+        outcome.Output.ShouldNotContain("SENTINEL", Case.Insensitive);
+        outcome.Output.ShouldNotContain("example.invalid", Case.Insensitive);
+    }
+
+    [Fact]
+    public async Task TwoLegacyUsersWhoMatchTheSameAccountAreMarkedForTheOwnerToChoose()
+    {
+        var outcome = await ReviewAsync(async arrange =>
+        {
+            await AddLegacyUserAsync(arrange.Restore, "SENTINEL-USER-4", "sentinel-4@example.invalid", FakeLiveCopy.AdminEmail, "SENTINEL-DEE", "SENTINEL-FOUR", FakeLegacyRestore.AdminRoleId, arrange.Token);
+            await AddLegacyUserAsync(arrange.Restore, "SENTINEL-USER-5", "sentinel-5@example.invalid", FakeLiveCopy.AdminEmail, "SENTINEL-EVE", "SENTINEL-FIVE", FakeLegacyRestore.AdminRoleId, arrange.Token);
+        });
+
+        outcome.Exit.ShouldBe(Program.Succeeded, outcome.Error);
+        outcome.SummaryLines.ShouldContain("Ambiguous: 2");
+        outcome.SummaryLines.ShouldContain("| Legacy staff 4 | Admin | no | none | email | n/a | yes |");
+        outcome.Pairs.ShouldNotBeNull().Split('\n').Count(static line => line.Contains("ambiguous: owner to choose", StringComparison.Ordinal)).ShouldBe(2);
+        outcome.Pairs.ShouldContain(FakeLiveCopy.AdminEmail);
+    }
+
+    [Fact]
+    public async Task OwnerOverridesAreAppliedAndCountedWithoutBeingPrinted()
+    {
+        var outcome = await ReviewAsync(async arrange =>
+        {
+            await WriteOverridesAsync(arrange.LocalRoot, $"# Owner corrections\nLegacy staff 1: {FakeLiveCopy.AdminEmail}\nLegacy staff 3: none\n", arrange.Token);
+        });
+
+        outcome.Exit.ShouldBe(Program.Succeeded, outcome.Error);
+        outcome.SummaryLines.ShouldContain("Owner overrides applied: 2");
+        outcome.SummaryLines.ShouldContain("| Legacy staff 1 | Admin | yes | Admin | owner override | ok | no |");
+        outcome.SummaryLines.ShouldContain("| Legacy staff 3 | Employee | no | none | owner override | n/a | no |");
+        outcome.Pairs.ShouldNotBeNull().ShouldContain(FakeLiveCopy.AdminEmail);
+        outcome.Output.ShouldNotContain(FakeLiveCopy.AdminEmail);
+        outcome.Output.ShouldNotContain("Legacy staff 1");
+        outcome.Error.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task AMalformedOverridesFileFailsWithTheLineNumberOnlyAndWritesNoFiles()
+    {
+        var outcome = await ReviewAsync(arrange => WriteOverridesAsync(arrange.LocalRoot, "Legacy staff 1: none\nSENTINEL-SECRET-TEXT\n", arrange.Token));
+
+        outcome.Exit.ShouldBe(Program.Failed);
+        outcome.Error.TrimEnd().ShouldBe("Failed: people-overrides.md line 2 is not in the form `Legacy staff N: email or none`.");
+        outcome.Output.ShouldBeEmpty();
+        outcome.Summary.ShouldBeNull();
+        outcome.Pairs.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("\nLegacy staff 1: ghost@example.invalid\n", "Failed: people-overrides.md line 2 names no CSPS staff account.")]
+    [InlineData("Legacy staff 9: none\n", "Failed: people-overrides.md line 1 names no legacy staff number.")]
+    public async Task AnOverrideThatNamesNothingRealFailsWithTheLineNumberOnlyAndWritesNoFiles(string text, string expected)
+    {
+        var outcome = await ReviewAsync(arrange => WriteOverridesAsync(arrange.LocalRoot, text, arrange.Token));
+
+        outcome.Exit.ShouldBe(Program.Failed);
+        outcome.Error.TrimEnd().ShouldBe(expected);
+        outcome.Error.ShouldNotContain("ghost");
+        outcome.Output.ShouldBeEmpty();
+        outcome.Summary.ShouldBeNull();
+        outcome.Pairs.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task AnOverridesFileInsideALinkedFolderIsRefusedAndNothingIsWritten()
+    {
+        string? target = null;
+        var outcome = await ReviewAsync(async arrange =>
+        {
+            Directory.CreateDirectory(arrange.LocalRoot);
+            target = Path.Combine(Path.GetDirectoryName(arrange.LocalRoot)!, "outside");
+            Directory.CreateDirectory(target);
+            await File.WriteAllTextAsync(Path.Combine(target, "people-overrides.md"), "Legacy staff 1: none\n", arrange.Token);
+            var link = Path.Combine(arrange.LocalRoot, DiscoveryFolder);
+            if (!TryCreateJunction(link, target))
+            {
+                Assert.Skip("This account may not create directory links, so the folder link case could not run.");
+            }
+        },
+        _ =>
+        {
+            Directory.EnumerateFiles(target!).Select(Path.GetFileName).ShouldBe(["people-overrides.md"]);
+            return Task.CompletedTask;
+        });
+
+        outcome.Exit.ShouldBe(Program.Failed);
+        outcome.Error.TrimEnd().ShouldBe("Failed: the _local folder and people-overrides.md must not be links.");
+        outcome.Output.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task AnOverridesFileThatIsALinkIsRefusedAndNothingIsWritten()
+    {
+        string? outside = null;
+        var outcome = await ReviewAsync(async arrange =>
+        {
+            var folder = Path.Combine(arrange.LocalRoot, DiscoveryFolder);
+            Directory.CreateDirectory(folder);
+            outside = Path.Combine(Path.GetDirectoryName(arrange.LocalRoot)!, "outside.md");
+            await File.WriteAllTextAsync(outside, "Legacy staff 1: none\n", arrange.Token);
+            try
+            {
+                File.CreateSymbolicLink(Path.Combine(folder, "people-overrides.md"), outside);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+            {
+                Assert.Skip("This account may not create file symbolic links, so the file link case could not run.");
+            }
+        });
+
+        outcome.Exit.ShouldBe(Program.Failed);
+        outcome.Error.TrimEnd().ShouldBe("Failed: the _local folder and people-overrides.md must not be links.");
+        outcome.Summary.ShouldBeNull();
+        outcome.Pairs.ShouldBeNull();
+    }
+
+    private sealed record Arrange(FakeLegacyRestore Restore, FakeLiveCopy Live, string LocalRoot, CancellationToken Token);
+
+    private sealed record Outcome(int Exit, string Output, string Error, string? Summary, string? Pairs)
+    {
+        public string[] SummaryLines => Summary?.Split('\n') ?? [];
+    }
+
+    private static async Task<Outcome> ReviewAsync(Func<Arrange, Task> arrange, Func<Arrange, Task>? inspect = null)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var restore = await FakeLegacyRestore.CreateAsync(token);
+        await using (restore.ConfigureAwait(true))
+        {
+            var live = await FakeLiveCopy.CreateAsync(token);
+            await using (live.ConfigureAwait(true))
+            {
+                var localRoot = NewLocalRoot();
+                using var output = new StringWriter();
+                using var error = new StringWriter();
+
+                try
+                {
+                    await arrange(new Arrange(restore, live, localRoot, token));
+                    var exit = await ReviewRunner.RunAsync(new DiscoveryTargets(restore.ConnectionString, live.ConnectionString), localRoot, NewTime(), output, error, token);
+                    var outcome = new Outcome(exit, output.ToString(), error.ToString(), await ReadFileAsync(localRoot, "review-summary-*.md", token), await ReadFileAsync(localRoot, "people-pairs-*.md", token));
+                    if (inspect is not null)
+                    {
+                        await inspect(new Arrange(restore, live, localRoot, token));
+                    }
+
+                    return outcome;
+                }
+                finally
+                {
+                    var link = Path.Combine(localRoot, DiscoveryFolder);
+                    if (new DirectoryInfo(link).Exists && new DirectoryInfo(link).Attributes.HasFlag(FileAttributes.ReparsePoint))
+                    {
+                        Directory.Delete(link);
+                    }
+
+                    DeleteRoot(localRoot);
+                }
+            }
+        }
+    }
+
+    private static async Task<string?> ReadFileAsync(string localRoot, string pattern, CancellationToken token)
+    {
+        var folder = Path.Combine(localRoot, DiscoveryFolder);
+        if (!Directory.Exists(folder))
+        {
+            return null;
+        }
+
+        var file = Directory.EnumerateFiles(folder, pattern).SingleOrDefault();
+        return file is null ? null : await File.ReadAllTextAsync(file, token);
+    }
+
+    // User 4 matches the live Admin by email. User 5 matches the live Manager by user name, and a legacy Employee on a Manager breaks the role rule.
+    private static async Task AddMatchedAndFlaggedUsersAsync(Arrange arrange)
+    {
+        await AddLegacyUserAsync(arrange.Restore, "SENTINEL-USER-4", "sentinel-4@example.invalid", FakeLiveCopy.AdminEmail, "SENTINEL-DEE", "SENTINEL-FOUR", FakeLegacyRestore.AdminRoleId, arrange.Token);
+        await AddLegacyUserAsync(arrange.Restore, "SENTINEL-USER-5", FakeLiveCopy.ManagerEmail, null, "SENTINEL-EVE", "SENTINEL-FIVE", FakeLegacyRestore.EmployeeRoleId, arrange.Token);
+    }
+
+    private static async Task AddLegacyUserAsync(FakeLegacyRestore restore, string id, string userName, string? email, string first, string last, string roleId, CancellationToken token)
+    {
+        await restore.AddRowAsync(new FullAspNetUsersRow { Id = id, UserName = userName, Email = email, FirstName = first, LastName = last }, token);
+        await restore.AddRowAsync(new FullAspNetUserRolesRow { UserId = id, RoleId = roleId }, token);
+    }
+
+    private static async Task WriteOverridesAsync(string localRoot, string text, CancellationToken token)
+    {
+        var folder = Path.Combine(localRoot, DiscoveryFolder);
+        Directory.CreateDirectory(folder);
+        await File.WriteAllTextAsync(Path.Combine(folder, "people-overrides.md"), text, token);
+    }
+
+    private static bool TryCreateJunction(string link, string target)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return false;
+        }
+
+        var start = new System.Diagnostics.ProcessStartInfo("cmd.exe") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        start.ArgumentList.Add("/c");
+        start.ArgumentList.Add("mklink");
+        start.ArgumentList.Add("/J");
+        start.ArgumentList.Add(link);
+        start.ArgumentList.Add(target);
+        using var process = System.Diagnostics.Process.Start(start);
+        if (process is null)
+        {
+            return false;
+        }
+
+        process.StandardInput.Close();
+        process.StandardOutput.ReadToEnd();
+        process.StandardError.ReadToEnd();
+        process.WaitForExit();
+        return process.ExitCode == 0 && new DirectoryInfo(link).Attributes.HasFlag(FileAttributes.ReparsePoint);
+    }
+
     private static string Refused(string database) => new SqlConnectionStringBuilder
     {
         DataSource = LegacySource.LocalDbInstance,
