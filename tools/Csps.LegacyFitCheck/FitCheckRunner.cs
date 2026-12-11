@@ -129,9 +129,10 @@ internal static class FitCheckRunner
             var facts = new SummaryFacts(mapped.Count, read.CompanyExpenses.Count, read.Before.Tables, read.Before.Rows, read.Before.UserUpdates, inventory.ColumnsRead, inventory.Unknown, inventory.Missing, TrialRemoved: true);
             var summary = SummaryRenderer.Render(findings, facts, read.AllowedWords, time.GetLocalNow());
             var readValues = read.ReadValues.Concat(mapped.Where(static order => order.Snapshot is not null).Select(static order => order.Snapshot!.Number));
-            if (PrivacySelfCheck.Check(summary, readValues, read.AllowedWords) != PrivacyVerdict.Clean)
+            var privacy = PrivacySelfCheck.Examine(summary, readValues, read.AllowedWords);
+            if (privacy.Verdict != PrivacyVerdict.Clean)
             {
-                await error.WriteLineAsync("Failed: the summary held a personal value, so it was not written.").ConfigureAwait(false);
+                await error.WriteLineAsync($"Failed: the summary held a personal value in section '{privacy.Section}', so it was not written.").ConfigureAwait(false);
                 return Program.Failed;
             }
 

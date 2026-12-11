@@ -549,7 +549,7 @@ public sealed class FitCheckRunnerTests
                 var exit = await FitCheckRunner.RunAsync(targets, localRoot, NewTime(), output, error, token);
 
                 exit.ShouldBe(1);
-                error.ToString().TrimEnd().ShouldBe("Failed: the summary held a personal value, so it was not written.");
+                error.ToString().TrimEnd().ShouldBe("Failed: the summary held a personal value in section 'Run facts', so it was not written.");
                 var folder = Path.Combine(localRoot, "legacy-fit-check");
                 Directory.EnumerateFiles(folder, "summary-*.md").ShouldBeEmpty();
                 output.ToString().ShouldNotContain("Summary (counts only)");

@@ -50,9 +50,10 @@ internal static class DiscoveryRunner
                 .Concat(read.Profile.Shapes.Select(static shape => shape.Column))
                 .Concat(read.People.Accounts.PerRole.Select(static role => role.Role))
                 .Concat(SchemaFactsRenderer.Vocabulary);
-            if (PrivacySelfCheck.Check(rendered, read.Profile.TextValues.Concat(read.People.ReadValues).Concat(read.ImageValues), allowedWords) != PrivacyVerdict.Clean)
+            var privacy = PrivacySelfCheck.Examine(rendered, read.Profile.TextValues.Concat(read.People.ReadValues).Concat(read.ImageValues), allowedWords);
+            if (privacy.Verdict != PrivacyVerdict.Clean)
             {
-                await error.WriteLineAsync("Failed: the facts held a personal value, so they were not written.").ConfigureAwait(false);
+                await error.WriteLineAsync($"Failed: the facts held a personal value in section '{privacy.Section}', so they were not written.").ConfigureAwait(false);
                 return Program.Failed;
             }
 

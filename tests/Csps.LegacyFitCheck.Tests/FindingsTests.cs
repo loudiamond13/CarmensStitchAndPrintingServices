@@ -430,6 +430,67 @@ public sealed partial class FindingsTests : IDisposable
     }
 
     [Fact]
+    public void ACleanSummaryNamesNoSection()
+    {
+        var report = PrivacySelfCheck.Examine("# Title\n\n## Database\n\nTables: 3\n", [Sentinel], []);
+
+        report.Verdict.ShouldBe(PrivacyVerdict.Clean);
+        report.Section.ShouldBeNull();
+    }
+
+    [Fact]
+    public void ARefusalNamesTheSectionOfTheClashAndNeverTheValue()
+    {
+        var text = "# Facts\n\n## Database\n\nTables: 3\n\n## User accounts\n\nSeen: " + Sentinel + "\n";
+
+        var report = PrivacySelfCheck.Examine(text, [Sentinel], []);
+
+        report.Verdict.ShouldBe(PrivacyVerdict.HeldPersonalValue);
+        report.Section.ShouldBe("User accounts");
+        report.Section.ShouldNotBeNull().ShouldNotContain(Sentinel, Case.Insensitive);
+    }
+
+    [Fact]
+    public void ARefusalInASubSectionNamesTheSectionAndTheSubSection()
+    {
+        var text = "# Facts\n\n## Columns\n\n### Orders\n\nok\n\n### Payments\n\nSeen: " + Sentinel + "\n\n## Keys and links\n";
+
+        PrivacySelfCheck.Examine(text, [Sentinel], []).Section.ShouldBe("Columns > Payments");
+    }
+
+    [Fact]
+    public void ARefusalBeforeAnySectionNamesTheTitle()
+    {
+        PrivacySelfCheck.Examine("# Facts\n\nSeen: " + Sentinel + "\n\n## Database\n", [Sentinel], []).Section.ShouldBe("Facts");
+    }
+
+    [Fact]
+    public void WhenTwoValuesClashTheFirstSectionInTheTextIsNamed()
+    {
+        var text = "# Facts\n\n## Database\n\nSeen: " + Sentinel + "\n\n## Keys and links\n\nSeen: second-clash\n";
+
+        PrivacySelfCheck.Examine(text, ["second-clash", Sentinel], []).Section.ShouldBe("Database");
+    }
+
+    [Fact]
+    public void AClashInsideAHeadingNeverRepeatsTheHeading()
+    {
+        var report = PrivacySelfCheck.Examine("# Facts\n\n## " + Sentinel + "\n", [Sentinel], []);
+
+        report.Verdict.ShouldBe(PrivacyVerdict.HeldPersonalValue);
+        report.Section.ShouldNotBeNull().ShouldNotContain(Sentinel, Case.Insensitive);
+    }
+
+    [Fact]
+    public void APesoSignRefusesAndNamesItsSection()
+    {
+        var report = PrivacySelfCheck.Examine("# Facts\n\n## Anomalies\n\nPaid \u20b1 5\n", [], []);
+
+        report.Verdict.ShouldBe(PrivacyVerdict.HeldPersonalValue);
+        report.Section.ShouldBe("Anomalies");
+    }
+
+    [Fact]
     public void APesoAmountInTheSummaryRefuses()
     {
         PrivacySelfCheck.Check("Enter ₱1,234.00 or less: 1 order", [], []).ShouldBe(PrivacyVerdict.HeldPersonalValue);
