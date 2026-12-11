@@ -1,7 +1,10 @@
 using System.Data;
 using System.Globalization;
+using Csps.Domain.Time;
 using Csps.LegacyFitCheck.Findings;
+using Csps.LegacyFitCheck.Mapping;
 using Csps.LegacyFitCheck.Source;
+using Csps.LegacyFitCheck.Trial;
 using Microsoft.EntityFrameworkCore;
 
 namespace Csps.LegacyFitCheck.Discovery;
@@ -52,10 +55,12 @@ internal static class ReviewRunner
                 return Program.Failed;
             }
 
+            var clock = await new ToolCalendar(time).GetClockAsync(cancellationToken).ConfigureAwait(false);
             var read = await ReadAsync(
                 LegacySource.Prepare(targets.LegacyConnectionString),
                 LiveCopySource.Prepare(targets.LiveCopyConnectionString),
                 overrides.Value,
+                clock,
                 hooks,
                 cancellationToken).ConfigureAwait(false);
             if (WriteEvidence.Compare(read.Before, read.After) == WriteEvidenceVerdict.Changed)
@@ -77,7 +82,7 @@ internal static class ReviewRunner
 
             var now = time.GetLocalNow();
             var rendered = ReviewRenderer.RenderSummary(read.Summary, now);
-            if (PrivacySelfCheck.Check(rendered, read.ReadValues, []) != PrivacyVerdict.Clean)
+            if (PrivacySelfCheck.Check(rendered, read.ReadValues, read.StatusWords) != PrivacyVerdict.Clean)
             {
                 await error.WriteLineAsync("Failed: the summary held a personal value, so it was not written.").ConfigureAwait(false);
                 return Program.Failed;
@@ -86,14 +91,18 @@ internal static class ReviewRunner
             // The pairs file is meant to hold names, so it skips the privacy check and is written under _local only.
             var pairsText = ReviewRenderer.RenderPeoplePairs(read.Summary.People.Pairs, read.LegacyPeople, read.LiveStaffRows, now);
             var pairsPath = await FindingsWriter.WriteDiscoveryFileAsync(localRoot, "people-pairs", pairsText, time, cancellationToken).ConfigureAwait(false);
+            var unfinishedText = ReviewRenderer.RenderUnfinishedOrders(read.Summary.Orders, now);
+            var unfinishedPath = await FindingsWriter.WriteDiscoveryFileAsync(localRoot, "unfinished-orders", unfinishedText, time, cancellationToken).ConfigureAwait(false);
             var path = await FindingsWriter.WriteDiscoveryFileAsync(localRoot, "review-summary", rendered, time, cancellationToken).ConfigureAwait(false);
             var counts = read.Summary.People.Counts;
             await output.WriteLineAsync($"Review summary (counts only): {path}").ConfigureAwait(false);
             await output.WriteLineAsync($"People pairs (private, never committed): {pairsPath}").ConfigureAwait(false);
+            await output.WriteLineAsync($"Unfinished orders (private, never committed): {unfinishedPath}").ConfigureAwait(false);
             await output.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"Legacy users: {read.Summary.LegacyUsers}")).ConfigureAwait(false);
             await output.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"CSPS staff on the live copy: {read.Summary.LiveStaff}")).ConfigureAwait(false);
             await output.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"Ambiguous: {counts.Ambiguous}")).ConfigureAwait(false);
             await output.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"Role rule flags: {counts.RoleFlags}")).ConfigureAwait(false);
+            await output.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"Unfinished orders: {read.Summary.Orders.Unfinished}")).ConfigureAwait(false);
             return Program.Succeeded;
         }
         catch (Exception exception)
@@ -134,7 +143,7 @@ internal static class ReviewRunner
     private static bool IsLink(FileSystemInfo info) =>
         info.LinkTarget is not null || (info.Exists && info.Attributes.HasFlag(FileAttributes.ReparsePoint));
 
-    private static async Task<ReviewRead> ReadAsync(string legacyConnectionString, string liveConnectionString, PeopleOverrides overrides, FitCheckHooks? hooks, CancellationToken cancellationToken)
+    private static async Task<ReviewRead> ReadAsync(string legacyConnectionString, string liveConnectionString, PeopleOverrides overrides, BusinessClock clock, FitCheckHooks? hooks, CancellationToken cancellationToken)
     {
         var source = DiscoveryDbContext.Open(legacyConnectionString);
         await using (source.ConfigureAwait(false))
@@ -168,6 +177,8 @@ internal static class ReviewRunner
                         var staff = await LiveCopyReader.ReadStaffAsync(live, cancellationToken).ConfigureAwait(false);
                         var listFacts = await LiveCopyReader.ReadListFactsAsync(live, cancellationToken).ConfigureAwait(false);
 
+                        var orders = await ReadOrdersAsync(legacyConnectionString, clock, cancellationToken).ConfigureAwait(false);
+
                         if (hooks?.BetweenEvidence is { } between)
                         {
                             await between(cancellationToken).ConfigureAwait(false);
@@ -177,18 +188,38 @@ internal static class ReviewRunner
                         List<string?> values = [.. legacyPeople.SelectMany(static user => new[] { user.UserName, user.Email, user.FirstName, user.LastName })];
                         values.AddRange(staff.SelectMany(static person => new[] { person.Email, person.FirstName, person.LastName }));
                         var people = PeopleProposal.Build(legacyPeople, legacyRoles, legacyUserRoles, staff, overrides);
-                        return new ReviewRead(new ReviewSummary(legacyPeople.Count, staff.Count, listFacts, people), values, legacyPeople, staff, before, after);
+                        return new ReviewRead(new ReviewSummary(legacyPeople.Count, staff.Count, listFacts, people, orders.Result), values, orders.StatusWords, legacyPeople, staff, before, after);
                     }
                 }
             }
         }
     }
 
+    // Its own read context and never-committed transaction: the order read uses the check's model, and nothing is saved.
+    private static async Task<OrdersRead> ReadOrdersAsync(string legacyConnectionString, BusinessClock clock, CancellationToken cancellationToken)
+    {
+        var context = LegacyDbContext.Open(legacyConnectionString);
+        await using (context.ConfigureAwait(false))
+        {
+            var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
+            await using (transaction.ConfigureAwait(false))
+            {
+                var set = await LegacyOrderSet.ReadAsync(context, cancellationToken).ConfigureAwait(false);
+                var result = UnfinishedOrders.Build(set, clock.UtcNow, clock.Today);
+                var words = set.StatusNames.Values.Where(static word => !string.IsNullOrWhiteSpace(word)).Select(static word => word!.Trim()).ToList();
+                return new OrdersRead(result, words);
+            }
+        }
+    }
+
+    private sealed record OrdersRead(UnfinishedOrdersResult Result, IReadOnlyList<string> StatusWords);
+
     private sealed record OverridesRead(PeopleOverrides Value, string? Failure);
 
     private sealed record ReviewRead(
         ReviewSummary Summary,
         IReadOnlyList<string?> ReadValues,
+        IReadOnlyList<string> StatusWords,
         IReadOnlyList<FullAspNetUsersRow> LegacyPeople,
         IReadOnlyList<LiveStaff> LiveStaffRows,
         WriteEvidenceSnapshot Before,

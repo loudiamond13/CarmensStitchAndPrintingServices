@@ -9,12 +9,15 @@ namespace Csps.LegacyFitCheck.Discovery;
 /// <param name="LiveStaff">The staff accounts on the live copy.</param>
 /// <param name="ListFacts">Which list entries and which holder the live copy already has.</param>
 /// <param name="People">The proposed legacy-to-CSPS people pairs. The summary shows pseudonyms and role words only.</param>
-internal sealed record ReviewSummary(int LegacyUsers, int LiveStaff, LiveListFacts ListFacts, PeopleProposalResult People);
+/// <param name="Orders">The unfinished orders. The summary shows counts only; amounts stay in the private list.</param>
+internal sealed record ReviewSummary(int LegacyUsers, int LiveStaff, LiveListFacts ListFacts, PeopleProposalResult People, UnfinishedOrdersResult Orders);
 
 /// <summary>Turns the review counts into counts-only markdown, and the proposed pairs into the private pairs file.</summary>
 internal static class ReviewRenderer
 {
     private const string NoneWord = "none";
+
+    private static readonly CultureInfo PesoCulture = CultureInfo.GetCultureInfo("en-PH");
 
     public static string RenderSummary(ReviewSummary summary, DateTimeOffset now)
     {
@@ -40,6 +43,11 @@ internal static class ReviewRenderer
             .Append(CultureInfo.InvariantCulture, $"Ambiguous: {counts.Ambiguous}\n")
             .Append(CultureInfo.InvariantCulture, $"Role rule flags: {counts.RoleFlags}\n")
             .Append(CultureInfo.InvariantCulture, $"Owner overrides applied: {counts.OverridesApplied}\n")
+            .Append(CultureInfo.InvariantCulture, $"Unfinished orders: {summary.Orders.Unfinished}\n")
+            .Append(CultureInfo.InvariantCulture, $"Unfinished by status: {ByStatus(summary.Orders.CountsByStatus)}\n")
+            .Append(CultureInfo.InvariantCulture, $"Unfinished fully paid: {summary.Orders.FullyPaid}\n")
+            .Append(CultureInfo.InvariantCulture, $"Unfinished owing: {summary.Orders.Owing}\n")
+            .Append(CultureInfo.InvariantCulture, $"Could not compute: {summary.Orders.CouldNotCompute.Count}\n")
             .Append('\n')
             .Append("## People by pseudonym\n")
             .Append('\n')
@@ -88,6 +96,51 @@ internal static class ReviewRenderer
 
         return text.ToString();
     }
+
+    /// <summary>
+    /// Renders the private unfinished-order list (D-04): the legacy id, the Manila order date, the legacy status and the balance CSPS
+    /// computes. It holds real amounts, so it is written under _local only; it has no customer name.
+    /// </summary>
+    public static string RenderUnfinishedOrders(UnfinishedOrdersResult result, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+
+        var text = new StringBuilder()
+            .Append("# Unfinished legacy orders (private)\n")
+            .Append(CultureInfo.InvariantCulture, $"*Created: {Stamp(now)} · Updated: {Stamp(now)}*\n")
+            .Append('\n')
+            .Append("This file is private. It holds real amounts, and it is never committed, uploaded or deployed. It has no customer names.\n")
+            .Append("Mark the orders that are really done by their legacy id. Those import as Completed, and the rest stay live.\n")
+            .Append('\n')
+            .Append("| Legacy id | Order date | Legacy status | Balance | Paid |\n")
+            .Append("|---|---|---|---|---|\n");
+        foreach (var row in result.Rows)
+        {
+            text.Append(CultureInfo.InvariantCulture, $"| {row.LegacyId} | {row.OrderDate:yyyy-MM-dd} | {Cell(row.LegacyStatus)} | {Peso(row.Balance)} | {YesNo(row.FullyPaid)} |\n");
+        }
+
+        if (result.CouldNotCompute.Count > 0)
+        {
+            text.Append('\n')
+                .Append("## Could not compute\n")
+                .Append('\n')
+                .Append("CSPS refused these orders, so no balance could be worked out.\n")
+                .Append('\n')
+                .Append("| Legacy id | Error code |\n")
+                .Append("|---|---|\n");
+            foreach (var refused in result.CouldNotCompute)
+            {
+                text.Append(CultureInfo.InvariantCulture, $"| {refused.LegacyId} | {Cell(refused.Code)} |\n");
+            }
+        }
+
+        return text.ToString();
+    }
+
+    private static string ByStatus(IReadOnlyList<StatusCount> counts) =>
+        counts.Count == 0 ? NoneWord : string.Join(", ", counts.Select(static count => string.Create(CultureInfo.InvariantCulture, $"{count.Status} {count.Count}")));
+
+    private static string Peso(decimal amount) => amount.ToString("C2", PesoCulture);
 
     private static string Stamp(DateTimeOffset now) => now.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
 

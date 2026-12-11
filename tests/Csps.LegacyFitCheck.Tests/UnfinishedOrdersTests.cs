@@ -59,7 +59,7 @@ public sealed class UnfinishedOrdersTests
     [Fact]
     public async Task AnUnfinishedOrderTheImportRulesRefuseIsCountedAndNamedByLegacyIdAndCodeOnly()
     {
-        var result = await BuildAsync((restore, token) => AddOrderAsync(restore, 10, FakeLegacyRestore.OpenStatusId, price: 100m, paid: 0m, token, quantity: 0));
+        var result = await BuildAsync((restore, token) => AddOrderAsync(restore, 10, FakeLegacyRestore.OpenStatusId, price: 100m, paid: 0m, token, orderName: "   "));
 
         result.Rows.Select(static row => row.LegacyId).ShouldBe([2, 3]);
         var refused = result.CouldNotCompute.ShouldHaveSingleItem();
@@ -86,23 +86,23 @@ public sealed class UnfinishedOrdersTests
         }
     }
 
-    private static async Task AddOrderAsync(FakeLegacyRestore restore, int orderId, int statusId, decimal price, decimal paid, CancellationToken token, int quantity = 1)
+    private static async Task AddOrderAsync(FakeLegacyRestore restore, int orderId, int statusId, decimal price, decimal paid, CancellationToken token, string orderName = FakeLegacyRestore.SentinelName + " Extra")
     {
         await restore.AddRowAsync(
             new FullOrdersRow
             {
                 OrderId = orderId,
-                OrderName = FakeLegacyRestore.SentinelName + " Extra",
+                OrderName = orderName,
                 OrderDate = new DateTime(2025, 6, 1, 3, 0, 0, DateTimeKind.Unspecified),
-                TotalAmount = price * quantity,
+                TotalAmount = price,
                 IsDeleted = false,
                 PaidAmount = paid,
-                TotalBalance = (price * quantity) - paid,
+                TotalBalance = price - paid,
                 OrderTypeId = FakeLegacyRestore.FirstOrderTypeId,
                 StatusId = statusId,
             },
             token);
-        await restore.AddRowAsync(new FullOrderItemsRow { OrderItemId = orderId, OrderId = orderId, Description = "Sample extra", Quantity = quantity, Price = price, CreatedDate = new DateTime(2025, 6, 1, 3, 0, 0, DateTimeKind.Unspecified) }, token);
+        await restore.AddRowAsync(new FullOrderItemsRow { OrderItemId = orderId, OrderId = orderId, Description = "Sample extra", Quantity = 1, Price = price, CreatedDate = new DateTime(2025, 6, 1, 3, 0, 0, DateTimeKind.Unspecified) }, token);
         if (paid > 0m)
         {
             await restore.AddRowAsync(new FullPaymentsRow { PaymentId = orderId, OrderId = orderId, PaymentDate = new DateTime(2025, 6, 2, 3, 0, 0, DateTimeKind.Unspecified), IsDeleted = false, Amount = paid }, token);

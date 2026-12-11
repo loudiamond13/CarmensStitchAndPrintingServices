@@ -1,4 +1,6 @@
+using Csps.Domain.Orders;
 using Csps.LegacyFitCheck.Mapping;
+using Csps.LegacyFitCheck.Source;
 
 namespace Csps.LegacyFitCheck.Discovery;
 
@@ -37,13 +39,48 @@ internal sealed record UnfinishedOrdersResult(
     public int Unfinished => Rows.Count + CouldNotCompute.Count;
 }
 
-/// <summary>Works out the unfinished legacy orders (D-04) with CSPS's own order rules, in memory only.</summary>
+/// <summary>Works out the unfinished legacy orders (D-04) with CSPS's own order rules, in memory only. Nothing is saved.</summary>
 internal static class UnfinishedOrders
 {
+    private const string CompletedWord = "Completed";
+
     public static UnfinishedOrdersResult Build(LegacyOrderSet set, DateTimeOffset now, DateOnly today)
     {
         ArgumentNullException.ThrowIfNull(set);
 
-        return new UnfinishedOrdersResult([], [], 0, 0, []);
+        var rows = new List<UnfinishedRow>();
+        var refused = new List<UncomputedOrder>();
+        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        for (var index = 0; index < set.Orders.Count; index++)
+        {
+            var order = set.Orders[index];
+            var snapshot = set.Mapped[index].Snapshot;
+            var status = StatusWord(order, set);
+            if (snapshot is null || status is null || IsCompleted(status))
+            {
+                continue;
+            }
+
+            counts[status] = counts.GetValueOrDefault(status) + 1;
+            var imported = Order.Import(snapshot, OrderImportRules.Default, now, today);
+            if (imported.IsSuccess)
+            {
+                rows.Add(new UnfinishedRow(order.OrderId, snapshot.Details.OrderDate, status, imported.Value.Balance, imported.Value.Totals.FullyPaid));
+            }
+            else
+            {
+                refused.Add(new UncomputedOrder(order.OrderId, imported.Error.Code));
+            }
+        }
+
+        rows.Sort(static (left, right) => left.LegacyId.CompareTo(right.LegacyId));
+        var byStatus = counts.OrderBy(static pair => pair.Key, StringComparer.OrdinalIgnoreCase).Select(static pair => new StatusCount(pair.Key, pair.Value)).ToList();
+        var fullyPaid = rows.Count(static row => row.FullyPaid);
+        return new UnfinishedOrdersResult(rows, byStatus, fullyPaid, rows.Count - fullyPaid, refused);
     }
+
+    private static string? StatusWord(LegacyOrderRow order, LegacyOrderSet set) =>
+        order.StatusId is { } id && set.StatusNames.TryGetValue(id, out var word) ? word?.Trim() : null;
+
+    private static bool IsCompleted(string status) => string.Equals(status, CompletedWord, StringComparison.OrdinalIgnoreCase);
 }
