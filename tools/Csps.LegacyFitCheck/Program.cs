@@ -26,7 +26,7 @@ internal static class Program
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(error);
 
-        if (args is not ([] or ["schema"]))
+        if (!Accepts(args))
         {
             await error.WriteLineAsync("Usage: dotnet run --project tools/Csps.LegacyFitCheck [-- schema] (no argument runs the fit check; schema writes the counts-only schema facts).").ConfigureAwait(false);
             return UsageError;
@@ -46,6 +46,9 @@ internal static class Program
             _ => await FitCheckRunner.RunAsync(FitCheckTargets.Real, localRoot, TimeProvider.System, output, error, cancellationToken).ConfigureAwait(false),
         };
     }
+
+    /// <summary>True for the argument lists the tool runs: none, or exactly one fixed verb.</summary>
+    internal static bool Accepts(string[] args) => args is [] or ["schema"];
 
     private static string? FindRepoRoot(string start)
     {
