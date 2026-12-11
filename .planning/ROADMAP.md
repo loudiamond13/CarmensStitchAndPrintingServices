@@ -1,6 +1,6 @@
 # Roadmap: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-09T06:20:00-06:00*
+*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-10T22:07:00-06:00*
 
 ## Overview
 
@@ -1594,7 +1594,47 @@ Plans:
 
 **Research flag:** Needs research. The legacy schema is unknown by design.
 
-**Plans**: TBD
+**Plans**: 19 plans in 11 waves (planned 2026-12-10, revised the same day after the plan check: smaller plans, the first real runs no longer wait for Q8 and Q9, restore checks through a script switch instead of ad hoc SQL; code plans lead with an end-to-end tracer task; TDD; owner gates in 15-02, 15-11 and 15-14)
+**Wave 1**
+- [ ] 15-01-PLAN.md (wave 1): `schema` verb tracer: tables and row counts in a counts-only facts file; every runner never commits
+- [ ] 15-02-PLAN.md (wave 1): owner decides Q8 (engine read-only) and Q9 (live-copy name), recorded as rulings
+- [ ] 15-03-PLAN.md (wave 1): fit check numbers legacy orders `ORD-{year}-L{id}` (D-01), proven to import without moving counters
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 15-15-PLAN.md (wave 2): column metadata, the restore script's `-Status` switch, first real `schema` run takes the full inventory
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 15-05-PLAN.md (wave 3): separate read-only discovery model and model coverage check, proven on Orders
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 15-16-PLAN.md (wave 4): discovery model of all 17 tables, full fake restore, real run shows no unknown or missing column
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 15-04-PLAN.md (wave 5): restore scripts follow D-20 and D-21; the real restore is marked as D-20 rules
+- [ ] 15-06-PLAN.md (wave 5): keys, links, unique indexes and object names in the facts
+- [ ] 15-07-PLAN.md (wave 5): `review` verb tracer: live copy guard and live list facts (D-10, D-14 to D-16)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 15-08-PLAN.md (wave 6): counts-only value shapes, people-naming counts and user account counts
+- [ ] 15-17-PLAN.md (wave 6): people pairs by pseudonym (D-07, D-08) with owner overrides
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 15-10-PLAN.md (wave 7): anomaly counts and image storage shape (D-17)
+- [ ] 15-09-PLAN.md (wave 7): private unfinished-order list (D-04) and totals blocker count (D-06)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 15-12-PLAN.md (wave 8): LEGACY-SCHEMA.md from a fresh real run, with doc and coverage tests; runbook section
+- [ ] 15-18-PLAN.md (wave 8): private balance preview, now and after the import (D-11 to D-13)
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 15-11-PLAN.md (wave 9): owner reviews the private lists from the Dec 3 live copy; copy dropped; rulings recorded
+- [ ] 15-13-PLAN.md (wave 9): LEGACY-MAPPING.md: every table and column mapped, order rules, coverage test
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [ ] 15-19-PLAN.md (wave 10): LEGACY-MAPPING.md: review rulings, MIG-09 and MIG-10 rules, proposals and open questions
+
+**Wave 11** *(blocked on Wave 10 completion)*
+- [ ] 15-14-PLAN.md (wave 11): owner approval gate (SC4), rulings, approved roadmap and requirement wording
 
 ### Phase 16: Legacy Data Import
 
