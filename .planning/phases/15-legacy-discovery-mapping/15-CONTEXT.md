@@ -1,6 +1,6 @@
 # Phase 15: Legacy Discovery & Mapping - Context
 
-*Created: 2026-12-10T19:18:00-06:00 · Updated: 2026-12-11T12:20:00-06:00*
+*Created: 2026-12-10T19:18:00-06:00 · Updated: 2026-12-11T13:00:00-06:00*
 
 **Gathered:** 2026-12-10
 **Status:** Ready for planning
@@ -66,6 +66,7 @@ The import itself, the reconciliation report and the dress rehearsal belong to P
 - **D-22:** **The privacy refusal names the section, never the value** (plan 15-12 blocker). The real `schema` run was refused because a stored value matched a word the facts print. A small fix makes the refusal say which facts section clashed, with no value, count of letters or position. The owner then approves any harmless word for the allow-list by name. The check stays strict otherwise. 15-12 resumes after the fix. (owner, 2026-12-11) **Reversibility:** reversible: the message text can change later; no data is written.
 - **D-23:** **The schema facts' Database section words join the allow-list** (D-22 follow-up). The rerun named section `Database`. That section prints only fixed words the tool writes itself (Database, Tables, Total, rows, Write, evidence, unchanged, Compatibility, level, Read-only), the restore name and three numbers. These 10 words are added to the schema renderer's fixed vocabulary, since they print whatever the data holds. Every other check stays strict. (owner, 2026-12-11) **Reversibility:** reversible: words can be removed; no data is written.
 - **D-24:** **Re-mark the restore read-only and re-check before each real run** (anomaly). CSPS_Legacy_Restore showed `read-only: no` after 11:15 on 2026-12-11, although it showed `yes` earlier and nothing in this repo turns the flag off. The cause is unknown (another program on the shared instance). The D-20 switch was run again (`CSPS_Legacy_Restore: present (read-only: yes)`), and every real run checks `-Status` first and stops if it says `no`. (owner, 2026-12-11) **Reversibility:** reversible, as D-20.
+- **D-25:** **The rest of the Database section's fixed words join the allow-list** (D-23 follow-up). The third real run was still refused in section `Database`. The only fixed text left there is the restore name words and the read-only line: CSPS, Legacy, Restore, Read, only, yes. All six are added to the schema renderer's fixed vocabulary. The three numbers stay checked (number-only values under 7 digits are already skipped). (owner, 2026-12-11) **Reversibility:** reversible: words can be removed; no data is written.
 
 ### Claude's Discretion
 - The layout of LEGACY-SCHEMA.md and LEGACY-MAPPING.md, as long as every table and column is covered with counts and value shapes and no real customer data.
