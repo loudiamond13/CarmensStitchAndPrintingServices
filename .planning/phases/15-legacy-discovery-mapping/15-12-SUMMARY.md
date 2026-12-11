@@ -4,7 +4,7 @@ plan: 12
 subsystem: legacy-discovery-docs
 tags: [markdown, doc-tests, runbook, privacy, blocked]
 created: "2026-12-11T11:30:00-06:00"
-updated: "2026-12-11T12:10:00-06:00"
+updated: "2026-12-11T12:20:00-06:00"
 
 requires:
   - phase: 15-legacy-discovery-mapping
@@ -14,11 +14,12 @@ provides:
   - "LegacyDocsTests: three RED facts that will pin LEGACY-SCHEMA.md once it exists, and one GREEN runbook fact"
   - "D-22 fix: the privacy refusal of schema, review and fit-check names the facts section of the clash, never the value"
   - "D-23: the ten fixed words of the schema facts Database section are on the allow-list"
+  - "D-25: the six remaining fixed words (CSPS, Legacy, Restore, Read, only, yes) are on the allow-list; the real schema run now exits 0"
 affects: [15-13]
 
-# The measured range is the last resume run only (D-23). Earlier commits are listed in the Tasks table.
-plan_head_before: 6882daddd375a9a15400f8eac4305f602de35f6b
-plan_head_after: 3cfe759a
+# The measured range is the last resume run only (D-25). Earlier commits are listed in the Tasks table.
+plan_head_before: 8b8f972c6c3d0a6ac790615e29a311dee25808e4
+plan_head_after: e4bf5aaa8b47f33564d0738a26d275b431d405b0
 actuals:
   tokens: 14000
   tasks: 1
@@ -42,7 +43,8 @@ key-decisions:
   - "Did the runbook task (Task 3) anyway, because it does not depend on the real run"
   - "D-22 applied test-first in the resume run; the check is as strict as before and no allow-list word was added"
   - "D-23 applied test-first: the ten fixed words the Database section prints were added to SchemaFactsRenderer.Vocabulary and nothing else"
-  - "The real schema run after D-23 is refused a third time, still naming the section 'Database'; still blocked on an owner choice"
+  - "The real schema run after D-23 is refused a third time, still naming the section 'Database'; D-25 followed"
+  - "D-25 applied test-first; the real schema run exited 0 and wrote the facts, but -Status after the run printed read-only: no, so per D-24 I stopped before the doc"
 
 requirements-completed: []
 
@@ -53,9 +55,36 @@ status: blocked
 
 # Phase 15 Plan 12: LEGACY-SCHEMA.md and the discovery runbook Summary
 
-**Status: BLOCKED, partly done. The D-22 fix and the D-23 allow-list change are in (both test first). The real `schema` run on CSPS_Legacy_Restore still exits 1 and still names the section `Database`. LEGACY-SCHEMA.md was not written. The runbook section is done and tested.**
+**Status: BLOCKED, partly done. D-22, D-23 and D-25 are in (all test first). The real `schema` run now exits 0 and the counts-only facts file exists, but `-Status` after the run printed `read-only: no` (the D-24 anomaly again), so I stopped as ruled. LEGACY-SCHEMA.md was not written. The runbook section is done and tested.**
 
-*Created: 2026-12-11T11:30:00-06:00 · Updated: 2026-12-11T12:10:00-06:00*
+*Created: 2026-12-11T11:30:00-06:00 · Updated: 2026-12-11T12:20:00-06:00*
+
+## Third resume run (2026-12-11): D-25 and the real run
+
+**Part A, D-25 (test first).**
+
+- RED `7d5fd578`: `AStoredValueThatIsOneOfTheRestoreNameOrReadOnlyWordsDoesNotStopTheRun` stores each of `CSPS`, `Legacy`, `Restore`, `Read`, `only`, `yes` in a made-up order note on a throwaway fake restore and expects exit 0 with the facts written. The refusal tests for `Procedures` (section `Other objects`) and `User accounts` stay as they were. RED run (`*DiscoveryRunnerTests`): total 16, failed 1, succeeded 15. The failure message was the refusal naming `a heading line` (the title line holds `Legacy` and `only`).
+- GREEN `e4bf5aaa`: the six words were added to `SchemaFactsRenderer.Vocabulary` and nothing else.
+- `dotnet build Csps.slnx -warnaserror`: 0 warnings, 0 errors. `CSPS_TEST_SQL=localdb dotnet test --project tests/Csps.LegacyFitCheck.Tests` (after preflight): total 540, failed 0, succeeded 538, skipped 2 (the same 2 as before).
+
+**Part B, the real run (once).**
+
+- Preflight: ports 5180, 5115, 7028 and 5199 free, no dev or test processes, the restore showed 0 sessions.
+- `Restore-LegacyReceipt.ps1 -Status` before: `CSPS_Legacy_Restore: present (read-only: yes)`.
+- `dotnet run --project tools/Csps.LegacyFitCheck -- schema`: exit code 0. Console: `Schema facts (counts only): _local/legacy-discovery/schema-facts-20261211-180740.md` and `Tables: 17`.
+- Lines of the facts file (counts and fixed words only): `Tables: 17`, `Total rows: 988`, `Unknown columns: 0`, `Missing columns: 0`, `Write evidence: unchanged`, `Compatibility level: 150`. The facts file also says `Read-only: no`: the flag was already off when the tool read it.
+- `Restore-LegacyReceipt.ps1 -Status` after: `CSPS_Legacy_Restore: present (read-only: no)`. Checked a second time after the copy step and the test runs: still `no`.
+- This is D-24's stop condition. The ruling says: if it prints `no`, stop and report, and do not re-mark it. I did not re-mark it, did not write LEGACY-SCHEMA.md and did not do Task 2.
+- The write-evidence check says `unchanged`, so the tool saw no change to the data. The tool's own read-only layers (read-only connection intent, no write statements) were in force. What is lost while the flag is off is the extra engine layer (D-20).
+- The facts file was copied to the main checkout's `_local/legacy-discovery/` (byte-for-byte compared, then the worktree copy was deleted). `git status --porcelain -- _local` prints nothing. The file is the only `_local/` file I read, and I read only the Database and coverage lines above.
+- `tests/Csps.ArchitectureTests`: total 610, failed 3, succeeded 607. The same three LEGACY-SCHEMA.md facts are the only failures.
+- Not run: a second `schema` run (told to run once), and no `-MakeReadOnly` re-mark.
+
+**Owner choice needed (recommendation first):**
+
+1. Decide whether the facts from this run may be used. The tool's write evidence says unchanged and the three counts that matter are clean (0 unknown, 0 missing). Recommendation: accept the file, and re-mark the restore read-only yourself (or tell me to) before the next step. Then 15-12 resumes at Task 1 GREEN and Task 2 from that facts file, with no new run. The `read-only: no` line in the file is a fact about the run, and the doc will say so in plain words.
+2. Re-mark read-only, run `schema` again, and use that file. Cleaner record, one more run on the shared instance.
+3. Find what turns the flag off (another program on the shared instance, as D-24 suspects) before any further run.
 
 ## Second resume run (2026-12-11): D-23 and the real run
 
@@ -127,7 +156,8 @@ Options for the owner (recommendation first):
 |---|---|---|
 | 0 D-22: refusal names the section (resume run) | Done | `2351f90f` (RED), `c23ffbfb` (GREEN) |
 | 0b D-23: ten Database section words on the allow-list | Done | `83a7941d` (RED), `3cfe759a` (GREEN) |
-| 1 Real run feeds LEGACY-SCHEMA.md | Blocked. RED facts committed, run exit 1 a third time (section `Database`), no doc | `dd509fec` (RED) |
+| 0c D-25: six more Database section words on the allow-list | Done | `7d5fd578` (RED), `e4bf5aaa` (GREEN) |
+| 1 Real run feeds LEGACY-SCHEMA.md | Blocked. RED facts committed. Real run exit 0 and facts written, but `-Status` after said `read-only: no` (D-24 stop), no doc | `dd509fec` (RED) |
 | 2 Every SC2 section and the column coverage test | Not started (it needs the doc and the facts) | none |
 | 3 Runbook explains `schema` and `review` | Done | `f6a818ba` (RED), `dbf1be78` (GREEN) |
 
@@ -176,7 +206,10 @@ The three RED facts will fail the architecture suite until LEGACY-SCHEMA.md exis
 - The image-storage refusal test used the allowed word `unchanged` as its clash word. It now uses `Procedures` and the section `Other objects`. The intent (a printed word that is not allowed still refuses) is the same.
 
 **8. [Owner review item] Words still printed by the Database section**
-- See the second resume run: `yes`, `Read`, `only`, the restore name words and three numbers are not on the allow-list. The owner decides what to add.
+- Settled by D-25: the six words were added. The three numbers stay checked.
+
+**9. [Owner review item] The read-only flag was off again (D-24)**
+- Before the third real run it said `yes`; after the run, and in the facts file, it said `no`. Nothing in this repo or this run turns it off. I did not re-mark it, as ruled.
 
 ## Known Stubs
 
@@ -188,6 +221,8 @@ None. T-15-34 held: the guard refused, so nothing private reached a facts file o
 
 ## What the next run needs
 
+0. (Third resume run) The facts file `schema-facts-20261211-180740.md` is in the main checkout's `_local/legacy-discovery/`. After the owner's choice on the read-only flag, write LEGACY-SCHEMA.md from it (or from a new run). The doc must describe the D-24 anomaly in plain words: the engine flag was found off more than once and re-applied, and every run checks it first.
+
 1. An owner choice for the section `Database` (see the options in the second resume run above). Recommendation: option 2, name the exact words, because it keeps the guard strictest.
 2. Before the run: preflight, then `Restore-LegacyReceipt.ps1 -Status` must print `read-only: yes` (D-24).
 3. Re-run Task 1 (real `schema`), then Task 2 (all twelve sections of LEGACY-SCHEMA.md and `LegacySchemaDocCoverageTests`). The doc's read-only description must also say, in plain words, that the flag was found off once and re-applied, and that every run checks it first (D-24).
@@ -197,5 +232,5 @@ None. T-15-34 held: the guard refused, so nothing private reached a facts file o
 ## Self-Check: PASSED
 
 - `tests/Csps.ArchitectureTests/LegacyDocsTests.cs` exists. `docs/operations/legacy-fit-check.md` has the new section.
-- Commits `dd509fec`, `f6a818ba`, `dbf1be78`, `2351f90f`, `c23ffbfb`, `83a7941d` and `3cfe759a` are in HEAD's history.
+- Commits `dd509fec`, `f6a818ba`, `dbf1be78`, `2351f90f`, `c23ffbfb`, `83a7941d`, `3cfe759a`, `7d5fd578` and `e4bf5aaa` are in HEAD's history.
 - `git status --porcelain -- _local` prints nothing. STATE.md and ROADMAP.md were not touched.
