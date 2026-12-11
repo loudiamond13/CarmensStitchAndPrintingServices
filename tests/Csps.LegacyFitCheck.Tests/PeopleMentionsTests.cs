@@ -46,8 +46,8 @@ public sealed class PeopleMentionsTests
         var fake = await FakeLegacyRestore.CreateAsync(token);
         await using (fake.ConfigureAwait(true))
         {
-            await fake.AddRowAsync(new FullPaymentsRow { PaymentId = 300, OrderId = FakeLegacyRestore.OpenOrderId, PaidTo = UnknownPerson }, token);
-            await fake.AddRowAsync(new FullPaymentsRow { PaymentId = 301, OrderId = FakeLegacyRestore.OpenOrderId, PaidTo = "   " }, token);
+            await fake.AddRowAsync(new FullPaymentsRow { PaymentId = 300, OrderId = FakeLegacyRestore.OpenOrderId, PaymentDate = FakeLegacyRestore.TiedOrderDate, PaidTo = UnknownPerson }, token);
+            await fake.AddRowAsync(new FullPaymentsRow { PaymentId = 301, OrderId = FakeLegacyRestore.OpenOrderId, PaymentDate = FakeLegacyRestore.TiedOrderDate, PaidTo = "   " }, token);
 
             var result = await CountAsync(fake, token);
             var paidTo = Column(result, "Payments", "PaidTo");

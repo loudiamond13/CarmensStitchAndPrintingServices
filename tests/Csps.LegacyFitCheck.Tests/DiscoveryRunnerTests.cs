@@ -367,7 +367,7 @@ public sealed class DiscoveryRunnerTests
         var fake = await FakeLegacyRestore.CreateAsync(token);
         await using (fake.ConfigureAwait(true))
         {
-            await fake.AddRowAsync(new FullPaymentsRow { PaymentId = 300, OrderId = FakeLegacyRestore.OpenOrderId, PaidTo = "SENTINEL-UNKNOWN-9" }, token);
+            await fake.AddRowAsync(new FullPaymentsRow { PaymentId = 300, OrderId = FakeLegacyRestore.OpenOrderId, PaymentDate = FakeLegacyRestore.TiedOrderDate, PaidTo = "SENTINEL-UNKNOWN-9" }, token);
             var localRoot = NewLocalRoot();
             using var output = new StringWriter();
             using var error = new StringWriter();
@@ -381,7 +381,7 @@ public sealed class DiscoveryRunnerTests
                 lines.ShouldContain("## People in records");
                 lines.ShouldContain("| Table | Column | User name | Display name | Blank | Other |");
                 lines.ShouldContain("| Discounts | DiscountedBy | 0 | 2 | 0 | 0 |");
-                lines.ShouldContain("| Payments | PaidTo | 3 | 0 | 1 | 1 |");
+                lines.ShouldContain("| Payments | PaidTo | 3 | 0 | 0 | 1 |");
                 lines.ShouldContain("## User accounts");
                 lines.ShouldContain("Users: 3");
                 lines.ShouldContain("Users per role: Admin: 1, Company: 1, Employee: 1");

@@ -13,7 +13,7 @@ internal static class SchemaFactsRenderer
         "text", "decimal", "int", "datetime", "bool", "secret", "person", "column", "none", "User", "name", "Display", "Blank", "Other", "Users", "role", "Email", "Lockout", "set", "enabled",
     ];
 
-    public static string Render(SchemaFacts facts, DateTimeOffset now, InventoryResult? coverage = null, ConstraintFacts? constraints = null, IReadOnlyList<ColumnShape>? shapes = null)
+    public static string Render(SchemaFacts facts, DateTimeOffset now, InventoryResult? coverage = null, ConstraintFacts? constraints = null, IReadOnlyList<ColumnShape>? shapes = null, PeopleMentionsResult? people = null)
     {
         ArgumentNullException.ThrowIfNull(facts);
 
@@ -69,7 +69,42 @@ internal static class SchemaFactsRenderer
             AppendValueShapes(text, facts, shapes);
         }
 
+        if (people is not null)
+        {
+            AppendPeople(text, people);
+        }
+
         return text.ToString();
+    }
+
+    private static void AppendPeople(StringBuilder text, PeopleMentionsResult people)
+    {
+        text.Append('\n')
+            .Append("## People in records\n")
+            .Append('\n')
+            .Append("Blank counts rows with a missing or empty value.\n")
+            .Append('\n')
+            .Append("| Table | Column | User name | Display name | Blank | Other |\n")
+            .Append("|---|---|---|---|---|---|\n");
+        foreach (var count in people.Columns)
+        {
+            text.Append(CultureInfo.InvariantCulture, $"| {Cell(count.Table)} | {Cell(count.Column)} | {count.UserName} | {count.DisplayName} | {count.Blank} | {count.Other} |\n");
+        }
+
+        var accounts = people.Accounts;
+        var perRole = string.Join(", ", accounts.PerRole.Select(static role => string.Create(CultureInfo.InvariantCulture, $"{Cell(role.Role)}: {role.Users}")));
+        text.Append('\n')
+            .Append("## User accounts\n")
+            .Append('\n')
+            .Append(CultureInfo.InvariantCulture, $"Users: {accounts.Users}\n")
+            .Append(CultureInfo.InvariantCulture, $"Users per role: {(perRole.Length == 0 ? "none" : perRole)}\n")
+            .Append(CultureInfo.InvariantCulture, $"Users with no role: {accounts.NoRole}\n")
+            .Append(CultureInfo.InvariantCulture, $"Users with more than one role: {accounts.MoreThanOneRole}\n")
+            .Append(CultureInfo.InvariantCulture, $"Email confirmed: {accounts.EmailConfirmed}\n")
+            .Append(CultureInfo.InvariantCulture, $"Lockout set: {accounts.LockoutSet}\n")
+            .Append(CultureInfo.InvariantCulture, $"Lockout enabled: {accounts.LockoutEnabled}\n")
+            .Append(CultureInfo.InvariantCulture, $"Two-factor on: {accounts.TwoFactor}\n")
+            .Append(CultureInfo.InvariantCulture, $"Password hash present: {accounts.PasswordPresent}\n");
     }
 
     private static void AppendValueShapes(StringBuilder text, SchemaFacts facts, IReadOnlyList<ColumnShape> shapes)
