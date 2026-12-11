@@ -709,7 +709,7 @@ public sealed class FitCheckRunnerTests
         await using (context.ConfigureAwait(false))
         {
             var users = await context.Users.Where(static user => user.Id != LegacyHolder.Id).ToListAsync(token);
-            var order = await context.Orders.Include(static row => row.Payments).Include(static row => row.Expenses).SingleAsync(static row => row.Number == "ORD-2025-0002", token);
+            var order = await context.Orders.Include(static row => row.Payments).Include(static row => row.Expenses).SingleAsync(static row => row.Number == "ORD-2025-L0002", token);
             return new TrialPeople(
                 [.. users.Select(static user => new TrialStaffRow(user.Id, user.FirstName, user.LastName, user.Email ?? string.Empty))],
                 [.. order.Payments.OrderBy(static row => row.Position).Select(static row => row.ReceivedByUserId)],
@@ -753,7 +753,7 @@ public sealed class FitCheckRunnerTests
                 .Include(static row => row.Discounts)
                 .Include(static row => row.Payments)
                 .Include(static row => row.Expenses)
-                .SingleAsync(static row => row.Number == "ORD-2025-0002", token);
+                .SingleAsync(static row => row.Number == "ORD-2025-L0002", token);
             var typeName = await context.ProductTypes.Where(row => row.Id == order.Items[0].ProductTypeId).Select(static row => row.Name).SingleAsync(token);
             return (order.Items.Count, order.Discounts.Count, order.Payments.Count, order.Expenses.Count, typeName);
         }

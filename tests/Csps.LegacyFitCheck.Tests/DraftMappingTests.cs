@@ -34,7 +34,7 @@ public sealed class DraftMappingTests
     {
         var mapped = Map(Order(42, orderDate: new DateTime(2025, 12, 31, 20, 0, 0, DateTimeKind.Unspecified)));
 
-        mapped.Snapshot.ShouldNotBeNull().Number.ShouldBe("ORD-2026-0042");
+        mapped.Snapshot.ShouldNotBeNull().Number.ShouldBe("ORD-2026-L0042");
         Single(mapped, FindingType.CannotMap, "order.no-number").LegacyKey.ShouldBe("Orders:42");
     }
 
