@@ -404,14 +404,48 @@ public sealed class DiscoveryRunnerTests
     }
 
     [Fact]
-    public async Task AReadValueThatAppearsInTheFactsStopsTheRunWithNoFile()
+    public async Task AStoredValueThatIsOneOfTheDatabaseSectionWordsDoesNotStopTheRun()
     {
         var token = TestContext.Current.CancellationToken;
         var fake = await FakeLegacyRestore.CreateAsync(token);
         await using (fake.ConfigureAwait(true))
         {
-            // The facts print "Write evidence: unchanged", so a stored value with that word would show up in the file.
-            await fake.AddRowAsync(new FullOrdersRow { OrderId = 77, Note = "unchanged" }, token);
+            // D-23: the Database section prints these ten fixed words itself, so a stored value equal to one reveals nothing.
+            string[] words = ["Database", "Tables", "Total", "rows", "Write", "evidence", "unchanged", "Compatibility", "level", "Read-only"];
+            for (var index = 0; index < words.Length; index++)
+            {
+                await fake.AddRowAsync(new FullOrdersRow { OrderId = 77 + index, Note = words[index] }, token);
+            }
+
+            var localRoot = NewLocalRoot();
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+
+            try
+            {
+                var exit = await DiscoveryRunner.SchemaAsync(new DiscoveryTargets(fake.ConnectionString), localRoot, NewTime(), output, error, token);
+
+                exit.ShouldBe(Program.Succeeded, error.ToString());
+                error.ToString().ShouldBeEmpty();
+                var file = Directory.EnumerateFiles(Path.Combine(localRoot, DiscoveryFolder), "schema-facts-*.md").ShouldHaveSingleItem();
+                (await File.ReadAllLinesAsync(file, token)).ShouldContain("Write evidence: unchanged");
+            }
+            finally
+            {
+                DeleteRoot(localRoot);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task AStoredValueOutsideTheAllowListThatTheFactsPrintStillStopsTheRunAndNamesItsSection()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyRestore.CreateAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            // The facts print "Procedures" only in the other objects section, and it is not an allowed word.
+            await fake.AddRowAsync(new FullOrdersRow { OrderId = 77, Note = "Procedures" }, token);
             var localRoot = NewLocalRoot();
             using var output = new StringWriter();
             using var error = new StringWriter();
@@ -421,8 +455,8 @@ public sealed class DiscoveryRunnerTests
                 var exit = await DiscoveryRunner.SchemaAsync(new DiscoveryTargets(fake.ConnectionString), localRoot, NewTime(), output, error, token);
 
                 exit.ShouldBe(Program.Failed);
-                error.ToString().TrimEnd().ShouldBe("Failed: the facts held a personal value in section 'Database', so they were not written.");
-                error.ToString().ShouldNotContain("unchanged", Case.Insensitive);
+                error.ToString().TrimEnd().ShouldBe("Failed: the facts held a personal value in section 'Other objects', so they were not written.");
+                error.ToString().ShouldNotContain("Procedures", Case.Insensitive);
                 output.ToString().ShouldBeEmpty();
                 Directory.Exists(Path.Combine(localRoot, DiscoveryFolder)).ShouldBeFalse();
             }
