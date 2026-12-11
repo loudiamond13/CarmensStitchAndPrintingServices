@@ -68,7 +68,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 13: Quote Inquiries** - Get a Quote form with safe attachments, staff notification, admin inbox, convert to order, retention
  (completed 2026-11-26)
 - [x] **Phase 14: Hardening & Release Readiness** - Full security review and ZAP, manual accessibility passes, PWA, View Transitions, runbooks and DSR/breach procedures (completed 2026-12-09)
-- [ ] **Phase 15: Legacy Discovery & Mapping** - Read-only restore, `LEGACY-SCHEMA.md`, owner-approved `LEGACY-MAPPING.md`
+- [x] **Phase 15: Legacy Discovery & Mapping** - Read-only restore, `LEGACY-SCHEMA.md`, owner-approved `LEGACY-MAPPING.md` (completed 2026-12-11)
 - [ ] **Phase 16: Legacy Data Import** - Test-driven idempotent ETL from the verified `.bak`, image and user migration, 100% reconciliation, a timed local dress rehearsal
 - [ ] **Phase 17: Legacy Data Cutover** - The legacy data import runs on the live CSPS database with the owner present, with a rollback plan and post-go-live monitoring; CSPS has served the live site since Phase 3
 
@@ -1594,7 +1594,7 @@ Plans:
 
 **Research flag:** Needs research. The legacy schema is unknown by design.
 
-**Plans**: 19/19 plans executed in 11 waves (planned 2026-12-10, revised the same day after the plan check: smaller plans, the first real runs no longer wait for Q8 and Q9, restore checks through a script switch instead of ad hoc SQL; code plans lead with an end-to-end tracer task; TDD; owner gates in 15-02, 15-11 and 15-14)
+**Plans**: 19/19 plans complete in 11 waves (planned 2026-12-10, revised the same day after the plan check: smaller plans, the first real runs no longer wait for Q8 and Q9, restore checks through a script switch instead of ad hoc SQL; code plans lead with an end-to-end tracer task; TDD; owner gates in 15-02, 15-11 and 15-14)
 **Wave 1**
 - [x] 15-01-PLAN.md (wave 1): `schema` verb tracer: tables and row counts in a counts-only facts file; every runner never commits
 - [x] 15-02-PLAN.md (wave 1): owner decides Q8 (engine read-only) and Q9 (live-copy name), recorded as rulings
@@ -1781,7 +1781,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 17. Decimal insertion
 | 12. Consent, Analytics & Legal | 32/32 | Complete    | 2026-11-21 |
 | 13. Quote Inquiries | 27/27 | Complete    | 2026-11-26 |
 | 14. Hardening & Release Readiness | 43/43 | Complete    | 2026-12-09 |
-| 15. Legacy Discovery & Mapping | 19/19 | In Progress | - |
+| 15. Legacy Discovery & Mapping | 19/19 | Complete    | 2026-12-11 |
 | 16. Legacy Data Import | 0/TBD | Not started | - |
 | 17. Legacy Data Cutover | 0/TBD | Not started | - |
 

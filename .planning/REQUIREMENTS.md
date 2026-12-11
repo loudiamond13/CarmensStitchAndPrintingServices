@@ -258,8 +258,8 @@ Added by the owner on 2026-10-07: "Every user can have money tied to them and us
 
 ### Legacy Migration (MIG)
 
-- [ ] **MIG-01**: The legacy `.bak` is restored read-only into a local, `CSPS_`-prefixed disposable database, and `.planning/LEGACY-SCHEMA.md` documents every table, column, type, key, relationship, row count, value shape (no real customer data), data-quality issues, image storage and user accounts ⚑ C-28
-- [ ] **MIG-02**: `.planning/LEGACY-MAPPING.md` maps every legacy field to the new model (or "not migrated — reason"), proposing any new columns/tables. The owner approves it before any ETL code is written
+- [x] **MIG-01**: The legacy `.bak` is restored read-only into a local, `CSPS_`-prefixed disposable database, and `.planning/LEGACY-SCHEMA.md` documents every table, column, type, key, relationship, row count, value shape (no real customer data), data-quality issues, image storage and user accounts ⚑ C-28
+- [x] **MIG-02**: `.planning/LEGACY-MAPPING.md` maps every legacy field to the new model (or "not migrated — reason"), proposing any new columns/tables. The owner approves it before any ETL code is written
 - [ ] **MIG-03**: Approved legacy-only columns (`LegacyId` on the tables the approved mapping names, proposal P6) are added as nullable via normal migrations. No legacy order number column is added: each legacy order carries its number in `Orders.Number` (15 D-01).
 - [ ] **MIG-04**: The `tools/Csps.LegacyMigration` ETL is test-driven, idempotent and re-runnable, with `--dry-run`, batched transactions and clear logs. It writes through the domain into the EF-migrated database that already serves CSPS (live since Phase 3), gives each legacy order the number `ORD-{year}-L{id}` (15 D-01) and leaves the per-year order counters untouched. Every legacy order is imported (15 D-02).
 - [ ] **MIG-05**: The 3 legacy order images are not migrated (15 D-17). They are listed in the reconciliation report with their legacy order.
@@ -499,8 +499,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PERF-05 | Phase 2 | Complete |
 | PERF-06 | Phase 14 | Complete |
 | PERF-07 | Phase 14 | Complete |
-| MIG-01 | Phase 15 | Pending |
-| MIG-02 | Phase 15 | Pending |
+| MIG-01 | Phase 15 | Complete |
+| MIG-02 | Phase 15 | Complete |
 | MIG-03 | Phase 16 | Pending |
 | MIG-04 | Phase 16 | Pending |
 | MIG-05 | Phase 16 | Pending |
