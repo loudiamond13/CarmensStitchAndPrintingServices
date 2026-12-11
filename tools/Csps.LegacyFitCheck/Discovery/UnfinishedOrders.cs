@@ -27,12 +27,18 @@ internal sealed record StatusCount(string Status, int Count);
 /// <param name="CountsByStatus">The unfinished orders by legacy status word, including ones that could not be computed.</param>
 /// <param name="FullyPaid">How many unfinished orders CSPS counts as fully paid.</param>
 /// <param name="Owing">How many unfinished orders are not fully paid.</param>
+/// <param name="TotalsDifferences">How many orders store a total that differs from what CSPS computes (D-06); each order counts once.</param>
+/// <param name="CompletedWithBalance">How many completed orders still have a CSPS balance above zero.</param>
+/// <param name="DeletedOrders">How many orders are marked deleted in the legacy data.</param>
 /// <param name="CouldNotCompute">The unfinished orders the import rules refused.</param>
 internal sealed record UnfinishedOrdersResult(
     IReadOnlyList<UnfinishedRow> Rows,
     IReadOnlyList<StatusCount> CountsByStatus,
     int FullyPaid,
     int Owing,
+    int TotalsDifferences,
+    int CompletedWithBalance,
+    int DeletedOrders,
     IReadOnlyList<UncomputedOrder> CouldNotCompute)
 {
     /// <summary>Gets how many unfinished orders there are in all.</summary>
@@ -76,7 +82,7 @@ internal static class UnfinishedOrders
         rows.Sort(static (left, right) => left.LegacyId.CompareTo(right.LegacyId));
         var byStatus = counts.OrderBy(static pair => pair.Key, StringComparer.OrdinalIgnoreCase).Select(static pair => new StatusCount(pair.Key, pair.Value)).ToList();
         var fullyPaid = rows.Count(static row => row.FullyPaid);
-        return new UnfinishedOrdersResult(rows, byStatus, fullyPaid, rows.Count - fullyPaid, refused);
+        return new UnfinishedOrdersResult(rows, byStatus, fullyPaid, rows.Count - fullyPaid, 0, 0, 0, refused);
     }
 
     private static string? StatusWord(LegacyOrderRow order, LegacyOrderSet set) =>

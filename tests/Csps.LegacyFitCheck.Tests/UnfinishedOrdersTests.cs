@@ -70,6 +70,73 @@ public sealed class UnfinishedOrdersTests
         (result.FullyPaid + result.Owing).ShouldBe(2);
     }
 
+    [Fact]
+    public async Task TheFakeRestoreStoresTotalsThatIgnoreItsDiscountsSoTwoOrdersDifferFromCsps()
+    {
+        var result = await BuildAsync(static (_, _) => Task.CompletedTask);
+
+        result.TotalsDifferences.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task AnOrderWhoseStoredTotalsAllMatchAddsNoDifference()
+    {
+        var result = await BuildAsync((restore, token) => AddOrderAsync(restore, 10, FakeLegacyRestore.OpenStatusId, price: 100m, paid: 0m, token));
+
+        result.TotalsDifferences.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task AnOrderWithSeveralDifferingTotalsCountsOnce()
+    {
+        var result = await BuildAsync((restore, token) => AddOrderAsync(
+            restore,
+            10,
+            FakeLegacyRestore.OpenStatusId,
+            price: 100m,
+            paid: 0m,
+            token,
+            tweak: static row => { row.TotalAmount = 999m; row.TotalDiscount = 5m; row.PaidAmount = 7m; row.TotalBalance = 1m; row.TotalExpenses = 3m; }));
+
+        result.TotalsDifferences.ShouldBe(3);
+    }
+
+    [Fact]
+    public async Task AnOrderTheImportRulesRefuseIsNotCountedAsATotalsDifference()
+    {
+        var result = await BuildAsync((restore, token) => AddOrderAsync(restore, 10, FakeLegacyRestore.OpenStatusId, price: 100m, paid: 0m, token, orderName: "   "));
+
+        result.TotalsDifferences.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task ACompletedOrderWithAComputedBalanceAboveZeroIsCounted()
+    {
+        var result = await BuildAsync(static (_, _) => Task.CompletedTask);
+
+        result.CompletedWithBalance.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task AFullyPaidCompletedOrderIsNotCountedAsCompletedWithABalance()
+    {
+        var result = await BuildAsync((restore, token) => AddOrderAsync(restore, 10, FakeLegacyRestore.CompletedStatusId, price: 100m, paid: 100m, token));
+
+        result.CompletedWithBalance.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task ADeletedOrderIsCountedAndDoesNotTakePartInTheOtherCounts()
+    {
+        var plain = await BuildAsync(static (_, _) => Task.CompletedTask);
+        var result = await BuildAsync((restore, token) => AddOrderAsync(restore, 10, FakeLegacyRestore.OpenStatusId, price: 100m, paid: 0m, token, tweak: static row => row.IsDeleted = true));
+
+        plain.DeletedOrders.ShouldBe(0);
+        result.DeletedOrders.ShouldBe(1);
+        result.TotalsDifferences.ShouldBe(plain.TotalsDifferences);
+        result.Unfinished.ShouldBe(plain.Unfinished);
+    }
+
     private static async Task<UnfinishedOrdersResult> BuildAsync(Func<FakeLegacyRestore, CancellationToken, Task> arrange)
     {
         var token = TestContext.Current.CancellationToken;
@@ -86,22 +153,22 @@ public sealed class UnfinishedOrdersTests
         }
     }
 
-    private static async Task AddOrderAsync(FakeLegacyRestore restore, int orderId, int statusId, decimal price, decimal paid, CancellationToken token, string orderName = FakeLegacyRestore.SentinelName + " Extra")
+    private static async Task AddOrderAsync(FakeLegacyRestore restore, int orderId, int statusId, decimal price, decimal paid, CancellationToken token, string orderName = FakeLegacyRestore.SentinelName + " Extra", Action<FullOrdersRow>? tweak = null)
     {
-        await restore.AddRowAsync(
-            new FullOrdersRow
-            {
-                OrderId = orderId,
-                OrderName = orderName,
-                OrderDate = new DateTime(2025, 6, 1, 3, 0, 0, DateTimeKind.Unspecified),
-                TotalAmount = price,
-                IsDeleted = false,
-                PaidAmount = paid,
-                TotalBalance = price - paid,
-                OrderTypeId = FakeLegacyRestore.FirstOrderTypeId,
-                StatusId = statusId,
-            },
-            token);
+        var order = new FullOrdersRow
+        {
+            OrderId = orderId,
+            OrderName = orderName,
+            OrderDate = new DateTime(2025, 6, 1, 3, 0, 0, DateTimeKind.Unspecified),
+            TotalAmount = price,
+            IsDeleted = false,
+            PaidAmount = paid,
+            TotalBalance = price - paid,
+            OrderTypeId = FakeLegacyRestore.FirstOrderTypeId,
+            StatusId = statusId,
+        };
+        tweak?.Invoke(order);
+        await restore.AddRowAsync(order, token);
         await restore.AddRowAsync(new FullOrderItemsRow { OrderItemId = orderId, OrderId = orderId, Description = "Sample extra", Quantity = 1, Price = price, CreatedDate = new DateTime(2025, 6, 1, 3, 0, 0, DateTimeKind.Unspecified) }, token);
         if (paid > 0m)
         {

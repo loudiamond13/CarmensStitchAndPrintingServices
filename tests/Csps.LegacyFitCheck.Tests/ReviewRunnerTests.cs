@@ -512,6 +512,18 @@ public sealed class ReviewRunnerTests
     }
 
     [Fact]
+    public async Task TheSummaryCountsTotalsDifferencesCompletedWithABalanceAndDeletedOrders()
+    {
+        var outcome = await ReviewAsync(static _ => Task.CompletedTask);
+
+        outcome.Exit.ShouldBe(Program.Succeeded, outcome.Error);
+        outcome.SummaryLines.ShouldContain("Totals differences (D-06): 2");
+        outcome.SummaryLines.ShouldContain("Completed with a balance: 1");
+        outcome.SummaryLines.ShouldContain("Deleted orders: 0");
+        outcome.Summary.ShouldNotBeNull().ShouldNotContain("₱");
+    }
+
+    [Fact]
     public async Task TheConsoleNamesTheUnfinishedListByPathAndShowsNoAmount()
     {
         var outcome = await ReviewAsync(static _ => Task.CompletedTask);
