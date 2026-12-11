@@ -1,6 +1,6 @@
 # Legacy data mapping
 
-*Created: 2026-12-11T12:24:00-06:00 · Updated: 2026-12-11T14:20:00-06:00*
+*Created: 2026-12-11T12:24:00-06:00 · Updated: 2026-12-11T14:08:00-06:00*
 
 This page maps the old production database to the CSPS model (MIG-02, success criterion 3). It names tables, columns, rules and the owner rulings behind them. It holds no value, person's name, amount, address or credential. People appear only as "Legacy staff N". The repo is public.
 
@@ -462,6 +462,7 @@ Each proposal says what changes, why, the kind of change and how reversible it i
 - Why: without it, audit entries for a legacy order lose their order number, and the delete, restore and permanent-delete entries of a legacy order are dropped from the audit view (Pitfall 4). Orders, payments and money are not affected. The three options are written under Order numbers.
 - Kind: code (display only).
 - Door: reversible.
+- Ruled: D-46 (owner, 2026-12-11). Option 1: teach the audit display the L form. Display only; the counter path stays unchanged.
 
 ### P2: The save path keeps stamps that an import sets
 
@@ -469,6 +470,7 @@ Each proposal says what changes, why, the kind of change and how reversible it i
 - Why: the normal save path stamps every new record with the current actor and the clock, so legacy creators and times (D-05, D-10, D-18) cannot survive without it. It needs a SEC-08 requirement amendment, a security review and new tests next to the existing forged-value tests.
 - Kind: code, security-sensitive. Written here as a proposal only, and built only after approval (T-15-39).
 - Door: costly after import, because imported data then carries the stamps.
+- Ruled: D-47 (owner, 2026-12-11). Approved as written, on the condition that its security review passes before anything is imported (D-37). Costly after import, because imported data then carries the stamps.
 
 ### P3: Import attribution on the order snapshot and its children
 
@@ -476,6 +478,7 @@ Each proposal says what changes, why, the kind of change and how reversible it i
 - Why: the snapshot has no such fields today, so P2 has nothing to keep.
 - Kind: domain code.
 - Door: reversible before import.
+- Ruled: D-48 (owner, 2026-12-11). Approved as written.
 
 ### P4: Import paths for money transfers and company expenses
 
@@ -483,6 +486,7 @@ Each proposal says what changes, why, the kind of change and how reversible it i
 - Why: the normal paths refuse legacy data (Pitfall 5, D-11). With the people pairs as ruled (D-30), all 6 transfers have the Legacy holder on both sides and cannot import as a transfer (question Q6). The company expense path is needed for the 189 company expenses.
 - Kind: domain code.
 - Door: reversible before import.
+- Ruled: D-49 (owner, 2026-12-11). Approved as written. The 6 transfers cannot import as a transfer (Q6, D-36), and the company expense path is needed for the 189 company expenses.
 
 ### P5: The holder reads "Legacy import" on Recorded by and Last changed by
 
@@ -490,6 +494,7 @@ Each proposal says what changes, why, the kind of change and how reversible it i
 - Why: D-10 says unknown creators show "Legacy import" and reuses the holder record, so the name lookups would otherwise show the wrong words.
 - Kind: UI copy.
 - Door: reversible.
+- Ruled: D-50 (owner, 2026-12-11). Approved as written.
 
 ### P6: A nullable LegacyId on company expenses and money transfers
 
@@ -497,6 +502,7 @@ Each proposal says what changes, why, the kind of change and how reversible it i
 - Why: MIG-03 and a safe re-run of the import (a second run changes nothing). If the 6 transfers are skipped (question Q6), `MoneyTransfers.LegacyId` is not needed.
 - Kind: schema.
 - Door: an additive schema change. It is nullable and is not a drop, a rename or a lossy change, but it is still a schema change, so it needs the owner's approval. No migration is written in Phase 15.
+- Ruled: D-51 (owner, 2026-12-11). Approved as written. If the 6 transfers are skipped (Q6, D-36), `MoneyTransfers.LegacyId` is not needed. An additive schema change; no migration is written in Phase 15.
 
 ### P7: "Garments" is created and retired by the import step
 
@@ -504,6 +510,7 @@ Each proposal says what changes, why, the kind of change and how reversible it i
 - Why: a seed row would add an entry to every database (dev, E2E and tests), change the model snapshot, and could collide with the unique name if staff already added "Garments". The live copy has no Garments entry, so the import step will create it (D-14).
 - Kind: import step.
 - Door: reversible.
+- Ruled: D-52 (owner, 2026-12-11). Approved as written.
 
 ### P8: The seeded Cash and Others entries are reused
 
@@ -511,6 +518,7 @@ Each proposal says what changes, why, the kind of change and how reversible it i
 - Why: D-15 and D-16 name these entries. The live copy has all three.
 - Kind: mapping.
 - Door: reversible.
+- Ruled: D-53 (owner, 2026-12-11). Approved as written.
 
 ### P9: Deleted payments and discount givers become order-note lines
 
@@ -518,6 +526,7 @@ Each proposal says what changes, why, the kind of change and how reversible it i
 - Why: CSPS payments have no soft delete and discounts have no giver field. D-18 and 07.1 D-35 and D-36 say these facts are kept as notes. The order notes hold 2000 characters. Question Q4 asks where the note goes.
 - Kind: mapping.
 - Door: reversible before import.
+- Ruled: D-54 (owner, 2026-12-11). Approved as written.
 
 ### P10: The restores are marked read-only by the database engine
 
@@ -532,6 +541,8 @@ Each open question lists Claude's recommendation first and the other options aft
 
 ### Q1: The status-changed time and updated time of an order (D-05, D-10)
 
+Ruled: D-32 (owner, 2026-12-11). Chosen: The latest date found on the order's own parts, never earlier than the order date, else the order date.
+
 The legacy `Orders` table has no completion date and no updated date, so "completion, else last update" has no column to read (Pitfall 1). 89 of 91 orders have a part dated after the order.
 
 Recommended: the latest date found on the order's own parts (items, payments, discounts, expenses), never earlier than the order date, else the order date. It is the closest to D-05 that the data allows, and no part is ever dated before its order (0 cases).
@@ -543,12 +554,16 @@ Ruled: D-29 (owner, 2026-12-11). The owner chose Delivered ("a balance may still
 
 ### Q3: The created time and updated stamp of a record with no legacy time (D-05, D-18, MIG-10)
 
+Ruled: D-33 (owner, 2026-12-11). Chosen: An item or a discount takes its order's created time. A payment, an expense or a transfer takes its own date. A record gets an updated stamp only when the legacy row has an updated name or time.
+
 All 52 discounts have no date, 197 of 202 items have no created date, and payments, expenses and transfers have no created column at all. MIG-10 says to use the import time when there is no legacy date, while D-05 asks for old dates.
 
 Recommended: an item or a discount takes its order's created time. A payment, an expense or a transfer takes its own date (payment date, spent date, transfer date). A record gets an updated stamp only when the legacy row has an updated name or an updated time. Old records then stay in old time and none is dated before its order.
 Other options: (2) use the import time, which is the MIG-10 wording and makes every legacy record look as if it was made on the day of the import.
 
 ### Q4: Where the note for a deleted payment or a discount giver goes (D-18, D-35, D-36)
+
+Ruled: D-34 (owner, 2026-12-11). Chosen: A line in the order's notes (proposal P9).
 
 D-18 says a deleted payment's `DeletedBy` goes into that payment's note. CSPS payments have no soft delete and the legacy paid total leaves deleted payments out, so a deleted payment cannot import as a payment without breaking the D-06 comparison.
 
@@ -557,6 +572,8 @@ Other options: (2) put the giver text in the discount reason (100 characters; th
 
 ### Q5: Who made the status-history change (07.1 D-37)
 
+Ruled: D-35 (owner, 2026-12-11). Chosen: The matched `Orders.UpdatedBy`, else "Legacy import" (the Legacy holder).
+
 Each order gets one status history row, and the legacy data has no status change record.
 
 Recommended: the matched `Orders.UpdatedBy`, else "Legacy import" (the Legacy holder).
@@ -564,12 +581,16 @@ Other options: (2) always "Legacy import". (3) The matched `Orders.CreatedBy`.
 
 ### Q6: Transfers whose two sides are both the Legacy holder (D-11, Pitfall 5)
 
+Ruled: D-36 (owner, 2026-12-11). Chosen: Skip the 6 transfers, with a reconciliation note listing each by legacy id. The rows stay in the restored copy and the report. D-12 stays true.
+
 All 6 legacy transfers have the Legacy holder on both sides under the confirmed pairs (D-30), and CSPS refuses a transfer from an account to itself. 6 were skipped and 0 counted in the preview. Staff balances do not change either way (0 staff), because the holder never shows in a balance.
 
 Recommended: skip the 6 with a reconciliation note listing each by legacy id. Nothing is lost: the rows stay in the restored copy and the report. D-12 (no opening balances) stays true.
 Other options: (2) import them against a second hidden holder record for unmatched legacy staff. That needs a new hidden record, which touches D-09 and D-10. (3) Add overrides so some legacy staff match CSPS staff and the transfers get two different sides. The owner confirmed no overrides in D-30, so this would reopen that ruling.
 
 ### Q7: P6 and P2 (additive schema and the stamp seam)
+
+Ruled: D-37 (owner, 2026-12-11). Chosen: Approve P6 as written, and approve P2 for Phase 16 on the condition that its security review passes before anything is imported.
 
 P6 adds a nullable `LegacyId` column (additive schema). P2 changes how SEC-08 stamps are kept for imports (security-sensitive).
 
@@ -586,12 +607,16 @@ Ruled: D-21 (owner, 2026-12-11). The Dec 3 live copy uses `CSPS_RestoreDrill` wi
 
 ### Q10: The roadmap and requirement wording
 
+Ruled: D-38 (owner, 2026-12-11). Chosen: Approve the table as written, every row.
+
 The wording changes are in the table at the end of this map. They are the owner's call, and nothing was edited.
 
 Recommended: approve the table as written, so Phase 16 and 17 match D-01, D-09, D-15, D-16 and D-17.
 Other options: (2) approve it row by row. (3) Leave the roadmap and requirement wording as it is and carry the narrowing in the Phase 16 plans only, which leaves the roadmap contradicting D-09 and D-17.
 
 ### Q11: The count of payments that get the method Cash (D-15)
+
+Ruled: D-39 (owner, 2026-12-11). Chosen: Cash applies to the 152 payments that import. The 3 deleted payments are not imported as payments, so they need no method.
 
 D-15 says 152 legacy payments import as Cash. The schema record says "Payments with no method: 152" beside a table of 155 rows that has no method column. 152 is 155 minus the 3 deleted payments (the tool counts rows not marked deleted).
 
@@ -600,12 +625,16 @@ Other options: (2) import the 3 deleted payments as Cash payments too. All 155 t
 
 ### Q12: The done flag on items (07.1 D-38)
 
+Ruled: D-40 (owner, 2026-12-11). Chosen: Follow the draft mapping. The 2 items import, and only the flag is lost and listed in the report.
+
 The summary of D-38 reads "items with a done flag (2) are dropped", while the 07.1 draft mapping drops only the flag.
 
 Recommended: follow the draft mapping. The 2 items import and only the flag is lost and listed in the report (zero loss of order lines).
 Other options: (2) drop the 2 items, which loses order lines. (3) Keep the flag as a note line on the order.
 
 ### Q13: The second OrderTypes row
+
+Ruled: D-41 (owner, 2026-12-11). Chosen: Leave it out, so CSPS gets no unused product type.
 
 No order and no item uses it (0 and 0).
 
@@ -614,12 +643,16 @@ Other options: (2) import it as a second retired product type, to keep every leg
 
 ### Q14: The size of the per-row offset for ties (D-05)
 
+Ruled: D-42 (owner, 2026-12-11). Chosen: Leave the size to Phase 16, which tests it with a made-up tie.
+
 D-05 says "a small per-row offset". This copy has 0 tie groups.
 
 Recommended: leave the size to Phase 16, which tests it with a made-up tie.
 Other options: (2) the owner names the step now.
 
 ### Q15: People matching and deactivated or deleted CSPS accounts (review items 4 and 17)
+
+Ruled: D-43 (owner, 2026-12-11). Chosen: Flag it. The match stays, the private pairs list marks the account as inactive, and the owner confirms it with the pairs.
 
 The matching can propose a legacy user against a deactivated or deleted CSPS account, and the preview can credit one. The live copy has 1 staff member, matched, so nothing changes today.
 
@@ -628,12 +661,16 @@ Other options: (2) skip such accounts, so the legacy user goes to the Legacy hol
 
 ### Q16: Edge cases the review figures leave out (review items 7 and 8)
 
+Ruled: D-44 (owner, 2026-12-11). Chosen: The Phase 16 reconciliation reports each of these as its own line.
+
 The totals check counts only stored totals that differ from the computed ones, not an order the import refuses or an order that stores no total. The unfinished list leaves out an order with no date or an unusual status, and shows an unfinished order with no items as owing with a zero balance. This copy has none of these.
 
 Recommended: have the Phase 16 reconciliation report each of these as its own line, so nothing is silent.
 Other options: (2) leave the figures as they are.
 
 ### Q17: How money rows are matched to people in the preview (review items 15, 16, 18 and 19)
+
+Ruled: D-45 (owner, 2026-12-11). Chosen: Confirmed as the matching rules for the import too.
 
 The preview counts a payment or order expense whose order matches no order (only deleted orders are left out). It counts an expense with no order that is not marked company as an order expense. It matches user name first, then display name, and sends a value that equals only a legacy email to the Legacy holder. A user name held by two legacy users goes to the Legacy holder. This copy has 0 orphan rows and 0 expenses with no order.
 
@@ -688,6 +725,6 @@ These changes are the owner's call. Nothing was edited in `REQUIREMENTS.md` or `
 
 ## Approval
 
-Waiting for the owner.
+Approved by the owner on 2026-12-11 (D-55).
 
-This map is not approved. It holds the table maps, the value rules, the Received by and Paid by rules, the proposals, the open questions and the proposed wording. The owner decides each open question and proposal, and a later step records the rulings and the approval. Until the owner writes a dated approval here, no import code, migration or schema change is written (success criterion 4), and the roadmap and requirement wording stays as it is.
+Every open question and proposal above shows the ruling that settled it (D-20, D-21, D-29 and D-32 to D-54). No import code, migration or schema change existed at approval (success criterion 4). Phase 16 builds the import from this page.
