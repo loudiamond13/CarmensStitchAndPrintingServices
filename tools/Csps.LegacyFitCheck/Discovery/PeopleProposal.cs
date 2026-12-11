@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Csps.Application.Security;
 using Csps.LegacyFitCheck.Source;
 
 namespace Csps.LegacyFitCheck.Discovery;
@@ -86,8 +89,15 @@ internal sealed record OverrideProblem(int Line, OverrideProblemKind Kind);
 /// <param name="Problems">Override lines that named no staff account or no legacy user.</param>
 internal sealed record PeopleProposalResult(IReadOnlyList<PeoplePair> Pairs, int OverridesApplied, IReadOnlyList<OverrideProblem> Problems)
 {
-    /// <summary>Gets the counts for the summary.</summary>
-    public PeopleCounts Counts => new(0, 0, 0, 0, 0, 0, OverridesApplied);
+    /// <summary>Gets the counts for the summary. The matched-by counts cover automatic matches that no override replaced.</summary>
+    public PeopleCounts Counts => new(
+        Pairs.Count(static pair => pair.MatchedStaffId is not null && pair.MatchedBy == PeopleMatchedBy.Email),
+        Pairs.Count(static pair => pair.MatchedStaffId is not null && pair.MatchedBy == PeopleMatchedBy.UserName),
+        Pairs.Count(static pair => pair.MatchedStaffId is not null && pair.MatchedBy == PeopleMatchedBy.DisplayName),
+        Pairs.Count(static pair => pair.MatchedStaffId is null && !pair.Ambiguous),
+        Pairs.Count(static pair => pair.Ambiguous),
+        Pairs.Count(static pair => pair.RoleCheck == PeopleRoleCheck.Flagged),
+        OverridesApplied);
 }
 
 /// <summary>One owner correction: a legacy staff number and a CSPS email, or none for the Legacy holder.</summary>
@@ -105,7 +115,7 @@ internal sealed class PeopleOverridesFormatException(int line) : FormatException
 }
 
 /// <summary>The owner's corrections from the private overrides file.</summary>
-internal sealed class PeopleOverrides
+internal sealed partial class PeopleOverrides
 {
     private PeopleOverrides(IReadOnlyList<PeopleOverride> entries) => Entries = entries;
 
@@ -115,18 +125,67 @@ internal sealed class PeopleOverrides
     /// <summary>Gets the override lines in file order.</summary>
     public IReadOnlyList<PeopleOverride> Entries { get; }
 
-    /// <summary>Reads the file text. A line in another form throws with its line number only.</summary>
+    /// <summary>
+    /// Reads the file text: one `Legacy staff N: email or none` line each. Blank lines and lines starting with # or * (a title and the
+    /// timestamp line) are skipped. Any other line throws with its line number only, never its text.
+    /// </summary>
     public static PeopleOverrides Parse(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        return Empty;
+
+        var entries = new List<PeopleOverride>();
+        var seen = new HashSet<int>();
+        var lines = text.Split('\n');
+        for (var index = 0; index < lines.Length; index++)
+        {
+            var line = lines[index].Trim();
+            if (line.Length == 0 || line[0] is '#' or '*')
+            {
+                continue;
+            }
+
+            var lineNumber = index + 1;
+            var match = EntryLine().Match(line);
+            if (!match.Success || !int.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var number) || !seen.Add(number))
+            {
+                throw new PeopleOverridesFormatException(lineNumber);
+            }
+
+            var value = match.Groups[2].Value;
+            if (string.Equals(value, "none", StringComparison.OrdinalIgnoreCase))
+            {
+                entries.Add(new PeopleOverride(number, null, lineNumber));
+                continue;
+            }
+
+            var at = value.IndexOf('@', StringComparison.Ordinal);
+            if (at < 1 || at == value.Length - 1 || at != value.LastIndexOf('@'))
+            {
+                throw new PeopleOverridesFormatException(lineNumber);
+            }
+
+            entries.Add(new PeopleOverride(number, value, lineNumber));
+        }
+
+        return new PeopleOverrides(entries);
     }
+
+    [GeneratedRegex(@"^Legacy staff ([1-9][0-9]{0,5}):[ \t]*(\S+)$", RegexOptions.CultureInvariant)]
+    private static partial Regex EntryLine();
 }
 
 /// <summary>Proposes a CSPS account for each legacy user (D-07) and checks each pair against the role rule (D-08). Pure: no database, nothing written.</summary>
 internal static class PeopleProposal
 {
-    /// <summary>Builds the proposal.</summary>
+    private const string PseudonymPrefix = "Legacy staff ";
+    private const string LegacyAdmin = "Admin";
+    private const string LegacyCompany = "Company";
+    private const string LegacyEmployee = "Employee";
+
+    /// <summary>
+    /// Builds the proposal. Each legacy user is matched by email, then user name, then display name. An account that two legacy users
+    /// would both get, or two accounts one user could mean, is marked ambiguous and merged with nobody. Owner overrides apply last.
+    /// </summary>
     public static PeopleProposalResult Build(
         IEnumerable<FullAspNetUsersRow> legacyUsers,
         IEnumerable<FullAspNetRolesRow> legacyRoles,
@@ -139,6 +198,145 @@ internal static class PeopleProposal
         ArgumentNullException.ThrowIfNull(legacyUserRoles);
         ArgumentNullException.ThrowIfNull(liveStaff);
         ArgumentNullException.ThrowIfNull(overrides);
-        return new PeopleProposalResult([], 0, []);
+
+        var roleNames = legacyRoles.ToDictionary(static role => role.Id, static role => role.Name?.Trim() ?? string.Empty, StringComparer.Ordinal);
+        var rolesByUser = legacyUserRoles
+            .Where(link => roleNames.ContainsKey(link.RoleId))
+            .ToLookup(static link => link.UserId, link => roleNames[link.RoleId], StringComparer.Ordinal);
+
+        var staffById = liveStaff.ToDictionary(static staff => staff.Id);
+        var byEmail = liveStaff.Where(static staff => Clean(staff.Email).Length > 0).ToLookup(static staff => Clean(staff.Email), StringComparer.OrdinalIgnoreCase);
+        var byName = liveStaff.Where(static staff => DisplayKey(staff.FirstName, staff.LastName).Length > 0).ToLookup(static staff => DisplayKey(staff.FirstName, staff.LastName), StringComparer.OrdinalIgnoreCase);
+
+        var rows = new List<Row>();
+        foreach (var user in legacyUsers.OrderBy(static user => user.Id, StringComparer.Ordinal))
+        {
+            var number = (rows.Count + 1).ToString(CultureInfo.InvariantCulture);
+            var roles = rolesByUser[user.Id].Where(static name => name.Length > 0).Order(StringComparer.Ordinal).ToList();
+            rows.Add(Match(new Row(PseudonymPrefix + number, user.Id, roles), user, byEmail, byName));
+        }
+
+        // An account claimed by two legacy users is never merged: both wait for the owner.
+        foreach (var claimed in rows.Where(static row => row.StaffId is not null).GroupBy(static row => row.StaffId!.Value).Where(static group => group.Count() > 1).ToList())
+        {
+            foreach (var row in claimed)
+            {
+                row.Candidates = [claimed.Key];
+                row.StaffId = null;
+                row.Ambiguous = true;
+            }
+        }
+
+        var applied = 0;
+        var problems = new List<OverrideProblem>();
+        foreach (var entry in overrides.Entries)
+        {
+            if (entry.Number > rows.Count)
+            {
+                problems.Add(new OverrideProblem(entry.Line, OverrideProblemKind.UnknownPseudonym));
+                continue;
+            }
+
+            var row = rows[entry.Number - 1];
+            if (entry.Email is null)
+            {
+                row.StaffId = null;
+            }
+            else
+            {
+                var found = byEmail[Clean(entry.Email)].ToList();
+                if (found.Count != 1)
+                {
+                    problems.Add(new OverrideProblem(entry.Line, OverrideProblemKind.UnknownStaff));
+                    continue;
+                }
+
+                row.StaffId = found[0].Id;
+            }
+
+            row.MatchedBy = PeopleMatchedBy.OwnerOverride;
+            row.Ambiguous = false;
+            row.Candidates = [];
+            applied++;
+        }
+
+        return new PeopleProposalResult([.. rows.Select(row => row.ToPair(staffById))], applied, problems);
+    }
+
+    private static Row Match(Row row, FullAspNetUsersRow user, ILookup<string, LiveStaff> byEmail, ILookup<string, LiveStaff> byName)
+    {
+        var steps = new (PeopleMatchedBy By, string Key, ILookup<string, LiveStaff> Index)[]
+        {
+            (PeopleMatchedBy.Email, Clean(user.Email), byEmail),
+            (PeopleMatchedBy.UserName, Clean(user.UserName), byEmail),
+            (PeopleMatchedBy.DisplayName, DisplayKey(user.FirstName, user.LastName), byName),
+        };
+        foreach (var (by, key, index) in steps)
+        {
+            if (key.Length == 0)
+            {
+                continue;
+            }
+
+            var found = index[key].Select(static staff => staff.Id).Distinct().ToList();
+            if (found.Count == 0)
+            {
+                continue;
+            }
+
+            row.MatchedBy = by;
+            if (found.Count == 1)
+            {
+                row.StaffId = found[0];
+            }
+            else
+            {
+                row.Ambiguous = true;
+                row.Candidates = found;
+            }
+
+            return row;
+        }
+
+        return row;
+    }
+
+    private static string Clean(string? value) => value?.Trim() ?? string.Empty;
+
+    private static string DisplayKey(string? first, string? last)
+    {
+        var firstName = Clean(first);
+        var lastName = Clean(last);
+        return firstName.Length == 0 && lastName.Length == 0 ? string.Empty : firstName + "\n" + lastName;
+    }
+
+    // D-08: legacy Company is a CSPS Manager, legacy Employee is a CSPS Admin, a legacy Admin may be any staff role.
+    private static PeopleRoleCheck CheckRole(IReadOnlyList<string> legacyRoles, string? staffRole)
+    {
+        var isManager = string.Equals(staffRole, Roles.Manager, StringComparison.OrdinalIgnoreCase);
+        var isAdmin = string.Equals(staffRole, Roles.Admin, StringComparison.OrdinalIgnoreCase);
+        var keeps = legacyRoles.Any(role =>
+            (string.Equals(role, LegacyAdmin, StringComparison.OrdinalIgnoreCase) && (isAdmin || isManager))
+            || (string.Equals(role, LegacyCompany, StringComparison.OrdinalIgnoreCase) && isManager)
+            || (string.Equals(role, LegacyEmployee, StringComparison.OrdinalIgnoreCase) && isAdmin));
+        return keeps ? PeopleRoleCheck.Passes : PeopleRoleCheck.Flagged;
+    }
+
+    private sealed class Row(string pseudonym, string legacyUserId, IReadOnlyList<string> legacyRoles)
+    {
+        public Guid? StaffId { get; set; }
+
+        public PeopleMatchedBy MatchedBy { get; set; }
+
+        public bool Ambiguous { get; set; }
+
+        public IReadOnlyList<Guid> Candidates { get; set; } = [];
+
+        public PeoplePair ToPair(Dictionary<Guid, LiveStaff> staffById)
+        {
+            var staffRole = StaffId is { } id ? staffById[id].Role : null;
+            var check = StaffId is null ? PeopleRoleCheck.NotApplicable : CheckRole(legacyRoles, staffRole);
+            return new PeoplePair(pseudonym, legacyUserId, StaffId, MatchedBy, check, Ambiguous, legacyRoles, staffRole, Candidates);
+        }
     }
 }
