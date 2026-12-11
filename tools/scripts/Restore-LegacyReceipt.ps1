@@ -62,7 +62,7 @@
 .EXAMPLE
     powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-LegacyReceipt.ps1 -MakeReadOnly
 #>
-[CmdletBinding(DefaultParameterSetName = 'Restore')]
+[CmdletBinding()]
 param(
     [Parameter(ParameterSetName = 'Restore', Mandatory = $true)]
     [string]$BakPath,
@@ -81,6 +81,7 @@ param(
     [switch]$Status
 )
 
+# The parameter sets have no default: with one, a lone -MakeReadOnly would pick Restore and ask for -BakPath.
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
