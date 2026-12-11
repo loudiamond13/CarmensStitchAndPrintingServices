@@ -192,8 +192,27 @@ public sealed partial class ToolSourceRulesTests
         return found;
     }
 
-    // Skeleton for the RED commit.
-    private static List<string> RunnerOffences(string text) => [];
+    // A runner must open a read transaction and never commit it.
+    private static List<string> RunnerOffences(string text)
+    {
+        var found = new List<string>();
+        if (!text.Contains("BeginTransactionAsync", StringComparison.Ordinal))
+        {
+            found.Add("no BeginTransactionAsync");
+        }
+
+        if (text.Contains("CommitAsync", StringComparison.Ordinal))
+        {
+            found.Add("CommitAsync");
+        }
+
+        if (text.Contains(".Commit(", StringComparison.Ordinal))
+        {
+            found.Add(".Commit(");
+        }
+
+        return found;
+    }
 
     private static List<string> Offences(string code, string relativePath)
     {
