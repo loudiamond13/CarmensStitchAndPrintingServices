@@ -1594,7 +1594,7 @@ Plans:
 
 **Research flag:** Needs research. The legacy schema is unknown by design.
 
-**Plans**: 6/19 plans executed in 11 waves (planned 2026-12-10, revised the same day after the plan check: smaller plans, the first real runs no longer wait for Q8 and Q9, restore checks through a script switch instead of ad hoc SQL; code plans lead with an end-to-end tracer task; TDD; owner gates in 15-02, 15-11 and 15-14)
+**Plans**: 9/19 plans executed in 11 waves (planned 2026-12-10, revised the same day after the plan check: smaller plans, the first real runs no longer wait for Q8 and Q9, restore checks through a script switch instead of ad hoc SQL; code plans lead with an end-to-end tracer task; TDD; owner gates in 15-02, 15-11 and 15-14)
 **Wave 1**
 - [x] 15-01-PLAN.md (wave 1): `schema` verb tracer: tables and row counts in a counts-only facts file; every runner never commits
 - [x] 15-02-PLAN.md (wave 1): owner decides Q8 (engine read-only) and Q9 (live-copy name), recorded as rulings
@@ -1610,9 +1610,9 @@ Plans:
 - [x] 15-16-PLAN.md (wave 4): discovery model of all 17 tables, full fake restore, real run shows no unknown or missing column
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 15-04-PLAN.md (wave 5): restore scripts follow D-20 and D-21; the real restore is marked as D-20 rules
-- [ ] 15-06-PLAN.md (wave 5): keys, links, unique indexes and object names in the facts
-- [ ] 15-07-PLAN.md (wave 5): `review` verb tracer: live copy guard and live list facts (D-10, D-14 to D-16)
+- [x] 15-04-PLAN.md (wave 5): restore scripts follow D-20 and D-21; the real restore is marked as D-20 rules
+- [x] 15-06-PLAN.md (wave 5): keys, links, unique indexes and object names in the facts
+- [x] 15-07-PLAN.md (wave 5): `review` verb tracer: live copy guard and live list facts (D-10, D-14 to D-16)
 
 **Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 15-08-PLAN.md (wave 6): counts-only value shapes, people-naming counts and user account counts
@@ -1781,7 +1781,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 17. Decimal insertion
 | 12. Consent, Analytics & Legal | 32/32 | Complete    | 2026-11-21 |
 | 13. Quote Inquiries | 27/27 | Complete    | 2026-11-26 |
 | 14. Hardening & Release Readiness | 43/43 | Complete    | 2026-12-09 |
-| 15. Legacy Discovery & Mapping | 6/19 | In Progress | - |
+| 15. Legacy Discovery & Mapping | 9/19 | In Progress | - |
 | 16. Legacy Data Import | 0/TBD | Not started | - |
 | 17. Legacy Data Cutover | 0/TBD | Not started | - |
 
