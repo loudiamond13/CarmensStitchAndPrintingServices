@@ -360,6 +360,78 @@ public sealed class DiscoveryRunnerTests
         }
     }
 
+    [Fact]
+    public async Task TheFactsFileCountsHowRecordsNamePeopleAndDescribesTheUserAccounts()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyRestore.CreateAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            await fake.AddRowAsync(new FullPaymentsRow { PaymentId = 300, OrderId = FakeLegacyRestore.OpenOrderId, PaidTo = "SENTINEL-UNKNOWN-9" }, token);
+            var localRoot = NewLocalRoot();
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+
+            try
+            {
+                (await DiscoveryRunner.SchemaAsync(new DiscoveryTargets(fake.ConnectionString), localRoot, NewTime(), output, error, token)).ShouldBe(Program.Succeeded, error.ToString());
+
+                var file = Directory.EnumerateFiles(Path.Combine(localRoot, DiscoveryFolder), "schema-facts-*.md").ShouldHaveSingleItem();
+                var lines = await File.ReadAllLinesAsync(file, token);
+                lines.ShouldContain("## People in records");
+                lines.ShouldContain("| Table | Column | User name | Display name | Blank | Other |");
+                lines.ShouldContain("| Discounts | DiscountedBy | 0 | 2 | 0 | 0 |");
+                lines.ShouldContain("| Payments | PaidTo | 3 | 0 | 1 | 1 |");
+                lines.ShouldContain("## User accounts");
+                lines.ShouldContain("Users: 3");
+                lines.ShouldContain("Users per role: Admin: 1, Company: 1, Employee: 1");
+                lines.ShouldContain("Users with no role: 0");
+                lines.ShouldContain("Users with more than one role: 0");
+                lines.ShouldContain("Email confirmed: 2");
+                lines.ShouldContain("Lockout set: 0");
+                lines.ShouldContain("Lockout enabled: 1");
+                lines.ShouldContain("Two-factor on: 0");
+                lines.ShouldContain("Password hash present: 3");
+                var text = string.Join('\n', lines);
+                text.ShouldNotContain("SENTINEL", Case.Insensitive);
+                text.ShouldNotContain("example.invalid", Case.Insensitive);
+            }
+            finally
+            {
+                DeleteRoot(localRoot);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task AReadValueThatAppearsInTheFactsStopsTheRunWithNoFile()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyRestore.CreateAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            // The facts print "Write evidence: unchanged", so a stored value with that word would show up in the file.
+            await fake.AddRowAsync(new FullOrdersRow { OrderId = 77, Note = "unchanged" }, token);
+            var localRoot = NewLocalRoot();
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+
+            try
+            {
+                var exit = await DiscoveryRunner.SchemaAsync(new DiscoveryTargets(fake.ConnectionString), localRoot, NewTime(), output, error, token);
+
+                exit.ShouldBe(Program.Failed);
+                error.ToString().TrimEnd().ShouldBe("Failed: the facts held a personal value, so they were not written.");
+                output.ToString().ShouldBeEmpty();
+                Directory.Exists(Path.Combine(localRoot, DiscoveryFolder)).ShouldBeFalse();
+            }
+            finally
+            {
+                DeleteRoot(localRoot);
+            }
+        }
+    }
+
     private static string NewLocalRoot() => Path.Combine(Path.GetTempPath(), $"csps-discovery-{Guid.NewGuid():N}", "_local");
 
     private static FakeTimeProvider NewTime() => new(new DateTimeOffset(2026, 10, 29, 0, 0, 0, TimeSpan.Zero));
