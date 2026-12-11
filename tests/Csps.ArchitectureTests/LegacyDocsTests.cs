@@ -14,7 +14,23 @@ public sealed class LegacyDocsTests
     private const string TablesHeading = "## Tables";
     private const char PesoSign = '₱';
 
-    private static readonly string[] RequiredTables = ["Orders", "MoneyTransfers", "OrderImages", "__EFMigrationsHistory"];
+    private static readonly string[] RequiredSections =
+    [
+        "## How this record was made",
+        "## Database",
+        "## Tables",
+        "## Columns",
+        "## Keys and links",
+        "## Other objects",
+        "## Value shapes",
+        "## People in records",
+        "## User accounts",
+        "## Anomalies",
+        "## Image storage",
+        "## What this record leaves out",
+    ];
+
+    private static readonly string[] RequiredTables =["Orders", "MoneyTransfers", "OrderImages", "__EFMigrationsHistory"];
 
     [Fact]
     public void LegacySchemaHasItsTimestampLine()
@@ -30,6 +46,17 @@ public sealed class LegacyDocsTests
 
         MarkdownDoc.PrivateDetailsIn(text).ShouldBeEmpty("The schema record is public: no email, path, server, address or host.");
         text.Contains(PesoSign, StringComparison.Ordinal).ShouldBeFalse("The schema record holds no amount, so no peso sign.");
+    }
+
+    [Fact]
+    public void LegacySchemaHasEverySectionInOrder()
+    {
+        var headings = MarkdownDoc.Lines(MarkdownDoc.Read(SchemaPath))
+            .Where(static line => line.StartsWith("## ", StringComparison.Ordinal))
+            .Select(static line => line.Trim())
+            .ToList();
+
+        headings.ShouldBe(RequiredSections, ignoreOrder: false, customMessage: "LEGACY-SCHEMA.md must hold these twelve sections once each, in this order.");
     }
 
     [Fact]
