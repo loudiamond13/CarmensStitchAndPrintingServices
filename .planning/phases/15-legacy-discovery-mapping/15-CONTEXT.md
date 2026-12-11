@@ -1,6 +1,6 @@
 # Phase 15: Legacy Discovery & Mapping - Context
 
-*Created: 2026-12-10T19:18:00-06:00 · Updated: 2026-12-11T14:20:00-06:00*
+*Created: 2026-12-10T19:18:00-06:00 · Updated: 2026-12-11T14:06:00-06:00*
 
 **Gathered:** 2026-12-10
 **Status:** Ready for planning
@@ -73,6 +73,30 @@ The import itself, the reconciliation report and the dress rehearsal belong to P
 - **D-29:** **Owing orders marked done (Q2)**: asked, and the owner chose Delivered as the status rule should an owing order ever be marked done. No order is affected now. (owner, 2026-12-11) **Reversibility:** reversible: the rule can be changed before any order is marked.
 - **D-30:** **People pairs confirmed (D-07)**: the owner confirmed the pairs, with 0 overrides and no overrides file written. Legacy staff 1, 2, 3 and 4 go to the Legacy holder; Legacy staff 5 is matched by email. Ambiguous was 0. (owner, 2026-12-11) **Reversibility:** reversible: an overrides file can be added and the review repeated.
 - **D-31:** **Balance preview reviewed (D-13)**: the owner reviewed the preview and confirmed nothing was recorded in the live system since the Dec 3 backup. The live copy was then dropped, and the second `-Drop` printed "Nothing to drop." (owner, 2026-12-11) **Reversibility:** reversible: the live copy can be restored from the Dec 3 backup again.
+- **D-32:** **Status-changed time of an order (Q1, D-05, D-10)**: the latest date found on the order's own parts (items, payments, discounts, expenses), never earlier than the order date, else the order date. (owner, 2026-12-11)
+- **D-33:** **Created time and updated stamp of a record with no legacy time (Q3, D-05, D-18, MIG-10)**: an item or a discount takes its order's created time. A payment, an expense or a transfer takes its own date (payment date, spent date, transfer date). A record gets an updated stamp only when the legacy row has an updated name or an updated time. (owner, 2026-12-11)
+- **D-34:** **Where the note for a deleted payment or a discount giver goes (Q4, D-18)**: a line in the order's notes (proposal P9). (owner, 2026-12-11)
+- **D-35:** **Who made the status-history change (Q5, 07.1 D-37)**: the matched `Orders.UpdatedBy`, else "Legacy import" (the Legacy holder). (owner, 2026-12-11)
+- **D-36:** **Transfers whose two sides are both the Legacy holder (Q6, D-11)**: skip the 6, with a reconciliation note listing each by legacy id. The rows stay in the restored copy and the report, and D-12 (no opening balances) stays true. (owner, 2026-12-11)
+- **D-37:** **P6 and P2 (Q7)**: approve P6 as written, and approve P2 for Phase 16 on the condition that its security review passes before anything is imported. (owner, 2026-12-11)
+- **D-38:** **The roadmap and requirement wording (Q10)**: every row of the wording table is approved as written (MIG-03, MIG-04, MIG-05, MIG-06, MIG-09, MIG-10, Phase 16 goal, Phase 16 SC2, Phase 16 SC3, Phase 16 owner-decision bullets, Phase 17 SC3). (owner, 2026-12-11)
+- **D-39:** **Payments that get the method Cash (Q11, D-15)**: Cash applies to the 152 payments that import. The 3 deleted payments are not imported as payments, so they need no method. (owner, 2026-12-11)
+- **D-40:** **The done flag on items (Q12, 07.1 D-38)**: follow the draft mapping. The 2 items import, and only the flag is lost and listed in the report. (owner, 2026-12-11)
+- **D-41:** **The second OrderTypes row (Q13)**: leave it out, so CSPS gets no unused product type. (owner, 2026-12-11)
+- **D-42:** **The size of the per-row offset for ties (Q14, D-05)**: left to Phase 16, which tests it with a made-up tie. (owner, 2026-12-11)
+- **D-43:** **People matching and deactivated or deleted CSPS accounts (Q15)**: flag it. The match stays, the private pairs list marks the account as inactive, and the owner confirms it with the pairs, as D-30 did. (owner, 2026-12-11)
+- **D-44:** **Edge cases the review figures leave out (Q16)**: the Phase 16 reconciliation reports each of them as its own line, so nothing is silent. (owner, 2026-12-11)
+- **D-45:** **How money rows are matched to people in the preview (Q17)**: confirmed as the matching rules for the import too. (owner, 2026-12-11)
+- **D-46:** **P1, the audit display accepts the L form of the order number**: option 1, teach the audit display the L form. Phase 16 adds a display-only check that also accepts `ORD-{YYYY}-L{4 or more digits}`; the counter path stays unchanged. (owner, 2026-12-11) **Reversibility:** reversible.
+- **D-47:** **P2, the save path keeps stamps that an import sets**: approved as written, on the condition from D-37 that its security review passes before anything is imported. It needs a SEC-08 requirement amendment, a security review and new tests. (owner, 2026-12-11) **Reversibility:** costly after import, because imported data then carries the stamps.
+- **D-48:** **P3, import attribution on the order snapshot and its children**: approved as written. (owner, 2026-12-11) **Reversibility:** reversible before import.
+- **D-49:** **P4, import paths for money transfers and company expenses**: approved as written. The map notes that the 6 transfers cannot import as a transfer (Q6, D-36) and that the company expense path is needed for the 189 company expenses. (owner, 2026-12-11) **Reversibility:** reversible before import.
+- **D-50:** **P5, the holder reads "Legacy import" on Recorded by and Last changed by**: approved as written. (owner, 2026-12-11) **Reversibility:** reversible.
+- **D-51:** **P6, a nullable LegacyId on company expenses and money transfers**: approved as written. The map states that if the 6 transfers are skipped (Q6, D-36), `MoneyTransfers.LegacyId` is not needed. (owner, 2026-12-11) **Reversibility:** an additive schema change: nullable, not a drop, a rename or a lossy change. No migration is written in Phase 15.
+- **D-52:** **P7, "Garments" is created and retired by the import step**: approved as written. (owner, 2026-12-11) **Reversibility:** reversible.
+- **D-53:** **P8, the seeded Cash and Others entries are reused**: approved as written. (owner, 2026-12-11) **Reversibility:** reversible.
+- **D-54:** **P9, deleted payments and discount givers become order-note lines**: approved as written. (owner, 2026-12-11) **Reversibility:** reversible before import.
+- **D-55:** **LEGACY-MAPPING.md approved**: the owner approved the whole map with every recommended option, and each proposal as written (D-32 to D-54). No import code existed at approval: the SC4 check passed before the gate was shown (no `tools/Csps.LegacyMigration` folder, no change under `src/`, no unexpected `tools/` change, no new project file; tool-source tests total 90, failed 0). Phase 16 builds the import from the approved map. (owner, 2026-12-11)
 
 ### Claude's Discretion
 - The layout of LEGACY-SCHEMA.md and LEGACY-MAPPING.md, as long as every table and column is covered with counts and value shapes and no real customer data.
