@@ -1594,7 +1594,7 @@ Plans:
 
 **Research flag:** Needs research. The legacy schema is unknown by design.
 
-**Plans**: 16/19 plans executed in 11 waves (planned 2026-12-10, revised the same day after the plan check: smaller plans, the first real runs no longer wait for Q8 and Q9, restore checks through a script switch instead of ad hoc SQL; code plans lead with an end-to-end tracer task; TDD; owner gates in 15-02, 15-11 and 15-14)
+**Plans**: 17/19 plans executed in 11 waves (planned 2026-12-10, revised the same day after the plan check: smaller plans, the first real runs no longer wait for Q8 and Q9, restore checks through a script switch instead of ad hoc SQL; code plans lead with an end-to-end tracer task; TDD; owner gates in 15-02, 15-11 and 15-14)
 **Wave 1**
 - [x] 15-01-PLAN.md (wave 1): `schema` verb tracer: tables and row counts in a counts-only facts file; every runner never commits
 - [x] 15-02-PLAN.md (wave 1): owner decides Q8 (engine read-only) and Q9 (live-copy name), recorded as rulings
@@ -1627,7 +1627,7 @@ Plans:
 - [x] 15-18-PLAN.md (wave 8): private balance preview, now and after the import (D-11 to D-13)
 
 **Wave 9** *(blocked on Wave 8 completion)*
-- [ ] 15-11-PLAN.md (wave 9): owner reviews the private lists from the Dec 3 live copy; copy dropped; rulings recorded
+- [x] 15-11-PLAN.md (wave 9): owner reviews the private lists from the Dec 3 live copy; copy dropped; rulings recorded
 - [x] 15-13-PLAN.md (wave 9): LEGACY-MAPPING.md: every table and column mapped, order rules, coverage test
 
 **Wave 10** *(blocked on Wave 9 completion)*
@@ -1781,7 +1781,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 17. Decimal insertion
 | 12. Consent, Analytics & Legal | 32/32 | Complete    | 2026-11-21 |
 | 13. Quote Inquiries | 27/27 | Complete    | 2026-11-26 |
 | 14. Hardening & Release Readiness | 43/43 | Complete    | 2026-12-09 |
-| 15. Legacy Discovery & Mapping | 16/19 | In Progress | - |
+| 15. Legacy Discovery & Mapping | 17/19 | In Progress | - |
 | 16. Legacy Data Import | 0/TBD | Not started | - |
 | 17. Legacy Data Cutover | 0/TBD | Not started | - |
 
