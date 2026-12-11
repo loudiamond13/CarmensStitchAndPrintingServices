@@ -362,6 +362,22 @@ public sealed class ReviewRunnerTests
     }
 
     [Fact]
+    public async Task ASummaryThatWouldPrintAStoredValueIsRefusedNamingTheSectionOnly()
+    {
+        var outcome = await ReviewAsync(async arrange =>
+        {
+            // The people table header prints "Role check", and no other part of the summary does.
+            await AddLegacyUserAsync(arrange.Restore, "SENTINEL-USER-4", "sentinel-4@example.invalid", null, "SENTINEL-DEE", "Role check", FakeLegacyRestore.EmployeeRoleId, arrange.Token);
+        });
+
+        outcome.Exit.ShouldBe(Program.Failed);
+        outcome.Error.TrimEnd().ShouldBe("Failed: the summary held a personal value in section 'People by pseudonym', so it was not written.");
+        outcome.Error.ShouldNotContain("Role check", Case.Insensitive);
+        outcome.Summary.ShouldBeNull();
+        outcome.Pairs.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task TwoLegacyUsersWhoMatchTheSameAccountAreMarkedForTheOwnerToChoose()
     {
         var outcome = await ReviewAsync(async arrange =>

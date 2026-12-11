@@ -421,8 +421,38 @@ public sealed class DiscoveryRunnerTests
                 var exit = await DiscoveryRunner.SchemaAsync(new DiscoveryTargets(fake.ConnectionString), localRoot, NewTime(), output, error, token);
 
                 exit.ShouldBe(Program.Failed);
-                error.ToString().TrimEnd().ShouldBe("Failed: the facts held a personal value, so they were not written.");
+                error.ToString().TrimEnd().ShouldBe("Failed: the facts held a personal value, in section 'Database', so they were not written.");
+                error.ToString().ShouldNotContain("unchanged", Case.Insensitive);
                 output.ToString().ShouldBeEmpty();
+                Directory.Exists(Path.Combine(localRoot, DiscoveryFolder)).ShouldBeFalse();
+            }
+            finally
+            {
+                DeleteRoot(localRoot);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ARefusalNamesTheFactsSectionWhereAStoredValueClashedAndNothingElse()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyRestore.CreateAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            // The facts print "Email confirmed" only in the user accounts section.
+            await fake.AddRowAsync(new FullOrdersRow { OrderId = 77, Note = "confirmed" }, token);
+            var localRoot = NewLocalRoot();
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+
+            try
+            {
+                var exit = await DiscoveryRunner.SchemaAsync(new DiscoveryTargets(fake.ConnectionString), localRoot, NewTime(), output, error, token);
+
+                exit.ShouldBe(Program.Failed);
+                error.ToString().TrimEnd().ShouldBe("Failed: the facts held a personal value in section 'User accounts', so they were not written.");
+                error.ToString().ShouldNotContain("confirmed", Case.Insensitive);
                 Directory.Exists(Path.Combine(localRoot, DiscoveryFolder)).ShouldBeFalse();
             }
             finally
