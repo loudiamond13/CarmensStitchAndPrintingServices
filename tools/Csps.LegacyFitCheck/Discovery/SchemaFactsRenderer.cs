@@ -13,7 +13,7 @@ internal static class SchemaFactsRenderer
         "text", "decimal", "int", "datetime", "bool", "secret", "person", "column", "none", "User", "name", "Display", "Blank", "Other", "Users", "role", "Email", "Lockout", "set", "enabled",
     ];
 
-    public static string Render(SchemaFacts facts, DateTimeOffset now, InventoryResult? coverage = null, ConstraintFacts? constraints = null, IReadOnlyList<ColumnShape>? shapes = null, PeopleMentionsResult? people = null)
+    public static string Render(SchemaFacts facts, DateTimeOffset now, InventoryResult? coverage = null, ConstraintFacts? constraints = null, IReadOnlyList<ColumnShape>? shapes = null, PeopleMentionsResult? people = null, AnomalyCounts? anomalies = null)
     {
         ArgumentNullException.ThrowIfNull(facts);
 
@@ -74,7 +74,23 @@ internal static class SchemaFactsRenderer
             AppendPeople(text, people);
         }
 
+        if (anomalies is not null)
+        {
+            AppendAnomalies(text, anomalies);
+        }
+
         return text.ToString();
+    }
+
+    private static void AppendAnomalies(StringBuilder text, AnomalyCounts anomalies)
+    {
+        text.Append('\n')
+            .Append("## Anomalies\n")
+            .Append('\n');
+        foreach (var orphan in anomalies.OrphanRows)
+        {
+            text.Append(CultureInfo.InvariantCulture, $"Orphan rows ({Cell(orphan.Table)}): {orphan.Rows}\n");
+        }
     }
 
     private static void AppendPeople(StringBuilder text, PeopleMentionsResult people)

@@ -45,7 +45,7 @@ internal static class DiscoveryRunner
                 return Program.Failed;
             }
 
-            var rendered = SchemaFactsRenderer.Render(read.Facts, time.GetLocalNow(), read.Coverage, read.Constraints, read.Profile.Shapes, read.People);
+            var rendered = SchemaFactsRenderer.Render(read.Facts, time.GetLocalNow(), read.Coverage, read.Constraints, read.Profile.Shapes, read.People, read.Anomalies);
             var allowedWords = read.Facts.Tables.Select(static table => table.Name)
                 .Concat(read.Profile.Shapes.Select(static shape => shape.Column))
                 .Concat(read.People.Accounts.PerRole.Select(static role => role.Role))
@@ -84,16 +84,17 @@ internal static class DiscoveryRunner
                 var coverage = await InventoryCheck.CompareAsync(source, cancellationToken).ConfigureAwait(false);
                 var profile = await ColumnProfile.ProfileAsync(source, cancellationToken).ConfigureAwait(false);
                 var people = await PeopleMentions.CountAsync(source, cancellationToken).ConfigureAwait(false);
+                var anomalies = await Anomalies.ReadAsync(source, cancellationToken).ConfigureAwait(false);
                 if (hooks?.BetweenEvidence is { } between)
                 {
                     await between(cancellationToken).ConfigureAwait(false);
                 }
 
                 var after = await WriteEvidence.CaptureAsync(source, cancellationToken).ConfigureAwait(false);
-                return new SchemaRead(facts, coverage, constraints, profile, people, before, after);
+                return new SchemaRead(facts, coverage, constraints, profile, people, anomalies, before, after);
             }
         }
     }
 
-    private sealed record SchemaRead(SchemaFacts Facts, InventoryResult Coverage, ConstraintFacts Constraints, ColumnProfileResult Profile, PeopleMentionsResult People, WriteEvidenceSnapshot Before, WriteEvidenceSnapshot After);
+    private sealed record SchemaRead(SchemaFacts Facts, InventoryResult Coverage, ConstraintFacts Constraints, ColumnProfileResult Profile, PeopleMentionsResult People, AnomalyCounts Anomalies, WriteEvidenceSnapshot Before, WriteEvidenceSnapshot After);
 }

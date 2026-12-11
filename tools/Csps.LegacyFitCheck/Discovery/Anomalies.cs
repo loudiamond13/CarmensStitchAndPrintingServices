@@ -1,4 +1,5 @@
 using Csps.LegacyFitCheck.Source;
+using Microsoft.EntityFrameworkCore;
 
 namespace Csps.LegacyFitCheck.Discovery;
 
@@ -11,9 +12,19 @@ internal sealed record AnomalyCounts(IReadOnlyList<TableCount> OrphanRows);
 /// <summary>Counts the anomalies the mapping needs, with LINQ the server translates.</summary>
 internal static class Anomalies
 {
-    public static Task<AnomalyCounts> ReadAsync(DiscoveryDbContext context, CancellationToken cancellationToken)
+    public static async Task<AnomalyCounts> ReadAsync(DiscoveryDbContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return Task.FromResult(new AnomalyCounts([]));
+
+        var orders = context.Orders;
+        var orphans = new List<TableCount>
+        {
+            new("OrderItems", await context.OrderItems.CountAsync(row => !orders.Any(order => order.OrderId == row.OrderId), cancellationToken).ConfigureAwait(false)),
+            new("Payments", await context.Payments.CountAsync(row => !orders.Any(order => order.OrderId == row.OrderId), cancellationToken).ConfigureAwait(false)),
+            new("Discounts", await context.Discounts.CountAsync(row => !orders.Any(order => order.OrderId == row.OrderId), cancellationToken).ConfigureAwait(false)),
+            new("OrderImages", await context.OrderImages.CountAsync(row => !orders.Any(order => order.OrderId == row.OrderId), cancellationToken).ConfigureAwait(false)),
+            new("Expenses", await context.Expenses.CountAsync(row => row.OrderId != null && !orders.Any(order => order.OrderId == row.OrderId), cancellationToken).ConfigureAwait(false)),
+        };
+        return new AnomalyCounts(orphans);
     }
 }
