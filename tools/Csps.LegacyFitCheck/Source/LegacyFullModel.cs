@@ -294,6 +294,9 @@ internal static class LegacyFullModel
     /// <summary>Marks a who-and-when column that holds a person's name. Profiles show its shape, never its values.</summary>
     public const string PersonAnnotation = "Csps:Person";
 
+    /// <summary>Marks the one credential column whose presence is counted for the user accounts. Only a null count may be taken from it.</summary>
+    public const string PasswordAnnotation = "Csps:Password";
+
     public static void Configure(ModelBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -420,7 +423,7 @@ internal static class LegacyFullModel
             entity.Property(row => row.NormalizedUserName).HasMaxLength(256);
             entity.Property(row => row.Email).HasMaxLength(256);
             entity.Property(row => row.NormalizedEmail).HasMaxLength(256);
-            Credential(entity.Property<string>("PasswordHash"));
+            Password(entity.Property<string>("PasswordHash"));
             Credential(entity.Property<string>("SecurityStamp"));
             Credential(entity.Property<string>("ConcurrencyStamp"));
             Credential(entity.Property<string>("LoginVerificationCode"));
@@ -489,6 +492,12 @@ internal static class LegacyFullModel
     }
 
     private static void Person<T>(PropertyBuilder<T> property) => property.HasAnnotation(PersonAnnotation, true);
+
+    private static void Password(PropertyBuilder<string> property)
+    {
+        Credential(property);
+        property.HasAnnotation(PasswordAnnotation, true);
+    }
 
     // A shadow property: the column is in the model, but no row type has a property for it, so no code can read its value off a row.
     private static void Credential(PropertyBuilder<string> property) => property.IsRequired(false).HasAnnotation(CredentialAnnotation, true);

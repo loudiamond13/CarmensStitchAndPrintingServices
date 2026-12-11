@@ -6,7 +6,14 @@ namespace Csps.LegacyFitCheck.Discovery;
 /// <summary>Turns the schema facts into counts-only markdown. It prints names and counts and nothing the tables hold.</summary>
 internal static class SchemaFactsRenderer
 {
-    public static string Render(SchemaFacts facts, DateTimeOffset now, InventoryResult? coverage = null, ConstraintFacts? constraints = null)
+    /// <summary>The fixed words the facts print as headings and kinds. A value equal to one of them reveals nothing, so the privacy check lets them stand.</summary>
+    public static readonly IReadOnlyList<string> Vocabulary =
+    [
+        "Table", "Column", "Kind", "Rows", "Nulls", "Blanks", "Longest", "Edge", "spaces", "decimals", "Negative", "Zero", "Time", "part", "Manila", "day", "shift", "Years", "True",
+        "text", "decimal", "int", "datetime", "bool", "secret", "person", "column", "none", "User", "name", "Display", "Blank", "Other", "Users", "role", "Email", "Lockout", "set", "enabled",
+    ];
+
+    public static string Render(SchemaFacts facts, DateTimeOffset now, InventoryResult? coverage = null, ConstraintFacts? constraints = null, IReadOnlyList<ColumnShape>? shapes = null, PeopleMentionsResult? people = null)
     {
         ArgumentNullException.ThrowIfNull(facts);
 
@@ -57,7 +64,84 @@ internal static class SchemaFactsRenderer
             }
         }
 
+        if (shapes is not null)
+        {
+            AppendValueShapes(text, facts, shapes);
+        }
+
+        if (people is not null)
+        {
+            AppendPeople(text, people);
+        }
+
         return text.ToString();
+    }
+
+    private static void AppendPeople(StringBuilder text, PeopleMentionsResult people)
+    {
+        text.Append('\n')
+            .Append("## People in records\n")
+            .Append('\n')
+            .Append("Blank counts rows with a missing or empty value.\n")
+            .Append('\n')
+            .Append("| Table | Column | User name | Display name | Blank | Other |\n")
+            .Append("|---|---|---|---|---|---|\n");
+        foreach (var count in people.Columns)
+        {
+            text.Append(CultureInfo.InvariantCulture, $"| {Cell(count.Table)} | {Cell(count.Column)} | {count.UserName} | {count.DisplayName} | {count.Blank} | {count.Other} |\n");
+        }
+
+        var accounts = people.Accounts;
+        var perRole = string.Join(", ", accounts.PerRole.Select(static role => string.Create(CultureInfo.InvariantCulture, $"{Cell(role.Role)}: {role.Users}")));
+        text.Append('\n')
+            .Append("## User accounts\n")
+            .Append('\n')
+            .Append(CultureInfo.InvariantCulture, $"Users: {accounts.Users}\n")
+            .Append(CultureInfo.InvariantCulture, $"Users per role: {(perRole.Length == 0 ? "none" : perRole)}\n")
+            .Append(CultureInfo.InvariantCulture, $"Users with no role: {accounts.NoRole}\n")
+            .Append(CultureInfo.InvariantCulture, $"Users with more than one role: {accounts.MoreThanOneRole}\n")
+            .Append(CultureInfo.InvariantCulture, $"Email confirmed: {accounts.EmailConfirmed}\n")
+            .Append(CultureInfo.InvariantCulture, $"Lockout set: {accounts.LockoutSet}\n")
+            .Append(CultureInfo.InvariantCulture, $"Lockout enabled: {accounts.LockoutEnabled}\n")
+            .Append(CultureInfo.InvariantCulture, $"Two-factor on: {accounts.TwoFactor}\n")
+            .Append(CultureInfo.InvariantCulture, $"Password hash present: {accounts.PasswordPresent}\n");
+    }
+
+    private static void AppendValueShapes(StringBuilder text, SchemaFacts facts, IReadOnlyList<ColumnShape> shapes)
+    {
+        text.Append('\n').Append("## Value shapes\n");
+        foreach (var table in shapes.GroupBy(static shape => shape.Table).OrderBy(static group => group.Key, StringComparer.Ordinal))
+        {
+            text.Append('\n')
+                .Append(CultureInfo.InvariantCulture, $"### {Cell(table.Key)}\n")
+                .Append('\n')
+                .Append("| Column | Kind | Rows | Nulls | Blanks | Longest | Edge spaces | >2 decimals | Negative | Zero | Time part | Manila day shift | Years | True |\n")
+                .Append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+            var positions = facts.Tables.Where(item => string.Equals(item.Name, table.Key, StringComparison.Ordinal)).SelectMany(static item => item.Columns).ToDictionary(static column => column.Name, static column => column.Position, StringComparer.Ordinal);
+            foreach (var shape in table.OrderBy(shape => positions.GetValueOrDefault(shape.Column, int.MaxValue)))
+            {
+                var kind = shape.Note is null ? shape.Kind : $"{shape.Kind} ({shape.Note})";
+                var years = shape.EarliestYear is { } first && shape.LatestYear is { } last ? string.Create(CultureInfo.InvariantCulture, $"{first}-{last}") : string.Empty;
+                string[] cells =
+                [
+                    Cell(shape.Column),
+                    Cell(kind),
+                    Number(shape.Rows),
+                    Number(shape.Nulls),
+                    Number(shape.Blanks),
+                    Number(shape.LongestText),
+                    Number(shape.EdgeSpaces),
+                    Number(shape.MoreThanTwoDecimals),
+                    Number(shape.Negatives),
+                    Number(shape.Zeros),
+                    Number(shape.WithTimePart),
+                    Number(shape.ManilaDayShift),
+                    years,
+                    Number(shape.TrueCount),
+                ];
+                text.Append("| ").Append(string.Join(" | ", cells)).Append(" |\n");
+            }
+        }
     }
 
     private static void AppendKeys(StringBuilder text, SchemaFacts facts, ConstraintFacts constraints)
