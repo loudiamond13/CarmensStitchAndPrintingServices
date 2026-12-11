@@ -103,9 +103,9 @@ internal static class DraftMapping
 
         var orderDate = LegacyDates.ToManilaDate(stored);
         AddDateReading(findings, RecordKind.Order, key, stored);
-        findings.Add(CannotMap(key, "order.no-number", "The legacy order has no order number; one is built from the year and the legacy id."));
+        findings.Add(CannotMap(key, "order.no-number", "The legacy order has no order number; one is built from the year and the legacy id, with an L before the id."));
         findings.Add(CannotMap(key, "order.no-status-history", "The legacy order has no status history; the import writes one row."));
-        var number = $"ORD-{orderDate.Year.ToString("D4", CultureInfo.InvariantCulture)}-{order.OrderId.ToString("D4", CultureInfo.InvariantCulture)}";
+        var number = $"ORD-{orderDate.Year.ToString("D4", CultureInfo.InvariantCulture)}-L{order.OrderId.ToString("D4", CultureInfo.InvariantCulture)}";
         var details = new OrderDetails(
             (order.OrderName ?? string.Empty).Trim(),
             null,
