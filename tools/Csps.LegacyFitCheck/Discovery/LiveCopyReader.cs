@@ -1,3 +1,4 @@
+using Csps.Application.Money;
 using Csps.Domain.Expenses;
 using Csps.Domain.Identity;
 using Csps.Domain.OrderLists;
@@ -80,6 +81,10 @@ internal static class LiveCopyReader
             }),
         ];
     }
+
+    /// <summary>Reads each account's money sums through the ledger's own reader.</summary>
+    public static Task<IReadOnlyList<StaffMoneySums>> ReadSumsAsync(CspsDbContext context, IReadOnlyCollection<Guid> staffIds, CancellationToken cancellationToken) =>
+        throw new NotImplementedException();
 
     /// <summary>Checks, with LINQ reads only, which list entries and which holder the live copy already has.</summary>
     public static async Task<LiveListFacts> ReadListFactsAsync(CspsDbContext context, CancellationToken cancellationToken)
