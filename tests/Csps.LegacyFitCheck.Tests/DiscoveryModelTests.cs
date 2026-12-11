@@ -114,6 +114,70 @@ public sealed class DiscoveryModelTests
     }
 
     [Fact]
+    public async Task EveryTableReadsBackOnTheFakeRestore()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyRestore.CreateAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            var context = DiscoveryDbContext.Open(fake.ConnectionString);
+            await using (context.ConfigureAwait(true))
+            {
+                var orders = await context.Orders.OrderBy(row => row.OrderId).ToListAsync(token);
+                orders.Select(row => row.OrderId).ShouldBe([FakeLegacyRestore.CompletedOrderId, FakeLegacyRestore.InProgressOrderId, FakeLegacyRestore.OpenOrderId]);
+                orders[0].OrderName.ShouldBe(FakeLegacyRestore.CompletedOrderName);
+                orders[0].TotalAmount.ShouldBe(1700m);
+                orders[0].TotalBalance.ShouldBe(800m);
+                orders[1].TotalExpenses.ShouldBe(55.25m);
+                orders[0].OrderDate.ShouldBe(FakeLegacyRestore.TiedOrderDate);
+                orders[1].OrderDate.ShouldBe(FakeLegacyRestore.TiedOrderDate);
+                orders[2].OrderName.ShouldBe(FakeLegacyRestore.TrailingSpaceName);
+                orders[2].OrderName!.EndsWith(' ').ShouldBeTrue();
+
+                (await context.OrderItems.CountAsync(token)).ShouldBe(4);
+                (await context.OrderItems.SingleAsync(row => row.OrderItemId == 1, token)).Price.ShouldBe(150m);
+
+                var payments = await context.Payments.OrderBy(row => row.PaymentId).ToListAsync(token);
+                payments.Count.ShouldBe(3);
+                payments[FakeLegacyRestore.DeletedPaymentId - 1].IsDeleted.ShouldBe(true);
+                payments[FakeLegacyRestore.DeletedPaymentId - 1].DeletedBy.ShouldBe(FakeLegacyRestore.CompanyUserName);
+                payments[FakeLegacyRestore.NoPayerPaymentId - 1].PaidBy.ShouldBeNull();
+
+                var discounts = await context.Discounts.ToListAsync(token);
+                discounts.Count.ShouldBe(2);
+                discounts.ShouldAllBe(row => row.DiscountDate == null && row.DiscountedBy.Contains("SENTINEL-"));
+
+                var expenses = await context.Expenses.OrderBy(row => row.ExpenseId).ToListAsync(token);
+                expenses.Select(row => row.IsCompanyExpenses).ShouldBe([true, false, false]);
+                expenses[0].OrderId.ShouldBeNull();
+
+                var transfers = await context.MoneyTransfers.OrderBy(row => row.MoneyTransfersId).ToListAsync(token);
+                transfers.Select(row => row.TransferAmount).ShouldBe([500m, 125.5m]);
+                transfers.ShouldAllBe(row => row.TransferFrom != row.TransferTo);
+
+                (await context.OrderImages.SingleAsync(token)).ImageUrl.ShouldBe(FakeLegacyRestore.ImageUrl);
+                (await context.OrderTypes.CountAsync(token)).ShouldBe(2);
+                (await context.Statuses.CountAsync(token)).ShouldBe(3);
+
+                var users = await context.AspNetUsers.OrderBy(row => row.Id).ToListAsync(token);
+                users.Select(row => row.UserName).ShouldBe([FakeLegacyRestore.AdminUserName, FakeLegacyRestore.CompanyUserName, FakeLegacyRestore.EmployeeUserName]);
+                users.Count(row => string.IsNullOrEmpty(row.Email)).ShouldBe(1);
+                (await context.AspNetRoles.Select(row => row.Name).OrderBy(name => name).ToListAsync(token)).ShouldBe(["Admin", "Company", "Employee"]);
+                (await context.AspNetUserRoles.CountAsync(token)).ShouldBe(3);
+                (await context.AspNetUserClaims.CountAsync(token)).ShouldBe(0);
+                (await context.AspNetRoleClaims.CountAsync(token)).ShouldBe(0);
+                (await context.AspNetUserLogins.CountAsync(token)).ShouldBe(0);
+                (await context.AspNetUserTokens.CountAsync(token)).ShouldBe(0);
+                (await context.EfMigrationsHistory.CountAsync(token)).ShouldBe(1);
+
+                // Secret columns are counted on the server and never read back.
+                (await context.AspNetUsers.CountAsync(row => EF.Property<string?>(row, "PasswordHash") != null, token)).ShouldBe(3);
+                (await context.AspNetUsers.CountAsync(row => EF.Property<string?>(row, "LoginVerificationCode") != null, token)).ShouldBe(1);
+            }
+        }
+    }
+
+    [Fact]
     public async Task ALinqReadOnTheDiscoveryContextWorks()
     {
         var token = TestContext.Current.CancellationToken;

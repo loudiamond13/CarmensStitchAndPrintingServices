@@ -7,6 +7,38 @@ internal sealed class DiscoveryDbContext(DbContextOptions<DiscoveryDbContext> op
 {
     public IQueryable<FullOrdersRow> Orders => Set<FullOrdersRow>();
 
+    public IQueryable<FullOrderItemsRow> OrderItems => Set<FullOrderItemsRow>();
+
+    public IQueryable<FullPaymentsRow> Payments => Set<FullPaymentsRow>();
+
+    public IQueryable<FullDiscountsRow> Discounts => Set<FullDiscountsRow>();
+
+    public IQueryable<FullExpensesRow> Expenses => Set<FullExpensesRow>();
+
+    public IQueryable<FullMoneyTransfersRow> MoneyTransfers => Set<FullMoneyTransfersRow>();
+
+    public IQueryable<FullOrderImagesRow> OrderImages => Set<FullOrderImagesRow>();
+
+    public IQueryable<FullOrderTypesRow> OrderTypes => Set<FullOrderTypesRow>();
+
+    public IQueryable<FullStatusesRow> Statuses => Set<FullStatusesRow>();
+
+    public IQueryable<FullAspNetUsersRow> AspNetUsers => Set<FullAspNetUsersRow>();
+
+    public IQueryable<FullAspNetRolesRow> AspNetRoles => Set<FullAspNetRolesRow>();
+
+    public IQueryable<FullAspNetUserRolesRow> AspNetUserRoles => Set<FullAspNetUserRolesRow>();
+
+    public IQueryable<FullAspNetUserClaimsRow> AspNetUserClaims => Set<FullAspNetUserClaimsRow>();
+
+    public IQueryable<FullAspNetRoleClaimsRow> AspNetRoleClaims => Set<FullAspNetRoleClaimsRow>();
+
+    public IQueryable<FullAspNetUserLoginsRow> AspNetUserLogins => Set<FullAspNetUserLoginsRow>();
+
+    public IQueryable<FullAspNetUserTokensRow> AspNetUserTokens => Set<FullAspNetUserTokensRow>();
+
+    public IQueryable<FullEfMigrationsHistoryRow> EfMigrationsHistory => Set<FullEfMigrationsHistoryRow>();
+
     public IQueryable<CatalogDatabaseRow> CatalogDatabases => Set<CatalogDatabaseRow>();
 
     public IQueryable<CatalogTableRow> CatalogTables => Set<CatalogTableRow>();
