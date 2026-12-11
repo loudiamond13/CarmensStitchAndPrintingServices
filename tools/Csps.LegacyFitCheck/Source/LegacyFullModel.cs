@@ -39,6 +39,12 @@ internal sealed class FullOrdersRow
 /// <summary>The Fluent mapping of the whole legacy database for discovery. The 7.1 fit-check model stays separate (<see cref="LegacyModel"/>).</summary>
 internal static class LegacyFullModel
 {
+    /// <summary>Marks a column that holds a secret. Its values are never read into memory.</summary>
+    public const string CredentialAnnotation = "Csps:Credential";
+
+    /// <summary>Marks a who-and-when column that holds a person's name. Profiles show its shape, never its values.</summary>
+    public const string PersonAnnotation = "Csps:Person";
+
     public static void Configure(ModelBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);

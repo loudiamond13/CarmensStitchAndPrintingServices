@@ -44,7 +44,7 @@ public sealed class DiscoveryRunnerTests
     public async Task TheFakeRestoreGivesOneCountsOnlyFactsFileWithEveryTableAndItsRows()
     {
         var token = TestContext.Current.CancellationToken;
-        var fake = await FakeLegacyDatabase.CreateWithOneOrderAsync(token);
+        var fake = await FakeLegacyRestore.CreateAsync(token);
         await using (fake.ConfigureAwait(true))
         {
             var localRoot = NewLocalRoot();
@@ -61,18 +61,18 @@ public sealed class DiscoveryRunnerTests
                 lines[0].ShouldBe("# Legacy schema facts (counts only)");
                 lines[1].ShouldStartWith("*Created: ");
 
-                lines.ShouldContain("Tables: 10");
-                lines.ShouldContain("Total rows: 5");
+                lines.ShouldContain("Tables: 17");
+                lines.ShouldContain("Total rows: 33");
                 lines.ShouldContain("Write evidence: unchanged");
                 lines.ShouldContain("## Database");
                 lines.ShouldContain("## Tables and row counts");
                 lines.ShouldContain("| Table | Rows |");
-                lines.ShouldContain("| Orders | 1 |");
-                lines.ShouldContain("| AspNetUserRoles | 0 |");
+                lines.ShouldContain("| Orders | 3 |");
+                lines.ShouldContain("| AspNetUserClaims | 0 |");
 
                 var console = output.ToString();
                 console.ShouldContain("Schema facts (counts only): _local/legacy-discovery/schema-facts-");
-                console.ShouldContain("Tables: 10");
+                console.ShouldContain("Tables: 17");
                 console.ShouldNotContain("SENTINEL", Case.Insensitive);
                 error.ToString().ShouldBeEmpty();
             }
@@ -87,7 +87,7 @@ public sealed class DiscoveryRunnerTests
     public async Task TablesAreListedInOrdinalNameOrder()
     {
         var token = TestContext.Current.CancellationToken;
-        var fake = await FakeLegacyDatabase.CreateWithOneOrderAsync(token);
+        var fake = await FakeLegacyRestore.CreateAsync(token);
         await using (fake.ConfigureAwait(true))
         {
             var localRoot = NewLocalRoot();
@@ -107,7 +107,7 @@ public sealed class DiscoveryRunnerTests
                     .Select(static line => line.Split('|', StringSplitOptions.TrimEntries)[1])
                     .ToList();
 
-                names.Count.ShouldBe(10);
+                names.Count.ShouldBe(17);
                 names.ShouldBe([.. names.Order(StringComparer.Ordinal)]);
             }
             finally
@@ -121,7 +121,7 @@ public sealed class DiscoveryRunnerTests
     public async Task TwoRunsOnTheSameRestoreDifferOnlyInTheTimestampLine()
     {
         var token = TestContext.Current.CancellationToken;
-        var fake = await FakeLegacyDatabase.CreateWithOneOrderAsync(token);
+        var fake = await FakeLegacyRestore.CreateAsync(token);
         await using (fake.ConfigureAwait(true))
         {
             var localRoot = NewLocalRoot();
@@ -154,7 +154,7 @@ public sealed class DiscoveryRunnerTests
     public async Task AnEmptyTableIsListedWithZeroRowsAndNeverSkipped()
     {
         var token = TestContext.Current.CancellationToken;
-        var fake = await FakeLegacyDatabase.CreateWithOneOrderAsync(token);
+        var fake = await FakeLegacyRestore.CreateAsync(token);
         await using (fake.ConfigureAwait(true))
         {
             var localRoot = NewLocalRoot();
@@ -167,7 +167,7 @@ public sealed class DiscoveryRunnerTests
 
                 var file = Directory.EnumerateFiles(Path.Combine(localRoot, DiscoveryFolder), "schema-facts-*.md").ShouldHaveSingleItem();
                 var lines = await File.ReadAllLinesAsync(file, token);
-                string[] empty = ["Payments", "Discounts", "Expenses", "AspNetUsers", "AspNetRoles", "AspNetUserRoles"];
+                string[] empty = ["AspNetUserClaims", "AspNetRoleClaims", "AspNetUserLogins", "AspNetUserTokens"];
                 foreach (var table in empty)
                 {
                     lines.ShouldContain($"| {table} | 0 |");
@@ -184,13 +184,13 @@ public sealed class DiscoveryRunnerTests
     public async Task ARestoreThatChangedDuringTheRunFailsAndWritesNoFile()
     {
         var token = TestContext.Current.CancellationToken;
-        var fake = await FakeLegacyDatabase.CreateWithOneOrderAsync(token);
+        var fake = await FakeLegacyRestore.CreateAsync(token);
         await using (fake.ConfigureAwait(true))
         {
             var localRoot = NewLocalRoot();
             using var output = new StringWriter();
             using var error = new StringWriter();
-            var hooks = new FitCheckHooks(BetweenEvidence: ct => fake.AddOrderAsync(2, ct));
+            var hooks = new FitCheckHooks(BetweenEvidence: ct => fake.AddRowAsync(new FullOrdersRow { OrderId = 99, OrderName = FakeLegacyRestore.SentinelName + " Extra" }, ct));
 
             try
             {
@@ -211,7 +211,7 @@ public sealed class DiscoveryRunnerTests
     public async Task TheFactsFileNeverHoldsAValueTheRestoreHolds()
     {
         var token = TestContext.Current.CancellationToken;
-        var fake = await FakeLegacyDatabase.CreateWithOneOrderAsync(token);
+        var fake = await FakeLegacyRestore.CreateAsync(token);
         await using (fake.ConfigureAwait(true))
         {
             var localRoot = NewLocalRoot();
@@ -224,7 +224,8 @@ public sealed class DiscoveryRunnerTests
 
                 var file = Directory.EnumerateFiles(Path.Combine(localRoot, DiscoveryFolder), "schema-facts-*.md").ShouldHaveSingleItem();
                 var text = await File.ReadAllTextAsync(file, token);
-                text.ShouldNotContain(FakeLegacyDatabase.SentinelName);
+                text.ShouldNotContain("SENTINEL", Case.Insensitive);
+                text.ShouldNotContain("example.invalid", Case.Insensitive);
                 text.ShouldNotContain("₱");
             }
             finally
@@ -241,7 +242,6 @@ public sealed class DiscoveryRunnerTests
         var fake = await FakeLegacyRestore.CreateAsync(token);
         await using (fake.ConfigureAwait(true))
         {
-            await fake.AddRowAsync(new FullOrdersRow { OrderId = 1, OrderName = FakeLegacyRestore.SentinelName + " Club" }, token);
             var localRoot = NewLocalRoot();
             using var output = new StringWriter();
             using var error = new StringWriter();
