@@ -1,6 +1,6 @@
 # Phase 15: items for the owner at the approval gate (plan 15-14)
 
-*Created: 2026-12-11T09:10:00-06:00 · Updated: 2026-12-11T11:40:00-06:00*
+*Created: 2026-12-11T09:10:00-06:00 · Updated: 2026-12-11T13:45:00-06:00*
 
 Raised by executors in waves 1 to 8. None blocked later plans. Each needs an owner outcome (accept, change, or defer) before approval.
 
@@ -38,3 +38,11 @@ Raised by executors in waves 1 to 8. None blocked later plans. Each needs an own
 ## Runbook wording (15-12)
 
 20. **Runbook text changed to pass the new privacy fact.** The LocalDB instance name became "the default LocalDB instance" and the preflight path became relative.
+
+## Schema record (15-12)
+
+21. **Payments with no method: 152** while the Payments table has 155 rows and no method column. The doc states both and does not explain the gap. Plan 15-13 should check it before D-15 is relied on.
+22. **Payments.PaidBy:** 154 of 155 values match no account. The doc advises not to read it as a staff link without a check. Executor reading, not a ruling.
+23. **"Manila day shift"** is explained as a stored time of 16:00 or later (the tool's constant).
+24. **Privacy refusal message (D-22).** `review` and the older fit check also name the section now (`...the summary held a personal value in section '<heading>'...`). The runbook does not mention this yet.
+25. **Read-only flag lost on LocalDB restart (D-24, D-26).** Cause not confirmed. Must close before plan 15-11's real runs.
