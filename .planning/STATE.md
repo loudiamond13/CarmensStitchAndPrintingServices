@@ -2,12 +2,12 @@
 gsd_state_version: "1.0"
 current_phase: 15
 current_phase_name: Legacy Discovery & Mapping
-status: ready_to_plan
+status: executing
 stopped_at: Phase 15 context gathered
-last_updated: "2026-12-11T04:08:32.296Z"
-last_activity: 2026-12-10
-last_activity_desc: Phase 14 complete (UAT 55 of 55, verifier passed, D-174)
-state_head: ed15ee0763a8fc7cbcb8f15f5241ac399020ced3
+last_updated: "2026-12-11T12:10:50.944Z"
+last_activity: 2026-12-11
+last_activity_desc: Phase 15 execution started
+state_head: c24663091e9a8cde1cba68f788ab0c0317800dc9
 progress:
   total_phases: 19
   completed_phases: 13
@@ -25,14 +25,14 @@ updated: "2026-12-09T19:50:00-06:00"
 See: .planning/PROJECT.md (updated 2026-10-31)
 
 **Core value:** Staff can record every order (items, payments, discounts, expenses, images) and always see correct, server-computed totals and balances. Existing production data is carried over with zero loss.
-**Current focus:** Phase 15: Legacy Discovery & Mapping
+**Current focus:** Phase 15 — Legacy Discovery & Mapping
 
 ## Current Position
 
-Phase: 15 (Legacy Discovery & Mapping) — READY TO EXECUTE
-Plan: Not started
-Status: Ready to discuss. Phase 9 is still open (09-UAT partial, 09-VERIFICATION stale); close it with /gsd-execute-phase 9 then /gsd-verify-work 9 when the owner chooses.
-Last activity: 2026-12-10 - Quick 261210-idp: Dependabot PRs 40 to 46 handled on the owner rulings (actions approved, 9 npm and 6 NuGet updates taken, majors held)
+Phase: 15 (Legacy Discovery & Mapping) — EXECUTING
+Plan: 1 of 19
+Status: Executing Phase 15
+Last activity: 2026-12-11 — Phase 15 execution started
 Previous: 2026-12-09 - Completed plan 14-28: NVDA 89 of 89 Pass, VoiceOver flows 1 and 2 Pass, D.4 and D.5 Pass, staff app install Pass; rulings D-168 to D-171
 Previous: 2026-12-09 - Completed plan 14-27: ZAP on main, deploy, live audit and the live log check all passed; D-39 pin and the maintenance key stay Pending for the owner
 Previous: 2026-12-07 - Completed quick task 261207-7ss: fixed the third PR #36 CI run (worker spec in its own Chromium project with the certificate switch, font settle that skips missing local faces; D-162, D-163)
