@@ -93,16 +93,20 @@ internal static class ReviewRunner
             var pairsPath = await FindingsWriter.WriteDiscoveryFileAsync(localRoot, "people-pairs", pairsText, time, cancellationToken).ConfigureAwait(false);
             var unfinishedText = ReviewRenderer.RenderUnfinishedOrders(read.Summary.Orders, now);
             var unfinishedPath = await FindingsWriter.WriteDiscoveryFileAsync(localRoot, "unfinished-orders", unfinishedText, time, cancellationToken).ConfigureAwait(false);
+            var previewText = ReviewRenderer.RenderBalancePreview(read.Summary.Preview, now);
+            var previewPath = await FindingsWriter.WriteDiscoveryFileAsync(localRoot, "balance-preview", previewText, time, cancellationToken).ConfigureAwait(false);
             var path = await FindingsWriter.WriteDiscoveryFileAsync(localRoot, "review-summary", rendered, time, cancellationToken).ConfigureAwait(false);
             var counts = read.Summary.People.Counts;
             await output.WriteLineAsync($"Review summary (counts only): {path}").ConfigureAwait(false);
             await output.WriteLineAsync($"People pairs (private, never committed): {pairsPath}").ConfigureAwait(false);
             await output.WriteLineAsync($"Unfinished orders (private, never committed): {unfinishedPath}").ConfigureAwait(false);
+            await output.WriteLineAsync($"Balance preview (private, never committed): {previewPath}").ConfigureAwait(false);
             await output.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"Legacy users: {read.Summary.LegacyUsers}")).ConfigureAwait(false);
             await output.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"CSPS staff on the live copy: {read.Summary.LiveStaff}")).ConfigureAwait(false);
             await output.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"Ambiguous: {counts.Ambiguous}")).ConfigureAwait(false);
             await output.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"Role rule flags: {counts.RoleFlags}")).ConfigureAwait(false);
             await output.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"Unfinished orders: {read.Summary.Orders.Unfinished}")).ConfigureAwait(false);
+            await output.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"Staff whose balance changes: {read.Summary.Preview.StaffChanged}")).ConfigureAwait(false);
             return Program.Succeeded;
         }
         catch (Exception exception)
@@ -178,6 +182,8 @@ internal static class ReviewRunner
                         var listFacts = await LiveCopyReader.ReadListFactsAsync(live, cancellationToken).ConfigureAwait(false);
 
                         var orders = await ReadOrdersAsync(legacyConnectionString, clock, cancellationToken).ConfigureAwait(false);
+                        var liveSums = await LiveCopyReader.ReadSumsAsync(live, [.. staff.Select(static person => person.Id)], cancellationToken).ConfigureAwait(false);
+                        var legacyMoney = await ReadMoneyAsync(source, cancellationToken).ConfigureAwait(false);
 
                         if (hooks?.BetweenEvidence is { } between)
                         {
@@ -188,11 +194,35 @@ internal static class ReviewRunner
                         List<string?> values = [.. legacyPeople.SelectMany(static user => new[] { user.UserName, user.Email, user.FirstName, user.LastName })];
                         values.AddRange(staff.SelectMany(static person => new[] { person.Email, person.FirstName, person.LastName }));
                         var people = PeopleProposal.Build(legacyPeople, legacyRoles, legacyUserRoles, staff, overrides);
-                        return new ReviewRead(new ReviewSummary(legacyPeople.Count, staff.Count, listFacts, people, orders.Result), values, orders.StatusWords, legacyPeople, staff, before, after);
+                        var preview = BalancePreview.Build(liveSums, people.Pairs, legacyPeople, legacyMoney);
+                        return new ReviewRead(new ReviewSummary(legacyPeople.Count, staff.Count, listFacts, people, orders.Result, preview), values, orders.StatusWords, legacyPeople, staff, before, after);
                     }
                 }
             }
         }
+    }
+
+    // Only the columns the preview needs: the person text, the amount, the deleted mark and the order link. Nothing is saved.
+    private static async Task<LegacyMoney> ReadMoneyAsync(DiscoveryDbContext source, CancellationToken cancellationToken)
+    {
+        var payments = await source.Payments
+            .Select(static payment => new FullPaymentsRow { PaymentId = payment.PaymentId, OrderId = payment.OrderId, PaidTo = payment.PaidTo, Amount = payment.Amount, IsDeleted = payment.IsDeleted })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var expenses = await source.Expenses
+            .Select(static expense => new FullExpensesRow { ExpenseId = expense.ExpenseId, OrderId = expense.OrderId, IsCompanyExpenses = expense.IsCompanyExpenses, PaidBy = expense.PaidBy, Amount = expense.Amount })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var transfers = await source.MoneyTransfers
+            .Select(static transfer => new FullMoneyTransfersRow { MoneyTransfersId = transfer.MoneyTransfersId, TransferFrom = transfer.TransferFrom, TransferTo = transfer.TransferTo, TransferAmount = transfer.TransferAmount })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var deletedOrders = await source.Orders
+            .Where(static order => order.IsDeleted == true)
+            .Select(static order => order.OrderId)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return new LegacyMoney(payments, expenses, transfers, deletedOrders.ToHashSet());
     }
 
     // Its own read context and never-committed transaction: the order read uses the check's model, and nothing is saved.

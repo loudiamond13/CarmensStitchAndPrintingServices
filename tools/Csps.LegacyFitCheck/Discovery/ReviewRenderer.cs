@@ -10,7 +10,8 @@ namespace Csps.LegacyFitCheck.Discovery;
 /// <param name="ListFacts">Which list entries and which holder the live copy already has.</param>
 /// <param name="People">The proposed legacy-to-CSPS people pairs. The summary shows pseudonyms and role words only.</param>
 /// <param name="Orders">The unfinished orders. The summary shows counts only; amounts stay in the private list.</param>
-internal sealed record ReviewSummary(int LegacyUsers, int LiveStaff, LiveListFacts ListFacts, PeopleProposalResult People, UnfinishedOrdersResult Orders);
+/// <param name="Preview">The money-on-hand preview. The summary shows counts only; balances stay in the private preview.</param>
+internal sealed record ReviewSummary(int LegacyUsers, int LiveStaff, LiveListFacts ListFacts, PeopleProposalResult People, UnfinishedOrdersResult Orders, BalancePreviewResult Preview);
 
 /// <summary>Turns the review counts into counts-only markdown, and the proposed pairs into the private pairs file.</summary>
 internal static class ReviewRenderer
@@ -51,6 +52,11 @@ internal static class ReviewRenderer
             .Append(CultureInfo.InvariantCulture, $"Completed with a balance: {summary.Orders.CompletedWithBalance}\n")
             .Append(CultureInfo.InvariantCulture, $"Deleted orders: {summary.Orders.DeletedOrders}\n")
             .Append(CultureInfo.InvariantCulture, $"Totals differences (D-06): {summary.Orders.TotalsDifferences}\n")
+            .Append(CultureInfo.InvariantCulture, $"Staff in the balance preview: {summary.Preview.Rows.Count}\n")
+            .Append(CultureInfo.InvariantCulture, $"Staff whose balance changes: {summary.Preview.StaffChanged}\n")
+            .Append(CultureInfo.InvariantCulture, $"Legacy transfers counted: {summary.Preview.TransfersCounted}\n")
+            .Append(CultureInfo.InvariantCulture, $"Legacy transfers skipped (both sides Legacy holder): {summary.Preview.TransfersSkipped}\n")
+            .Append(CultureInfo.InvariantCulture, $"Deleted legacy payments left out: {summary.Preview.DeletedPaymentsLeftOut}\n")
             .Append('\n')
             .Append("## People by pseudonym\n")
             .Append('\n')
@@ -137,6 +143,34 @@ internal static class ReviewRenderer
             }
         }
 
+        return text.ToString();
+    }
+
+    /// <summary>
+    /// Renders the private balance preview (D-13): each staff member's money on hand now and after the legacy money is added. It holds
+    /// real names and amounts, so it is written under _local only.
+    /// </summary>
+    public static string RenderBalancePreview(BalancePreviewResult result, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+
+        var text = new StringBuilder()
+            .Append("# Legacy balance preview (private)\n")
+            .Append(CultureInfo.InvariantCulture, $"*Created: {Stamp(now)} · Updated: {Stamp(now)}*\n")
+            .Append('\n')
+            .Append("This file is private. It holds real names and amounts, and it is never committed, uploaded or deployed.\n")
+            .Append("Before you approve, confirm nothing was recorded on the live copy since the Dec 3 backup. Money recorded after it is not in the legacy copy.\n")
+            .Append("Now is the live copy's money on hand. After adds the legacy payments received, the order and company expenses paid and the transfers, and nothing else.\n")
+            .Append('\n')
+            .Append("| Staff | Now | Legacy | After |\n")
+            .Append("|---|---|---|---|\n");
+        foreach (var row in result.Rows.OrderBy(static row => row.Name, StringComparer.OrdinalIgnoreCase).ThenBy(static row => row.StaffId))
+        {
+            text.Append(CultureInfo.InvariantCulture, $"| {Cell(row.Name)} | {Peso(row.Now)} | {Peso(row.Legacy)} | {Peso(row.After)} |\n");
+        }
+
+        text.Append('\n')
+            .Append(CultureInfo.InvariantCulture, $"Legacy holder (not in money on hand): {Peso(result.HolderTotal)}\n");
         return text.ToString();
     }
 
