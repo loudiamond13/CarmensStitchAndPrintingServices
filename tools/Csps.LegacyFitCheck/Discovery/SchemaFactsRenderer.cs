@@ -12,6 +12,7 @@ internal static class SchemaFactsRenderer
         "Table", "Column", "Kind", "Rows", "Nulls", "Blanks", "Longest", "Edge", "spaces", "decimals", "Negative", "Zero", "Time", "part", "Manila", "day", "shift", "Years", "True",
         "text", "decimal", "int", "datetime", "bool", "secret", "person", "column", "none", "User", "name", "Display", "Blank", "Other", "Users", "role", "Email", "Lockout", "set", "enabled", "Completed",
         "Database", "Tables", "Total", "rows", "Write", "evidence", "unchanged", "Compatibility", "level", "Read-only",
+        "CSPS", "Legacy", "Restore", "Read", "only", "yes",
     ];
 
     public static string Render(SchemaFacts facts, DateTimeOffset now, InventoryResult? coverage = null, ConstraintFacts? constraints = null, IReadOnlyList<ColumnShape>? shapes = null, PeopleMentionsResult? people = null, AnomalyCounts? anomalies = null, ImageCounts? images = null)
