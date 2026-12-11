@@ -103,6 +103,7 @@ public sealed class DiscoveryRunnerTests
                 var names = (await File.ReadAllLinesAsync(file, token))
                     .SkipWhile(static line => line != "| Table | Rows |")
                     .Skip(2)
+                    .TakeWhile(static line => line.StartsWith('|'))
                     .Select(static line => line.Split('|', StringSplitOptions.TrimEntries)[1])
                     .ToList();
 

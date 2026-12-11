@@ -101,6 +101,36 @@ public sealed partial class CutoverRunbookTests
     }
 
     [Fact]
+    public void ReceiptScriptReportsTheRestoreStateWithoutChangingIt()
+    {
+        var script = ReadScript();
+        var parameters = ParamBlock(script);
+
+        StatusSwitch().IsMatch(parameters).ShouldBeTrue("-Status must be a switch in its own parameter set.");
+        ForbiddenParameter().Matches(parameters).Select(match => match.Value).ShouldBeEmpty(
+            "The server and database stay fixed in the script even with -Status.");
+
+        var code = CodeOnly(script);
+        code.ShouldContain("CSPS_Legacy_Restore: present (read-only: ");
+        code.ShouldContain("CSPS_Legacy_Restore: absent");
+
+        var branch = StatusBranch(code);
+        StatusBranchChange().Matches(branch).Select(match => match.Value).ShouldBeEmpty(
+            "The -Status branch may only read the catalog, so it has no RESTORE, DROP, ALTER, CREATE or DBCC.");
+        var sources = SqlSource().Matches(branch).Select(match => match.Groups["name"].Value).ToList();
+        sources.ShouldNotBeEmpty("The -Status branch must read master.sys.databases.");
+        sources.ShouldAllBe(
+            name => string.Equals(name, "master.sys.databases", StringComparison.Ordinal),
+            "The -Status branch may read only master.sys.databases.");
+        branch.ShouldNotContain("SELECT *");
+        branch.ShouldNotContain("BakPath");
+        branch.ShouldNotContain("receipt", Case.Insensitive);
+        code.IndexOf("if ($Status)", StringComparison.Ordinal).ShouldBeGreaterThan(
+            code.IndexOf("'_local'", StringComparison.Ordinal),
+            "The argument checks come before the -Status branch.");
+    }
+
+    [Fact]
     public void RunbookHasTheEightStepsInOrder()
     {
         var runbook = ReadRunbook();
@@ -300,6 +330,22 @@ public sealed partial class CutoverRunbookTests
         match.Success.ShouldBeTrue("The script has no param() block.");
         return match.Groups["body"].Value;
     }
+
+    // The -Status branch: from its "if" up to its "exit 0".
+    private static string StatusBranch(string code)
+    {
+        var start = code.IndexOf("if ($Status)", StringComparison.Ordinal);
+        start.ShouldBeGreaterThanOrEqualTo(0, "The script must have an 'if ($Status)' branch.");
+        var end = code.IndexOf("exit 0", start, StringComparison.Ordinal);
+        end.ShouldBeGreaterThan(start, "The -Status branch must end with 'exit 0'.");
+        return code[start..end];
+    }
+
+    [GeneratedRegex(@"ParameterSetName\s*=\s*'Status'[^\]]*\]\s*\[switch\]\s*\$Status\b", RegexOptions.CultureInvariant)]
+    private static partial Regex StatusSwitch();
+
+    [GeneratedRegex(@"\b(?:RESTORE|DROP|ALTER|CREATE|DBCC)\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex StatusBranchChange();
 
     [GeneratedRegex(@"^## Step (?<number>\d+)\b", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
     private static partial Regex StepHeading();

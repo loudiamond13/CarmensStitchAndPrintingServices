@@ -35,20 +35,34 @@
 .PARAMETER ReceiptPath
     Where to write the Markdown receipt. Default: _local\legacy-receipt.md (git-ignored).
 
+.PARAMETER Status
+    Only report whether CSPS_Legacy_Restore exists. Prints one line: "CSPS_Legacy_Restore: present (read-only: yes)",
+    "CSPS_Legacy_Restore: present (read-only: no)" or "CSPS_Legacy_Restore: absent". It reads one catalog view
+    (master.sys.databases) for that fixed name, takes no .bak, writes no receipt and changes nothing. It cannot be
+    combined with the restore parameters.
+
 .EXAMPLE
     powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-LegacyReceipt.ps1 -BakPath _local\legacy.bak
 
 .EXAMPLE
     powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-LegacyReceipt.ps1 -BakPath _local\legacy.bak -Replace
+
+.EXAMPLE
+    powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-LegacyReceipt.ps1 -Status
 #>
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName = 'Restore')]
 param(
-    [Parameter(Mandatory = $true)]
+    [Parameter(ParameterSetName = 'Restore', Mandatory = $true)]
     [string]$BakPath,
 
+    [Parameter(ParameterSetName = 'Restore')]
     [switch]$Replace,
 
-    [string]$ReceiptPath
+    [Parameter(ParameterSetName = 'Restore')]
+    [string]$ReceiptPath,
+
+    [Parameter(ParameterSetName = 'Status', Mandatory = $true)]
+    [switch]$Status
 )
 
 Set-StrictMode -Version Latest
@@ -101,19 +115,46 @@ function ConvertTo-SqlLiteral([string]$value) {
 }
 
 # Every refusal that depends only on the arguments happens here, before any connection is opened.
-$bakFull = Resolve-LocalBak $BakPath
-if ([string]::IsNullOrWhiteSpace($ReceiptPath)) {
-    $ReceiptPath = Join-Path $repoRoot '_local\legacy-receipt.md'
+if ($PSCmdlet.ParameterSetName -eq 'Restore') {
+    $bakFull = Resolve-LocalBak $BakPath
+    if ([string]::IsNullOrWhiteSpace($ReceiptPath)) {
+        $ReceiptPath = Join-Path $repoRoot '_local\legacy-receipt.md'
+    }
+    $receiptFull = Get-FullPath $ReceiptPath
+    if (-not $receiptFull.EndsWith('.md', [System.StringComparison]::OrdinalIgnoreCase)) {
+        Stop-Script 'Refusing to run: -ReceiptPath must end in .md.'
+    }
+    $repoFull = Get-FullPath $repoRoot
+    $localFull = Get-FullPath (Join-Path $repoRoot '_local')
+    if ($receiptFull.StartsWith($repoFull + '\', [System.StringComparison]::OrdinalIgnoreCase) -and
+        -not $receiptFull.StartsWith($localFull + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
+        Stop-Script "Refusing to run: -ReceiptPath must be inside this project's _local folder when it is inside the repository (the receipt lists production table names and is never committed)."
+    }
 }
-$receiptFull = Get-FullPath $ReceiptPath
-if (-not $receiptFull.EndsWith('.md', [System.StringComparison]::OrdinalIgnoreCase)) {
-    Stop-Script 'Refusing to run: -ReceiptPath must end in .md.'
-}
-$repoFull = Get-FullPath $repoRoot
-$localFull = Get-FullPath (Join-Path $repoRoot '_local')
-if ($receiptFull.StartsWith($repoFull + '\', [System.StringComparison]::OrdinalIgnoreCase) -and
-    -not $receiptFull.StartsWith($localFull + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
-    Stop-Script "Refusing to run: -ReceiptPath must be inside this project's _local folder when it is inside the repository (the receipt lists production table names and is never committed)."
+
+# -Status reads one catalog row for the fixed name and changes nothing.
+if ($Status) {
+    Add-Type -AssemblyName System.Data
+    $statusConnection = New-Object System.Data.SqlClient.SqlConnection $connectionString
+    try {
+        $statusConnection.Open()
+        $statusQuery = $statusConnection.CreateCommand()
+        $statusQuery.CommandText = 'SELECT is_read_only FROM master.sys.databases WHERE name = N''CSPS_Legacy_Restore'';'
+        $isReadOnly = $statusQuery.ExecuteScalar()
+    }
+    finally {
+        $statusConnection.Dispose()
+    }
+    if ($null -eq $isReadOnly) {
+        Write-Output 'CSPS_Legacy_Restore: absent'
+    }
+    elseif ([bool]$isReadOnly) {
+        Write-Output 'CSPS_Legacy_Restore: present (read-only: yes)'
+    }
+    else {
+        Write-Output 'CSPS_Legacy_Restore: present (read-only: no)'
+    }
+    exit 0
 }
 
 Add-Type -AssemblyName System.Data

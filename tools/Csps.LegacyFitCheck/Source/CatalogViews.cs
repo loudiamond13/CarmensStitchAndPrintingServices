@@ -10,6 +10,8 @@ internal sealed class CatalogDatabaseRow
     public int DatabaseId { get; set; }
 
     public byte CompatibilityLevel { get; set; }
+
+    public bool IsReadOnly { get; set; }
 }
 
 /// <summary>A row of sys.tables.</summary>
@@ -52,6 +54,19 @@ internal sealed class LegacyColumn
     public string ColumnName { get; set; } = string.Empty;
 
     public string DataType { get; set; } = string.Empty;
+
+    /// <summary>IS_NULLABLE: "YES" or "NO".</summary>
+    public string IsNullable { get; set; } = string.Empty;
+
+    public int? CharacterMaximumLength { get; set; }
+
+    public byte? NumericPrecision { get; set; }
+
+    public int? NumericScale { get; set; }
+
+    public short? DatetimePrecision { get; set; }
+
+    public int OrdinalPosition { get; set; }
 }
 
 /// <summary>Keyless views of the SQL Server catalog, read with LINQ only. They hold the write evidence and the column list.</summary>
@@ -68,6 +83,7 @@ internal static class CatalogViews
             entity.Property(row => row.Name).HasColumnName("name");
             entity.Property(row => row.DatabaseId).HasColumnName("database_id");
             entity.Property(row => row.CompatibilityLevel).HasColumnName("compatibility_level");
+            entity.Property(row => row.IsReadOnly).HasColumnName("is_read_only");
         });
 
         builder.Entity<CatalogTableRow>(entity =>
@@ -105,6 +121,12 @@ internal static class CatalogViews
             entity.Property(row => row.TableName).HasColumnName("TABLE_NAME");
             entity.Property(row => row.ColumnName).HasColumnName("COLUMN_NAME");
             entity.Property(row => row.DataType).HasColumnName("DATA_TYPE");
+            entity.Property(row => row.IsNullable).HasColumnName("IS_NULLABLE");
+            entity.Property(row => row.CharacterMaximumLength).HasColumnName("CHARACTER_MAXIMUM_LENGTH");
+            entity.Property(row => row.NumericPrecision).HasColumnName("NUMERIC_PRECISION");
+            entity.Property(row => row.NumericScale).HasColumnName("NUMERIC_SCALE");
+            entity.Property(row => row.DatetimePrecision).HasColumnName("DATETIME_PRECISION");
+            entity.Property(row => row.OrdinalPosition).HasColumnName("ORDINAL_POSITION");
         });
     }
 }
