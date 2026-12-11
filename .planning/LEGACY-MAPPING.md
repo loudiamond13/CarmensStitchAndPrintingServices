@@ -1,6 +1,6 @@
 # Legacy data mapping
 
-*Created: 2026-12-11T12:24:00-06:00 · Updated: 2026-12-11T15:42:00-06:00*
+*Created: 2026-12-11T12:24:00-06:00 · Updated: 2026-12-11T18:10:00-06:00*
 
 This page maps the old production database to the CSPS model (MIG-02, success criterion 3). It names tables, columns, rules and the owner rulings behind them. It holds no value, person's name, amount, address or credential. People appear only as "Legacy staff N". The repo is public.
 
@@ -122,13 +122,10 @@ This page maps the old production database to the CSPS model (MIG-02, success cr
 | `Amount` | `OrderDiscounts.Value`, with `OrderDiscounts.Kind` set to Fixed | 07.1 draft mapping: a legacy discount is a fixed amount. Money is kept to two decimals (0 values have more). |
 | `DiscountedBy` | `Orders.Notes` (one appended line per discount) | 07.1 D-36 and D-18: CSPS keeps no giver field, so the giver is kept as a note. The name comes from the D-07 match or "Legacy import". The exact wording is proposal P9. |
 | `UpdatedBy` | `OrderDiscounts.UpdatedById` | D-10 and D-18. All 52 are empty. See Who and when columns. |
-| `DiscountDate` | `OrderDiscounts.CreatedAtUtc` | D-18 keeps the legacy date, but all 52 are empty, so there is nothing to keep. See the question below. |
+| `DiscountDate` | `OrderDiscounts.CreatedAtUtc` | D-18 keeps the legacy date, but all 52 are empty, so there is nothing to keep. D-33: the discount takes its order's created time. |
 | `UpdateDate` | `OrderDiscounts.UpdatedAtUtc` | D-18 keeps the legacy value. All 52 are empty, so it stays empty. |
 
-**Open question: the created time of a discount.** All 52 legacy discounts have no date, and `OrderDiscounts.CreatedAtUtc` must hold a value. MIG-10 says to use the import time when there is no legacy date, and D-05 asks for old dates elsewhere. Options, recommended first:
-
-1. **Use the order's created time (recommended).** Every discount is dated with its own order, so none is ever dated after the order and old records stay in old time.
-2. **Use the import time.** This is what the MIG-10 wording says. Every legacy discount would then look as if it was made on the day of the import.
+**The created time of a discount.** All 52 legacy discounts have no date, and `OrderDiscounts.CreatedAtUtc` must hold a value. Ruled by D-33 (Q3): every discount takes its order's created time, so none is dated after its order. MIG-10 now says the same (D-57).
 
 ## Expenses
 
@@ -136,7 +133,7 @@ This page maps the old production database to the CSPS model (MIG-02, success cr
 
 | Legacy column | CSPS target | Rule |
 |---|---|---|
-| `ExpenseId` | `CompanyExpenses.LegacyId` (company expenses only; proposal P6, not yet approved) | P6 is a nullable column with a unique index that only checks rows that have a value. It makes a re-run of the import safe. It is a schema change, so it needs the owner's approval. Order expenses keep no legacy id: they import inside their order, and the id only names the row in the reconciliation report. |
+| `ExpenseId` | `CompanyExpenses.LegacyId` (company expenses only; proposal P6, approved by D-37 and D-51) | P6 is a nullable column with a unique index that only checks rows that have a value. It makes a re-run of the import safe. It is an additive schema change, built in Phase 16. Order expenses keep no legacy id: they import inside their order, and the id only names the row in the reconciliation report. |
 | `OrderId` | `OrderExpenses.OrderId` (order expenses only) | The CSPS order built from the legacy order. A company expense has none. |
 | `Description` | `OrderExpenses.Description` or `CompanyExpenses.Description` | Trimmed. The CSPS limit is 200 characters and the longest legacy text is 33. 41 have a space at an edge. |
 | `SpentDate` | `OrderExpenses.ExpenseDate` or `CompanyExpenses.ExpenseDate` | D-18 and 07.1 D-24: the stored time is read as UTC and the date is the Manila date. All 455 have a date, and 147 fall in the late-day shift to the next Manila day. |
@@ -153,11 +150,11 @@ Two CSPS fields have no legacy column:
 
 ## MoneyTransfers
 
-`MoneyTransfers` has 6 rows. D-11: the 6 legacy transfers import as CSPS transfers, with the two sides matched by D-07. None has a blank side and none has the same person on both sides.
+`MoneyTransfers` has 6 rows. None has a blank side and none has the same person on both sides. D-36 (Q6): both sides of all 6 match the Legacy holder, so the 6 are skipped and the reconciliation report lists each by legacy id. The rows below say where each value would go under D-07 and D-11.
 
 | Legacy column | CSPS target | Rule |
 |---|---|---|
-| `MoneyTransfersId` | `MoneyTransfers.LegacyId` (proposal P6, not yet approved) | P6 as for company expenses: a nullable column with a unique index that only checks rows that have a value, for a safe re-run. It needs the owner's approval. |
+| `MoneyTransfersId` | Not migrated: the 6 transfers are skipped (D-36), so `MoneyTransfers.LegacyId` is not needed (D-51) | The reconciliation report names each skipped transfer by this id. |
 | `TransferFrom` | `MoneyTransfers.FromUserId` | D-07 and D-11: matched to a CSPS staff member, else the Legacy holder. All 6 values are user names. |
 | `TransferTo` | `MoneyTransfers.ToUserId` | D-07 and D-11, as `TransferFrom`. |
 | `TransferDate` | `MoneyTransfers.TransferDate` | D-18 and 07.1 D-24: the stored time is read as UTC and the date is the Manila date. All 6 carry a time of day and none falls in the late-day shift. |
@@ -204,7 +201,7 @@ Three CSPS fields have no legacy column:
 - **Size or variant.** `OrderItems.SizeVariant` stays empty.
 - **Position.** `OrderItems.Position` follows the legacy id order within the order.
 
-**To confirm: the done flag.** The 15-CONTEXT summary of D-38 reads "items with a done flag (2) are dropped", while the 07.1 draft mapping drops only the flag. This map follows the draft mapping, so the 2 items import and only the flag is lost (zero loss of order lines). If the owner means the items themselves, say so at approval.
+**The done flag.** Ruled by D-40 (Q12): the 2 items with a done flag import, and only the flag is lost and listed in the report (zero loss of order lines).
 
 ## OrderTypes
 
@@ -439,22 +436,22 @@ Every migrated expense gets a Paid by, and every migrated record gets a created 
 
 - **Paid by.** `Expenses.PaidBy` is matched by D-07 to a CSPS staff member. A blank, unknown or unmatched name goes to the hidden Legacy holder. All 455 values are user names. The expense counts toward that person's money on hand (D-11). The category is "Others" (D-16).
 - **Created by and updated by (D-10).** A legacy name that matches a CSPS staff member is used. Otherwise the record shows "Legacy import", which reuses the Legacy holder record (D-10, settles MIG-10).
-- **Created at and updated at (D-05, D-18).** Legacy times are kept, read as UTC. Where a legacy time is empty, the rule is question Q3 (and Q1 for the order's status-changed time).
+- **Created at and updated at (D-05, D-18).** Legacy times are kept, read as UTC. Where a legacy time is empty, D-33 applies: an item or a discount takes its order's created time, and a payment, an expense or a transfer takes its own date. A record gets an updated stamp only when the legacy row has an updated name or time. D-32 sets the order's status-changed time.
 
 | CSPS record | Created by | Created at | Updated by and at |
 |---|---|---|---|
-| Order | `Orders.CreatedBy`, else Legacy import | `Orders.OrderDate` (D-05) | `Orders.UpdatedBy`; time by Q1 |
-| Order item | `OrderItems.CreatedBy`, else Legacy import | `OrderItems.CreatedDate`, else Q3 | `OrderItems.UpdatedBy` and `UpdatedDate` |
-| Order payment | `Payments.CreatedBy`, else Legacy import | no legacy column: Q3 | `Payments.UpdatedBy` and `UpdatedDate` |
-| Order discount | no legacy creator: Legacy import | `Discounts.DiscountDate` (all empty): Q3 | `Discounts.UpdatedBy` and `UpdateDate` |
-| Order expense and company expense | no legacy creator: Legacy import | no legacy column: Q3 | `Expenses.UpdatedBy` and `UpdatedDate` |
-| Money transfer | `MoneyTransfers.TransferBy`, else Legacy import | no legacy column: Q3 | `MoneyTransfers.UpdatedBy` and `UpdatedDate` |
+| Order | `Orders.CreatedBy`, else Legacy import | `Orders.OrderDate` (D-05) | `Orders.UpdatedBy`; time by D-32 |
+| Order item | `OrderItems.CreatedBy`, else Legacy import | `OrderItems.CreatedDate`, else the order's created time (D-33) | `OrderItems.UpdatedBy` and `UpdatedDate` |
+| Order payment | `Payments.CreatedBy`, else Legacy import | no legacy column: the payment date (D-33) | `Payments.UpdatedBy` and `UpdatedDate` |
+| Order discount | no legacy creator: Legacy import | `Discounts.DiscountDate` (all empty): the order's created time (D-33) | `Discounts.UpdatedBy` and `UpdateDate` |
+| Order expense and company expense | no legacy creator: Legacy import | no legacy column: the spent date (D-33) | `Expenses.UpdatedBy` and `UpdatedDate` |
+| Money transfer | `MoneyTransfers.TransferBy`, else Legacy import | no legacy column: the transfer date (D-33); the 6 are skipped (D-36) | `MoneyTransfers.UpdatedBy` and `UpdatedDate` |
 
 The reconciliation report covers every expense and every record. Keeping legacy times and creators needs proposals P2 and P3, because the normal save path stamps the current actor and the current clock.
 
 ## Proposals
 
-Each proposal says what changes, why, the kind of change and how reversible it is. All are built in Phase 16, and only after the owner approves them. None is built now (success criterion 4). The owner decides each one: approve, change or reject. Claude's view is in the text and in the open questions.
+Each proposal says what changes, why, the kind of change and how reversible it is. The owner approved each one (D-46 to D-54; P2 on the condition in D-37), and its `Ruled:` line records the ruling. All are built in Phase 16. None was built in Phase 15 (success criterion 4).
 
 ### P1: The audit display accepts the L form of the order number
 
