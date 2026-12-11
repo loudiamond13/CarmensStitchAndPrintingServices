@@ -22,26 +22,26 @@ internal static class SchemaCatalog
     private const int ClusteredIndexId = 1;
     private const string DboSchema = "dbo";
 
-    public static async Task<SchemaFacts> ReadAsync(LegacyDbContext context, string databaseName, CancellationToken cancellationToken)
+    public static async Task<SchemaFacts> ReadAsync(DbContext context, string databaseName, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentException.ThrowIfNullOrWhiteSpace(databaseName);
 
         var tables = await (
-            from table in context.CatalogTables.Where(static table => !table.IsMsShipped)
-            join partition in context.CatalogPartitions.Where(static partition => partition.IndexId == HeapIndexId || partition.IndexId == ClusteredIndexId)
+            from table in context.Set<CatalogTableRow>().Where(static table => !table.IsMsShipped)
+            join partition in context.Set<CatalogPartitionRow>().Where(static partition => partition.IndexId == HeapIndexId || partition.IndexId == ClusteredIndexId)
                 on table.ObjectId equals partition.ObjectId into partitions
             select new { table.Name, Rows = partitions.Sum(static partition => partition.Rows) })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
-        var columns = await context.Columns
+        var columns = await context.Set<LegacyColumn>()
             .Where(static column => column.TableSchema == DboSchema)
             .OrderBy(static column => column.TableName)
             .ThenBy(static column => column.OrdinalPosition)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var columnsByTable = columns.ToLookup(static column => column.TableName, StringComparer.Ordinal);
 
-        var databases = await context.CatalogDatabases
+        var databases = await context.Set<CatalogDatabaseRow>()
             .Where(database => database.Name == databaseName)
             .Select(static database => new { database.CompatibilityLevel, database.IsReadOnly })
             .Take(2)

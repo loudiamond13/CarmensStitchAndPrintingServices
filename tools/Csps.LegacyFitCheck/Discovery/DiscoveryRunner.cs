@@ -45,7 +45,7 @@ internal static class DiscoveryRunner
                 return Program.Failed;
             }
 
-            var rendered = SchemaFactsRenderer.Render(read.Facts, time.GetLocalNow());
+            var rendered = SchemaFactsRenderer.Render(read.Facts, time.GetLocalNow(), read.Coverage);
             var allowedWords = read.Facts.Tables.Select(static table => table.Name);
             if (PrivacySelfCheck.Check(rendered, [], allowedWords) != PrivacyVerdict.Clean)
             {
@@ -67,7 +67,7 @@ internal static class DiscoveryRunner
 
     private static async Task<SchemaRead> ReadAsync(string connectionString, string databaseName, FitCheckHooks? hooks, CancellationToken cancellationToken)
     {
-        var source = LegacyDbContext.Open(connectionString);
+        var source = DiscoveryDbContext.Open(connectionString);
         await using (source.ConfigureAwait(false))
         {
             // One transaction around the whole read window, never committed: disposal rolls it back. It also keeps one connection
@@ -77,16 +77,17 @@ internal static class DiscoveryRunner
             {
                 var before = await WriteEvidence.CaptureAsync(source, cancellationToken).ConfigureAwait(false);
                 var facts = await SchemaCatalog.ReadAsync(source, databaseName, cancellationToken).ConfigureAwait(false);
+                var coverage = await InventoryCheck.CompareAsync(source, cancellationToken).ConfigureAwait(false);
                 if (hooks?.BetweenEvidence is { } between)
                 {
                     await between(cancellationToken).ConfigureAwait(false);
                 }
 
                 var after = await WriteEvidence.CaptureAsync(source, cancellationToken).ConfigureAwait(false);
-                return new SchemaRead(facts, before, after);
+                return new SchemaRead(facts, coverage, before, after);
             }
         }
     }
 
-    private sealed record SchemaRead(SchemaFacts Facts, WriteEvidenceSnapshot Before, WriteEvidenceSnapshot After);
+    private sealed record SchemaRead(SchemaFacts Facts, InventoryResult Coverage, WriteEvidenceSnapshot Before, WriteEvidenceSnapshot After);
 }
