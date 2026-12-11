@@ -46,6 +46,14 @@
 .PARAMETER ReceiptPath
     Where to write the Markdown receipt. Default: _local\restore-drill-receipt.md (git-ignored).
 
+.PARAMETER MakeReadOnly
+    Mark the restored CSPS_RestoreDrill read-only in the database engine (D-20), so no program can write to it. It
+    runs last, after DBCC CHECKDB and every receipt read. Use it when the copy is only read, for example the private
+    balance preview. Leave it off for "Open the app against it" in docs/operations/backup-restore.md, because the app
+    may write to the copy. It names only CSPS_RestoreDrill and never turns the flag off. It cuts off any open
+    connection to the copy. It also briefly empties the query plan cache of the shared instance, so the other
+    project recompiles its next queries. No data changes. -Drop and -Replace still work on a read-only copy.
+
 .PARAMETER ExpectedOrders
     The Orders count the live admin showed at backup time.
 
@@ -78,6 +86,9 @@ param(
 
     [Parameter(ParameterSetName = 'Restore')]
     [string]$ReceiptPath,
+
+    [Parameter(ParameterSetName = 'Restore')]
+    [switch]$MakeReadOnly,
 
     [Parameter(ParameterSetName = 'Restore')]
     [ValidateRange(0, 2147483647)]
@@ -179,6 +190,7 @@ $checkDbResult = $null
 $latestMigration = $null
 $activeUsers = $null
 $readProblems = New-Object System.Collections.Generic.List[string]
+$markedReadOnly = $false
 $tables = New-Object System.Collections.Generic.List[object]
 try {
     if (-not $Drop) {
@@ -382,6 +394,21 @@ ORDER BY [MigrationId] DESC;
         $readProblems.Add('latest migration id')
         [Console]::Error.WriteLine('Could not read the latest migration id: ' + $_.Exception.Message)
     }
+
+    # Last, after the checks and every read, because the flag cuts off open connections.
+    if ($MakeReadOnly) {
+        $readOnly = $connection.CreateCommand()
+        $readOnly.CommandText = 'ALTER DATABASE [CSPS_RestoreDrill] SET READ_ONLY WITH ROLLBACK IMMEDIATE;'
+        $readOnly.CommandTimeout = 0
+        try {
+            [void]$readOnly.ExecuteNonQuery()
+            $markedReadOnly = $true
+        }
+        catch {
+            $readProblems.Add('read-only flag')
+            [Console]::Error.WriteLine('Could not mark the copy read-only: ' + $_.Exception.Message)
+        }
+    }
 }
 finally {
     $connection.Dispose()
@@ -491,6 +518,9 @@ foreach ($comparison in $comparisons) {
 Write-Host "Tables: $($tables.Count). Total rows: $($totalRows.ToString('N0', $culture))."
 Write-Host "SHA-256: $sha256"
 Write-Host "Receipt: $receiptFull"
+if ($markedReadOnly) {
+    Write-Host 'CSPS_RestoreDrill is now read-only.'
+}
 Write-Host "Overall: $overall"
 Write-Host 'Drop the copy when you are done: Restore-BackupDrill.ps1 -Drop'
 

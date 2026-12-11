@@ -1,6 +1,6 @@
 # Runbook: make a backup and prove it can be restored
 
-*Created: 2026-11-27T21:09:00-06:00 · Updated: 2026-12-05T04:05:00-06:00*
+*Created: 2026-11-27T21:09:00-06:00 · Updated: 2026-12-11T07:15:00-06:00*
 
 A backup you have never restored is only a hope. This page takes the owner from a fresh backup of the live database to a checked copy on this PC, and then drops the copy (SEC-05, 14 D-07, D-40). Nothing here changes the live site or runs anything on the live database.
 
@@ -44,6 +44,7 @@ Backups are manual today: a control-panel backup downloaded by the owner, at lea
    - It reads the backup's file list and runs `RESTORE VERIFYONLY`. A bad file stops here and nothing changes.
    - It restores into `CSPS_RestoreDrill` on `(localdb)\MSSQLLocalDB`. If the copy already exists it stops. Add `-Replace` to drop the old copy and restore again.
    - It runs `DBCC CHECKDB` on the copy.
+   - With `-MakeReadOnly` it then marks the copy read-only in the database engine (D-20), so no program can write to it. Use it when the copy is only read, such as the private balance preview. Leave it off for "Open the app against it", because the app may write to the copy. It briefly empties the shared LocalDB query plan cache, so the other project recompiles its next queries. `-Drop` and `-Replace` still work on a read-only copy.
    - It writes `_local/restore-drill-receipt.md`.
 
 The production database is SQL Server 2025 RTM-CU3, version 17.0.4025.3. The local server on this PC is the same version, so this is a same-version restore. If the local version ever differs, the receipt shows it (the "Local server version" row), and a restore to an older version is refused by SQL Server itself.
