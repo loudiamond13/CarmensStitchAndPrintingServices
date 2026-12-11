@@ -9,6 +9,8 @@ namespace Csps.ArchitectureTests;
 public sealed class LegacyDocsTests
 {
     private const string SchemaPath = ".planning/LEGACY-SCHEMA.md";
+    private const string RunbookPath = "docs/operations/legacy-fit-check.md";
+    private const string RunbookHeading = "## Discovery runs (Phase 15)";
     private const string TablesHeading = "## Tables";
     private const char PesoSign = '₱';
 
@@ -49,5 +51,20 @@ public sealed class LegacyDocsTests
         {
             names.ShouldContain(required);
         }
+    }
+
+    [Fact]
+    public void RunbookExplainsBothDiscoveryVerbs()
+    {
+        var runbook = MarkdownDoc.Read(RunbookPath);
+        var section = string.Join('\n', MarkdownDoc.SectionAfter(runbook, RunbookHeading));
+
+        foreach (var phrase in new[] { "-- schema", "-- review", "legacy-discovery", "people-overrides.md", "Restore-BackupDrill.ps1 -Drop", "Nothing to drop." })
+        {
+            section.ShouldContain(phrase, Case.Sensitive, $"The Phase 15 runbook section must mention '{phrase}'.");
+        }
+
+        MarkdownDoc.HasTimestampLine(runbook).ShouldBeTrue("The runbook needs its '*Created: ... · Updated: ...*' line.");
+        MarkdownDoc.PrivateDetailsIn(runbook).ShouldBeEmpty("The runbook is public: no email, path, server, address or host.");
     }
 }
