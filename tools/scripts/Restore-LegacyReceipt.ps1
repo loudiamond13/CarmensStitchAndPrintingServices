@@ -41,6 +41,15 @@
     (master.sys.databases) for that fixed name, takes no .bak, writes no receipt and changes nothing. It cannot be
     combined with the restore parameters.
 
+.PARAMETER MakeReadOnly
+    Mark CSPS_Legacy_Restore read-only in the database engine (D-20), so no program can write to it, not only the
+    discovery tool. With a restore, it runs after the restore and the table count are done. On its own, it marks an
+    existing restore and prints "CSPS_Legacy_Restore is now read-only.", or "CSPS_Legacy_Restore is not on
+    (localdb)\MSSQLLocalDB. Nothing was changed." when the restore is absent. It names only CSPS_Legacy_Restore and
+    never turns the flag off. It cuts off any open connection to the restore. It also briefly empties the
+    query plan cache of the shared instance, so the other project recompiles its next queries. No data changes.
+    A later restore with -Replace needs the switch again.
+
 .EXAMPLE
     powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-LegacyReceipt.ps1 -BakPath _local\legacy.bak
 
@@ -49,6 +58,9 @@
 
 .EXAMPLE
     powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-LegacyReceipt.ps1 -Status
+
+.EXAMPLE
+    powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-LegacyReceipt.ps1 -MakeReadOnly
 #>
 [CmdletBinding(DefaultParameterSetName = 'Restore')]
 param(
@@ -60,6 +72,10 @@ param(
 
     [Parameter(ParameterSetName = 'Restore')]
     [string]$ReceiptPath,
+
+    [Parameter(ParameterSetName = 'Restore')]
+    [Parameter(ParameterSetName = 'MarkReadOnly', Mandatory = $true)]
+    [switch]$MakeReadOnly,
 
     [Parameter(ParameterSetName = 'Status', Mandatory = $true)]
     [switch]$Status
@@ -114,6 +130,14 @@ function ConvertTo-SqlLiteral([string]$value) {
     return "N'" + $value.Replace("'", "''") + "'"
 }
 
+# The one statement that sets a read-only flag (D-20). It names the fixed restore and nothing else.
+function Set-RestoreReadOnly($openConnection) {
+    $readOnly = $openConnection.CreateCommand()
+    $readOnly.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET READ_ONLY WITH ROLLBACK IMMEDIATE;'
+    $readOnly.CommandTimeout = 0
+    [void]$readOnly.ExecuteNonQuery()
+}
+
 # Every refusal that depends only on the arguments happens here, before any connection is opened.
 if ($PSCmdlet.ParameterSetName -eq 'Restore') {
     $bakFull = Resolve-LocalBak $BakPath
@@ -157,8 +181,31 @@ if ($Status) {
     exit 0
 }
 
+# -MakeReadOnly alone marks the existing restore and does nothing else.
+if ($PSCmdlet.ParameterSetName -eq 'MarkReadOnly') {
+    Add-Type -AssemblyName System.Data
+    $markConnection = New-Object System.Data.SqlClient.SqlConnection $connectionString
+    try {
+        $markConnection.Open()
+        $markExists = $markConnection.CreateCommand()
+        $markExists.CommandText = 'SELECT COUNT(*) FROM master.sys.databases WHERE name = N''CSPS_Legacy_Restore'';'
+        if (([int]$markExists.ExecuteScalar()) -eq 0) {
+            Write-Output 'CSPS_Legacy_Restore is not on (localdb)\MSSQLLocalDB. Nothing was changed.'
+        }
+        else {
+            Set-RestoreReadOnly $markConnection
+            Write-Output 'CSPS_Legacy_Restore is now read-only.'
+        }
+    }
+    finally {
+        $markConnection.Dispose()
+    }
+    exit 0
+}
+
 Add-Type -AssemblyName System.Data
 $connection = New-Object System.Data.SqlClient.SqlConnection $connectionString
+$readOnlyProblem = $null
 try {
     $bakFile = Get-Item -LiteralPath $bakFull
     Write-Host "Hashing $($bakFile.Name) ($([math]::Round($bakFile.Length / 1MB, 1)) MB)..."
@@ -278,6 +325,16 @@ ORDER BY s.name, t.name;
     finally {
         $reader.Dispose()
     }
+
+    # Last, after the catalog reads, because the flag cuts off open connections.
+    if ($MakeReadOnly) {
+        try {
+            Set-RestoreReadOnly $connection
+        }
+        catch {
+            $readOnlyProblem = $_.Exception.Message
+        }
+    }
 }
 finally {
     $connection.Dispose()
@@ -330,3 +387,9 @@ Write-Host "Restored $($bakFile.Name) into CSPS_Legacy_Restore."
 Write-Host "Tables: $($tables.Count). Total rows: $($totalRows.ToString('N0', $culture))."
 Write-Host "SHA-256: $sha256"
 Write-Host "Receipt: $receiptFull"
+if ($MakeReadOnly) {
+    if ($null -ne $readOnlyProblem) {
+        Stop-Script "The restore is in place, but it could not be marked read-only: $readOnlyProblem Run the script with -MakeReadOnly on its own to try again."
+    }
+    Write-Host 'CSPS_Legacy_Restore is now read-only.'
+}
