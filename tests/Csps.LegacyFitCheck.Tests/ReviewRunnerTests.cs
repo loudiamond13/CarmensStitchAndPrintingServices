@@ -230,6 +230,75 @@ public sealed class ReviewRunnerTests
         }
     }
 
+    [Fact]
+    public async Task AMigratedLiveCopyHasTheHolderCashAndBothOthersAndNoGarments()
+    {
+        var lines = await SummaryLinesAsync(static (_, _) => Task.CompletedTask);
+
+        lines.ShouldContain("Legacy holder present: yes");
+        lines.ShouldContain("Cash payment method: yes");
+        lines.ShouldContain("Others (order expenses): yes");
+        lines.ShouldContain("Others (company expenses): yes");
+        lines.ShouldContain("Garments product type: absent");
+    }
+
+    [Theory]
+    [InlineData("Garments", false, "present")]
+    [InlineData("garments", false, "present")]
+    [InlineData("Garments", true, "present and retired")]
+    public async Task AGarmentsProductTypeIsReportedAsPresentOrPresentAndRetired(string name, bool retired, string expected)
+    {
+        var lines = await SummaryLinesAsync((live, token) => live.AddProductTypeAsync(name, retired, token));
+
+        lines.ShouldContain($"Garments product type: {expected}");
+    }
+
+    [Fact]
+    public async Task AProductTypeThatOnlyContainsGarmentsIsNotReportedAsGarments()
+    {
+        var lines = await SummaryLinesAsync((live, token) => live.AddProductTypeAsync("Garments Rack", false, token));
+
+        lines.ShouldContain("Garments product type: absent");
+    }
+
+    [Fact]
+    public async Task ACopyWithoutTheLegacyHolderSaysNo()
+    {
+        var lines = await SummaryLinesAsync((live, token) => live.RemoveHolderAsync(token));
+
+        lines.ShouldContain("Legacy holder present: no");
+        lines.ShouldContain("Cash payment method: yes");
+    }
+
+    private static async Task<string[]> SummaryLinesAsync(Func<FakeLiveCopy, CancellationToken, Task> arrange)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var restore = await FakeLegacyRestore.CreateAsync(token);
+        await using (restore.ConfigureAwait(true))
+        {
+            var live = await FakeLiveCopy.CreateAsync(token);
+            await using (live.ConfigureAwait(true))
+            {
+                await arrange(live, token);
+                var localRoot = NewLocalRoot();
+                using var output = new StringWriter();
+                using var error = new StringWriter();
+
+                try
+                {
+                    (await ReviewRunner.RunAsync(new DiscoveryTargets(restore.ConnectionString, live.ConnectionString), localRoot, NewTime(), output, error, token)).ShouldBe(Program.Succeeded, error.ToString());
+
+                    var file = Directory.EnumerateFiles(Path.Combine(localRoot, DiscoveryFolder), "review-summary-*.md").ShouldHaveSingleItem();
+                    return await File.ReadAllLinesAsync(file, token);
+                }
+                finally
+                {
+                    DeleteRoot(localRoot);
+                }
+            }
+        }
+    }
+
     private static string Refused(string database) => new SqlConnectionStringBuilder
     {
         DataSource = LegacySource.LocalDbInstance,
