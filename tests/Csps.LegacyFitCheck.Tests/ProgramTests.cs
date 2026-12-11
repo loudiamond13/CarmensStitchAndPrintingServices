@@ -8,9 +8,10 @@ public sealed class ProgramTests
     [InlineData("schema", "x")]
     [InlineData("Schema")]
     [InlineData("unknown")]
-    [InlineData("review")]
+    [InlineData("review", "x")]
     [InlineData("review", "--database", "CSPS_Dev")]
-    public async Task AnyArgumentListOtherThanNoneOrSchemaIsAUsageErrorBeforeAnythingConnects(params string[] args)
+    [InlineData("Review")]
+    public async Task AnyArgumentListOtherThanNoneOrAFixedVerbIsAUsageErrorBeforeAnythingConnects(params string[] args)
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
@@ -20,6 +21,22 @@ public sealed class ProgramTests
         exit.ShouldBe(Program.UsageError);
         error.ToString().ShouldStartWith("Usage:");
         error.ToString().ShouldContain("schema");
+        error.ToString().ShouldContain("review");
         output.ToString().ShouldBeEmpty();
     }
+
+    // The verbs are not run here: they would read the real databases.
+    [Theory]
+    [InlineData("schema")]
+    [InlineData("review")]
+    public void EachFixedVerbIsAccepted(string verb) => Program.Accepts([verb]).ShouldBeTrue();
+
+    [Fact]
+    public void NoArgumentsRunTheFitCheckAndIsAccepted() => Program.Accepts([]).ShouldBeTrue();
+
+    [Theory]
+    [InlineData("review", "x")]
+    [InlineData("Review")]
+    [InlineData("schema", "review")]
+    public void AnythingElseIsNotAccepted(params string[] args) => Program.Accepts(args).ShouldBeFalse();
 }
