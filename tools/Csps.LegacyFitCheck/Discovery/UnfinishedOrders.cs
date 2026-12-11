@@ -1,4 +1,6 @@
 using Csps.Domain.Orders;
+using Csps.LegacyFitCheck.Checks;
+using Csps.LegacyFitCheck.Findings;
 using Csps.LegacyFitCheck.Mapping;
 using Csps.LegacyFitCheck.Source;
 
@@ -57,18 +59,42 @@ internal static class UnfinishedOrders
         var rows = new List<UnfinishedRow>();
         var refused = new List<UncomputedOrder>();
         var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var differences = 0;
+        var completedWithBalance = 0;
+        var deleted = 0;
         for (var index = 0; index < set.Orders.Count; index++)
         {
             var order = set.Orders[index];
-            var snapshot = set.Mapped[index].Snapshot;
+            var mapped = set.Mapped[index];
+            if (order.IsDeleted == true)
+            {
+                deleted++;
+            }
+
+            var snapshot = mapped.Snapshot;
             var status = StatusWord(order, set);
-            if (snapshot is null || status is null || IsCompleted(status))
+            if (snapshot is null || status is null)
             {
                 continue;
             }
 
-            counts[status] = counts.GetValueOrDefault(status) + 1;
+            if (mapped.StoredTotals is { } stored && TotalsComparer.Check(mapped.LegacyKey, snapshot, stored, now, today).Any(static finding => finding.Type == FindingType.TotalMismatch))
+            {
+                differences++;
+            }
+
             var imported = Order.Import(snapshot, OrderImportRules.Default, now, today);
+            if (IsCompleted(status))
+            {
+                if (imported.IsSuccess && imported.Value.Balance > 0m)
+                {
+                    completedWithBalance++;
+                }
+
+                continue;
+            }
+
+            counts[status] = counts.GetValueOrDefault(status) + 1;
             if (imported.IsSuccess)
             {
                 rows.Add(new UnfinishedRow(order.OrderId, snapshot.Details.OrderDate, status, imported.Value.Balance, imported.Value.Totals.FullyPaid));
@@ -82,7 +108,7 @@ internal static class UnfinishedOrders
         rows.Sort(static (left, right) => left.LegacyId.CompareTo(right.LegacyId));
         var byStatus = counts.OrderBy(static pair => pair.Key, StringComparer.OrdinalIgnoreCase).Select(static pair => new StatusCount(pair.Key, pair.Value)).ToList();
         var fullyPaid = rows.Count(static row => row.FullyPaid);
-        return new UnfinishedOrdersResult(rows, byStatus, fullyPaid, rows.Count - fullyPaid, 0, 0, 0, refused);
+        return new UnfinishedOrdersResult(rows, byStatus, fullyPaid, rows.Count - fullyPaid, differences, completedWithBalance, deleted, refused);
     }
 
     private static string? StatusWord(LegacyOrderRow order, LegacyOrderSet set) =>
