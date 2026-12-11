@@ -4,10 +4,10 @@ current_phase: 9
 current_phase_name: Order Images & Maintenance Jobs
 status: verifying
 stopped_at: Phase 15 complete, ready to verify Phase 9
-last_updated: "2026-12-11T21:51:41.116Z"
+last_updated: "2026-12-11T22:20:31.033Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 15 complete, transitioned to Phase 9
-state_head: d99fca740636e5e4069cfbb69756750c16cc5373
+state_head: c06e167fdd05f6ab88933ef35e4cf9cd2d1a9f54
 progress:
   total_phases: 19
   completed_phases: 14
@@ -1286,6 +1286,7 @@ Phase 12.1 execution backlog (2026-11-18):
 | 261205-sj2 | Fix PR 36 CI: e2e build before vitest, ZAP signed-in token | 2026-12-05 | 889702ba | [261205-sj2-fix-pr-36-ci-e2e-build-before-vitest-zap](./quick/261205-sj2-fix-pr-36-ci-e2e-build-before-vitest-zap/) |
 | 261207-7ss | Fix the 31 PR 36 Playwright failures: Chromium cert flag for pwa.spec (D-162), font settle for local fallback faces (D-163) | 2026-12-07 | 3005c363 | [261207-7ss-fix-the-31-pr-36-playwright-failures-chr](./quick/261207-7ss-fix-the-31-pr-36-playwright-failures-chr/) |
 | 261210-idp | Dependabot PRs 40 to 46: approve 4 actions, take 9 npm and 6 NuGet updates, hold majors | 2026-12-10 | 8d3ba106 | [261210-idp-dependabot-prs-40-46-approve-actions-tak](./quick/261210-idp-dependabot-prs-40-46-approve-actions-tak/) |
+| 54 | Phase 15 map: replace stale passages W1 to W4 with ruling pointers (D-32, D-33, D-36, D-37, D-40, D-46 to D-54) | 2026-12-11 | c06e167f | — |
 
 ### Roadmap Evolution
 
