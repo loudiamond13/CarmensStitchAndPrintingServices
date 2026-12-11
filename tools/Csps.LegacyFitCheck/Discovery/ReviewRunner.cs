@@ -7,12 +7,14 @@ using Microsoft.EntityFrameworkCore;
 namespace Csps.LegacyFitCheck.Discovery;
 
 /// <summary>
-/// The review verb: reads the legacy restore and the private live copy, read-only, and writes a counts-only summary under _local. Both
-/// targets are checked before any read. The console gets counts and a relative path only, and a failure names the exception type only,
-/// because console text can reach logs and transcripts.
+/// The review verb: reads the legacy restore and the private live copy, read-only, and writes a counts-only summary and a private
+/// people-pairs file under _local. Both targets are checked before any read. The console gets counts and relative paths only, and a
+/// failure names the exception type or an overrides line number only, because console text can reach logs and transcripts.
 /// </summary>
 internal static class ReviewRunner
 {
+    private const string OverridesFileName = "people-overrides.md";
+
     public static async Task<int> RunAsync(
         DiscoveryTargets targets,
         string localRoot,
@@ -43,9 +45,17 @@ internal static class ReviewRunner
 
         try
         {
+            var overrides = await ReadOverridesAsync(localRoot, cancellationToken).ConfigureAwait(false);
+            if (overrides.Failure is { } overridesFailure)
+            {
+                await error.WriteLineAsync(overridesFailure).ConfigureAwait(false);
+                return Program.Failed;
+            }
+
             var read = await ReadAsync(
                 LegacySource.Prepare(targets.LegacyConnectionString),
                 LiveCopySource.Prepare(targets.LiveCopyConnectionString),
+                overrides.Value,
                 hooks,
                 cancellationToken).ConfigureAwait(false);
             if (WriteEvidence.Compare(read.Before, read.After) == WriteEvidenceVerdict.Changed)
@@ -54,17 +64,36 @@ internal static class ReviewRunner
                 return Program.Failed;
             }
 
-            var rendered = ReviewRenderer.RenderSummary(read.Summary, time.GetLocalNow());
+            if (read.Summary.People.Problems.Count > 0)
+            {
+                foreach (var problem in read.Summary.People.Problems)
+                {
+                    var reason = problem.Kind == OverrideProblemKind.UnknownStaff ? "names no CSPS staff account" : "names no legacy staff number";
+                    await error.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"Failed: {OverridesFileName} line {problem.Line} {reason}.")).ConfigureAwait(false);
+                }
+
+                return Program.Failed;
+            }
+
+            var now = time.GetLocalNow();
+            var rendered = ReviewRenderer.RenderSummary(read.Summary, now);
             if (PrivacySelfCheck.Check(rendered, read.ReadValues, []) != PrivacyVerdict.Clean)
             {
                 await error.WriteLineAsync("Failed: the summary held a personal value, so it was not written.").ConfigureAwait(false);
                 return Program.Failed;
             }
 
+            // The pairs file is meant to hold names, so it skips the privacy check and is written under _local only.
+            var pairsText = ReviewRenderer.RenderPeoplePairs(read.Summary.People.Pairs, read.LegacyPeople, read.LiveStaffRows, now);
+            var pairsPath = await FindingsWriter.WriteDiscoveryFileAsync(localRoot, "people-pairs", pairsText, time, cancellationToken).ConfigureAwait(false);
             var path = await FindingsWriter.WriteDiscoveryFileAsync(localRoot, "review-summary", rendered, time, cancellationToken).ConfigureAwait(false);
+            var counts = read.Summary.People.Counts;
             await output.WriteLineAsync($"Review summary (counts only): {path}").ConfigureAwait(false);
+            await output.WriteLineAsync($"People pairs (private, never committed): {pairsPath}").ConfigureAwait(false);
             await output.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"Legacy users: {read.Summary.LegacyUsers}")).ConfigureAwait(false);
             await output.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"CSPS staff on the live copy: {read.Summary.LiveStaff}")).ConfigureAwait(false);
+            await output.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"Ambiguous: {counts.Ambiguous}")).ConfigureAwait(false);
+            await output.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"Role rule flags: {counts.RoleFlags}")).ConfigureAwait(false);
             return Program.Succeeded;
         }
         catch (Exception exception)
@@ -74,7 +103,38 @@ internal static class ReviewRunner
         }
     }
 
-    private static async Task<ReviewRead> ReadAsync(string legacyConnectionString, string liveConnectionString, FitCheckHooks? hooks, CancellationToken cancellationToken)
+    // Reads the owner's overrides only if the file exists. The _local folder, the findings folder and the file must not be links, and a bad
+    // line is reported by number only, so the file's text never reaches the console.
+    private static async Task<OverridesRead> ReadOverridesAsync(string localRoot, CancellationToken cancellationToken)
+    {
+        var target = FindingsWriter.ResolveTarget(localRoot, FindingsWriter.DiscoverySubFolder, OverridesFileName);
+        var folder = Path.GetDirectoryName(target)!;
+        var root = Path.GetDirectoryName(folder)!;
+        if (IsLink(new DirectoryInfo(root)) || IsLink(new DirectoryInfo(folder)) || IsLink(new FileInfo(target)))
+        {
+            return new OverridesRead(PeopleOverrides.Empty, "Failed: the _local folder and people-overrides.md must not be links.");
+        }
+
+        if (!File.Exists(target))
+        {
+            return new OverridesRead(PeopleOverrides.Empty, null);
+        }
+
+        var text = await File.ReadAllTextAsync(target, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return new OverridesRead(PeopleOverrides.Parse(text), null);
+        }
+        catch (PeopleOverridesFormatException exception)
+        {
+            return new OverridesRead(PeopleOverrides.Empty, string.Create(CultureInfo.InvariantCulture, $"Failed: {OverridesFileName} line {exception.Line} is not in the form `Legacy staff N: email or none`."));
+        }
+    }
+
+    private static bool IsLink(FileSystemInfo info) =>
+        info.LinkTarget is not null || (info.Exists && info.Attributes.HasFlag(FileAttributes.ReparsePoint));
+
+    private static async Task<ReviewRead> ReadAsync(string legacyConnectionString, string liveConnectionString, PeopleOverrides overrides, FitCheckHooks? hooks, CancellationToken cancellationToken)
     {
         var source = DiscoveryDbContext.Open(legacyConnectionString);
         await using (source.ConfigureAwait(false))
@@ -84,9 +144,18 @@ internal static class ReviewRunner
             await using (transaction.ConfigureAwait(false))
             {
                 var before = await WriteEvidence.CaptureAsync(source, cancellationToken).ConfigureAwait(false);
-                var legacyUsers = await source.AspNetUsers.CountAsync(cancellationToken).ConfigureAwait(false);
-                var legacyNames = await source.AspNetUsers
-                    .Select(static user => new { user.UserName, user.Email, user.FirstName, user.LastName })
+
+                // Four columns of each user and no credential column: just enough to match people.
+                var legacyPeople = await source.AspNetUsers
+                    .Select(static user => new FullAspNetUsersRow { Id = user.Id, UserName = user.UserName, Email = user.Email, FirstName = user.FirstName, LastName = user.LastName })
+                    .ToListAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                var legacyRoles = await source.AspNetRoles
+                    .Select(static role => new FullAspNetRolesRow { Id = role.Id, Name = role.Name })
+                    .ToListAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                var legacyUserRoles = await source.AspNetUserRoles
+                    .Select(static link => new FullAspNetUserRolesRow { UserId = link.UserId, RoleId = link.RoleId })
                     .ToListAsync(cancellationToken)
                     .ConfigureAwait(false);
 
@@ -105,14 +174,23 @@ internal static class ReviewRunner
                         }
 
                         var after = await WriteEvidence.CaptureAsync(source, cancellationToken).ConfigureAwait(false);
-                        List<string?> values = [.. legacyNames.SelectMany(static user => new[] { user.UserName, user.Email, user.FirstName, user.LastName })];
+                        List<string?> values = [.. legacyPeople.SelectMany(static user => new[] { user.UserName, user.Email, user.FirstName, user.LastName })];
                         values.AddRange(staff.SelectMany(static person => new[] { person.Email, person.FirstName, person.LastName }));
-                        return new ReviewRead(new ReviewSummary(legacyUsers, staff.Count, listFacts), values, before, after);
+                        var people = PeopleProposal.Build(legacyPeople, legacyRoles, legacyUserRoles, staff, overrides);
+                        return new ReviewRead(new ReviewSummary(legacyPeople.Count, staff.Count, listFacts, people), values, legacyPeople, staff, before, after);
                     }
                 }
             }
         }
     }
 
-    private sealed record ReviewRead(ReviewSummary Summary, IReadOnlyList<string?> ReadValues, WriteEvidenceSnapshot Before, WriteEvidenceSnapshot After);
+    private sealed record OverridesRead(PeopleOverrides Value, string? Failure);
+
+    private sealed record ReviewRead(
+        ReviewSummary Summary,
+        IReadOnlyList<string?> ReadValues,
+        IReadOnlyList<FullAspNetUsersRow> LegacyPeople,
+        IReadOnlyList<LiveStaff> LiveStaffRows,
+        WriteEvidenceSnapshot Before,
+        WriteEvidenceSnapshot After);
 }

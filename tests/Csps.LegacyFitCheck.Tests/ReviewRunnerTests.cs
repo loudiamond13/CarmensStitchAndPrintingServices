@@ -437,12 +437,16 @@ public sealed class ReviewRunnerTests
             {
                 Assert.Skip("This account may not create directory links, so the folder link case could not run.");
             }
+        },
+        _ =>
+        {
+            Directory.EnumerateFiles(target!).Select(Path.GetFileName).ShouldBe(["people-overrides.md"]);
+            return Task.CompletedTask;
         });
 
         outcome.Exit.ShouldBe(Program.Failed);
         outcome.Error.TrimEnd().ShouldBe("Failed: the _local folder and people-overrides.md must not be links.");
         outcome.Output.ShouldBeEmpty();
-        Directory.EnumerateFiles(target!).Select(Path.GetFileName).ShouldBe(["people-overrides.md"]);
     }
 
     [Fact]
@@ -478,7 +482,7 @@ public sealed class ReviewRunnerTests
         public string[] SummaryLines => Summary?.Split('\n') ?? [];
     }
 
-    private static async Task<Outcome> ReviewAsync(Func<Arrange, Task> arrange)
+    private static async Task<Outcome> ReviewAsync(Func<Arrange, Task> arrange, Func<Arrange, Task>? inspect = null)
     {
         var token = TestContext.Current.CancellationToken;
         var restore = await FakeLegacyRestore.CreateAsync(token);
@@ -495,7 +499,13 @@ public sealed class ReviewRunnerTests
                 {
                     await arrange(new Arrange(restore, live, localRoot, token));
                     var exit = await ReviewRunner.RunAsync(new DiscoveryTargets(restore.ConnectionString, live.ConnectionString), localRoot, NewTime(), output, error, token);
-                    return new Outcome(exit, output.ToString(), error.ToString(), await ReadFileAsync(localRoot, "review-summary-*.md", token), await ReadFileAsync(localRoot, "people-pairs-*.md", token));
+                    var outcome = new Outcome(exit, output.ToString(), error.ToString(), await ReadFileAsync(localRoot, "review-summary-*.md", token), await ReadFileAsync(localRoot, "people-pairs-*.md", token));
+                    if (inspect is not null)
+                    {
+                        await inspect(new Arrange(restore, live, localRoot, token));
+                    }
+
+                    return outcome;
                 }
                 finally
                 {
