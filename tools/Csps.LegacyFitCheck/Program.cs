@@ -1,8 +1,11 @@
+using Csps.LegacyFitCheck.Discovery;
+
 namespace Csps.LegacyFitCheck;
 
 /// <summary>
-/// The legacy fit check (Phase 7.1). Exit codes: 0 done, 1 failed, 2 refused, 64 usage error. It takes no arguments: the legacy
-/// restore and the trial server are constants in <see cref="FitCheckTargets"/>, so nothing typed or set in the environment can
+/// The legacy fit check (Phase 7.1) and its discovery verbs. Exit codes: 0 done, 1 failed, 2 refused, 64 usage error. With no
+/// arguments it runs the fit check; the one verb is <c>schema</c>. No verb takes a value: the legacy restore and the trial server are
+/// constants in <see cref="FitCheckTargets"/> and <see cref="DiscoveryTargets"/>, so nothing typed or set in the environment can
 /// point it somewhere else. Full findings go under _local only.
 /// </summary>
 internal static class Program
@@ -23,9 +26,9 @@ internal static class Program
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(error);
 
-        if (args.Length > 0)
+        if (args is not ([] or ["schema"]))
         {
-            await error.WriteLineAsync("Usage: dotnet run --project tools/Csps.LegacyFitCheck (it takes no arguments).").ConfigureAwait(false);
+            await error.WriteLineAsync("Usage: dotnet run --project tools/Csps.LegacyFitCheck [-- schema] (no argument runs the fit check; schema writes the counts-only schema facts).").ConfigureAwait(false);
             return UsageError;
         }
 
@@ -36,7 +39,12 @@ internal static class Program
             return Failed;
         }
 
-        return await FitCheckRunner.RunAsync(FitCheckTargets.Real, Path.Combine(root, "_local"), TimeProvider.System, output, error, cancellationToken).ConfigureAwait(false);
+        var localRoot = Path.Combine(root, "_local");
+        return args switch
+        {
+            ["schema"] => await DiscoveryRunner.SchemaAsync(DiscoveryTargets.Real, localRoot, TimeProvider.System, output, error, cancellationToken).ConfigureAwait(false),
+            _ => await FitCheckRunner.RunAsync(FitCheckTargets.Real, localRoot, TimeProvider.System, output, error, cancellationToken).ConfigureAwait(false),
+        };
     }
 
     private static string? FindRepoRoot(string start)

@@ -7,7 +7,7 @@ namespace Csps.LegacyFitCheck.Findings;
 internal static class FindingsWriter
 {
     private const string LocalFolderName = "_local";
-    private const string SubFolder = "legacy-fit-check";
+    private const string FitCheckSubFolder = "legacy-fit-check";
 
     /// <summary>Writes the findings file and returns its repo-relative display path.</summary>
     public static async Task<string> WriteAsync(
@@ -33,7 +33,7 @@ internal static class FindingsWriter
             text.Append(CultureInfo.InvariantCulture, $"| {finding.Kind} | {Cell(finding.LegacyKey)} | {finding.Type} | {Cell(finding.RuleKey)} | {Cell(finding.Path)} | {Cell(finding.Message)} | {Cell(finding.ListValue)} | {Cell(finding.Detail)} |\n");
         }
 
-        return await WriteFileAsync(localRoot, "findings", text.ToString(), time, cancellationToken).ConfigureAwait(false);
+        return await WriteFileAsync(localRoot, FitCheckSubFolder, "findings", text.ToString(), time, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Writes the counts-only summary beside the full list and returns its repo-relative display path.</summary>
@@ -42,14 +42,19 @@ internal static class FindingsWriter
         ArgumentNullException.ThrowIfNull(summary);
         ArgumentNullException.ThrowIfNull(time);
 
-        return WriteFileAsync(localRoot, "summary", summary, time, cancellationToken);
+        return WriteFileAsync(localRoot, FitCheckSubFolder, "summary", summary, time, cancellationToken);
     }
 
     internal const string DiscoverySubFolder = "legacy-discovery";
 
-    /// <summary>Skeleton for the RED commit.</summary>
-    public static Task<string> WriteDiscoveryFileAsync(string localRoot, string prefix, string text, TimeProvider time, CancellationToken cancellationToken) =>
-        Task.FromResult(string.Empty);
+    /// <summary>Writes a counts-only discovery file into the legacy-discovery folder and returns its repo-relative display path.</summary>
+    public static Task<string> WriteDiscoveryFileAsync(string localRoot, string prefix, string text, TimeProvider time, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(time);
+
+        return WriteFileAsync(localRoot, DiscoverySubFolder, prefix, text, time, cancellationToken);
+    }
 
     /// <summary>
     /// Works out the full path of an output file and refuses anything that is not inside the findings folder of the _local folder.
@@ -73,11 +78,11 @@ internal static class FindingsWriter
         return target;
     }
 
-    private static async Task<string> WriteFileAsync(string localRoot, string prefix, string text, TimeProvider time, CancellationToken cancellationToken)
+    private static async Task<string> WriteFileAsync(string localRoot, string subFolder, string prefix, string text, TimeProvider time, CancellationToken cancellationToken)
     {
         var stamp = time.GetUtcNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
         var fileName = $"{prefix}-{stamp}.md";
-        var target = ResolveTarget(localRoot, SubFolder, fileName);
+        var target = ResolveTarget(localRoot, subFolder, fileName);
         var folder = Path.GetDirectoryName(target)!;
         var root = Path.GetDirectoryName(folder)!;
 
@@ -98,7 +103,7 @@ internal static class FindingsWriter
             await stream.WriteAsync(new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(text), cancellationToken).ConfigureAwait(false);
         }
 
-        return $"{LocalFolderName}/{SubFolder}/{fileName}";
+        return $"{LocalFolderName}/{subFolder}/{fileName}";
     }
 
     private static bool IsInside(string parent, string child) =>
