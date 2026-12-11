@@ -1,6 +1,6 @@
 # Phase 15: Legacy Discovery & Mapping - Context
 
-*Created: 2026-12-10T19:18:00-06:00 · Updated: 2026-12-10T19:18:00-06:00*
+*Created: 2026-12-10T19:18:00-06:00 · Updated: 2026-12-11T06:20:00-06:00*
 
 **Gathered:** 2026-12-10
 **Status:** Ready for planning
@@ -59,6 +59,10 @@ The import itself, the reconciliation report and the dress rehearsal belong to P
 
 ### Source backups
 - **D-19:** The legacy source is `_local/legacy-20261006.bak` (SHA-256 starts `c9100fb0a39086fc`, matching the Phase 3 receipt). The control-panel download of 2026-10-06 in `_local/` is the same file (same checksum). Neither ever leaves `_local/`. (verified 2026-12-10)
+
+### Owner rulings during execution
+- **D-20:** **The restores are also marked read-only by the database engine** (Q8, P10). Restore-LegacyReceipt.ps1 and the live-copy restore script get a tested switch that marks the copy read-only right after restore. This adds a layer that refuses writes from any program, not only the discovery tool. Setting it briefly empties the query plan cache of the shared LocalDB instance, so TheBETSLLC recompiles its next queries; no data changes. A later re-restore must use the switch again. Plan 15-04 adds the switch. (owner, 2026-12-11) **Reversibility:** reversible: the switch can be dropped later, and it writes no data.
+- **D-21:** **The Dec 3 live copy uses CSPS_RestoreDrill** (Q9, D-13). The private balance preview restores the live backup under the existing drill name with the existing Restore-BackupDrill.ps1 script, which already restores, checks and drops that one name. The discovery tool allows only this database for the live copy (plan 15-07). A restore drill and the preview cannot run at the same time. (owner, 2026-12-11) **Reversibility:** reversible: the name can change later, and the copy is dropped after the preview.
 
 ### Claude's Discretion
 - The layout of LEGACY-SCHEMA.md and LEGACY-MAPPING.md, as long as every table and column is covered with counts and value shapes and no real customer data.
