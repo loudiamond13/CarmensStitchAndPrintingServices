@@ -475,9 +475,69 @@ public sealed class ReviewRunnerTests
         outcome.Pairs.ShouldBeNull();
     }
 
+    [Fact]
+    public async Task TheUnfinishedOrdersFileListsEachUnfinishedOrderWithItsComputedBalanceAndNoName()
+    {
+        var outcome = await ReviewAsync(static _ => Task.CompletedTask);
+
+        outcome.Exit.ShouldBe(Program.Succeeded, outcome.Error);
+        var list = outcome.Unfinished.ShouldNotBeNull();
+        var lines = list.Split('\n');
+        lines[0].ShouldBe("# Unfinished legacy orders (private)");
+        lines[1].ShouldStartWith("*Created: ");
+        list.ShouldContain("never committed");
+        lines.ShouldContain("| Legacy id | Order date | Legacy status | Balance | Paid |");
+        var inProgress = Array.IndexOf(lines, "| 2 | 2025-03-04 | In Progress | ₱450.00 | no |");
+        var open = Array.IndexOf(lines, "| 3 | 2025-04-10 | Open | ₱250.00 | no |");
+        inProgress.ShouldBeGreaterThan(0);
+        open.ShouldBeGreaterThan(inProgress);
+        lines.ShouldNotContain(static line => line.StartsWith("| 1 |", StringComparison.Ordinal));
+        list.ShouldNotContain("SENTINEL", Case.Insensitive);
+        list.ShouldNotContain("example.invalid", Case.Insensitive);
+    }
+
+    [Fact]
+    public async Task TheSummaryCountsTheUnfinishedOrdersByStatusAndPaymentAndHoldsNoAmount()
+    {
+        var outcome = await ReviewAsync(static _ => Task.CompletedTask);
+
+        outcome.Exit.ShouldBe(Program.Succeeded, outcome.Error);
+        var lines = outcome.SummaryLines;
+        lines.ShouldContain("Unfinished orders: 2");
+        lines.ShouldContain("Unfinished by status: In Progress 1, Open 1");
+        lines.ShouldContain("Unfinished fully paid: 0");
+        lines.ShouldContain("Unfinished owing: 2");
+        lines.ShouldContain("Could not compute: 0");
+        outcome.Summary.ShouldNotBeNull().ShouldNotContain("₱");
+    }
+
+    [Fact]
+    public async Task TheSummaryCountsTotalsDifferencesCompletedWithABalanceAndDeletedOrders()
+    {
+        var outcome = await ReviewAsync(static _ => Task.CompletedTask);
+
+        outcome.Exit.ShouldBe(Program.Succeeded, outcome.Error);
+        outcome.SummaryLines.ShouldContain("Totals differences (D-06): 2");
+        outcome.SummaryLines.ShouldContain("Completed with a balance: 1");
+        outcome.SummaryLines.ShouldContain("Deleted orders: 0");
+        outcome.Summary.ShouldNotBeNull().ShouldNotContain("₱");
+    }
+
+    [Fact]
+    public async Task TheConsoleNamesTheUnfinishedListByPathAndShowsNoAmount()
+    {
+        var outcome = await ReviewAsync(static _ => Task.CompletedTask);
+
+        outcome.Exit.ShouldBe(Program.Succeeded, outcome.Error);
+        outcome.Output.ShouldContain("Unfinished orders (private, never committed): _local/legacy-discovery/unfinished-orders-");
+        outcome.Output.ShouldContain("Unfinished orders: 2");
+        outcome.Output.ShouldNotContain("₱");
+        outcome.Output.ShouldNotContain("SENTINEL", Case.Insensitive);
+    }
+
     private sealed record Arrange(FakeLegacyRestore Restore, FakeLiveCopy Live, string LocalRoot, CancellationToken Token);
 
-    private sealed record Outcome(int Exit, string Output, string Error, string? Summary, string? Pairs)
+    private sealed record Outcome(int Exit, string Output, string Error, string? Summary, string? Pairs, string? Unfinished)
     {
         public string[] SummaryLines => Summary?.Split('\n') ?? [];
     }
@@ -499,7 +559,7 @@ public sealed class ReviewRunnerTests
                 {
                     await arrange(new Arrange(restore, live, localRoot, token));
                     var exit = await ReviewRunner.RunAsync(new DiscoveryTargets(restore.ConnectionString, live.ConnectionString), localRoot, NewTime(), output, error, token);
-                    var outcome = new Outcome(exit, output.ToString(), error.ToString(), await ReadFileAsync(localRoot, "review-summary-*.md", token), await ReadFileAsync(localRoot, "people-pairs-*.md", token));
+                    var outcome = new Outcome(exit, output.ToString(), error.ToString(), await ReadFileAsync(localRoot, "review-summary-*.md", token), await ReadFileAsync(localRoot, "people-pairs-*.md", token), await ReadFileAsync(localRoot, "unfinished-orders-*.md", token));
                     if (inspect is not null)
                     {
                         await inspect(new Arrange(restore, live, localRoot, token));

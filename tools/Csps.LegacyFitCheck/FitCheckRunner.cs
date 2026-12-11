@@ -216,16 +216,9 @@ internal static class FitCheckRunner
             return new ReadResult([], [], [], [], columns, before, unchanged, [], [], new HashSet<string>(StringComparer.OrdinalIgnoreCase));
         }
 
-        var types = await source.OrderTypes.ToDictionaryAsync(static row => row.OrderTypeId, static row => row.OrderTypeName, cancellationToken).ConfigureAwait(false);
-        var statuses = await source.Statuses.ToDictionaryAsync(static row => row.StatusId, static row => row.StatusName, cancellationToken).ConfigureAwait(false);
-        var orders = await source.Orders.OrderBy(static row => row.OrderId).ToListAsync(cancellationToken).ConfigureAwait(false);
-        var items = (await source.OrderItems.OrderBy(static row => row.OrderItemId).ToListAsync(cancellationToken).ConfigureAwait(false))
-            .ToLookup(static row => row.OrderId);
-
-        var discounts = (await source.Discounts.OrderBy(static row => row.OrderDiscountId).ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(static row => row.OrderId);
-        var payments = (await source.Payments.OrderBy(static row => row.PaymentId).ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(static row => row.OrderId);
-        var linkedRows = await source.Expenses.Where(static row => !row.IsCompanyExpenses && row.OrderId != null).OrderBy(static row => row.ExpenseId).ToListAsync(cancellationToken).ConfigureAwait(false);
-        var expenses = linkedRows.ToLookup(static row => row.OrderId!.Value);
+        var set = await LegacyOrderSet.ReadAsync(source, cancellationToken).ConfigureAwait(false);
+        var orders = set.Orders;
+        var linkedRows = set.LinkedExpenses;
 
         // A soft-deleted order is still a row here, so its expenses are not "missing"; only an id with no order row at all is.
         var orderIds = orders.Select(static order => order.OrderId).ToHashSet();
@@ -234,15 +227,7 @@ internal static class FitCheckRunner
         var companyRows = await source.Expenses.Where(static row => row.IsCompanyExpenses).OrderBy(static row => row.ExpenseId).ToListAsync(cancellationToken).ConfigureAwait(false);
         var unplacedRows = await source.Expenses.Where(static row => !row.IsCompanyExpenses && row.OrderId == null).OrderBy(static row => row.ExpenseId).ToListAsync(cancellationToken).ConfigureAwait(false);
 
-        var users = await source.Users.ToListAsync(cancellationToken).ConfigureAwait(false);
-        var roles = await source.Roles.ToListAsync(cancellationToken).ConfigureAwait(false);
-        var people = PeopleMatching.Build(users, roles, await source.UserRoles.ToListAsync(cancellationToken).ConfigureAwait(false));
-        var typeWords = orders.Select(order => order.OrderTypeId is { } id && types.TryGetValue(id, out var word) ? word : null);
-        var lists = ListMatching.ForProductTypes(typeWords);
-        var mapped = orders
-            .Select(order => DraftMapping.MapOrder(order, new LegacyOrderParts([.. items[order.OrderId]], [.. discounts[order.OrderId]], [.. payments[order.OrderId]], [.. expenses[order.OrderId]]), types, statuses, lists, people))
-            .ToList();
-        var companyExpenses = companyRows.Select(row => DraftMapping.MapCompanyExpense(row, people)).ToList();
+        var companyExpenses = companyRows.Select(row => DraftMapping.MapCompanyExpense(row, set.People)).ToList();
 
         if (hooks?.BetweenEvidence is { } between)
         {
@@ -254,21 +239,21 @@ internal static class FitCheckRunner
         IEnumerable<string?> readValues =
         [
             .. orders.SelectMany(static order => new[] { order.OrderName, order.Note }),
-            .. items.SelectMany(static group => group).Select(static row => row.Description),
-            .. discounts.SelectMany(static group => group).SelectMany(static row => new[] { row.Description, row.DiscountedBy }),
-            .. payments.SelectMany(static group => group).SelectMany(static row => new[] { row.PaidBy, row.PaidTo }),
-            .. expenses.SelectMany(static group => group).SelectMany(static row => new[] { row.Description, row.PaidBy }),
+            .. set.Items.SelectMany(static group => group).Select(static row => row.Description),
+            .. set.Discounts.SelectMany(static group => group).SelectMany(static row => new[] { row.Description, row.DiscountedBy }),
+            .. set.Payments.SelectMany(static group => group).SelectMany(static row => new[] { row.PaidBy, row.PaidTo }),
+            .. linkedRows.SelectMany(static row => new[] { row.Description, row.PaidBy }),
             .. companyRows.SelectMany(static row => new[] { row.Description, row.PaidBy }),
             .. unplacedRows.SelectMany(static row => new[] { row.Description, row.PaidBy }),
-            .. users.SelectMany(static user => new[] { user.UserName, user.Email }),
+            .. set.Users.SelectMany(static user => new[] { user.UserName, user.Email }),
         ];
 
         // The list words the summary may print: the legacy order type, status and role names read here, and the CSPS list names.
         IEnumerable<string?> allowed =
         [
-            .. types.Values,
-            .. statuses.Values,
-            .. roles.Select(static role => role.Name),
+            .. set.TypeNames.Values,
+            .. set.StatusNames.Values,
+            .. set.Roles.Select(static role => role.Name),
             .. OrderListSeed.ProductTypes.Select(static row => row.Name),
             .. OrderListSeed.PaymentMethods.Select(static row => row.Name),
             .. OrderListSeed.OrderExpenseCategories.Select(static row => row.Name),
@@ -276,7 +261,7 @@ internal static class FitCheckRunner
         ];
         var allowedWords = allowed.Where(static word => !string.IsNullOrWhiteSpace(word)).Select(static word => word!.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        return new ReadResult(mapped, companyExpenses, lists.TrialEntries, people.TrialStaff, columns, before, after, [.. unplacedRows.Select(static row => DraftMapping.MapUnplacedExpense(row)), .. orderMissingRows.Select(static row => DraftMapping.MapOrderMissingExpense(row))], [.. readValues.Where(static value => !string.IsNullOrWhiteSpace(value)).Select(static value => value!)], allowedWords);
+        return new ReadResult(set.Mapped, companyExpenses, set.Lists.TrialEntries, set.People.TrialStaff, columns, before, after, [.. unplacedRows.Select(static row => DraftMapping.MapUnplacedExpense(row)), .. orderMissingRows.Select(static row => DraftMapping.MapOrderMissingExpense(row))], [.. readValues.Where(static value => !string.IsNullOrWhiteSpace(value)).Select(static value => value!)], allowedWords);
     }
 
     private sealed record ReadResult(
