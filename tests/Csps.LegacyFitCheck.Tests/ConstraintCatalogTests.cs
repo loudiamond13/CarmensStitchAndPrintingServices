@@ -81,7 +81,11 @@ public sealed class ConstraintCatalogTests
         }
         finally
         {
-            Directory.Delete(Path.GetDirectoryName(localRoot)!, recursive: true);
+            var root = Path.GetDirectoryName(localRoot)!;
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
         }
     }
 }

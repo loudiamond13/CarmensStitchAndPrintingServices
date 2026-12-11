@@ -6,7 +6,7 @@ namespace Csps.LegacyFitCheck.Discovery;
 /// <summary>Turns the schema facts into counts-only markdown. It prints names and counts and nothing the tables hold.</summary>
 internal static class SchemaFactsRenderer
 {
-    public static string Render(SchemaFacts facts, DateTimeOffset now, InventoryResult? coverage = null)
+    public static string Render(SchemaFacts facts, DateTimeOffset now, InventoryResult? coverage = null, ConstraintFacts? constraints = null)
     {
         ArgumentNullException.ThrowIfNull(facts);
 
@@ -38,6 +38,11 @@ internal static class SchemaFactsRenderer
             text.Append(CultureInfo.InvariantCulture, $"| {Cell(table.Name)} | {table.Rows} |\n");
         }
 
+        if (constraints is not null)
+        {
+            AppendKeys(text, facts, constraints);
+        }
+
         text.Append('\n').Append("## Columns\n");
         foreach (var table in facts.Tables)
         {
@@ -53,6 +58,29 @@ internal static class SchemaFactsRenderer
         }
 
         return text.ToString();
+    }
+
+    private static void AppendKeys(StringBuilder text, SchemaFacts facts, ConstraintFacts constraints)
+    {
+        text.Append('\n')
+            .Append("## Keys and links\n")
+            .Append('\n')
+            .Append("| Table | Primary key | Foreign keys | Unique indexes |\n")
+            .Append("|---|---|---|---|\n");
+        foreach (var table in facts.Tables)
+        {
+            var primary = constraints.PrimaryKeys.Where(key => string.Equals(key.Table, table.Name, StringComparison.Ordinal)).SelectMany(static key => key.Columns);
+            var links = constraints.ForeignKeys
+                .Where(key => string.Equals(key.ChildTable, table.Name, StringComparison.Ordinal))
+                .Select(static key => $"{key.ChildColumn} -> {key.ParentTable}.{key.ParentColumn} ({key.DeleteRule})");
+            text.Append(CultureInfo.InvariantCulture, $"| {Cell(table.Name)} | {Cell(OrNone(primary))} | {Cell(OrNone(links, "; "))} | none |\n");
+        }
+    }
+
+    private static string OrNone(IEnumerable<string> items, string separator = ", ")
+    {
+        var joined = string.Join(separator, items);
+        return joined.Length == 0 ? "none" : joined;
     }
 
     private static void AppendCoverage(StringBuilder text, InventoryResult coverage)

@@ -69,6 +69,51 @@ internal sealed class LegacyColumn
     public int OrdinalPosition { get; set; }
 }
 
+/// <summary>A row of INFORMATION_SCHEMA.TABLE_CONSTRAINTS.</summary>
+internal sealed class CatalogTableConstraintRow
+{
+    public string ConstraintSchema { get; set; } = string.Empty;
+
+    public string ConstraintName { get; set; } = string.Empty;
+
+    public string TableSchema { get; set; } = string.Empty;
+
+    public string TableName { get; set; } = string.Empty;
+
+    /// <summary>CONSTRAINT_TYPE, such as "PRIMARY KEY" or "FOREIGN KEY".</summary>
+    public string ConstraintType { get; set; } = string.Empty;
+}
+
+/// <summary>A row of INFORMATION_SCHEMA.KEY_COLUMN_USAGE: one column of one key.</summary>
+internal sealed class CatalogKeyColumnRow
+{
+    public string ConstraintSchema { get; set; } = string.Empty;
+
+    public string ConstraintName { get; set; } = string.Empty;
+
+    public string TableSchema { get; set; } = string.Empty;
+
+    public string TableName { get; set; } = string.Empty;
+
+    public string ColumnName { get; set; } = string.Empty;
+
+    public int OrdinalPosition { get; set; }
+}
+
+/// <summary>A row of INFORMATION_SCHEMA.REFERENTIAL_CONSTRAINTS: one foreign key.</summary>
+internal sealed class CatalogReferentialRow
+{
+    public string ConstraintSchema { get; set; } = string.Empty;
+
+    public string ConstraintName { get; set; } = string.Empty;
+
+    public string? UniqueConstraintSchema { get; set; }
+
+    public string? UniqueConstraintName { get; set; }
+
+    public string DeleteRule { get; set; } = string.Empty;
+}
+
 /// <summary>Keyless views of the SQL Server catalog, read with LINQ only. They hold the write evidence and the column list.</summary>
 internal static class CatalogViews
 {
@@ -127,6 +172,40 @@ internal static class CatalogViews
             entity.Property(row => row.NumericScale).HasColumnName("NUMERIC_SCALE");
             entity.Property(row => row.DatetimePrecision).HasColumnName("DATETIME_PRECISION");
             entity.Property(row => row.OrdinalPosition).HasColumnName("ORDINAL_POSITION");
+        });
+
+        builder.Entity<CatalogTableConstraintRow>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToView("TABLE_CONSTRAINTS", "INFORMATION_SCHEMA");
+            entity.Property(row => row.ConstraintSchema).HasColumnName("CONSTRAINT_SCHEMA");
+            entity.Property(row => row.ConstraintName).HasColumnName("CONSTRAINT_NAME");
+            entity.Property(row => row.TableSchema).HasColumnName("TABLE_SCHEMA");
+            entity.Property(row => row.TableName).HasColumnName("TABLE_NAME");
+            entity.Property(row => row.ConstraintType).HasColumnName("CONSTRAINT_TYPE");
+        });
+
+        builder.Entity<CatalogKeyColumnRow>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToView("KEY_COLUMN_USAGE", "INFORMATION_SCHEMA");
+            entity.Property(row => row.ConstraintSchema).HasColumnName("CONSTRAINT_SCHEMA");
+            entity.Property(row => row.ConstraintName).HasColumnName("CONSTRAINT_NAME");
+            entity.Property(row => row.TableSchema).HasColumnName("TABLE_SCHEMA");
+            entity.Property(row => row.TableName).HasColumnName("TABLE_NAME");
+            entity.Property(row => row.ColumnName).HasColumnName("COLUMN_NAME");
+            entity.Property(row => row.OrdinalPosition).HasColumnName("ORDINAL_POSITION");
+        });
+
+        builder.Entity<CatalogReferentialRow>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToView("REFERENTIAL_CONSTRAINTS", "INFORMATION_SCHEMA");
+            entity.Property(row => row.ConstraintSchema).HasColumnName("CONSTRAINT_SCHEMA");
+            entity.Property(row => row.ConstraintName).HasColumnName("CONSTRAINT_NAME");
+            entity.Property(row => row.UniqueConstraintSchema).HasColumnName("UNIQUE_CONSTRAINT_SCHEMA");
+            entity.Property(row => row.UniqueConstraintName).HasColumnName("UNIQUE_CONSTRAINT_NAME");
+            entity.Property(row => row.DeleteRule).HasColumnName("DELETE_RULE");
         });
     }
 }
