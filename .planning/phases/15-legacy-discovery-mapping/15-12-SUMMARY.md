@@ -2,31 +2,35 @@
 phase: 15-legacy-discovery-mapping
 plan: 12
 subsystem: legacy-discovery-docs
-tags: [markdown, doc-tests, runbook, privacy, blocked]
+tags: [markdown, doc-tests, runbook, privacy, schema-record]
 created: "2026-12-11T11:30:00-06:00"
-updated: "2026-12-11T12:20:00-06:00"
+updated: "2026-12-11T12:20:19-06:00"
 
 requires:
   - phase: 15-legacy-discovery-mapping
     provides: "plan 15-04 read-only restore, plan 15-10 anomaly and image facts, plans 15-15 and 15-16 the column facts and full model"
 provides:
+  - ".planning/LEGACY-SCHEMA.md: the SC2 schema record, twelve sections, 17 tables, every modeled column, counts only (D-26)"
+  - "LegacySchemaDocCoverageTests: a test that every modeled table and column is named in the doc"
   - "docs/operations/legacy-fit-check.md: a Discovery runs (Phase 15) section, checked by a test"
-  - "LegacyDocsTests: three RED facts that will pin LEGACY-SCHEMA.md once it exists, and one GREEN runbook fact"
+  - "LegacyDocsTests: timestamp, no private detail, 17 tables with row counts, twelve sections in order, and the runbook fact"
   - "D-22 fix: the privacy refusal of schema, review and fit-check names the facts section of the clash, never the value"
   - "D-23: the ten fixed words of the schema facts Database section are on the allow-list"
   - "D-25: the six remaining fixed words (CSPS, Legacy, Restore, Read, only, yes) are on the allow-list; the real schema run now exits 0"
 affects: [15-13]
 
-# The measured range is the last resume run only (D-25). Earlier commits are listed in the Tasks table.
-plan_head_before: 8b8f972c6c3d0a6ac790615e29a311dee25808e4
-plan_head_after: e4bf5aaa8b47f33564d0738a26d275b431d405b0
+# The measured range is the last resume run only (D-26). Earlier commits are listed in the Tasks table.
+plan_head_before: 8bc226281acfe379efb864512e169ceafeaa44e2
+plan_head_after: b6b24745c05aba454c0cf0628182600020ea0564
 actuals:
-  tokens: 14000
-  tasks: 1
-  commits: 2
+  tokens: 21000
+  tasks: 2
+  commits: 3
 
 key-files:
   created:
+    - .planning/LEGACY-SCHEMA.md
+    - tests/Csps.LegacyFitCheck.Tests/LegacySchemaDocCoverageTests.cs
     - tests/Csps.ArchitectureTests/LegacyDocsTests.cs
   modified:
     - docs/operations/legacy-fit-check.md
@@ -45,19 +49,55 @@ key-decisions:
   - "D-23 applied test-first: the ten fixed words the Database section prints were added to SchemaFactsRenderer.Vocabulary and nothing else"
   - "The real schema run after D-23 is refused a third time, still naming the section 'Database'; D-25 followed"
   - "D-25 applied test-first; the real schema run exited 0 and wrote the facts, but -Status after the run printed read-only: no, so per D-24 I stopped before the doc"
+  - "D-26: owner accepted the facts file although the engine read-only flag was off during that run; LEGACY-SCHEMA.md written from it with no new run"
+  - "The doc says in plain words that the flag was off in this run, that the tool's own layers held, that it was re-applied and that every run checks it first"
 
-requirements-completed: []
+requirements-completed: [MIG-01]
 
-duration: 25min
+duration: 35min
 completed: 2026-12-11
-status: blocked
+status: complete
 ---
 
 # Phase 15 Plan 12: LEGACY-SCHEMA.md and the discovery runbook Summary
 
-**Status: BLOCKED, partly done. D-22, D-23 and D-25 are in (all test first). The real `schema` run now exits 0 and the counts-only facts file exists, but `-Status` after the run printed `read-only: no` (the D-24 anomaly again), so I stopped as ruled. LEGACY-SCHEMA.md was not written. The runbook section is done and tested.**
+**Status: COMPLETE. D-22, D-23 and D-25 are in (all test first). The real `schema` run exited 0 and wrote the counts-only facts file. The owner ruled D-26: accept that file although the engine read-only flag was off during the run. LEGACY-SCHEMA.md is now written from it, with no new run, and every plan test passes.**
 
-*Created: 2026-12-11T11:30:00-06:00 · Updated: 2026-12-11T12:20:00-06:00*
+*Created: 2026-12-11T11:30:00-06:00 · Updated: 2026-12-11T12:20:19-06:00*
+
+## Fourth resume run (2026-12-11): D-26, the doc from the existing facts file
+
+No `schema` or `review` run was made. The only `_local/` file read was `schema-facts-20261211-180740.md`, read in place from the main checkout (not copied). It holds counts and schema names only, and nothing in it looked like a real value.
+
+**Task 1 GREEN.** `0b9a78eb`: `.planning/LEGACY-SCHEMA.md` with the title, the timestamp line, `## How this record was made`, `## Database` and `## Tables` (17 rows). The three RED facts passed: `*LegacyDocsTests` total 4, failed 0, succeeded 4. The read-only wording follows D-26: the engine flag was off during the run because it is lost when the LocalDB instance restarts, the tool's own read-only layers held (write evidence `unchanged`), the flag was applied again afterwards, and every later run checks it first (D-24). The server appears only as "the default LocalDB instance".
+
+**Task 2 RED.** `bf885dfb`: `LegacySchemaHasEverySectionInOrder` (twelve headings, once each, in order) and `EveryModeledTableAndColumnIsInTheSchemaDoc` (reads the doc and the EF model of `DiscoveryDbContext`, no database opened). RED run: the first failed (nine sections missing), the second failed with `LEGACY-SCHEMA.md has no '## Columns' heading.`
+
+**Task 2 GREEN.** `b6b24745`: the other nine sections, filled from the facts file in plain English: Columns (17 tables), Keys and links (with the two unlinked ids, `Orders.OrderTypeId` and `Orders.StatusId`), Other objects (2 procedures by name), Value shapes (17 tables, with a key to the columns), People in records (with D-08's answer), User accounts, Anomalies (each with why it matters), Image storage (Cloudinary delivery address only, no host) and What this record leaves out.
+
+**Facts the doc records for the owner's questions:**
+
+- D-08: the 17 staff person columns hold user names or blank only (0 display names, 0 other). Only `Payments.PaidBy` differs: 1 display name, 154 other, 0 blank.
+- D-14: the second OrderTypes row exists. Items per order type row: row 1 has 202, row 2 has 0. Orders per order type row: row 1 has 91, row 2 has 0.
+- Run lines: Tables 17, Total rows 988, Unknown columns 0, Missing columns 0, Write evidence unchanged, Compatibility level 150, engine flag off during the run.
+
+**Evidence (after preflight: ports free, no dev or test processes):**
+
+- `dotnet build Csps.slnx -warnaserror`: 0 warnings, 0 errors.
+- `CSPS_TEST_SQL=localdb dotnet test --project tests/Csps.ArchitectureTests`: total 611, failed 0, succeeded 611, skipped 0. This includes the architecture rules and all `LegacyDocsTests`.
+- `CSPS_TEST_SQL=localdb dotnet test --project tests/Csps.LegacyFitCheck.Tests`: total 541, failed 0, succeeded 539, skipped 2 (the same 2 skipped before).
+- `*LegacySchemaDocCoverageTests`: total 1, failed 0, succeeded 1.
+- Acceptance greps: `grep -ci 'localdb)'` on the doc prints 0, and the doc has 34 `###` headings (at least 17). No em dash, en dash or peso sign in the doc.
+- gitleaks on each staged change: no leaks. I also read the doc for connection text, emails, local user paths, machine names, amounts and real names: none.
+- `git status --porcelain -- _local` prints nothing. STATE.md and ROADMAP.md were not touched.
+
+**Owner review items from this run:**
+
+1. The Anomalies line "Payments with no method: 152" sits beside a Payments table that has no method column, and 152 is not 155. The doc states both facts and does not explain the gap. Plan 15-13 should look at it before D-15 is relied on.
+2. The doc reads `Payments.PaidBy` as "do not treat as a staff link without a check", because 154 of 155 values match no account. That is a reading of counts, not a ruling.
+3. The doc explains the Manila day shift as "stored time 16:00 or later" (from the tool's own constant, 16 hours, UTC+8). If the owner reads it differently, the one sentence in Value shapes needs the change.
+4. D-26's follow-up (find out why the flag is lost on a LocalDB restart) is still open and must close before plan 15-11's real runs. The runbook line about a refusal naming its section is still not added (next step 5 below).
+5. `requirements-completed: [MIG-01]` is set in the frontmatter, but REQUIREMENTS.md was not edited (I was told not to touch STATE.md or ROADMAP.md, and the orchestrator owns the rest of the state).
 
 ## Third resume run (2026-12-11): D-25 and the real run
 
@@ -157,8 +197,8 @@ Options for the owner (recommendation first):
 | 0 D-22: refusal names the section (resume run) | Done | `2351f90f` (RED), `c23ffbfb` (GREEN) |
 | 0b D-23: ten Database section words on the allow-list | Done | `83a7941d` (RED), `3cfe759a` (GREEN) |
 | 0c D-25: six more Database section words on the allow-list | Done | `7d5fd578` (RED), `e4bf5aaa` (GREEN) |
-| 1 Real run feeds LEGACY-SCHEMA.md | Blocked. RED facts committed. Real run exit 0 and facts written, but `-Status` after said `read-only: no` (D-24 stop), no doc | `dd509fec` (RED) |
-| 2 Every SC2 section and the column coverage test | Not started (it needs the doc and the facts) | none |
+| 1 Real run feeds LEGACY-SCHEMA.md | Done. Real run exit 0 (earlier resume run), doc written from that facts file under D-26, no new run | `dd509fec` (RED), `0b9a78eb` (GREEN) |
+| 2 Every SC2 section and the column coverage test | Done | `bf885dfb` (RED), `b6b24745` (GREEN) |
 | 3 Runbook explains `schema` and `review` | Done | `f6a818ba` (RED), `dbf1be78` (GREEN) |
 
 ## Test evidence
@@ -221,16 +261,16 @@ None. T-15-34 held: the guard refused, so nothing private reached a facts file o
 
 ## What the next run needs
 
-0. (Third resume run) The facts file `schema-facts-20261211-180740.md` is in the main checkout's `_local/legacy-discovery/`. After the owner's choice on the read-only flag, write LEGACY-SCHEMA.md from it (or from a new run). The doc must describe the D-24 anomaly in plain words: the engine flag was found off more than once and re-applied, and every run checks it first.
+Plan 15-12 is done. For the orchestrator and plan 15-13:
 
-1. An owner choice for the section `Database` (see the options in the second resume run above). Recommendation: option 2, name the exact words, because it keeps the guard strictest.
-2. Before the run: preflight, then `Restore-LegacyReceipt.ps1 -Status` must print `read-only: yes` (D-24).
-3. Re-run Task 1 (real `schema`), then Task 2 (all twelve sections of LEGACY-SCHEMA.md and `LegacySchemaDocCoverageTests`). The doc's read-only description must also say, in plain words, that the flag was found off once and re-applied, and that every run checks it first (D-24).
-4. Copy the new facts file into the main checkout's `_local/legacy-discovery/` and delete any worktree copy.
-5. The runbook does not yet mention that a refusal now names a section; add one line when the run succeeds.
+1. Plan 15-13 maps from `.planning/LEGACY-SCHEMA.md`. Look at the open item about "Payments with no method" (152 of 155, no method column) first.
+2. D-26's follow-up (why the engine flag is lost when LocalDB restarts) must close before plan 15-11's real runs.
+3. The runbook does not yet mention that a refusal now names a section. One line can be added in a later plan.
+4. The older sections above (first, resume and second to third resume runs) are the history of the blockers D-22 to D-25. They are kept as written.
 
 ## Self-Check: PASSED
 
 - `tests/Csps.ArchitectureTests/LegacyDocsTests.cs` exists. `docs/operations/legacy-fit-check.md` has the new section.
-- Commits `dd509fec`, `f6a818ba`, `dbf1be78`, `2351f90f`, `c23ffbfb`, `83a7941d`, `3cfe759a`, `7d5fd578` and `e4bf5aaa` are in HEAD's history.
+- `.planning/LEGACY-SCHEMA.md` and `tests/Csps.LegacyFitCheck.Tests/LegacySchemaDocCoverageTests.cs` exist.
+- Commits `dd509fec`, `f6a818ba`, `dbf1be78`, `2351f90f`, `c23ffbfb`, `83a7941d`, `3cfe759a`, `7d5fd578`, `e4bf5aaa`, `0b9a78eb`, `bf885dfb` and `b6b24745` are in HEAD's history.
 - `git status --porcelain -- _local` prints nothing. STATE.md and ROADMAP.md were not touched.
