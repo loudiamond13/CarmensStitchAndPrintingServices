@@ -6,7 +6,14 @@ namespace Csps.LegacyFitCheck.Discovery;
 /// <summary>Turns the schema facts into counts-only markdown. It prints names and counts and nothing the tables hold.</summary>
 internal static class SchemaFactsRenderer
 {
-    public static string Render(SchemaFacts facts, DateTimeOffset now, InventoryResult? coverage = null, ConstraintFacts? constraints = null)
+    /// <summary>The fixed words the facts print as headings and kinds. A value equal to one of them reveals nothing, so the privacy check lets them stand.</summary>
+    public static readonly IReadOnlyList<string> Vocabulary =
+    [
+        "Table", "Column", "Kind", "Rows", "Nulls", "Blanks", "Longest", "Edge", "spaces", "decimals", "Negative", "Zero", "Time", "part", "Manila", "day", "shift", "Years", "True",
+        "text", "decimal", "int", "datetime", "bool", "secret", "person", "column", "none", "User", "name", "Display", "Blank", "Other", "Users", "role", "Email", "Lockout", "set", "enabled",
+    ];
+
+    public static string Render(SchemaFacts facts, DateTimeOffset now, InventoryResult? coverage = null, ConstraintFacts? constraints = null, IReadOnlyList<ColumnShape>? shapes = null)
     {
         ArgumentNullException.ThrowIfNull(facts);
 
@@ -57,7 +64,48 @@ internal static class SchemaFactsRenderer
             }
         }
 
+        if (shapes is not null)
+        {
+            AppendValueShapes(text, shapes);
+        }
+
         return text.ToString();
+    }
+
+    private static void AppendValueShapes(StringBuilder text, IReadOnlyList<ColumnShape> shapes)
+    {
+        text.Append('\n').Append("## Value shapes\n");
+        foreach (var table in shapes.GroupBy(static shape => shape.Table).OrderBy(static group => group.Key, StringComparer.Ordinal))
+        {
+            text.Append('\n')
+                .Append(CultureInfo.InvariantCulture, $"### {Cell(table.Key)}\n")
+                .Append('\n')
+                .Append("| Column | Kind | Rows | Nulls | Blanks | Longest | Edge spaces | >2 decimals | Negative | Zero | Time part | Manila day shift | Years | True |\n")
+                .Append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+            foreach (var shape in table)
+            {
+                var kind = shape.Note is null ? shape.Kind : $"{shape.Kind} ({shape.Note})";
+                var years = shape.EarliestYear is { } first && shape.LatestYear is { } last ? string.Create(CultureInfo.InvariantCulture, $"{first}-{last}") : string.Empty;
+                string[] cells =
+                [
+                    Cell(shape.Column),
+                    Cell(kind),
+                    Number(shape.Rows),
+                    Number(shape.Nulls),
+                    Number(shape.Blanks),
+                    Number(shape.LongestText),
+                    Number(shape.EdgeSpaces),
+                    Number(shape.MoreThanTwoDecimals),
+                    Number(shape.Negatives),
+                    Number(shape.Zeros),
+                    Number(shape.WithTimePart),
+                    Number(shape.ManilaDayShift),
+                    years,
+                    Number(shape.TrueCount),
+                ];
+                text.Append("| ").Append(string.Join(" | ", cells)).Append(" |\n");
+            }
+        }
     }
 
     private static void AppendKeys(StringBuilder text, SchemaFacts facts, ConstraintFacts constraints)
