@@ -140,7 +140,7 @@ The tracer gate for Task 1 was met by re-running its `<verify>` command (passing
 - Fit check unchanged: `--filter-class "*FitCheckRunnerTests"` gave `total: 16 failed: 0 succeeded: 16`.
 - Task 2 verify: `--filter-class "*ToolSourceRulesTests"` gave `total: 39 failed: 0`. `dotnet build Csps.slnx -warnaserror` gave `0 Warning(s) 0 Error(s)`.
 - Full suite after preflight: `CSPS_TEST_SQL=localdb dotnet test --project tests/Csps.LegacyFitCheck.Tests` gave `Passed! total: 297 failed: 0 succeeded: 296 skipped: 1`.
-- Acceptance greps: `["schema"]` in Program.cs = 2, `SchemaAsync` in DiscoveryRunner.cs = 1, `legacy-discovery` in FindingsWriter.cs = 2, `EveryRunnerHoldsAReadTransactionItNeverCommits` = 1, `RunnerOffences` = 6 in ToolSourceRulesTests.cs.
+- Acceptance greps: `["schema"]` in Program.cs = 2, `SchemaAsync` in DiscoveryRunner.cs = 1, `legacy-discovery` in FindingsWriter.cs = 2, `EveryRunnerHoldsAReadTransactionItNeverCommits` = 1, `RunnerOffences` = 4 in ToolSourceRulesTests.cs.
 - `git status --porcelain -- _local` printed nothing.
 - The one skipped test is the pre-existing `AFindingsFileThatIsALinkIsRefusedAndItsTargetIsLeftAlone` (this account may not create file symbolic links). It is not related to this plan.
 - The real restore was not read in this plan. Every test ran on a throwaway `CSPS_Test_<guid>` fake with made-up rows.
