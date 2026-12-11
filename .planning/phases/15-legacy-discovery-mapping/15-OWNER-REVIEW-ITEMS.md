@@ -1,8 +1,8 @@
 # Phase 15: items for the owner at the approval gate (plan 15-14)
 
-*Created: 2026-12-11T09:10:00-06:00 · Updated: 2026-12-11T09:10:00-06:00*
+*Created: 2026-12-11T09:10:00-06:00 · Updated: 2026-12-11T11:40:00-06:00*
 
-Raised by executors in waves 1 to 7. None blocked later plans. Each needs an owner outcome (accept, change, or defer) before approval.
+Raised by executors in waves 1 to 8. None blocked later plans. Each needs an owner outcome (accept, change, or defer) before approval.
 
 ## Security posture
 
@@ -26,3 +26,15 @@ Raised by executors in waves 1 to 7. None blocked later plans. Each needs an own
 12. **Commit trailers.** Executor commits name `Claude Sonnet 5.5` (the model that did the work), not `Claude Opus 5.5`. Not rewritten.
 13. **Audit display and the L-form order number (15-03).** Not checked whether `AuditChangeLines.cs` shows `ORD-YYYY-L####` correctly (RESEARCH P1).
 14. **Composite foreign keys (15-06)** are paired by column position. That is exact for the single-column links in the legacy database.
+
+## Balance preview choices (15-18)
+
+15. **Orphan money rows.** A payment or order expense whose order matches no order is still counted. Only orders marked deleted are left out.
+16. **Expense with no order** that is not marked company counts as an order expense.
+17. **Inactive staff.** The preview lists every account the ledger reader returns, including inactive or soft-deleted staff, and can credit them.
+18. **Matching money rows to people.** User name first, then display name. A value that equals only the legacy Email goes to the Legacy holder.
+19. **Shared user name.** A user name held by two legacy users is unresolved and goes to the Legacy holder. It does not fall through to the display name rule.
+
+## Runbook wording (15-12)
+
+20. **Runbook text changed to pass the new privacy fact.** The LocalDB instance name became "the default LocalDB instance" and the preflight path became relative.
