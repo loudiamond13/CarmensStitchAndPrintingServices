@@ -1,6 +1,6 @@
 # Phase 16: Legacy Data Import - Context
 
-*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-12T13:00:00-06:00*
+*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-12T16:10:00-06:00*
 
 **Gathered:** 2026-12-12
 **Status:** Ready for planning
@@ -81,6 +81,15 @@ The data rules are fixed by the approved `.planning/LEGACY-MAPPING.md` (15 D-55)
 - **D-33:** **A new `tools/Csps.LegacyMigration`, sharing code with the fit-check.** The legacy readers, the people matcher and the mapping rules move to a small shared library that both tools use, so the preview and the import never disagree (follows 15 D-59). The fit-check stays look-only, with its read-only guarantees and tests unchanged. (owner, 2026-12-12)
 - **D-34:** **Keep the tool after Phase 17, and let it refuse a second import.** It stays in the repo as the record of how the data moved. After a complete import it refuses another real run on a database that already holds every legacy order. Removing it can be a later cleanup. (owner, 2026-12-12)
 - **D-35:** **Fold in Phase 15 IN-04 and IN-05** (duplicated guard checks and tests; foreign keys paired by position, deferred by 15 D-66) while moving the shared code. (owner, 2026-12-12)
+
+### Rulings from the research questions (16-RESEARCH.md Open Questions)
+- **D-36:** **An updated name with no updated time gets the record's own created time.** For the 5 payments and about 32 expenses that name a legacy editor but no edit time, `UpdatedAtUtc` = the record's `CreatedAtUtc`, so the editor's name is kept. A named mapping rule with a test (D-03 style). (owner, 2026-12-12)
+- **D-37:** **sqlcmd may run the generated idempotent migration script into `CSPS_Rehearsal`.** A named exception to the no-raw-SQL rule: only the CI-generated idempotent script, only into `CSPS_Rehearsal`, run with `sqlcmd -b -i`. The tool still drops and creates the database through EF. (owner, 2026-12-12)
+- **D-38:** **A soft-deleted legacy order is a rejected row.** It stops the run under D-01 with a test. `Order.Import` is not widened to build a deleted order. (0 such rows today.) (owner, 2026-12-12)
+- **D-39:** **The live route requires encryption.** The tool accepts `Encrypt=True` (Mandatory) or `Strict` and refuses `Encrypt=False`. If the host certificate does not validate, the owner may add `TrustServerCertificate=True` for this tool only; the tool then prints a warning line and the choice is recorded. The D-22 look-only dry run shows which case applies. (owner, 2026-12-12)
+- **D-40:** **SEC-08 amendment approved as worded:** "Records written by the legacy import tool keep the creator and times from the approved legacy mapping. Only the import factories can carry them, and only the import tool can let the stamp keep them. The server never can. Anything else saved with an import stamp is refused." The planner records it in REQUIREMENTS.md under SEC-08. (owner, 2026-12-12)
+- **D-41:** **The backup wording covers phases 15 to 17.** `CLAUDE.md` and `docs/development.md` change "only in the legacy-discovery phase" to "the legacy discovery and import phases (15 to 17)", and `CSPS_Rehearsal` joins the allowed `CSPS_` database names (with D-24). Restores still go only into `CSPS_Legacy_Restore`, never `CSPS_Dev`. (owner, 2026-12-12)
+- **Not asked, kept as locked:** `MoneyTransfer.Import` (P4) is built and unit-tested as approved but not called by the tool; any transfer outside the 15 D-36 skip class (LEGACY-MAPPING) is a D-01 rejected row. Note: 16 D-36 above is a different ruling from 15 D-36. Company expense writes go through a small `ImportCompanyExpensesHandler` in Application (Claude's call, research Q8).
 
 ### Claude's Discretion
 - How fresh a dry run must be for D-06 (the time window) and how its result is stored.
