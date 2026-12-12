@@ -49,6 +49,7 @@ internal static class ReviewRenderer
             .Append(CultureInfo.InvariantCulture, $"Unfinished fully paid: {summary.Orders.FullyPaid}\n")
             .Append(CultureInfo.InvariantCulture, $"Unfinished owing: {summary.Orders.Owing}\n")
             .Append(CultureInfo.InvariantCulture, $"Could not compute: {summary.Orders.CouldNotCompute.Count}\n")
+            .Append(CultureInfo.InvariantCulture, $"Orders not listed (no date or unknown status): {summary.Orders.NotListed.Count}\n")
             .Append(CultureInfo.InvariantCulture, $"Completed with a balance: {summary.Orders.CompletedWithBalance}\n")
             .Append(CultureInfo.InvariantCulture, $"Deleted orders: {summary.Orders.DeletedOrders}\n")
             .Append(CultureInfo.InvariantCulture, $"Totals differences (D-06): {summary.Orders.TotalsDifferences}\n")
@@ -140,6 +141,21 @@ internal static class ReviewRenderer
             foreach (var refused in result.CouldNotCompute)
             {
                 text.Append(CultureInfo.InvariantCulture, $"| {refused.LegacyId} | {Cell(refused.Code)} |\n");
+            }
+        }
+
+        if (result.NotListed.Count > 0)
+        {
+            text.Append('\n')
+                .Append("## Orders not listed (no date or unknown status)\n")
+                .Append('\n')
+                .Append("The draft mapping cannot place these orders, so they are not in the table above.\n")
+                .Append('\n')
+                .Append("| Legacy id |\n")
+                .Append("|---|\n");
+            foreach (var id in result.NotListed)
+            {
+                text.Append(CultureInfo.InvariantCulture, $"| {id} |\n");
             }
         }
 

@@ -528,6 +528,31 @@ public sealed class ReviewRunnerTests
     }
 
     [Fact]
+    public async Task AnOrderTheMappingCannotPlaceIsCountedInTheSummaryAndItsIdIsInThePrivateList()
+    {
+        var outcome = await ReviewAsync(static arrange => arrange.Restore.AddRowAsync(
+            new FullOrdersRow { OrderId = 40, OrderName = "SENTINEL-Undated", OrderDate = null, IsDeleted = false, OrderTypeId = FakeLegacyRestore.FirstOrderTypeId, StatusId = FakeLegacyRestore.OpenStatusId },
+            arrange.Token));
+
+        outcome.Exit.ShouldBe(Program.Succeeded, outcome.Error);
+        outcome.SummaryLines.ShouldContain("Orders not listed (no date or unknown status): 1");
+        var lines = outcome.Unfinished.ShouldNotBeNull().Split('\n');
+        lines.ShouldContain("## Orders not listed (no date or unknown status)");
+        lines.ShouldContain("| 40 |");
+        outcome.Summary.ShouldNotBeNull().ShouldNotContain("SENTINEL", Case.Insensitive);
+    }
+
+    [Fact]
+    public async Task WhenNoOrderIsLeftOffTheListTheSummaryShowsZeroAndThePrivateListHasNoSuchSection()
+    {
+        var outcome = await ReviewAsync(static _ => Task.CompletedTask);
+
+        outcome.Exit.ShouldBe(Program.Succeeded, outcome.Error);
+        outcome.SummaryLines.ShouldContain("Orders not listed (no date or unknown status): 0");
+        outcome.Unfinished.ShouldNotBeNull().ShouldNotContain("Orders not listed");
+    }
+
+    [Fact]
     public async Task TheSummaryCountsTotalsDifferencesCompletedWithABalanceAndDeletedOrders()
     {
         var outcome = await ReviewAsync(static _ => Task.CompletedTask);

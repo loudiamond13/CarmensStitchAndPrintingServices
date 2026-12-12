@@ -33,6 +33,7 @@ internal sealed record StatusCount(string Status, int Count);
 /// <param name="CompletedWithBalance">How many completed orders still have a CSPS balance above zero.</param>
 /// <param name="DeletedOrders">How many orders are marked deleted in the legacy data.</param>
 /// <param name="CouldNotCompute">The unfinished orders the import rules refused.</param>
+/// <param name="NotListed">The legacy ids of the orders the mapping cannot place (no date, unknown status or no usable order type). They are in no other list.</param>
 internal sealed record UnfinishedOrdersResult(
     IReadOnlyList<UnfinishedRow> Rows,
     IReadOnlyList<StatusCount> CountsByStatus,
@@ -41,7 +42,8 @@ internal sealed record UnfinishedOrdersResult(
     int TotalsDifferences,
     int CompletedWithBalance,
     int DeletedOrders,
-    IReadOnlyList<UncomputedOrder> CouldNotCompute)
+    IReadOnlyList<UncomputedOrder> CouldNotCompute,
+    IReadOnlyList<int> NotListed)
 {
     /// <summary>Gets how many unfinished orders there are in all.</summary>
     public int Unfinished => Rows.Count + CouldNotCompute.Count;
@@ -62,6 +64,7 @@ internal static class UnfinishedOrders
         var differences = 0;
         var completedWithBalance = 0;
         var deleted = 0;
+        var notListed = new List<int>();
         for (var index = 0; index < set.Orders.Count; index++)
         {
             var order = set.Orders[index];
@@ -75,6 +78,11 @@ internal static class UnfinishedOrders
             var status = StatusWord(order, set);
             if (snapshot is null || status is null)
             {
+                if (order.IsDeleted != true)
+                {
+                    notListed.Add(order.OrderId);
+                }
+
                 continue;
             }
 
@@ -108,7 +116,7 @@ internal static class UnfinishedOrders
         rows.Sort(static (left, right) => left.LegacyId.CompareTo(right.LegacyId));
         var byStatus = counts.OrderBy(static pair => pair.Key, StringComparer.OrdinalIgnoreCase).Select(static pair => new StatusCount(pair.Key, pair.Value)).ToList();
         var fullyPaid = rows.Count(static row => row.FullyPaid);
-        return new UnfinishedOrdersResult(rows, byStatus, fullyPaid, rows.Count - fullyPaid, differences, completedWithBalance, deleted, refused);
+        return new UnfinishedOrdersResult(rows, byStatus, fullyPaid, rows.Count - fullyPaid, differences, completedWithBalance, deleted, refused, notListed);
     }
 
     private static string? StatusWord(LegacyOrderRow order, LegacyOrderSet set) =>

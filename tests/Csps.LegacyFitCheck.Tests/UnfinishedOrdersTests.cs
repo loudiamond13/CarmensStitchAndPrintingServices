@@ -137,6 +137,48 @@ public sealed class UnfinishedOrdersTests
         result.Unfinished.ShouldBe(plain.Unfinished);
     }
 
+    [Fact]
+    public async Task AnOrderWithNoDateIsNamedAsNotListedAndIsNotInTheOtherLists()
+    {
+        var result = await BuildAsync((restore, token) => AddOrderAsync(restore, 10, FakeLegacyRestore.OpenStatusId, price: 100m, paid: 0m, token, tweak: static row => row.OrderDate = null));
+
+        result.NotListed.ShouldBe([10]);
+        result.Rows.Select(static row => row.LegacyId).ShouldBe([2, 3]);
+        result.CouldNotCompute.ShouldBeEmpty();
+        result.Unfinished.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task AnOrderWithAStatusWordOutsideTheThreeKnownOnesIsNamedAsNotListed()
+    {
+        var result = await BuildAsync(async (restore, token) =>
+        {
+            await restore.AddRowAsync(new FullStatusesRow { StatusId = 9, StatusName = "SENTINEL-Archived", StatusCategory = "Closed" }, token);
+            await AddOrderAsync(restore, 10, statusId: 9, price: 100m, paid: 0m, token);
+        });
+
+        result.NotListed.ShouldBe([10]);
+        result.Rows.Select(static row => row.LegacyId).ShouldBe([2, 3]);
+        result.CountsByStatus.ShouldBe([new StatusCount("In Progress", 1), new StatusCount("Open", 1)]);
+    }
+
+    [Fact]
+    public async Task ADeletedOrderWithNoDateIsNotNamedAsNotListed()
+    {
+        var result = await BuildAsync((restore, token) => AddOrderAsync(restore, 10, FakeLegacyRestore.OpenStatusId, price: 100m, paid: 0m, token, tweak: static row => { row.OrderDate = null; row.IsDeleted = true; }));
+
+        result.NotListed.ShouldBeEmpty();
+        result.DeletedOrders.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task WhenEveryOrderCanBeMappedNothingIsNotListed()
+    {
+        var result = await BuildAsync(static (_, _) => Task.CompletedTask);
+
+        result.NotListed.ShouldBeEmpty();
+    }
+
     private static async Task<UnfinishedOrdersResult> BuildAsync(Func<FakeLegacyRestore, CancellationToken, Task> arrange)
     {
         var token = TestContext.Current.CancellationToken;
