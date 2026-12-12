@@ -1,7 +1,7 @@
 ---
 phase: 15-legacy-discovery-mapping
 created: 2026-12-11T23:25:00-06:00
-updated: 2026-12-12T05:25:00-06:00
+updated: 2026-12-12T09:12:00-06:00
 fixed_at: 2026-12-12T00:05:00-06:00
 review_path: .planning/phases/15-legacy-discovery-mapping/15-REVIEW.md
 iteration: 1
@@ -14,7 +14,7 @@ status: all_fixed
 
 # Phase 15: Code Review Fix Report
 
-*Created: 2026-12-11T23:25:00-06:00 · Updated: 2026-12-12T05:25:00-06:00*
+*Created: 2026-12-11T23:25:00-06:00 · Updated: 2026-12-12T09:12:00-06:00*
 
 **Fixed at:** 2026-12-12T00:05:00-06:00 (WR-02 matcher part added in a second pass, after owner ruling D-60)
 **Source review:** `.planning/phases/15-legacy-discovery-mapping/15-REVIEW.md`
@@ -97,6 +97,49 @@ The owner approved the four open items (ruling D-61). Commit 8b9a9ef3 applies th
 - The two new counts (`UnplacedPaymentsLeftOut`, `UndatedOrderExpensesLeftOut`) are on the result but not printed. If the owner wants them in the summary, that is a wording choice.
 - The owner's list for expenses was "order expenses with no `SpentDate`" only. An order expense on an order that will not import (no date, unknown status) is still added, the same as before. If the preview should also skip those, say so.
 - The section text in the private unfinished list ("The draft mapping cannot place these orders, so they are not in the table above.") is my wording; change it if you prefer other words.
+
+## Info findings disposition (D-64 to D-70)
+
+The owner ruled on the six Info findings on 2026-12-12 (D-64 to D-67), and answered the three questions the plan raised (D-68, D-69, D-70). Quick task 261212-bv1 applies them, test first. Each new test failed before its change.
+
+### IN-01: raw SQL can spread under tests/
+
+**Status:** fixed (D-64, D-68)
+**Files modified:** `tests/Csps.LegacyFitCheck.Tests/ToolSourceRulesTests.cs`, `tests/Csps.LegacyFitCheck.Tests/Fakes/FakeLegacyRestore.cs`
+**Commit:** 175522ff
+**Applied fix:** `NoTestFileHoldsRawSqlOutsideTheNamedExceptions` scans every .cs file under tests/ and fails on `ExecuteSql`, `FromSql` or `SqlQuery` in code (comments and string literals are skipped). Allowed files: `FakeLegacyRestore.cs` (D-64), `ReadOnlyGuardTests.cs` (07.1 D-86), `DiscoveryModelTests.cs` and `CreateUserDeadlockTests.cs` (D-68). The first run, with only the D-64 and D-86 files named, failed and listed exactly five files. `FakeLegacyRestore.ExecuteTestSqlAsync` now names D-64 in its summary. The T-SQL inside the two restore scripts is the named script exception in D-64.
+**Open (follow-up, D-68):** three files still hold raw SQL and are not allowed. They sit in the `ToBeRewritten` list: `CspsUnitOfWorkTests.cs` (an UPDATE), `PasswordResetTests.cs` (an UPDATE) and `OrderPublicSettingsEndpointTests.cs` (`SqlQuery`). A separate quick task rewrites them with `ExecuteUpdateAsync` or LINQ. `EveryNamedOrToBeRewrittenTestFileStillHoldsRawSql` fails when a listed file no longer holds raw SQL, so the list can only shrink.
+
+### IN-02: review does not say when the live copy is writable
+
+**Status:** fixed (D-65)
+**Files modified:** `tools/Csps.LegacyFitCheck/Discovery/ReviewRunner.cs`, `tests/Csps.LegacyFitCheck.Tests/ReviewRunnerTests.cs`, `docs/operations/legacy-fit-check.md`
+**Commit:** 984ea6ce
+**Applied fix:** A successful `review` reads `is_read_only` for the live copy through the keyless `CatalogDatabaseRow` entity (LINQ, no SQL string). When it is false, the console prints one line before the summary line: "Warning: the live copy is not marked read-only. Run the drill script with -MakeReadOnly before review." The exit code stays 0. The runbook now says `-MakeReadOnly` is expected for `review`. The read-only true branch is covered by a pure test, because a read-only copy cannot be made end to end without raw SQL outside the D-64 helper.
+
+### IN-03: the receipt script checks only the _local folder for links
+
+**Status:** fixed (D-65)
+**Files modified:** `tools/scripts/Restore-LegacyReceipt.ps1`, `tests/Csps.ArchitectureTests/CutoverRunbookTests.cs`
+**Commit:** 3cad4d67
+**Applied fix:** `Resolve-LocalBak` refuses a linked .bak and walks every folder from the .bak up to and including `_local`, refusing a link on any of them (the drill script's loop). The script no longer assigns to `-ReceiptPath`; it uses `$receiptTarget`. `CutoverRunbookTests` gained `ScriptRefusesALinkOnEveryFolderBetweenTheBakAndLocal` and `ScriptNeverAssignsToAParameter` (both failed first) and `ScriptNeverReusesAParameterNameInAnotherCase` (a guard; it failed when a throwaway lower-case `$bakpath` line was added, then the line was removed).
+
+### IN-04 and IN-05: duplicated guard checks and tests, foreign key pairing by position
+
+**Status:** deferred to Phase 16 (D-66)
+**Reason:** neither gives a wrong result on the legacy database today, and Phase 16 works in this tool anyway. No code change.
+
+### IN-06: people pairs and the two balance labels
+
+**Status:** items 1 and 2 fixed, item 3 accepted (D-67, D-69, D-70)
+**Commits:** 984ea6ce (item 1), f381bfac (item 2)
+**Item 1, fixed (D-67, D-70):** a new `OverrideProblemKind.SharedStaff` fails the run when an override leaves two legacy users on one CSPS account, whether the other user holds it by another override or by an automatic match. Each override line involved gets one fixed sentence: "Failed: people-overrides.md line N names a CSPS staff account that another legacy staff member also has." Nothing is written, and no email reaches the console. An account that moves (one user set to `none`, another set to it) is not a clash.
+**Item 2, fixed (D-67, D-69):** the schema facts line reads "Completed orders with a stored balance above zero: N" and the review summary line reads "Completed orders that still owe (computed balance): N". No word was added to either privacy allow-list (D-22). The pinned tests and `.planning/LEGACY-SCHEMA.md` match.
+**Item 3, accepted (D-67, D-21):** the privacy check keeps skipping values under 3 characters.
+
+### Verification
+
+In the isolated worktree, with `CSPS_TEST_SQL=localdb` for the one process: `tests/Csps.LegacyFitCheck.Tests` 613 total, 611 passed, 0 failed, 2 skipped (the two file-link cases, which need a symbolic-link right this account lacks; both were skipped before this task). `tests/Csps.ArchitectureTests` 625 total, 625 passed, 0 failed, 0 skipped. `dotnet build --no-incremental -warnaserror` on both projects: 0 warnings, 0 errors. gitleaks found no leaks on every commit.
 
 ---
 
