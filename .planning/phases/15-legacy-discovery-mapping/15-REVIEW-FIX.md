@@ -1,7 +1,7 @@
 ---
 phase: 15-legacy-discovery-mapping
 created: 2026-12-11T23:25:00-06:00
-updated: 2026-12-12T00:05:00-06:00
+updated: 2026-12-12T05:25:00-06:00
 fixed_at: 2026-12-12T00:05:00-06:00
 review_path: .planning/phases/15-legacy-discovery-mapping/15-REVIEW.md
 iteration: 1
@@ -14,7 +14,7 @@ status: all_fixed
 
 # Phase 15: Code Review Fix Report
 
-*Created: 2026-12-11T23:25:00-06:00 · Updated: 2026-12-12T00:05:00-06:00*
+*Created: 2026-12-11T23:25:00-06:00 · Updated: 2026-12-12T05:25:00-06:00*
 
 **Fixed at:** 2026-12-12T00:05:00-06:00 (WR-02 matcher part added in a second pass, after owner ruling D-60)
 **Source review:** `.planning/phases/15-legacy-discovery-mapping/15-REVIEW.md`
@@ -31,10 +31,10 @@ Each fix was written test first. The new tests failed (compile error or assertio
 
 ## Verification
 
-- `tests/Csps.LegacyFitCheck.Tests` (final, after the second pass): total 579, failed 0, succeeded 577, skipped 2 (the two skips are the existing "may not create symbolic links" cases). The first pass ended at 565 total.
+- `tests/Csps.LegacyFitCheck.Tests` (final, after the second pass): total 583, failed 0, succeeded 581, skipped 2 (the two skips are the existing "may not create symbolic links" cases). The first pass ended at 565 total, the D-60 pass at 579.
 - `tests/Csps.ArchitectureTests`: total 622, failed 0, succeeded 622, skipped 0.
 - `dotnet build tests/Csps.LegacyFitCheck.Tests --no-incremental`: 0 warnings, 0 errors.
-- `ToolSourceRulesTests` is inside the 579 and passes. No SQL was added anywhere.
+- `ToolSourceRulesTests` is inside the 583 and passes. No SQL was added anywhere.
 - `gitleaks git --staged` ran before each of the six commits: no leaks. No local paths in any diff.
 
 ## Fixed Issues
@@ -82,7 +82,16 @@ Each fix was written test first. The new tests failed (compile error or assertio
 **Commit:** c64bd7e2
 **Applied fix:** The line now reads "confirm nothing was recorded on the live copy since the backup this copy was restored from." The existing test that pinned "Dec 3 backup" now pins the new wording and checks "Dec 3" is gone.
 
-## Open items for the owner (wording and scope, not decided; still waiting)
+## Follow-ups (D-61)
+
+The owner approved the four open items (ruling D-61). Commit 8b9a9ef3 applies them, test first (the new tests failed before the change):
+
+1. The summary label is now exactly "Legacy transfers skipped (same account on both sides)". The test that pinned the old text is updated.
+2. The summary prints the two new counts: "Payments left out (order will not import): N" and "Order expenses left out (no date): N". Both are pinned in tests. The privacy check's allowed vocabulary gained the fixed words of these lines, so a person named like one of them (such as Will) does not block the run. A test runs the review with legacy users named `will`, `import` and `date`. The last two failed before the vocabulary change. `date` was also a gap from the WR-01 line "Orders not listed (no date or unknown status)", so `unknown` and `status` were added too.
+3. The balance preview now also leaves out order expenses whose order will not import (same test as payments: the draft mapping gives the order a snapshot). Folding them into the undated count would not be honest, so there is a third count, printed as "Order expenses left out (order will not import): N". An expense with no date is counted once, in the undated line. An expense on a deleted order is still left out without a count, as before. One preview test and an end-to-end runner test cover it.
+4. The sentence in the private unfinished list ("The draft mapping cannot place these orders, so they are not in the table above.") is kept as is. No code change.
+
+## Earlier open items (now resolved by D-61)
 
 - The summary line "Legacy transfers skipped (both sides Legacy holder)" is now too narrow, because the count also holds same-staff transfers. I left the text alone. A suggested replacement is "Legacy transfers skipped (same account on both sides)". Its test pin is in `ReviewRunnerTests`.
 - The two new counts (`UnplacedPaymentsLeftOut`, `UndatedOrderExpensesLeftOut`) are on the result but not printed. If the owner wants them in the summary, that is a wording choice.
