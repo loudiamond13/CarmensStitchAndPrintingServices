@@ -4,10 +4,10 @@ current_phase: 9
 current_phase_name: Order Images & Maintenance Jobs
 status: verifying
 stopped_at: Phase 15 complete, ready to verify Phase 9
-last_updated: "2026-12-12T16:09:41.040Z"
+last_updated: "2026-12-12T17:38:28.252Z"
 last_activity: 2026-12-12
-last_activity_desc: Phase 15 complete, transitioned to Phase 9
-state_head: de2a527367c4b9c2af51b6f3ddf97323ef5e4015
+last_activity_desc: "Phase 15 shipped as PR #48"
+state_head: cacd5af7cd659fc0f329ceebb7036641bda794f3
 progress:
   total_phases: 19
   completed_phases: 14
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 Phase: 9 — Order Images & Maintenance Jobs
 Plan: 33
 Status: Phase complete — ready for verification
-Last activity: 2026-12-12 - Completed quick task 261212-d34: D-68 raw SQL rewrites in three test files
+Last activity: 2026-12-12 -- Phase 15 shipped as PR #48
 Previous: 2026-12-09 - Completed plan 14-28: NVDA 89 of 89 Pass, VoiceOver flows 1 and 2 Pass, D.4 and D.5 Pass, staff app install Pass; rulings D-168 to D-171
 Previous: 2026-12-09 - Completed plan 14-27: ZAP on main, deploy, live audit and the live log check all passed; D-39 pin and the maintenance key stay Pending for the owner
 Previous: 2026-12-07 - Completed quick task 261207-7ss: fixed the third PR #36 CI run (worker spec in its own Chromium project with the certificate switch, font settle that skips missing local faces; D-162, D-163)
