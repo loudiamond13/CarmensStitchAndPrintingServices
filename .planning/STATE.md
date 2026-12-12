@@ -4,10 +4,10 @@ current_phase: 9
 current_phase_name: Order Images & Maintenance Jobs
 status: verifying
 stopped_at: Phase 15 complete, ready to verify Phase 9
-last_updated: "2026-12-11T22:20:31.033Z"
+last_updated: "2026-12-12T15:13:35.048Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 15 complete, transitioned to Phase 9
-state_head: c06e167fdd05f6ab88933ef35e4cf9cd2d1a9f54
+state_head: 21b98181236e9c823110770dc0eccacc6a3a4d8b
 progress:
   total_phases: 19
   completed_phases: 14
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 Phase: 9 — Order Images & Maintenance Jobs
 Plan: 33
 Status: Phase complete — ready for verification
-Last activity: 2026-12-11 — Phase 15 complete, transitioned to Phase 9
+Last activity: 2026-12-12 - Completed quick task 261212-bv1: Phase 15 review info findings IN-01 to IN-06 (D-64 to D-70)
 Previous: 2026-12-09 - Completed plan 14-28: NVDA 89 of 89 Pass, VoiceOver flows 1 and 2 Pass, D.4 and D.5 Pass, staff app install Pass; rulings D-168 to D-171
 Previous: 2026-12-09 - Completed plan 14-27: ZAP on main, deploy, live audit and the live log check all passed; D-39 pin and the maintenance key stay Pending for the owner
 Previous: 2026-12-07 - Completed quick task 261207-7ss: fixed the third PR #36 CI run (worker spec in its own Chromium project with the certificate switch, font settle that skips missing local faces; D-162, D-163)
@@ -1287,6 +1287,7 @@ Phase 12.1 execution backlog (2026-11-18):
 | 261207-7ss | Fix the 31 PR 36 Playwright failures: Chromium cert flag for pwa.spec (D-162), font settle for local fallback faces (D-163) | 2026-12-07 | 3005c363 | [261207-7ss-fix-the-31-pr-36-playwright-failures-chr](./quick/261207-7ss-fix-the-31-pr-36-playwright-failures-chr/) |
 | 261210-idp | Dependabot PRs 40 to 46: approve 4 actions, take 9 npm and 6 NuGet updates, hold majors | 2026-12-10 | 8d3ba106 | [261210-idp-dependabot-prs-40-46-approve-actions-tak](./quick/261210-idp-dependabot-prs-40-46-approve-actions-tak/) |
 | 54 | Phase 15 map: replace stale passages W1 to W4 with ruling pointers (D-32, D-33, D-36, D-37, D-40, D-46 to D-54) | 2026-12-11 | c06e167f | — |
+| 261212-bv1 | Phase 15 review info findings IN-01 to IN-06 (D-64 to D-70) | 2026-12-12 | 21b98181 | [261212-bv1-phase-15-review-info-findings-in-01-to-i](./quick/261212-bv1-phase-15-review-info-findings-in-01-to-i/) |
 
 ### Roadmap Evolution
 
