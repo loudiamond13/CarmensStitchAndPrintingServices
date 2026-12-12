@@ -411,6 +411,57 @@ public sealed class ReviewRunnerTests
         outcome.Error.ShouldBeEmpty();
     }
 
+    private const string ReadOnlyWarning = "Warning: the live copy is not marked read-only. Run the drill script with -MakeReadOnly before review.";
+
+    [Fact]
+    public void TheLiveCopyWarningIsOneFixedLineAndOnlyWhenTheCopyIsWritable()
+    {
+        ReviewRunner.LiveCopyWarning(isReadOnly: true).ShouldBeNull();
+        ReviewRunner.LiveCopyWarning(isReadOnly: false).ShouldBe(ReadOnlyWarning);
+    }
+
+    [Fact]
+    public async Task AWritableLiveCopyGetsTheWarningOnceBeforeTheSummaryLineAndTheRunStillSucceeds()
+    {
+        var outcome = await ReviewAsync(static _ => Task.CompletedTask);
+
+        outcome.Exit.ShouldBe(Program.Succeeded, outcome.Error);
+        var lines = outcome.Output.ReplaceLineEndings("\n").Split('\n');
+        lines.Count(line => line == ReadOnlyWarning).ShouldBe(1);
+        Array.IndexOf(lines, ReadOnlyWarning).ShouldBeLessThan(Array.FindIndex(lines, line => line.StartsWith("Review summary (counts only):", StringComparison.Ordinal)));
+        outcome.Error.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task TwoOverridesOnOneAccountFailWithOneSentencePerLineAndWriteNothing()
+    {
+        var outcome = await ReviewAsync(arrange => WriteOverridesAsync(arrange.LocalRoot, $"Legacy staff 1: {FakeLiveCopy.AdminEmail}\nLegacy staff 2: {FakeLiveCopy.AdminEmail}\n", arrange.Token));
+
+        outcome.Exit.ShouldBe(Program.Failed);
+        outcome.Error.ReplaceLineEndings("\n").TrimEnd().ShouldBe(
+            "Failed: people-overrides.md line 1 names a CSPS staff account that another legacy staff member also has.\n"
+            + "Failed: people-overrides.md line 2 names a CSPS staff account that another legacy staff member also has.");
+        outcome.Error.ShouldNotContain(FakeLiveCopy.AdminEmail);
+        outcome.Output.ShouldBeEmpty();
+        outcome.Summary.ShouldBeNull();
+        outcome.Pairs.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task AnOverrideOnAnAccountAnotherUserGotByMatchFailsForTheOverrideLineOnly()
+    {
+        var outcome = await ReviewAsync(async arrange =>
+        {
+            await AddMatchedAndFlaggedUsersAsync(arrange);
+            await WriteOverridesAsync(arrange.LocalRoot, $"Legacy staff 1: {FakeLiveCopy.AdminEmail}\n", arrange.Token);
+        });
+
+        outcome.Exit.ShouldBe(Program.Failed);
+        outcome.Error.TrimEnd().ShouldBe("Failed: people-overrides.md line 1 names a CSPS staff account that another legacy staff member also has.");
+        outcome.Output.ShouldBeEmpty();
+        outcome.Pairs.ShouldBeNull();
+    }
+
     [Fact]
     public async Task AMalformedOverridesFileFailsWithTheLineNumberOnlyAndWritesNoFiles()
     {

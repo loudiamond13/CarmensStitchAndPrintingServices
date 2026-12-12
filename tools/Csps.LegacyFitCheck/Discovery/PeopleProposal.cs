@@ -78,6 +78,9 @@ internal enum OverrideProblemKind
 
     /// <summary>The line names a legacy staff number that does not exist.</summary>
     UnknownPseudonym,
+
+    /// <summary>The line names a CSPS staff account that another legacy user also ends up with.</summary>
+    SharedStaff,
 }
 
 /// <summary>An override line that could not be applied. Holds the line number only, never the text.</summary>
@@ -88,7 +91,7 @@ internal sealed record OverrideProblem(int Line, OverrideProblemKind Kind);
 /// <summary>The proposed pairs, the overrides that were applied and the override lines that could not be.</summary>
 /// <param name="Pairs">One pair per legacy user, in pseudonym order.</param>
 /// <param name="OverridesApplied">How many override lines changed a pair.</param>
-/// <param name="Problems">Override lines that named no staff account or no legacy user.</param>
+/// <param name="Problems">Override lines that named no staff account, no legacy user, or an account another legacy user also has, in line order.</param>
 internal sealed record PeopleProposalResult(IReadOnlyList<PeoplePair> Pairs, int OverridesApplied, IReadOnlyList<OverrideProblem> Problems)
 {
     /// <summary>Gets the counts for the summary. The matched-by counts cover automatic matches that no override replaced.</summary>
@@ -261,10 +264,17 @@ internal static class PeopleProposal
             row.MatchedBy = PeopleMatchedBy.OwnerOverride;
             row.Ambiguous = false;
             row.Candidates = [];
+            row.OverrideLine = entry.Line;
             applied++;
         }
 
-        return new PeopleProposalResult([.. rows.Select(row => row.ToPair(staffById))], applied, problems);
+        // An override must not leave two legacy users on one account, whether the other holds it by override or by automatic match.
+        foreach (var shared in rows.Where(static row => row.StaffId is not null).GroupBy(static row => row.StaffId!.Value).Where(static group => group.Count() > 1))
+        {
+            problems.AddRange(shared.Where(static row => row.OverrideLine is not null).Select(static row => new OverrideProblem(row.OverrideLine!.Value, OverrideProblemKind.SharedStaff)));
+        }
+
+        return new PeopleProposalResult([.. rows.Select(row => row.ToPair(staffById))], applied, [.. problems.OrderBy(static problem => problem.Line)]);
     }
 
     private static Row Match(Row row, FullAspNetUsersRow user, ILookup<string, LiveStaff> byEmail, ILookup<string, LiveStaff> byName)
@@ -333,6 +343,8 @@ internal static class PeopleProposal
         public PeopleMatchedBy MatchedBy { get; set; }
 
         public bool Ambiguous { get; set; }
+
+        public int? OverrideLine { get; set; }
 
         public IReadOnlyList<Guid> Candidates { get; set; } = [];
 

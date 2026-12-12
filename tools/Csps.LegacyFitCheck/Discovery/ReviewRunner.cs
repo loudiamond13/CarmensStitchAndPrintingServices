@@ -6,6 +6,7 @@ using Csps.LegacyFitCheck.Findings;
 using Csps.LegacyFitCheck.Mapping;
 using Csps.LegacyFitCheck.Source;
 using Csps.LegacyFitCheck.Trial;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Csps.LegacyFitCheck.Discovery;
@@ -74,7 +75,12 @@ internal static class ReviewRunner
             {
                 foreach (var problem in read.Summary.People.Problems)
                 {
-                    var reason = problem.Kind == OverrideProblemKind.UnknownStaff ? "names no CSPS staff account" : "names no legacy staff number";
+                    var reason = problem.Kind switch
+                    {
+                        OverrideProblemKind.UnknownStaff => "names no CSPS staff account",
+                        OverrideProblemKind.SharedStaff => "names a CSPS staff account that another legacy staff member also has",
+                        _ => "names no legacy staff number",
+                    };
                     await error.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"Failed: {OverridesFileName} line {problem.Line} {reason}.")).ConfigureAwait(false);
                 }
 
@@ -99,6 +105,11 @@ internal static class ReviewRunner
             var previewPath = await FindingsWriter.WriteDiscoveryFileAsync(localRoot, "balance-preview", previewText, time, cancellationToken).ConfigureAwait(false);
             var path = await FindingsWriter.WriteDiscoveryFileAsync(localRoot, "review-summary", rendered, time, cancellationToken).ConfigureAwait(false);
             var counts = read.Summary.People.Counts;
+            if (LiveCopyWarning(read.LiveCopyReadOnly) is { } warning)
+            {
+                await output.WriteLineAsync(warning).ConfigureAwait(false);
+            }
+
             await output.WriteLineAsync($"Review summary (counts only): {path}").ConfigureAwait(false);
             await output.WriteLineAsync($"People pairs (private, never committed): {pairsPath}").ConfigureAwait(false);
             await output.WriteLineAsync($"Unfinished orders (private, never committed): {unfinishedPath}").ConfigureAwait(false);
@@ -115,6 +126,30 @@ internal static class ReviewRunner
         {
             await error.WriteLineAsync($"Failed: {exception.GetType().Name}").ConfigureAwait(false);
             return Program.Failed;
+        }
+    }
+
+    // The review never writes, but the owner expects the live copy to be marked read-only (D-65), so a writable copy gets one fixed line.
+    internal static string? LiveCopyWarning(bool isReadOnly) =>
+        isReadOnly ? null : "Warning: the live copy is not marked read-only. Run the drill script with -MakeReadOnly before review.";
+
+    // The live copy's is_read_only flag from sys.databases, read through the guarded context. Fails closed unless the server lists exactly one match.
+    private static async Task<bool> ReadLiveCopyReadOnlyAsync(string liveConnectionString, CancellationToken cancellationToken)
+    {
+        var name = new SqlConnectionStringBuilder(liveConnectionString).InitialCatalog;
+        var context = DiscoveryDbContext.Open(liveConnectionString);
+        await using (context.ConfigureAwait(false))
+        {
+            var flags = await context.CatalogDatabases
+                .Where(database => database.Name == name)
+                .Select(static database => database.IsReadOnly)
+                .Take(2)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            return flags.Count == 1
+                ? flags[0]
+                : throw new InvalidOperationException("The live copy is not in the server's database list, so its read-only flag cannot be read.");
         }
     }
 
@@ -182,6 +217,7 @@ internal static class ReviewRunner
                     {
                         var staff = await LiveCopyReader.ReadStaffAsync(live, cancellationToken).ConfigureAwait(false);
                         var listFacts = await LiveCopyReader.ReadListFactsAsync(live, cancellationToken).ConfigureAwait(false);
+                        var liveCopyReadOnly = await ReadLiveCopyReadOnlyAsync(liveConnectionString, cancellationToken).ConfigureAwait(false);
 
                         var orders = await ReadOrdersAsync(legacyConnectionString, clock, cancellationToken).ConfigureAwait(false);
                         var liveSums = await LiveCopyReader.ReadSumsAsync(live, [.. staff.Select(static person => person.Id)], cancellationToken).ConfigureAwait(false);
@@ -204,7 +240,7 @@ internal static class ReviewRunner
                             .Concat([Roles.Admin, Roles.Manager])
                             .Concat(ReviewRenderer.Vocabulary)
                             .ToList();
-                        return new ReviewRead(new ReviewSummary(legacyPeople.Count, staff.Count, listFacts, people, orders.Result, preview), values, allowed, legacyPeople, staff, before, after);
+                        return new ReviewRead(new ReviewSummary(legacyPeople.Count, staff.Count, listFacts, people, orders.Result, preview), values, allowed, legacyPeople, staff, before, after, liveCopyReadOnly);
                     }
                 }
             }
@@ -265,5 +301,6 @@ internal static class ReviewRunner
         IReadOnlyList<FullAspNetUsersRow> LegacyPeople,
         IReadOnlyList<LiveStaff> LiveStaffRows,
         WriteEvidenceSnapshot Before,
-        WriteEvidenceSnapshot After);
+        WriteEvidenceSnapshot After,
+        bool LiveCopyReadOnly);
 }

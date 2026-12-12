@@ -1,6 +1,6 @@
 # Guide: running the legacy fit check
 
-*Created: 2026-10-29T10:30:00-05:00 · Updated: 2026-12-11T23:45:00-06:00*
+*Created: 2026-10-29T10:30:00-05:00 · Updated: 2026-12-12T09:50:00-06:00*
 
 The legacy fit check (Phase 7.1) answers one question before Phase 8 builds on the order rules: which legacy records break the CSPS order and expense rules? It lists them. It changes nothing. This page says what it reads, what it writes, how to run it, and what to do with its two output files.
 
@@ -131,7 +131,7 @@ The overrides file has one line per correction, in the form `Legacy staff N: ` f
 
 ### The live copy and how it is dropped
 
-The balance preview needs the live system's figures. The owner provides the live backup, and it is restored under one fixed name, `CSPS_RestoreDrill` (D-21), with the existing drill script. Add `-MakeReadOnly` so the engine refuses writes to the copy:
+The balance preview needs the live system's figures. The owner provides the live backup, and it is restored under one fixed name, `CSPS_RestoreDrill` (D-21), with the existing drill script. The `-MakeReadOnly` switch is expected for `review`: it makes the engine refuse writes to the copy. If the copy is not marked read only, `review` prints this line and still finishes: `Warning: the live copy is not marked read-only. Run the drill script with -MakeReadOnly before review.`
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-BackupDrill.ps1 -BakPath _local\{backup file} -ExpectedOrders {n} -ExpectedUsers {n} -ExpectedQuoteRequests {n} -ExpectedMigration {name} -MakeReadOnly

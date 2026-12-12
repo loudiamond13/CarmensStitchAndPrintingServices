@@ -266,6 +266,78 @@ public sealed class PeopleProposalTests
     }
 
     [Fact]
+    public void TwoOverridesOnTheSameAccountAreBothReportedByLineNumber()
+    {
+        var result = Build(
+            [User("a"), User("b")],
+            staff: [Staff(StaffOne, "one@example.invalid", "Zed", "Zero", Admin)],
+            overrides: "Legacy staff 1: one@example.invalid\nLegacy staff 2: one@example.invalid");
+
+        result.Problems.ShouldBe([new OverrideProblem(1, OverrideProblemKind.SharedStaff), new OverrideProblem(2, OverrideProblemKind.SharedStaff)]);
+    }
+
+    [Fact]
+    public void AnOverrideOnAnAccountAnotherUserGotByMatchIsReportedForTheOverrideLineOnly()
+    {
+        var result = Build(
+            [User("a", email: "one@example.invalid"), User("b")],
+            staff: [Staff(StaffOne, "one@example.invalid", "Zed", "Zero", Admin)],
+            overrides: "# note\nLegacy staff 2: one@example.invalid");
+
+        result.Problems.ShouldBe([new OverrideProblem(2, OverrideProblemKind.SharedStaff)]);
+    }
+
+    [Fact]
+    public void AnAccountThatMovesFromOneUserToAnotherIsNotAClash()
+    {
+        var result = Build(
+            [User("a", email: "one@example.invalid"), User("b")],
+            staff: [Staff(StaffOne, "one@example.invalid", "Zed", "Zero", Admin)],
+            overrides: "Legacy staff 1: none\nLegacy staff 2: one@example.invalid");
+
+        result.Problems.ShouldBeEmpty();
+        result.Pairs[1].MatchedStaffId.ShouldBe(StaffOne);
+    }
+
+    [Fact]
+    public void AnOverrideThatRepeatsTheUsersOwnMatchIsNotAClash()
+    {
+        var result = Build(
+            [User("a", email: "one@example.invalid")],
+            staff: [Staff(StaffOne, "one@example.invalid", "Zed", "Zero", Admin)],
+            overrides: "Legacy staff 1: one@example.invalid");
+
+        result.Problems.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void TwoOverridesOnDifferentAccountsAreNotAClash()
+    {
+        var result = Build(
+            [User("a"), User("b")],
+            staff: [Staff(StaffOne, "one@example.invalid", "Zed", "Zero", Admin), Staff(StaffTwo, "two@example.invalid", "Yan", "One", Admin)],
+            overrides: "Legacy staff 1: one@example.invalid\nLegacy staff 2: two@example.invalid");
+
+        result.Problems.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ProblemsComeInLineOrderWhateverTheirKind()
+    {
+        var result = Build(
+            [User("a"), User("b"), User("c")],
+            staff: [Staff(StaffOne, "one@example.invalid", "Zed", "Zero", Admin)],
+            overrides: "Legacy staff 3: ghost@example.invalid\nLegacy staff 1: one@example.invalid\nLegacy staff 2: one@example.invalid");
+
+        result.Problems.ShouldBe(
+            [
+                new OverrideProblem(1, OverrideProblemKind.UnknownStaff),
+                new OverrideProblem(2, OverrideProblemKind.SharedStaff),
+                new OverrideProblem(3, OverrideProblemKind.SharedStaff),
+            ]);
+    }
+
+    [Fact]
     public void TheCountsAddUpAndNameTheRuleBreakers()
     {
         var result = Build(
