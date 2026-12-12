@@ -10,11 +10,13 @@ namespace Csps.LegacyFitCheck.Discovery;
 /// <param name="Expenses">Every expense row, company and order.</param>
 /// <param name="Transfers">Every money transfer row.</param>
 /// <param name="DeletedOrderIds">The ids of the orders that are soft-deleted.</param>
+/// <param name="ImportableOrderIds">The ids of the orders the draft mapping can place. A payment on any other order is not imported.</param>
 internal sealed record LegacyMoney(
     IReadOnlyList<FullPaymentsRow> Payments,
     IReadOnlyList<FullExpensesRow> Expenses,
     IReadOnlyList<FullMoneyTransfersRow> Transfers,
-    IReadOnlySet<int> DeletedOrderIds);
+    IReadOnlySet<int> DeletedOrderIds,
+    IReadOnlySet<int> ImportableOrderIds);
 
 /// <summary>One staff member's money on hand now and after the legacy money is added.</summary>
 /// <param name="StaffId">The CSPS account.</param>
@@ -27,10 +29,19 @@ internal sealed record PreviewRow(Guid StaffId, string Name, decimal Now, decima
 /// <summary>The preview rows, the Legacy holder's balance and the counts that explain what was left out.</summary>
 /// <param name="Rows">One row per live staff member, in the order the live sums came.</param>
 /// <param name="HolderTotal">The Legacy holder's balance. Money on hand never shows it.</param>
-/// <param name="TransfersCounted">Legacy transfers with at least one side on a staff member.</param>
-/// <param name="TransfersSkipped">Legacy transfers with both sides on the Legacy holder, so they are not imported.</param>
+/// <param name="TransfersCounted">Legacy transfers that move money between two different accounts, at least one of them a staff member.</param>
+/// <param name="TransfersSkipped">Legacy transfers with the same account on both sides (the Legacy holder or one staff member), so they are not imported.</param>
 /// <param name="DeletedPaymentsLeftOut">Legacy payments left out because the payment or its order is deleted.</param>
-internal sealed record BalancePreviewResult(IReadOnlyList<PreviewRow> Rows, decimal HolderTotal, int TransfersCounted, int TransfersSkipped, int DeletedPaymentsLeftOut)
+/// <param name="UnplacedPaymentsLeftOut">Legacy payments left out because their order is not imported (no date, unknown status or no such order).</param>
+/// <param name="UndatedOrderExpensesLeftOut">Legacy order expenses left out because they have no date.</param>
+internal sealed record BalancePreviewResult(
+    IReadOnlyList<PreviewRow> Rows,
+    decimal HolderTotal,
+    int TransfersCounted,
+    int TransfersSkipped,
+    int DeletedPaymentsLeftOut,
+    int UnplacedPaymentsLeftOut,
+    int UndatedOrderExpensesLeftOut)
 {
     /// <summary>Gets how many staff members' balance changes.</summary>
     public int StaffChanged => Rows.Count(static row => row.Legacy != 0m);
@@ -100,6 +111,7 @@ internal static class BalancePreview
                 : holder;
 
         var deletedPayments = 0;
+        var unplacedPayments = 0;
         foreach (var payment in legacyMoney.Payments)
         {
             if (payment.IsDeleted == true || legacyMoney.DeletedOrderIds.Contains(payment.OrderId))
@@ -108,15 +120,26 @@ internal static class BalancePreview
                 continue;
             }
 
+            if (!legacyMoney.ImportableOrderIds.Contains(payment.OrderId))
+            {
+                unplacedPayments++;
+                continue;
+            }
+
             Route(payment.PaidTo).Received += payment.Amount;
         }
 
+        var undatedExpenses = 0;
         foreach (var expense in legacyMoney.Expenses)
         {
             var parts = Route(expense.PaidBy);
             if (expense.IsCompanyExpenses)
             {
                 parts.CompanyExpensesPaid += expense.Amount;
+            }
+            else if (expense.SpentDate is null)
+            {
+                undatedExpenses++;
             }
             else if (expense.OrderId is not { } orderId || !legacyMoney.DeletedOrderIds.Contains(orderId))
             {
@@ -130,7 +153,7 @@ internal static class BalancePreview
         {
             var from = Route(transfer.TransferFrom);
             var to = Route(transfer.TransferTo);
-            if (ReferenceEquals(from, holder) && ReferenceEquals(to, holder))
+            if (ReferenceEquals(from, to))
             {
                 skipped++;
                 continue;
@@ -158,7 +181,7 @@ internal static class BalancePreview
             })
             .ToList();
         var holderBalance = new StaffMoneySums(LegacyHolder.Id, LegacyHolder.DisplayName, holder.Received, holder.TransfersIn, holder.TransfersOut, holder.OrderExpensesPaid, holder.CompanyExpensesPaid, 0m).Balance();
-        return new BalancePreviewResult(rows, holderBalance, counted, skipped, deletedPayments);
+        return new BalancePreviewResult(rows, holderBalance, counted, skipped, deletedPayments, unplacedPayments, undatedExpenses);
     }
 
     private sealed class Parts

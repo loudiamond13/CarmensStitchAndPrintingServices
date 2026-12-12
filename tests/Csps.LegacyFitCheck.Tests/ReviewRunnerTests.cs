@@ -620,6 +620,24 @@ public sealed class ReviewRunnerTests
     }
 
     [Fact]
+    public async Task MoneyOnAnOrderWithNoDateAndAnOrderExpenseWithNoDateNeverReachTheBalances()
+    {
+        var outcome = await ReviewAsync(async arrange =>
+        {
+            await AddPreviewMoneyAsync(arrange);
+            const string AdminLegacyName = "sentinel-4@example.invalid";
+            await arrange.Restore.AddRowAsync(new FullOrdersRow { OrderId = 41, OrderName = "SENTINEL-Undated", OrderDate = null, IsDeleted = false, OrderTypeId = FakeLegacyRestore.FirstOrderTypeId, StatusId = FakeLegacyRestore.OpenStatusId }, arrange.Token);
+            await arrange.Restore.AddRowAsync(new FullPaymentsRow { PaymentId = 20, OrderId = 41, PaymentDate = new DateTime(2025, 6, 1), IsDeleted = false, Amount = 999.00m, PaidTo = AdminLegacyName }, arrange.Token);
+            await arrange.Restore.AddRowAsync(new FullExpensesRow { ExpenseId = 21, OrderId = FakeLegacyRestore.InProgressOrderId, Description = "Sample", IsCompanyExpenses = false, Amount = 777.00m, PaidBy = AdminLegacyName, SpentDate = null }, arrange.Token);
+        });
+
+        outcome.Exit.ShouldBe(Program.Succeeded, outcome.Error);
+        var lines = outcome.Preview.ShouldNotBeNull().Split('\n');
+        lines.ShouldContain($"| {FakeLiveCopy.AdminFirstName} {FakeLiveCopy.AdminLastName} | ₱1,000.00 | ₱90.25 | ₱1,090.25 |");
+        lines.ShouldContain("Legacy holder (not in money on hand): ₱524.75");
+    }
+
+    [Fact]
     public async Task TheSummaryGainsThePreviewCountsAndStillHoldsNoAmount()
     {
         var outcome = await ReviewAsync(AddPreviewMoneyAsync);
@@ -682,7 +700,7 @@ public sealed class ReviewRunnerTests
         await arrange.Live.AddPaymentAsync(arrange.Live.AdminId, 1000.00m, arrange.Token);
         const string AdminLegacyName = "sentinel-4@example.invalid";
         await arrange.Restore.AddRowAsync(new FullPaymentsRow { PaymentId = 10, OrderId = FakeLegacyRestore.CompletedOrderId, PaymentDate = new DateTime(2025, 6, 1), CreatedBy = AdminLegacyName, IsDeleted = false, Amount = 250.50m, PaidTo = AdminLegacyName }, arrange.Token);
-        await arrange.Restore.AddRowAsync(new FullExpensesRow { ExpenseId = 10, OrderId = FakeLegacyRestore.InProgressOrderId, Description = "Sample", IsCompanyExpenses = false, Amount = 100.25m, PaidBy = AdminLegacyName }, arrange.Token);
+        await arrange.Restore.AddRowAsync(new FullExpensesRow { ExpenseId = 10, OrderId = FakeLegacyRestore.InProgressOrderId, Description = "Sample", IsCompanyExpenses = false, Amount = 100.25m, PaidBy = AdminLegacyName, SpentDate = new DateTime(2025, 6, 1) }, arrange.Token);
         await arrange.Restore.AddRowAsync(new FullExpensesRow { ExpenseId = 11, Description = "Sample", IsCompanyExpenses = true, Amount = 50.00m, PaidBy = AdminLegacyName }, arrange.Token);
         await arrange.Restore.AddRowAsync(new FullMoneyTransfersRow { MoneyTransfersId = 10, TransferFrom = AdminLegacyName, TransferTo = FakeLiveCopy.ManagerEmail, TransferDate = new DateTime(2025, 6, 2), TransferAmount = 10.00m }, arrange.Token);
     }

@@ -184,7 +184,7 @@ internal static class ReviewRunner
 
                         var orders = await ReadOrdersAsync(legacyConnectionString, clock, cancellationToken).ConfigureAwait(false);
                         var liveSums = await LiveCopyReader.ReadSumsAsync(live, [.. staff.Select(static person => person.Id)], cancellationToken).ConfigureAwait(false);
-                        var legacyMoney = await ReadMoneyAsync(source, cancellationToken).ConfigureAwait(false);
+                        var legacyMoney = await ReadMoneyAsync(source, orders.ImportableOrderIds, cancellationToken).ConfigureAwait(false);
 
                         if (hooks?.BetweenEvidence is { } between)
                         {
@@ -204,14 +204,14 @@ internal static class ReviewRunner
     }
 
     // Only the columns the preview needs: the person text, the amount, the deleted mark and the order link. Nothing is saved.
-    private static async Task<LegacyMoney> ReadMoneyAsync(DiscoveryDbContext source, CancellationToken cancellationToken)
+    private static async Task<LegacyMoney> ReadMoneyAsync(DiscoveryDbContext source, IReadOnlySet<int> importableOrderIds, CancellationToken cancellationToken)
     {
         var payments = await source.Payments
             .Select(static payment => new FullPaymentsRow { PaymentId = payment.PaymentId, OrderId = payment.OrderId, PaidTo = payment.PaidTo, Amount = payment.Amount, IsDeleted = payment.IsDeleted })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         var expenses = await source.Expenses
-            .Select(static expense => new FullExpensesRow { ExpenseId = expense.ExpenseId, OrderId = expense.OrderId, IsCompanyExpenses = expense.IsCompanyExpenses, PaidBy = expense.PaidBy, Amount = expense.Amount })
+            .Select(static expense => new FullExpensesRow { ExpenseId = expense.ExpenseId, OrderId = expense.OrderId, IsCompanyExpenses = expense.IsCompanyExpenses, PaidBy = expense.PaidBy, Amount = expense.Amount, SpentDate = expense.SpentDate })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         var transfers = await source.MoneyTransfers
@@ -223,7 +223,7 @@ internal static class ReviewRunner
             .Select(static order => order.OrderId)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
-        return new LegacyMoney(payments, expenses, transfers, deletedOrders.ToHashSet());
+        return new LegacyMoney(payments, expenses, transfers, deletedOrders.ToHashSet(), importableOrderIds);
     }
 
     // Its own read context and never-committed transaction: the order read uses the check's model, and nothing is saved.
@@ -238,12 +238,15 @@ internal static class ReviewRunner
                 var set = await LegacyOrderSet.ReadAsync(context, cancellationToken).ConfigureAwait(false);
                 var result = UnfinishedOrders.Build(set, clock.UtcNow, clock.Today);
                 var words = set.StatusNames.Values.Where(static word => !string.IsNullOrWhiteSpace(word)).Select(static word => word!.Trim()).ToList();
-                return new OrdersRead(result, words);
+
+                // An order the draft mapping can place has a snapshot; the others (no date, unknown status, deleted) are not imported.
+                var importable = set.Orders.Where((_, index) => set.Mapped[index].Snapshot is not null).Select(static order => order.OrderId).ToHashSet();
+                return new OrdersRead(result, words, importable);
             }
         }
     }
 
-    private sealed record OrdersRead(UnfinishedOrdersResult Result, IReadOnlyList<string> StatusWords);
+    private sealed record OrdersRead(UnfinishedOrdersResult Result, IReadOnlyList<string> StatusWords, IReadOnlySet<int> ImportableOrderIds);
 
     private sealed record OverridesRead(PeopleOverrides Value, string? Failure);
 

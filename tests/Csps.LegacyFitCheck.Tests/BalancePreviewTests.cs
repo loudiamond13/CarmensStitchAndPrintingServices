@@ -12,6 +12,8 @@ public sealed class BalancePreviewTests
 
     private static readonly Guid SecondStaff = new("00000000-0000-0000-0000-0000000000a2");
 
+    private static readonly HashSet<int> AllOrders = [10, 11, 12];
+
     private static readonly FullAspNetUsersRow[] Users =
     [
         User("SENTINEL-USER-1", "sentinel-1@example.invalid", "SENTINEL-ADA", "SENTINEL-ONE"),
@@ -26,7 +28,7 @@ public sealed class BalancePreviewTests
             [Payment(1, 10, "sentinel-1@example.invalid", 250.50m)],
             [Expense(1, 10, false, "sentinel-1@example.invalid", 100.25m), Expense(2, null, true, "sentinel-1@example.invalid", 50.00m)],
             [Transfer(1, "sentinel-3@example.invalid", "sentinel-1@example.invalid", 10.00m)],
-            new HashSet<int>());
+            new HashSet<int>(), AllOrders);
 
         var result = BalancePreview.Build([Sums(FirstStaff, "First Staff", received: 1000.00m)], [PairTo("SENTINEL-USER-1", FirstStaff)], Users, money);
 
@@ -51,7 +53,7 @@ public sealed class BalancePreviewTests
             ],
             [],
             [],
-            new HashSet<int> { 11 });
+            new HashSet<int> { 11 }, AllOrders);
 
         var result = BalancePreview.Build([Sums(FirstStaff, "First Staff")], [PairTo("SENTINEL-USER-1", FirstStaff)], Users, money);
 
@@ -66,11 +68,68 @@ public sealed class BalancePreviewTests
             [],
             [Expense(1, 11, false, "sentinel-1@example.invalid", 70m), Expense(2, 11, true, "sentinel-1@example.invalid", 5m), Expense(3, 12, false, "sentinel-1@example.invalid", 1m)],
             [],
-            new HashSet<int> { 11 });
+            new HashSet<int> { 11 }, AllOrders);
 
         var result = BalancePreview.Build([Sums(FirstStaff, "First Staff")], [PairTo("SENTINEL-USER-1", FirstStaff)], Users, money);
 
         result.Rows.Single().After.ShouldBe(-6m);
+    }
+
+    [Fact]
+    public void AnOrderExpenseWithNoDateIsLeftOutAndCountedButACompanyExpenseWithNoDateIsKept()
+    {
+        var money = new LegacyMoney(
+            [],
+            [Expense(1, 10, false, "sentinel-1@example.invalid", 70m, undated: true), Expense(2, null, true, "sentinel-1@example.invalid", 5m, undated: true), Expense(3, 10, false, "sentinel-1@example.invalid", 1m)],
+            [],
+            new HashSet<int>(),
+            AllOrders);
+
+        var result = BalancePreview.Build([Sums(FirstStaff, "First Staff")], [PairTo("SENTINEL-USER-1", FirstStaff)], Users, money);
+
+        result.Rows.Single().After.ShouldBe(-6m);
+        result.UndatedOrderExpensesLeftOut.ShouldBe(1);
+    }
+
+    [Fact]
+    public void APaymentOnAnOrderThatWillNotImportIsLeftOutAndCounted()
+    {
+        var money = new LegacyMoney(
+            [
+                Payment(1, 10, "sentinel-1@example.invalid", 20m),
+                Payment(2, 13, "sentinel-1@example.invalid", 300m),
+                Payment(3, 99, "sentinel-1@example.invalid", 400m),
+            ],
+            [],
+            [],
+            new HashSet<int>(),
+            AllOrders);
+
+        var result = BalancePreview.Build([Sums(FirstStaff, "First Staff")], [PairTo("SENTINEL-USER-1", FirstStaff)], Users, money);
+
+        result.Rows.Single().After.ShouldBe(20m);
+        result.HolderTotal.ShouldBe(0m);
+        result.UnplacedPaymentsLeftOut.ShouldBe(2);
+        result.DeletedPaymentsLeftOut.ShouldBe(0);
+    }
+
+    [Fact]
+    public void ATransferWhoseTwoSidesAreTheSameStaffMemberIsSkippedNotCounted()
+    {
+        var money = new LegacyMoney(
+            [],
+            [],
+            [Transfer(1, "sentinel-1@example.invalid", "SENTINEL-ADA SENTINEL-ONE", 25m), Transfer(2, "sentinel-1@example.invalid", "sentinel-2@example.invalid", 5m)],
+            new HashSet<int>(),
+            AllOrders);
+        var pairs = new[] { PairTo("SENTINEL-USER-1", FirstStaff), Pair("SENTINEL-USER-2", null, ambiguous: false) };
+
+        var result = BalancePreview.Build([Sums(FirstStaff, "First Staff")], pairs, Users, money);
+
+        result.TransfersSkipped.ShouldBe(1);
+        result.TransfersCounted.ShouldBe(1);
+        result.Rows.Single().After.ShouldBe(-5m);
+        result.HolderTotal.ShouldBe(5m);
     }
 
     [Theory]
@@ -80,7 +139,7 @@ public sealed class BalancePreviewTests
     [InlineData("SENTINEL-NOBODY")]
     public void APaymentWhoseReceiverIsBlankOrUnknownGoesToTheHolderNotToAStaffRow(string? receiver)
     {
-        var money = new LegacyMoney([Payment(1, 10, receiver, 75m)], [], [], new HashSet<int>());
+        var money = new LegacyMoney([Payment(1, 10, receiver, 75m)], [], [], new HashSet<int>(), AllOrders);
 
         var result = BalancePreview.Build([Sums(FirstStaff, "First Staff", received: 5m)], [PairTo("SENTINEL-USER-1", FirstStaff)], Users, money);
 
@@ -94,7 +153,7 @@ public sealed class BalancePreviewTests
     [Fact]
     public void ALegacyUserWithNoCspsStaffGoesToTheHolder()
     {
-        var money = new LegacyMoney([Payment(1, 10, "sentinel-2@example.invalid", 60m)], [], [], new HashSet<int>());
+        var money = new LegacyMoney([Payment(1, 10, "sentinel-2@example.invalid", 60m)], [], [], new HashSet<int>(), AllOrders);
         var pairs = new[] { PairTo("SENTINEL-USER-1", FirstStaff), Pair("SENTINEL-USER-2", null, ambiguous: false) };
 
         var result = BalancePreview.Build([Sums(FirstStaff, "First Staff")], pairs, Users, money);
@@ -106,7 +165,7 @@ public sealed class BalancePreviewTests
     [Fact]
     public void AnAmbiguousPairGoesToTheHolderEvenWithAStaffIdOnIt()
     {
-        var money = new LegacyMoney([Payment(1, 10, "sentinel-2@example.invalid", 60m)], [], [], new HashSet<int>());
+        var money = new LegacyMoney([Payment(1, 10, "sentinel-2@example.invalid", 60m)], [], [], new HashSet<int>(), AllOrders);
         var pairs = new[] { Pair("SENTINEL-USER-2", FirstStaff, ambiguous: true) };
 
         var result = BalancePreview.Build([Sums(FirstStaff, "First Staff")], pairs, Users, money);
@@ -118,7 +177,7 @@ public sealed class BalancePreviewTests
     [Fact]
     public void APairedStaffIdThatIsNotOnTheLiveCopyGoesToTheHolder()
     {
-        var money = new LegacyMoney([Payment(1, 10, "sentinel-1@example.invalid", 60m)], [], [], new HashSet<int>());
+        var money = new LegacyMoney([Payment(1, 10, "sentinel-1@example.invalid", 60m)], [], [], new HashSet<int>(), AllOrders);
 
         var result = BalancePreview.Build([Sums(SecondStaff, "Second Staff")], [PairTo("SENTINEL-USER-1", FirstStaff)], Users, money);
 
@@ -129,7 +188,7 @@ public sealed class BalancePreviewTests
     [Fact]
     public void ADisplayNameResolvesWhenExactlyOneLegacyUserHasIt()
     {
-        var money = new LegacyMoney([Payment(1, 10, "sentinel-ada sentinel-one", 90m)], [], [], new HashSet<int>());
+        var money = new LegacyMoney([Payment(1, 10, "sentinel-ada sentinel-one", 90m)], [], [], new HashSet<int>(), AllOrders);
 
         var result = BalancePreview.Build([Sums(FirstStaff, "First Staff")], [PairTo("SENTINEL-USER-1", FirstStaff)], Users, money);
 
@@ -141,7 +200,7 @@ public sealed class BalancePreviewTests
     public void ADisplayNameTwoLegacyUsersShareGoesToTheHolder()
     {
         FullAspNetUsersRow[] users = [.. Users, User("SENTINEL-USER-4", "sentinel-4@example.invalid", "SENTINEL-ADA", "SENTINEL-ONE")];
-        var money = new LegacyMoney([Payment(1, 10, "SENTINEL-ADA SENTINEL-ONE", 90m)], [], [], new HashSet<int>());
+        var money = new LegacyMoney([Payment(1, 10, "SENTINEL-ADA SENTINEL-ONE", 90m)], [], [], new HashSet<int>(), AllOrders);
 
         var result = BalancePreview.Build([Sums(FirstStaff, "First Staff")], [PairTo("SENTINEL-USER-1", FirstStaff)], users, money);
 
@@ -160,7 +219,7 @@ public sealed class BalancePreviewTests
                 Transfer(2, "sentinel-1@example.invalid", "sentinel-2@example.invalid", 25m),
                 Transfer(3, null, "sentinel-1@example.invalid", 5m),
             ],
-            new HashSet<int>());
+            new HashSet<int>(), AllOrders);
         var pairs = new[] { PairTo("SENTINEL-USER-1", FirstStaff), Pair("SENTINEL-USER-2", null, ambiguous: false) };
 
         var result = BalancePreview.Build([Sums(FirstStaff, "First Staff")], pairs, Users, money);
@@ -174,7 +233,7 @@ public sealed class BalancePreviewTests
     [Fact]
     public void StaffWithNoLegacyMoneyKeepTheirBalanceAndNoOpeningBalanceRowIsAdded()
     {
-        var money = new LegacyMoney([Payment(1, 10, "sentinel-1@example.invalid", 10m)], [], [], new HashSet<int>());
+        var money = new LegacyMoney([Payment(1, 10, "sentinel-1@example.invalid", 10m)], [], [], new HashSet<int>(), AllOrders);
         var live = new[] { Sums(FirstStaff, "First Staff", received: 3m), Sums(SecondStaff, "Second Staff", received: 7m, refunds: 2m) };
 
         var result = BalancePreview.Build(live, [PairTo("SENTINEL-USER-1", FirstStaff)], Users, money);
@@ -191,7 +250,7 @@ public sealed class BalancePreviewTests
     [Fact]
     public void RefundsHandedBackStayAsTheLiveCopyHasThem()
     {
-        var money = new LegacyMoney([Payment(1, 10, "sentinel-1@example.invalid", 10m)], [], [], new HashSet<int>());
+        var money = new LegacyMoney([Payment(1, 10, "sentinel-1@example.invalid", 10m)], [], [], new HashSet<int>(), AllOrders);
 
         var result = BalancePreview.Build([Sums(FirstStaff, "First Staff", received: 100m, refunds: 30m)], [PairTo("SENTINEL-USER-1", FirstStaff)], Users, money);
 
@@ -206,7 +265,7 @@ public sealed class BalancePreviewTests
             [Payment(1, 10, "sentinel-1@example.invalid", 0.001m), Payment(2, 10, "sentinel-1@example.invalid", 0.002m)],
             [],
             [],
-            new HashSet<int>());
+            new HashSet<int>(), AllOrders);
 
         var result = BalancePreview.Build([Sums(FirstStaff, "First Staff", received: 0.10m)], [PairTo("SENTINEL-USER-1", FirstStaff)], Users, money);
 
@@ -216,7 +275,7 @@ public sealed class BalancePreviewTests
     [Fact]
     public void TheBalanceChangesCountIsTheStaffWhoseLegacyPartIsNotZero()
     {
-        var money = new LegacyMoney([Payment(1, 10, "sentinel-1@example.invalid", 10m)], [], [], new HashSet<int>());
+        var money = new LegacyMoney([Payment(1, 10, "sentinel-1@example.invalid", 10m)], [], [], new HashSet<int>(), AllOrders);
 
         var result = BalancePreview.Build([Sums(FirstStaff, "First Staff"), Sums(SecondStaff, "Second Staff")], [PairTo("SENTINEL-USER-1", FirstStaff)], Users, money);
 
@@ -265,8 +324,8 @@ public sealed class BalancePreviewTests
     private static FullPaymentsRow Payment(int id, int orderId, string? paidTo, decimal amount, bool isDeleted = false) =>
         new() { PaymentId = id, OrderId = orderId, PaidTo = paidTo!, Amount = amount, IsDeleted = isDeleted };
 
-    private static FullExpensesRow Expense(int id, int? orderId, bool company, string paidBy, decimal amount) =>
-        new() { ExpenseId = id, OrderId = orderId, IsCompanyExpenses = company, PaidBy = paidBy, Amount = amount };
+    private static FullExpensesRow Expense(int id, int? orderId, bool company, string paidBy, decimal amount, bool undated = false) =>
+        new() { ExpenseId = id, OrderId = orderId, IsCompanyExpenses = company, PaidBy = paidBy, Amount = amount, SpentDate = undated ? null : new DateTime(2025, 6, 1) };
 
     private static FullMoneyTransfersRow Transfer(int id, string? from, string? to, decimal amount) =>
         new() { MoneyTransfersId = id, TransferFrom = from!, TransferTo = to!, TransferAmount = amount };
