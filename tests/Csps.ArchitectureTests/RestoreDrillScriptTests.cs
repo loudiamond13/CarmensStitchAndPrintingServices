@@ -37,8 +37,28 @@ public sealed partial class RestoreDrillScriptTests
         var names = ParameterName().Matches(ParamBlock(ReadScript())).Select(match => match.Groups["name"].Value).ToList();
 
         names.ShouldBe(
-            ["BakPath", "Replace", "Drop", "ReceiptPath", "ExpectedOrders", "ExpectedUsers", "ExpectedQuoteRequests", "ExpectedMigration"],
+            ["BakPath", "Replace", "Drop", "ReceiptPath", "MakeReadOnly", "ExpectedOrders", "ExpectedUsers", "ExpectedQuoteRequests", "ExpectedMigration"],
             ignoreOrder: true);
+        ReadRunbook().ShouldContain("-MakeReadOnly", Case.Sensitive, "The runbook must name the new switch (D-20).");
+    }
+
+    // D-20 and D-21: the engine's read-only flag is set on the drill copy only, after the checks and every read.
+    [Fact]
+    public void ScriptMarksOnlyTheDrillCopyReadOnly()
+    {
+        var script = ReadScript();
+        var code = CodeOnly(script);
+
+        var statements = ReadOnlyStatement().Matches(code).Select(match => match.Groups["name"].Value).ToList();
+        statements.ShouldNotBeEmpty("The script must be able to set the drill copy read-only.");
+        statements.ShouldAllBe(name => string.Equals(name, "[CSPS_RestoreDrill]", StringComparison.Ordinal));
+
+        var statement = code.IndexOf("SET READ_ONLY", StringComparison.Ordinal);
+        statement.ShouldBeGreaterThan(code.IndexOf("DBCC CHECKDB", StringComparison.Ordinal), "The flag is set after DBCC CHECKDB.");
+        statement.ShouldBeGreaterThan(code.IndexOf("$migration.ExecuteScalar()", StringComparison.Ordinal), "The flag is set after the last receipt read.");
+        code.ShouldContain("if ($MakeReadOnly)", Case.Sensitive, "The flag is only set when the switch is given.");
+        code.ShouldNotContain("READ_WRITE", Case.Sensitive, "The script never turns the flag off.");
+        script.ShouldContain("query plan cache", Case.Sensitive, "The help must say what the switch costs the shared instance (D-20).");
     }
 
     // PowerShell names ignore case, so $drop is the [switch]$Drop parameter: assigning a SQL command to it broke -Drop and
@@ -480,6 +500,9 @@ public sealed partial class RestoreDrillScriptTests
 
     [GeneratedRegex(@"DROP\s+DATABASE\s+(?<name>[^\s;]+)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex DropStatement();
+
+    [GeneratedRegex(@"ALTER\s+DATABASE\s+(?<name>[^\s;]+)\s+SET\s+READ_ONLY", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex ReadOnlyStatement();
 
     // Uppercase SQL keywords only: PowerShell code and messages use lowercase words.
     [GeneratedRegex(@"\b(?:FROM|JOIN)\s+(?<name>[\[\]\w.]+)", RegexOptions.CultureInvariant)]

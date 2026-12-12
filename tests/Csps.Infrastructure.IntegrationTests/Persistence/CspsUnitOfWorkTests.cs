@@ -34,7 +34,7 @@ public sealed class CspsUnitOfWorkTests(CspsDatabase database) : IClassFixture<C
                     await unitOfWork.SaveChangesAsync(cancellationToken);
 
                     // A competing write on the same connection moves the row version under the tracked entity.
-                    await context.Database.ExecuteSqlRawAsync("UPDATE SiteSettings SET ContactPhone = N'changed by the attempt'", cancellationToken);
+                    await context.SiteSettings.ExecuteUpdateAsync(set => set.SetProperty(s => s.ContactPhone, "changed by the attempt"), cancellationToken);
                     context.Entry(settings).Property(s => s.BusinessName).CurrentValue = "Lost the race";
                     return await unitOfWork.SaveChangesAsync(cancellationToken);
                 },

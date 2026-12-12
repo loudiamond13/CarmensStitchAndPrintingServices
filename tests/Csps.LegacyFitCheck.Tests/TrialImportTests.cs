@@ -66,6 +66,16 @@ public sealed class TrialImportTests
     }
 
     [Fact]
+    public async Task ALegacyNumberImportsAndLiftsNoYearCounter()
+    {
+        var findings = await RunAsync([Order(1, "ORD-2025-L0042"), Order(2, "ORD-2025-L0007")]);
+
+        findings.Count(static f => f.RuleKey == "trial.imported").ShouldBe(2);
+        findings.ShouldNotContain(static f => f.RuleKey == "trial.invalid");
+        findings.ShouldNotContain(static f => f.RuleKey == "trial.counter-lifted");
+    }
+
+    [Fact]
     public async Task AnExceptionInOneOrderIsReportedByTypeAndTheNextOrderStillImports()
     {
         var findings = await RunAsync(

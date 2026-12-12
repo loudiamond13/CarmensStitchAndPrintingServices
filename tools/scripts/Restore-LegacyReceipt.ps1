@@ -35,22 +35,53 @@
 .PARAMETER ReceiptPath
     Where to write the Markdown receipt. Default: _local\legacy-receipt.md (git-ignored).
 
+.PARAMETER Status
+    Only report whether CSPS_Legacy_Restore exists. Prints one line: "CSPS_Legacy_Restore: present (read-only: yes)",
+    "CSPS_Legacy_Restore: present (read-only: no)" or "CSPS_Legacy_Restore: absent". It reads one catalog view
+    (master.sys.databases) for that fixed name, takes no .bak, writes no receipt and changes nothing. It cannot be
+    combined with the restore parameters.
+
+.PARAMETER MakeReadOnly
+    Mark CSPS_Legacy_Restore read-only in the database engine (D-20), so no program can write to it, not only the
+    discovery tool. With a restore, it runs after the restore and the table count are done. On its own, it marks an
+    existing restore and prints "CSPS_Legacy_Restore is now read-only.", or "CSPS_Legacy_Restore is not on
+    (localdb)\MSSQLLocalDB. Nothing was changed." when the restore is absent. It names only CSPS_Legacy_Restore and
+    never turns the flag off. It cuts off any open connection to the restore. It also briefly empties the
+    query plan cache of the shared instance, so the other project recompiles its next queries. No data changes.
+    A later restore with -Replace needs the switch again.
+
 .EXAMPLE
     powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-LegacyReceipt.ps1 -BakPath _local\legacy.bak
 
 .EXAMPLE
     powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-LegacyReceipt.ps1 -BakPath _local\legacy.bak -Replace
+
+.EXAMPLE
+    powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-LegacyReceipt.ps1 -Status
+
+.EXAMPLE
+    powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-LegacyReceipt.ps1 -MakeReadOnly
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)]
+    [Parameter(ParameterSetName = 'Restore', Mandatory = $true)]
     [string]$BakPath,
 
+    [Parameter(ParameterSetName = 'Restore')]
     [switch]$Replace,
 
-    [string]$ReceiptPath
+    [Parameter(ParameterSetName = 'Restore')]
+    [string]$ReceiptPath,
+
+    [Parameter(ParameterSetName = 'Restore')]
+    [Parameter(ParameterSetName = 'MarkReadOnly', Mandatory = $true)]
+    [switch]$MakeReadOnly,
+
+    [Parameter(ParameterSetName = 'Status', Mandatory = $true)]
+    [switch]$Status
 )
 
+# The parameter sets have no default: with one, a lone -MakeReadOnly would pick Restore and ask for -BakPath.
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
@@ -83,11 +114,17 @@ function Resolve-LocalBak([string]$path) {
     if (-not (Test-Path -LiteralPath $full -PathType Leaf)) {
         Stop-Script 'Refusing to run: the .bak file was not found.'
     }
-    # A link inside _local could point anywhere, so a linked file or folder is refused.
+    # A link inside _local could point anywhere, so a linked file is refused, and so is a link on any folder between the file and _local.
     $item = Get-Item -LiteralPath $full -Force
-    $folder = Get-Item -LiteralPath $localRoot -Force
-    if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -or ($folder.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
-        Stop-Script 'Refusing to run: the .bak and the _local folder must not be links.'
+    if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+        Stop-Script 'Refusing to run: the .bak must not be a link.'
+    }
+    $dir = Split-Path -Parent $full
+    while ($dir.Length -ge $localRoot.Length) {
+        if ((Get-Item -LiteralPath $dir -Force).Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+            Stop-Script 'Refusing to run: no folder on the way to the .bak, including _local, may be a link.'
+        }
+        $dir = Split-Path -Parent $dir
     }
     return $full
 }
@@ -100,24 +137,83 @@ function ConvertTo-SqlLiteral([string]$value) {
     return "N'" + $value.Replace("'", "''") + "'"
 }
 
+# The one statement that sets a read-only flag (D-20). It names the fixed restore and nothing else.
+function Set-RestoreReadOnly($openConnection) {
+    $readOnly = $openConnection.CreateCommand()
+    $readOnly.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET READ_ONLY WITH ROLLBACK IMMEDIATE;'
+    $readOnly.CommandTimeout = 0
+    [void]$readOnly.ExecuteNonQuery()
+}
+
 # Every refusal that depends only on the arguments happens here, before any connection is opened.
-$bakFull = Resolve-LocalBak $BakPath
-if ([string]::IsNullOrWhiteSpace($ReceiptPath)) {
-    $ReceiptPath = Join-Path $repoRoot '_local\legacy-receipt.md'
+if ($PSCmdlet.ParameterSetName -eq 'Restore') {
+    $bakFull = Resolve-LocalBak $BakPath
+    $receiptTarget = $ReceiptPath
+    if ([string]::IsNullOrWhiteSpace($receiptTarget)) {
+        $receiptTarget = Join-Path $repoRoot '_local\legacy-receipt.md'
+    }
+    $receiptFull = Get-FullPath $receiptTarget
+    if (-not $receiptFull.EndsWith('.md', [System.StringComparison]::OrdinalIgnoreCase)) {
+        Stop-Script 'Refusing to run: -ReceiptPath must end in .md.'
+    }
+    $repoFull = Get-FullPath $repoRoot
+    $localFull = Get-FullPath (Join-Path $repoRoot '_local')
+    if ($receiptFull.StartsWith($repoFull + '\', [System.StringComparison]::OrdinalIgnoreCase) -and
+        -not $receiptFull.StartsWith($localFull + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
+        Stop-Script "Refusing to run: -ReceiptPath must be inside this project's _local folder when it is inside the repository (the receipt lists production table names and is never committed)."
+    }
 }
-$receiptFull = Get-FullPath $ReceiptPath
-if (-not $receiptFull.EndsWith('.md', [System.StringComparison]::OrdinalIgnoreCase)) {
-    Stop-Script 'Refusing to run: -ReceiptPath must end in .md.'
+
+# -Status reads one catalog row for the fixed name and changes nothing.
+if ($Status) {
+    Add-Type -AssemblyName System.Data
+    $statusConnection = New-Object System.Data.SqlClient.SqlConnection $connectionString
+    try {
+        $statusConnection.Open()
+        $statusQuery = $statusConnection.CreateCommand()
+        $statusQuery.CommandText = 'SELECT is_read_only FROM master.sys.databases WHERE name = N''CSPS_Legacy_Restore'';'
+        $isReadOnly = $statusQuery.ExecuteScalar()
+    }
+    finally {
+        $statusConnection.Dispose()
+    }
+    if ($null -eq $isReadOnly) {
+        Write-Output 'CSPS_Legacy_Restore: absent'
+    }
+    elseif ([bool]$isReadOnly) {
+        Write-Output 'CSPS_Legacy_Restore: present (read-only: yes)'
+    }
+    else {
+        Write-Output 'CSPS_Legacy_Restore: present (read-only: no)'
+    }
+    exit 0
 }
-$repoFull = Get-FullPath $repoRoot
-$localFull = Get-FullPath (Join-Path $repoRoot '_local')
-if ($receiptFull.StartsWith($repoFull + '\', [System.StringComparison]::OrdinalIgnoreCase) -and
-    -not $receiptFull.StartsWith($localFull + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
-    Stop-Script "Refusing to run: -ReceiptPath must be inside this project's _local folder when it is inside the repository (the receipt lists production table names and is never committed)."
+
+# -MakeReadOnly alone marks the existing restore and does nothing else.
+if ($PSCmdlet.ParameterSetName -eq 'MarkReadOnly') {
+    Add-Type -AssemblyName System.Data
+    $markConnection = New-Object System.Data.SqlClient.SqlConnection $connectionString
+    try {
+        $markConnection.Open()
+        $markExists = $markConnection.CreateCommand()
+        $markExists.CommandText = 'SELECT COUNT(*) FROM master.sys.databases WHERE name = N''CSPS_Legacy_Restore'';'
+        if (([int]$markExists.ExecuteScalar()) -eq 0) {
+            Write-Output 'CSPS_Legacy_Restore is not on (localdb)\MSSQLLocalDB. Nothing was changed.'
+        }
+        else {
+            Set-RestoreReadOnly $markConnection
+            Write-Output 'CSPS_Legacy_Restore is now read-only.'
+        }
+    }
+    finally {
+        $markConnection.Dispose()
+    }
+    exit 0
 }
 
 Add-Type -AssemblyName System.Data
 $connection = New-Object System.Data.SqlClient.SqlConnection $connectionString
+$readOnlyProblem = $null
 try {
     $bakFile = Get-Item -LiteralPath $bakFull
     Write-Host "Hashing $($bakFile.Name) ($([math]::Round($bakFile.Length / 1MB, 1)) MB)..."
@@ -237,6 +333,16 @@ ORDER BY s.name, t.name;
     finally {
         $reader.Dispose()
     }
+
+    # Last, after the catalog reads, because the flag cuts off open connections.
+    if ($MakeReadOnly) {
+        try {
+            Set-RestoreReadOnly $connection
+        }
+        catch {
+            $readOnlyProblem = $_.Exception.Message
+        }
+    }
 }
 finally {
     $connection.Dispose()
@@ -289,3 +395,9 @@ Write-Host "Restored $($bakFile.Name) into CSPS_Legacy_Restore."
 Write-Host "Tables: $($tables.Count). Total rows: $($totalRows.ToString('N0', $culture))."
 Write-Host "SHA-256: $sha256"
 Write-Host "Receipt: $receiptFull"
+if ($MakeReadOnly) {
+    if ($null -ne $readOnlyProblem) {
+        Stop-Script "The restore is in place, but it could not be marked read-only: $readOnlyProblem Run the script with -MakeReadOnly on its own to try again."
+    }
+    Write-Host 'CSPS_Legacy_Restore is now read-only.'
+}

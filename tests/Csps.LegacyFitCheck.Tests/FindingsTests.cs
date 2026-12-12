@@ -183,6 +183,61 @@ public sealed partial class FindingsTests : IDisposable
     }
 
     [Fact]
+    public async Task ADiscoveryFileIsWrittenOnlyInsideTheDiscoveryFolderOfLocal()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var root = Path.Combine(_temp, "_local");
+
+        var path = await FindingsWriter.WriteDiscoveryFileAsync(root, "schema-facts", "counts", Time(), token);
+
+        path.ShouldStartWith("_local/legacy-discovery/schema-facts-");
+        path.ShouldEndWith(".md");
+        var file = Path.Combine(_temp, path.Replace('/', Path.DirectorySeparatorChar));
+        (await File.ReadAllTextAsync(file, token)).ShouldBe("counts");
+        Directory.Exists(Path.Combine(root, "legacy-fit-check")).ShouldBeFalse();
+        FindingsWriter.DiscoverySubFolder.ShouldBe("legacy-discovery");
+    }
+
+    [Fact]
+    public async Task ADiscoveryFileRefusesARootNotNamedLocal()
+    {
+        var token = TestContext.Current.CancellationToken;
+
+        foreach (var name in new[] { "other", "_localx", "x_local" })
+        {
+            await Should.ThrowAsync<InvalidOperationException>(() => FindingsWriter.WriteDiscoveryFileAsync(Path.Combine(_temp, name), "schema-facts", "x", Time(), token));
+            Directory.Exists(Path.Combine(_temp, name)).ShouldBeFalse();
+        }
+    }
+
+    [Fact]
+    public async Task ADiscoveryFolderThatIsALinkIsRefusedAndNothingIsWrittenThroughIt()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var root = Path.Combine(_temp, "_local");
+        var elsewhere = Path.Combine(_temp, "elsewhere");
+        Directory.CreateDirectory(root);
+        Directory.CreateDirectory(elsewhere);
+        CreateDirectoryLinkOrSkip(Path.Combine(root, "legacy-discovery"), elsewhere);
+
+        await Should.ThrowAsync<InvalidOperationException>(() => FindingsWriter.WriteDiscoveryFileAsync(root, "schema-facts", "x", Time(), token));
+        Directory.EnumerateFileSystemEntries(elsewhere).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ADiscoveryFileWithTheSameStampIsNotOverwritten()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var root = Path.Combine(_temp, "_local");
+        var time = Time();
+
+        var first = await FindingsWriter.WriteDiscoveryFileAsync(root, "schema-facts", "one", time, token);
+
+        await Should.ThrowAsync<InvalidOperationException>(() => FindingsWriter.WriteDiscoveryFileAsync(root, "schema-facts", "two", time, token));
+        (await File.ReadAllTextAsync(Path.Combine(_temp, first.Replace('/', Path.DirectorySeparatorChar)), token)).ShouldBe("one");
+    }
+
+    [Fact]
     public void ASummaryHoldingAReadValueInAnotherLetterCaseIsRefused()
     {
         PrivacySelfCheck.Check("Orders: sentinel-name-7q appears", [Sentinel], []).ShouldBe(PrivacyVerdict.HeldPersonalValue);
@@ -372,6 +427,67 @@ public sealed partial class FindingsTests : IDisposable
         text.ShouldContain("- Rule break on Payments[].Amount (message in the local list): 2 orders");
         text.ShouldContain("- Rule break on Amount (message in the local list): 1 company expense");
         text.ShouldContain("- Other rule break (message in the local list): 1 order");
+    }
+
+    [Fact]
+    public void ACleanSummaryNamesNoSection()
+    {
+        var report = PrivacySelfCheck.Examine("# Title\n\n## Database\n\nTables: 3\n", [Sentinel], []);
+
+        report.Verdict.ShouldBe(PrivacyVerdict.Clean);
+        report.Section.ShouldBeNull();
+    }
+
+    [Fact]
+    public void ARefusalNamesTheSectionOfTheClashAndNeverTheValue()
+    {
+        var text = "# Facts\n\n## Database\n\nTables: 3\n\n## User accounts\n\nSeen: " + Sentinel + "\n";
+
+        var report = PrivacySelfCheck.Examine(text, [Sentinel], []);
+
+        report.Verdict.ShouldBe(PrivacyVerdict.HeldPersonalValue);
+        report.Section.ShouldBe("User accounts");
+        report.Section.ShouldNotBeNull().ShouldNotContain(Sentinel, Case.Insensitive);
+    }
+
+    [Fact]
+    public void ARefusalInASubSectionNamesTheSectionAndTheSubSection()
+    {
+        var text = "# Facts\n\n## Columns\n\n### Orders\n\nok\n\n### Payments\n\nSeen: " + Sentinel + "\n\n## Keys and links\n";
+
+        PrivacySelfCheck.Examine(text, [Sentinel], []).Section.ShouldBe("Columns > Payments");
+    }
+
+    [Fact]
+    public void ARefusalBeforeAnySectionNamesTheTitle()
+    {
+        PrivacySelfCheck.Examine("# Facts\n\nSeen: " + Sentinel + "\n\n## Database\n", [Sentinel], []).Section.ShouldBe("Facts");
+    }
+
+    [Fact]
+    public void WhenTwoValuesClashTheFirstSectionInTheTextIsNamed()
+    {
+        var text = "# Facts\n\n## Database\n\nSeen: " + Sentinel + "\n\n## Keys and links\n\nSeen: second-clash\n";
+
+        PrivacySelfCheck.Examine(text, ["second-clash", Sentinel], []).Section.ShouldBe("Database");
+    }
+
+    [Fact]
+    public void AClashInsideAHeadingNeverRepeatsTheHeading()
+    {
+        var report = PrivacySelfCheck.Examine("# Facts\n\n## " + Sentinel + "\n", [Sentinel], []);
+
+        report.Verdict.ShouldBe(PrivacyVerdict.HeldPersonalValue);
+        report.Section.ShouldNotBeNull().ShouldNotContain(Sentinel, Case.Insensitive);
+    }
+
+    [Fact]
+    public void APesoSignRefusesAndNamesItsSection()
+    {
+        var report = PrivacySelfCheck.Examine("# Facts\n\n## Anomalies\n\nPaid \u20b1 5\n", [], []);
+
+        report.Verdict.ShouldBe(PrivacyVerdict.HeldPersonalValue);
+        report.Section.ShouldBe("Anomalies");
     }
 
     [Fact]

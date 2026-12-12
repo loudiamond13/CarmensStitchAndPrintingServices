@@ -65,6 +65,59 @@ public sealed partial class CutoverRunbookTests
     }
 
     [Fact]
+    public void ScriptRefusesALinkOnEveryFolderBetweenTheBakAndLocal()
+    {
+        var code = CodeOnly(ReadScript());
+
+        var loop = code.IndexOf("while ($dir.Length -ge $localRoot.Length)", StringComparison.Ordinal);
+        loop.ShouldBeGreaterThanOrEqualTo(0, "The script must walk every folder from the .bak up to _local.");
+
+        var linkCheck = code.IndexOf("ReparsePoint", loop, StringComparison.Ordinal);
+        linkCheck.ShouldBeGreaterThan(loop, "Each folder on the way must be checked for a link.");
+        code.IndexOf("Split-Path -Parent $dir", loop, StringComparison.Ordinal).ShouldBeGreaterThan(loop);
+        code.ShouldContain("no folder on the way", Case.Sensitive, "The refusal must name the folder rule.");
+    }
+
+    // PowerShell names ignore case, so a variable that differs from a parameter only in case is that parameter.
+    [Fact]
+    public void ScriptNeverReusesAParameterNameInAnotherCase()
+    {
+        var script = ReadScript();
+        var parameters = ParameterName().Matches(ParamBlock(script)).Select(match => match.Groups["name"].Value).ToList();
+
+        var clashes = VariableName().Matches(CodeOnly(script))
+            .Select(match => match.Groups["name"].Value)
+            .Where(name => parameters.Exists(parameter =>
+                string.Equals(parameter, name, StringComparison.OrdinalIgnoreCase) && !string.Equals(parameter, name, StringComparison.Ordinal)))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        clashes.ShouldBeEmpty("A variable that differs from a parameter only in case is that parameter; give it its own name.");
+    }
+
+    // An assignment to a parameter in its own spelling breaks it the same way, so no parameter is ever assigned.
+    [Fact]
+    public void ScriptNeverAssignsToAParameter()
+    {
+        AssignedNames("$Drop = $connection.CreateCommand()\n$x += 1\n$y -= 1\nif ($Replace -eq $true) {}\n$a == $b")
+            .ShouldBe(["Drop", "x", "y"]);
+
+        var script = ReadScript();
+        var parameters = ParameterName().Matches(ParamBlock(script)).Select(match => match.Groups["name"].Value).ToList();
+        var body = ParamSection().Replace(CodeOnly(script), string.Empty);
+
+        var assigned = AssignedNames(body)
+            .Where(name => parameters.Exists(parameter => string.Equals(parameter, name, StringComparison.OrdinalIgnoreCase)))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        assigned.ShouldBeEmpty("A parameter is never assigned; keep the caller's value and use a new variable.");
+    }
+
+    private static List<string> AssignedNames(string code) =>
+        Assignment().Matches(code).Select(match => match.Groups["name"].Value).ToList();
+
+    [Fact]
     public void ReceiptScriptValidatesTheBackupBeforeDroppingTheRestore()
     {
         var code = CodeOnly(ReadScript());
@@ -98,6 +151,63 @@ public sealed partial class CutoverRunbookTests
         var runbook = ReadRunbook();
         runbook.ShouldContain("_local/legacy-receipt.md");
         runbook.ShouldNotContain("03-LEGACY-RECEIPT", Case.Sensitive, "The runbook must not send the receipt to a tracked folder.");
+    }
+
+    [Fact]
+    public void ReceiptScriptReportsTheRestoreStateWithoutChangingIt()
+    {
+        var script = ReadScript();
+        var parameters = ParamBlock(script);
+
+        StatusSwitch().IsMatch(parameters).ShouldBeTrue("-Status must be a switch in its own parameter set.");
+        ForbiddenParameter().Matches(parameters).Select(match => match.Value).ShouldBeEmpty(
+            "The server and database stay fixed in the script even with -Status.");
+
+        var code = CodeOnly(script);
+        code.ShouldContain("CSPS_Legacy_Restore: present (read-only: ");
+        code.ShouldContain("CSPS_Legacy_Restore: absent");
+
+        var branch = StatusBranch(code);
+        StatusBranchChange().Matches(branch).Select(match => match.Value).ShouldBeEmpty(
+            "The -Status branch may only read the catalog, so it has no RESTORE, DROP, ALTER, CREATE or DBCC.");
+        var sources = SqlSource().Matches(branch).Select(match => match.Groups["name"].Value).ToList();
+        sources.ShouldNotBeEmpty("The -Status branch must read master.sys.databases.");
+        sources.ShouldAllBe(
+            name => string.Equals(name, "master.sys.databases", StringComparison.Ordinal),
+            "The -Status branch may read only master.sys.databases.");
+        branch.ShouldNotContain("SELECT *");
+        branch.ShouldNotContain("BakPath");
+        branch.ShouldNotContain("receipt", Case.Insensitive);
+        code.IndexOf("if ($Status)", StringComparison.Ordinal).ShouldBeGreaterThan(
+            code.IndexOf("'_local'", StringComparison.Ordinal),
+            "The argument checks come before the -Status branch.");
+    }
+
+    // D-20: the engine's read-only flag is set on the restore only, never on another database.
+    [Fact]
+    public void ReceiptScriptMarksOnlyTheRestoreReadOnly()
+    {
+        var script = ReadScript();
+        var parameters = ParamBlock(script);
+
+        MakeReadOnlySwitch().IsMatch(parameters).ShouldBeTrue("-MakeReadOnly must be a switch.");
+        parameters.ShouldContain("ParameterSetName = 'MarkReadOnly', Mandatory = $true", Case.Sensitive, "-MakeReadOnly alone needs its own parameter set.");
+        ForbiddenParameter().Matches(parameters).Select(match => match.Value).ShouldBeEmpty(
+            "The server and database stay fixed in the script even with -MakeReadOnly.");
+
+        var code = CodeOnly(script);
+        var statements = ReadOnlyStatement().Matches(code).Select(match => match.Groups["name"].Value).ToList();
+        statements.ShouldNotBeEmpty("The script must be able to set the restore read-only.");
+        statements.ShouldAllBe(name => string.Equals(name, "[CSPS_Legacy_Restore]", StringComparison.Ordinal));
+
+        // With a default set, PowerShell picks it for a lone -MakeReadOnly and asks for -BakPath instead of marking the restore.
+        code.ShouldNotContain("DefaultParameterSetName", Case.Sensitive, "-MakeReadOnly alone only resolves to its own set when there is no default set.");
+
+        code.LastIndexOf("Set-RestoreReadOnly", StringComparison.Ordinal).ShouldBeGreaterThan(
+            code.IndexOf("RESTORE DATABASE", StringComparison.Ordinal),
+            "With a restore, the flag is set after the restore.");
+        code.ShouldNotContain("READ_WRITE", Case.Sensitive, "The script never turns the flag off.");
+        script.ShouldContain("query plan cache", Case.Sensitive, "The help must say what the switch costs the shared instance (D-20).");
     }
 
     [Fact]
@@ -301,6 +411,22 @@ public sealed partial class CutoverRunbookTests
         return match.Groups["body"].Value;
     }
 
+    // The -Status branch: from its "if" up to its "exit 0".
+    private static string StatusBranch(string code)
+    {
+        var start = code.IndexOf("if ($Status)", StringComparison.Ordinal);
+        start.ShouldBeGreaterThanOrEqualTo(0, "The script must have an 'if ($Status)' branch.");
+        var end = code.IndexOf("exit 0", start, StringComparison.Ordinal);
+        end.ShouldBeGreaterThan(start, "The -Status branch must end with 'exit 0'.");
+        return code[start..end];
+    }
+
+    [GeneratedRegex(@"ParameterSetName\s*=\s*'Status'[^\]]*\]\s*\[switch\]\s*\$Status\b", RegexOptions.CultureInvariant)]
+    private static partial Regex StatusSwitch();
+
+    [GeneratedRegex(@"\b(?:RESTORE|DROP|ALTER|CREATE|DBCC)\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex StatusBranchChange();
+
     [GeneratedRegex(@"^## Step (?<number>\d+)\b", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
     private static partial Regex StepHeading();
 
@@ -336,8 +462,23 @@ public sealed partial class CutoverRunbookTests
     [GeneratedRegex(@"param\((?<body>.*?)^\)", RegexOptions.CultureInvariant | RegexOptions.Singleline | RegexOptions.Multiline)]
     private static partial Regex ParamSection();
 
+    [GeneratedRegex(@"^\s*(?:\[[^\]]+\])*\$(?<name>\w+)", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
+    private static partial Regex ParameterName();
+
+    [GeneratedRegex(@"\$(?<name>\w+)", RegexOptions.CultureInvariant)]
+    private static partial Regex VariableName();
+
+    [GeneratedRegex(@"\$(?<name>\w+)\s*(?:=|\+=|-=)(?!=)", RegexOptions.CultureInvariant)]
+    private static partial Regex Assignment();
+
     [GeneratedRegex(@"\$(Server|Database|ConnectionString|Instance|DataSource)\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex ForbiddenParameter();
+
+    [GeneratedRegex(@"\[switch\]\s*\$MakeReadOnly\b", RegexOptions.CultureInvariant)]
+    private static partial Regex MakeReadOnlySwitch();
+
+    [GeneratedRegex(@"ALTER\s+DATABASE\s+(?<name>[^\s;]+)\s+SET\s+READ_ONLY", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex ReadOnlyStatement();
 
     [GeneratedRegex(@"DROP\s+DATABASE\s+(?<name>[^\s;]+)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex DropStatement();

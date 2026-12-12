@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 15
-current_phase_name: Legacy Discovery & Mapping
-status: ready_to_plan
-stopped_at: Phase 14 complete, ready to discuss Phase 15
-last_updated: "2026-12-10T19:49:39.637Z"
-last_activity: 2026-12-10
-last_activity_desc: Phase 14 complete (UAT 55 of 55, verifier passed, D-174)
-state_head: 8d3ba106fababa6a7748f56d608deb6f8a5170a9
+current_phase: 9
+current_phase_name: Order Images & Maintenance Jobs
+status: verifying
+stopped_at: Phase 15 complete, ready to verify Phase 9
+last_updated: "2026-12-12T17:38:28.252Z"
+last_activity: 2026-12-12
+last_activity_desc: "Phase 15 shipped as PR #48"
+state_head: cacd5af7cd659fc0f329ceebb7036641bda794f3
 progress:
   total_phases: 19
-  completed_phases: 13
-  total_plans: 460
-  completed_plans: 460
-  percent: 68
+  completed_phases: 14
+  total_plans: 479
+  completed_plans: 479
+  percent: 74
 created: "2026-10-07T00:08:54-05:00"
 updated: "2026-12-09T19:50:00-06:00"
 ---
@@ -25,24 +25,24 @@ updated: "2026-12-09T19:50:00-06:00"
 See: .planning/PROJECT.md (updated 2026-10-31)
 
 **Core value:** Staff can record every order (items, payments, discounts, expenses, images) and always see correct, server-computed totals and balances. Existing production data is carried over with zero loss.
-**Current focus:** Phase 15: Legacy Discovery & Mapping
+**Current focus:** Phase 15 — Legacy Discovery & Mapping
 
 ## Current Position
 
-Phase: 15 (Legacy Discovery & Mapping)
-Plan: Not started
-Status: Ready to discuss. Phase 9 is still open (09-UAT partial, 09-VERIFICATION stale); close it with /gsd-execute-phase 9 then /gsd-verify-work 9 when the owner chooses.
-Last activity: 2026-12-10 - Quick 261210-idp: Dependabot PRs 40 to 46 handled on the owner rulings (actions approved, 9 npm and 6 NuGet updates taken, majors held)
+Phase: 9 — Order Images & Maintenance Jobs
+Plan: 33
+Status: Phase complete — ready for verification
+Last activity: 2026-12-12 -- Phase 15 shipped as PR #48
 Previous: 2026-12-09 - Completed plan 14-28: NVDA 89 of 89 Pass, VoiceOver flows 1 and 2 Pass, D.4 and D.5 Pass, staff app install Pass; rulings D-168 to D-171
 Previous: 2026-12-09 - Completed plan 14-27: ZAP on main, deploy, live audit and the live log check all passed; D-39 pin and the maintenance key stay Pending for the owner
 Previous: 2026-12-07 - Completed quick task 261207-7ss: fixed the third PR #36 CI run (worker spec in its own Chromium project with the certificate switch, font settle that skips missing local faces; D-162, D-163)
 
-Progress: [███████░░░] 68%
+Progress: [███████░░░] 74%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 427
+- Total plans completed: 446
 - Average duration: -
 - Total execution time: 0.0 hours
 
@@ -65,6 +65,7 @@ Progress: [███████░░░] 68%
 | 13 | 27 | - | - |
 | 11 | 39 | - | - |
 | 14 | 43 | - | - |
+| 15 | 19 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -1285,6 +1286,9 @@ Phase 12.1 execution backlog (2026-11-18):
 | 261205-sj2 | Fix PR 36 CI: e2e build before vitest, ZAP signed-in token | 2026-12-05 | 889702ba | [261205-sj2-fix-pr-36-ci-e2e-build-before-vitest-zap](./quick/261205-sj2-fix-pr-36-ci-e2e-build-before-vitest-zap/) |
 | 261207-7ss | Fix the 31 PR 36 Playwright failures: Chromium cert flag for pwa.spec (D-162), font settle for local fallback faces (D-163) | 2026-12-07 | 3005c363 | [261207-7ss-fix-the-31-pr-36-playwright-failures-chr](./quick/261207-7ss-fix-the-31-pr-36-playwright-failures-chr/) |
 | 261210-idp | Dependabot PRs 40 to 46: approve 4 actions, take 9 npm and 6 NuGet updates, hold majors | 2026-12-10 | 8d3ba106 | [261210-idp-dependabot-prs-40-46-approve-actions-tak](./quick/261210-idp-dependabot-prs-40-46-approve-actions-tak/) |
+| 54 | Phase 15 map: replace stale passages W1 to W4 with ruling pointers (D-32, D-33, D-36, D-37, D-40, D-46 to D-54) | 2026-12-11 | c06e167f | — |
+| 261212-bv1 | Phase 15 review info findings IN-01 to IN-06 (D-64 to D-70) | 2026-12-12 | 21b98181 | [261212-bv1-phase-15-review-info-findings-in-01-to-i](./quick/261212-bv1-phase-15-review-info-findings-in-01-to-i/) |
+| 261212-d34 | D-68: rewrite raw SQL in three test files with EF Core (D-71, D-72) | 2026-12-12 | de2a5273 | [261212-d34-d-68-rewrite-raw-sql-in-three-test-files](./quick/261212-d34-d-68-rewrite-raw-sql-in-three-test-files/) |
 
 ### Roadmap Evolution
 
@@ -1300,9 +1304,9 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-09T19:50:00-06:00
-Stopped at: Phase 14 complete, ready to discuss Phase 15
-Resume file: None
+Last session: 2026-12-11T01:19:34.192Z
+Stopped at: Phase 15 complete, ready to verify Phase 9
+Resume file: .planning/phases/15-legacy-discovery-mapping/15-CONTEXT.md
 
 Handoff for the next `/gsd-execute-phase 9` run (2026-11-04):
 

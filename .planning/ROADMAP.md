@@ -1,6 +1,6 @@
 # Roadmap: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-09T06:20:00-06:00*
+*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-12T08:15:00-06:00*
 
 ## Overview
 
@@ -68,7 +68,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 13: Quote Inquiries** - Get a Quote form with safe attachments, staff notification, admin inbox, convert to order, retention
  (completed 2026-11-26)
 - [x] **Phase 14: Hardening & Release Readiness** - Full security review and ZAP, manual accessibility passes, PWA, View Transitions, runbooks and DSR/breach procedures (completed 2026-12-09)
-- [ ] **Phase 15: Legacy Discovery & Mapping** - Read-only restore, `LEGACY-SCHEMA.md`, owner-approved `LEGACY-MAPPING.md`
+- [x] **Phase 15: Legacy Discovery & Mapping** - Read-only restore, `LEGACY-SCHEMA.md`, owner-approved `LEGACY-MAPPING.md` (completed 2026-12-11)
 - [ ] **Phase 16: Legacy Data Import** - Test-driven idempotent ETL from the verified `.bak`, image and user migration, 100% reconciliation, a timed local dress rehearsal
 - [ ] **Phase 17: Legacy Data Cutover** - The legacy data import runs on the live CSPS database with the owner present, with a rollback plan and post-go-live monitoring; CSPS has served the live site since Phase 3
 
@@ -1571,7 +1571,8 @@ Plans:
 
 ### Phase 15: Legacy Discovery & Mapping
 
-**Goal**: The owner approves a complete, written map of how every legacy table and field fits the new schema, before any import code exists.
+**Goal**: As a shop owner, I want to approve a complete, written map of how every legacy table and field fits the new schema, so that no import code is written before the mapping is agreed.
+**Goal ruling:** D-63 (owner, 2026-12-12)
 **Mode:** mvp
 **Depends on**: Phase 14. Per Prime Directive 11, the complete app must run on an empty database first.
 **Requirements**: MIG-01, MIG-02
@@ -1594,11 +1595,51 @@ Plans:
 
 **Research flag:** Needs research. The legacy schema is unknown by design.
 
-**Plans**: TBD
+**Plans**: 19/19 plans complete in 11 waves (planned 2026-12-10, revised the same day after the plan check: smaller plans, the first real runs no longer wait for Q8 and Q9, restore checks through a script switch instead of ad hoc SQL; code plans lead with an end-to-end tracer task; TDD; owner gates in 15-02, 15-11 and 15-14)
+**Wave 1**
+- [x] 15-01-PLAN.md (wave 1): `schema` verb tracer: tables and row counts in a counts-only facts file; every runner never commits
+- [x] 15-02-PLAN.md (wave 1): owner decides Q8 (engine read-only) and Q9 (live-copy name), recorded as rulings
+- [x] 15-03-PLAN.md (wave 1): fit check numbers legacy orders `ORD-{year}-L{id}` (D-01), proven to import without moving counters
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [x] 15-15-PLAN.md (wave 2): column metadata, the restore script's `-Status` switch, first real `schema` run takes the full inventory
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [x] 15-05-PLAN.md (wave 3): separate read-only discovery model and model coverage check, proven on Orders
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [x] 15-16-PLAN.md (wave 4): discovery model of all 17 tables, full fake restore, real run shows no unknown or missing column
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [x] 15-04-PLAN.md (wave 5): restore scripts follow D-20 and D-21; the real restore is marked as D-20 rules
+- [x] 15-06-PLAN.md (wave 5): keys, links, unique indexes and object names in the facts
+- [x] 15-07-PLAN.md (wave 5): `review` verb tracer: live copy guard and live list facts (D-10, D-14 to D-16)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [x] 15-08-PLAN.md (wave 6): counts-only value shapes, people-naming counts and user account counts
+- [x] 15-17-PLAN.md (wave 6): people pairs by pseudonym (D-07, D-08) with owner overrides
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [x] 15-10-PLAN.md (wave 7): anomaly counts and image storage shape (D-17)
+- [x] 15-09-PLAN.md (wave 7): private unfinished-order list (D-04) and totals blocker count (D-06)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [x] 15-12-PLAN.md (wave 8): LEGACY-SCHEMA.md from a fresh real run, with doc and coverage tests; runbook section
+- [x] 15-18-PLAN.md (wave 8): private balance preview, now and after the import (D-11 to D-13)
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [x] 15-11-PLAN.md (wave 9): owner reviews the private lists from the Dec 3 live copy; copy dropped; rulings recorded
+- [x] 15-13-PLAN.md (wave 9): LEGACY-MAPPING.md: every table and column mapped, order rules, coverage test
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [x] 15-19-PLAN.md (wave 10): LEGACY-MAPPING.md: review rulings, MIG-09 and MIG-10 rules, proposals and open questions
+
+**Wave 11** *(blocked on Wave 10 completion)*
+- [x] 15-14-PLAN.md (wave 11): owner approval gate (SC4), rulings, approved roadmap and requirement wording
 
 ### Phase 16: Legacy Data Import
 
-**Goal**: Every legacy order, payment, discount, expense, image and user in the verified `.bak` is proven to land in the EF-migrated CSPS schema with 100% reconciliation by a timed local dress rehearsal, ready for the Phase 17 import into the database that already serves CSPS.
+**Goal**: Every legacy order, payment, discount and expense in the verified `.bak` is proven to land in the EF-migrated CSPS schema with 100% reconciliation by a timed local dress rehearsal, ready for the Phase 17 import into the database that already serves CSPS. The legacy images and users are listed and not migrated (15 D-09, D-17).
 **Mode:** mvp
 **Depends on**: Phase 15 (approved mapping)
 **Requirements**: MIG-03, MIG-04, MIG-05, MIG-06, MIG-07, MIG-08, MIG-09, MIG-10
@@ -1607,11 +1648,11 @@ Plans:
   2. **ETL.** The `tools/Csps.LegacyMigration` ETL:
      - supports `--dry-run`
      - runs in batched transactions with clear logs
-     - writes through the domain factories, preserving legacy keys and order numbers
-     - seeds the per-year counters so the next new order continues the sequence
+     - writes through the domain factories, giving each legacy order the number `ORD-{year}-L{id}`
+     - leaves the per-year counters untouched (legacy numbers use the `L` form, 15 D-01)
 
      A second run changes nothing.
-  3. **Images and users.** Legacy images, if any, upload to Cloudinary with a resumable mapping, so an interrupted run resumes without duplicates. Legacy users, if any, become profiles. Their passwords aren't carried over unless verifiably compatible, and they're queued for "set your password" emails at go-live.
+  3. **Images and users.** The 3 legacy images and the 5 legacy accounts are not migrated. The reconciliation report lists them (15 D-09, D-17).
   4. **Reconciliation.** The report compares the legacy source with the new database:
      - row counts per entity
      - Σ items, payments, discounts, order expenses and company expenses
@@ -1625,9 +1666,9 @@ Plans:
 **Owner decisions to close at discuss step:**
 - Anything the approved `LEGACY-MAPPING.md` doesn't cover. New columns or tables, drops, renames and lossy type changes are one-way doors: stop and ask.
 - How each class of rejected row is treated.
-- Carry legacy dates into the import (D-111, P10-BL-01): each order's created time comes from the legacy order date and its status-changed time from the best legacy date (completion or last update), so the dashboard's "Completed this month" and "Recent orders" stay true after cut-over.
-- Ties in "Newest first" (phase 10 review IN-04): the orders list and the dashboard break a tie in created time by the order's GUID id, which SQL Server does not order by creation, so imported orders that share a created time sort in a stable but arbitrary order. Either give imported orders distinct created times (for example a per-row offset in import order) or accept that order for ties.
-- How imported legacy orders and numbers fit with the orders staff have already recorded in CSPS (order numbers, per-year counters, duplicates), and the name of the local rehearsal database (`CSPS_` prefix).
+- Carry legacy dates into the import (D-111, P10-BL-01): each order's created time comes from the legacy order date and its status-changed time from the best legacy date (completion or last update), so the dashboard's "Completed this month" and "Recent orders" stay true after cut-over. Settled by 15 D-05.
+- Ties in "Newest first" (phase 10 review IN-04): the orders list and the dashboard break a tie in created time by the order's GUID id, which SQL Server does not order by creation, so imported orders that share a created time sort in a stable but arbitrary order. Either give imported orders distinct created times (for example a per-row offset in import order) or accept that order for ties. Settled by 15 D-05 (a per-row offset in import order).
+- How imported legacy orders and numbers fit with the orders staff have already recorded in CSPS (order numbers, per-year counters, duplicates): settled by 15 D-01 and D-02. The name of the local rehearsal database (`CSPS_` prefix) stays open for the Phase 16 discuss step.
 
 **Owner prerequisites:**
 - The verified legacy `.bak` kept in Phase 3. The legacy database no longer exists on the host, so it is the only source.
@@ -1656,7 +1697,7 @@ Plans:
      3. ETL from the verified legacy `.bak` with 100% reconciliation
      4. deploy and smoke test
      5. the owner checks sample orders and totals
-  3. **Post-go-live.** After go-live, logs, errors and the key flows (sign-in, order create, payments) are monitored for the agreed period, and migrated users have received their set-password emails.
+  3. **Post-go-live.** After go-live, logs, errors and the key flows (sign-in, order create, payments) are monitored for the agreed period.
 
 **Owner decisions to close at discuss step:** The cutover window, the post-go-live monitoring period, how long to keep the legacy backup, and the point of no return (PRD §19.4).
 
@@ -1741,7 +1782,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 17. Decimal insertion
 | 12. Consent, Analytics & Legal | 32/32 | Complete    | 2026-11-21 |
 | 13. Quote Inquiries | 27/27 | Complete    | 2026-11-26 |
 | 14. Hardening & Release Readiness | 43/43 | Complete    | 2026-12-09 |
-| 15. Legacy Discovery & Mapping | 0/TBD | Not started | - |
+| 15. Legacy Discovery & Mapping | 19/19 | Complete    | 2026-12-11 |
 | 16. Legacy Data Import | 0/TBD | Not started | - |
 | 17. Legacy Data Cutover | 0/TBD | Not started | - |
 
