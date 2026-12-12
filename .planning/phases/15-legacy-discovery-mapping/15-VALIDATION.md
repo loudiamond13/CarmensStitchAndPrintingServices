@@ -6,7 +6,7 @@ status: validated
 nyquist_compliant: true
 wave_0_complete: true
 created: "2026-12-10T21:10:00-06:00"
-updated: "2026-12-12T05:34:03-06:00"
+updated: "2026-12-12T11:31:17-06:00"
 ---
 
 # Phase 15: Validation Strategy
@@ -90,7 +90,7 @@ updated: "2026-12-12T05:34:03-06:00"
 - [ ] Feedback latency < 120s (full LegacyFitCheck suite takes ~135 s; class-filtered runs stay under it)
 - [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** validated 2026-12-12 by /gsd-validate-phase 15. Evidence: LegacyFitCheck.Tests 583 total, 581 passed, 0 failed, 2 skipped (symbolic-link cases this account cannot create); ArchitectureTests 622 passed, 0 failed.
+**Approval:** validated 2026-12-12 by /gsd-validate-phase 15 (re-run after the IN-01 to IN-06 fixes). Evidence: LegacyFitCheck.Tests 613 total, 611 passed, 0 failed, 2 skipped (symbolic-link cases this account cannot create); ArchitectureTests 625 passed, 0 failed.
 
 ## Validation Audit 2026-12-12
 
