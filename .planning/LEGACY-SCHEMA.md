@@ -1,6 +1,6 @@
 # Legacy database schema record
 
-*Created: 2026-12-11T12:15:00-06:00 · Updated: 2026-12-11T12:16:04-06:00*
+*Created: 2026-12-11T12:15:00-06:00 · Updated: 2026-12-12T10:05:00-06:00*
 
 This page records the whole legacy database as it was restored for Phase 15 (MIG-01, success criterion 2). It holds counts and schema names only. It holds no value, name, amount, address or credential.
 
@@ -554,7 +554,7 @@ Every check the tool ran, with its count and why it matters.
 - **Discounts with no date: 52.** All 52 discounts have no date, so the import needs a date rule for them (research question Q3).
 - **Deleted rows: 0 orders, 3 payments.** The 3 deleted payments are soft-deleted. D-18 puts a deleted payment's DeletedBy into its note.
 - **Items marked done: 2.** The done flag is one of the 3 "cannot map" columns (D-18).
-- **Completed orders with a stored balance: 0.** No completed order still shows a balance, so there is no completed order to treat as an exception when balances are compared.
+- **Completed orders with a stored balance above zero: 0.** No completed order still shows a balance, so there is no completed order to treat as an exception when balances are compared.
 - **Items per order type row: row 1 has 202, row 2 has 0. Orders per order type row: row 1 has 91, row 2 has 0.** This is D-14's question. The second OrderTypes row exists and no order or item uses it. All 202 items belong to the first type, "Garments" (D-14).
 - **Payments with no method: 152.** The Payments table has no method column. D-15 imports these as Cash. The count is 152 of 155 payments.
 - **Company expenses: 189. Order expenses: 266.** Together they are all 455 expenses. D-16 imports all of them as "Others".

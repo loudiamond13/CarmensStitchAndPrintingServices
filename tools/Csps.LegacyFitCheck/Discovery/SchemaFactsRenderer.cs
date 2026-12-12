@@ -111,7 +111,7 @@ internal static class SchemaFactsRenderer
         }
 
         text.Append(CultureInfo.InvariantCulture, $"Items marked done: {anomalies.ItemsDone}\n")
-            .Append(CultureInfo.InvariantCulture, $"Completed orders with a stored balance: {anomalies.CompletedWithBalance}\n")
+            .Append(CultureInfo.InvariantCulture, $"Completed orders with a stored balance above zero: {anomalies.CompletedWithBalance}\n")
             .Append(CultureInfo.InvariantCulture, $"Items per order type row: {OrNone([typeItems])}\n")
             .Append(CultureInfo.InvariantCulture, $"Orders per order type row: {OrNone([typeOrders])}\n")
             .Append(CultureInfo.InvariantCulture, $"Payments with no method: {anomalies.PaymentsWithNoMethod}\n")

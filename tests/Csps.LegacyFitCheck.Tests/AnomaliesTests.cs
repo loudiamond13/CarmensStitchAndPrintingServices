@@ -304,7 +304,7 @@ public sealed class AnomaliesTests
                 "Deleted rows (Orders): 0",
                 "Deleted rows (Payments): 1",
                 "Items marked done: 1",
-                "Completed orders with a stored balance: 1",
+                "Completed orders with a stored balance above zero: 1",
                 "Items per order type row: 1 3, 2 1",
                 "Orders per order type row: 1 2, 2 1",
                 "Payments with no method: 2",

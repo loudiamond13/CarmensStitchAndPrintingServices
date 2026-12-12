@@ -657,13 +657,14 @@ public sealed class ReviewRunnerTests
     }
 
     [Fact]
-    public async Task TheSummaryCountsTotalsDifferencesCompletedWithABalanceAndDeletedOrders()
+    public async Task TheSummaryCountsTotalsDifferencesCompletedOrdersThatStillOweAndDeletedOrders()
     {
         var outcome = await ReviewAsync(static _ => Task.CompletedTask);
 
         outcome.Exit.ShouldBe(Program.Succeeded, outcome.Error);
         outcome.SummaryLines.ShouldContain("Totals differences (D-06): 2");
-        outcome.SummaryLines.ShouldContain("Completed with a balance: 1");
+        outcome.SummaryLines.ShouldContain("Completed orders that still owe (computed balance): 1");
+        outcome.Summary.ShouldNotBeNull().ShouldNotContain("Completed with a balance");
         outcome.SummaryLines.ShouldContain("Deleted orders: 0");
         outcome.Summary.ShouldNotBeNull().ShouldNotContain("₱");
     }

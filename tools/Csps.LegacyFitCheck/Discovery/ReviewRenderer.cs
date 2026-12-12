@@ -57,7 +57,7 @@ internal static class ReviewRenderer
             .Append(CultureInfo.InvariantCulture, $"Unfinished owing: {summary.Orders.Owing}\n")
             .Append(CultureInfo.InvariantCulture, $"Could not compute: {summary.Orders.CouldNotCompute.Count}\n")
             .Append(CultureInfo.InvariantCulture, $"Orders not listed (no date or unknown status): {summary.Orders.NotListed.Count}\n")
-            .Append(CultureInfo.InvariantCulture, $"Completed with a balance: {summary.Orders.CompletedWithBalance}\n")
+            .Append(CultureInfo.InvariantCulture, $"Completed orders that still owe (computed balance): {summary.Orders.CompletedWithBalance}\n")
             .Append(CultureInfo.InvariantCulture, $"Deleted orders: {summary.Orders.DeletedOrders}\n")
             .Append(CultureInfo.InvariantCulture, $"Totals differences (D-06): {summary.Orders.TotalsDifferences}\n")
             .Append(CultureInfo.InvariantCulture, $"Staff in the balance preview: {summary.Preview.Rows.Count}\n")
