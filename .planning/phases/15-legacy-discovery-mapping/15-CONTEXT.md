@@ -1,6 +1,6 @@
 # Phase 15: Legacy Discovery & Mapping - Context
 
-*Created: 2026-12-10T19:18:00-06:00 · Updated: 2026-12-11T23:40:00-06:00*
+*Created: 2026-12-10T19:18:00-06:00 · Updated: 2026-12-12T00:10:00-06:00*
 
 **Gathered:** 2026-12-10
 **Status:** Ready for planning
@@ -102,6 +102,7 @@ The import itself, the reconciliation report and the dress rehearsal belong to P
 - **D-58:** **Deleted CSPS accounts are never matched; inactive ones are flagged (review WR-03, narrows D-43)**: the people match leaves deleted Admin and Manager accounts out of its indexes. An inactive account can still be matched, and the private pairs file marks it "account inactive" for the owner to confirm. (owner, 2026-12-11) **Reversibility:** reversible: no data is written.
 - **D-59:** **One people matcher for the preview and the trial import (review WR-02, follows D-45)**: the trial mapping uses the same matcher as the balance preview (user name, then a unique display name), so the preview always agrees with the import. (owner, 2026-12-11) **Reversibility:** reversible: no data is written.
 - **D-60:** **The fit-check tool may read legacy first and last names for people matching (D-59 follow-up)**: option 1. The 7.1 read model adds FirstName and LastName, the shared resolver moves to `Mapping` so the preview and the trial mapping both call it, the names join the fit-check privacy values, and the pinned column test and `docs/operations/legacy-fit-check.md` are updated. A display name shared by two legacy users goes to the Legacy holder in both paths. Names stay in memory and are never printed or written to a committed file. (owner, 2026-12-11) **Reversibility:** reversible: no data is written.
+- **D-61:** **Review fix follow-ups (WR-01 and WR-02)**: all four as suggested. (1) The summary label for skipped transfers becomes "Legacy transfers skipped (same account on both sides)". (2) The summary prints the payments left out and the order expenses with no date left out. (3) The preview also leaves out order expenses on orders that will not import. (4) The private unfinished list keeps the sentence "The draft mapping cannot place these orders, so they are not in the table above." (owner, 2026-12-12) **Reversibility:** reversible: no data is written.
 
 ### Claude's Discretion
 - The layout of LEGACY-SCHEMA.md and LEGACY-MAPPING.md, as long as every table and column is covered with counts and value shapes and no real customer data.
