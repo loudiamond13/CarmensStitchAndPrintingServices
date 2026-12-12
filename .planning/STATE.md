@@ -4,10 +4,10 @@ current_phase: 9
 current_phase_name: Order Images & Maintenance Jobs
 status: verifying
 stopped_at: Phase 15 complete, ready to verify Phase 9
-last_updated: "2026-12-12T15:13:35.048Z"
-last_activity: 2026-12-11
+last_updated: "2026-12-12T16:09:41.040Z"
+last_activity: 2026-12-12
 last_activity_desc: Phase 15 complete, transitioned to Phase 9
-state_head: 21b98181236e9c823110770dc0eccacc6a3a4d8b
+state_head: de2a527367c4b9c2af51b6f3ddf97323ef5e4015
 progress:
   total_phases: 19
   completed_phases: 14
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 Phase: 9 — Order Images & Maintenance Jobs
 Plan: 33
 Status: Phase complete — ready for verification
-Last activity: 2026-12-12 - Completed quick task 261212-bv1: Phase 15 review info findings IN-01 to IN-06 (D-64 to D-70)
+Last activity: 2026-12-12 - Completed quick task 261212-d34: D-68 raw SQL rewrites in three test files
 Previous: 2026-12-09 - Completed plan 14-28: NVDA 89 of 89 Pass, VoiceOver flows 1 and 2 Pass, D.4 and D.5 Pass, staff app install Pass; rulings D-168 to D-171
 Previous: 2026-12-09 - Completed plan 14-27: ZAP on main, deploy, live audit and the live log check all passed; D-39 pin and the maintenance key stay Pending for the owner
 Previous: 2026-12-07 - Completed quick task 261207-7ss: fixed the third PR #36 CI run (worker spec in its own Chromium project with the certificate switch, font settle that skips missing local faces; D-162, D-163)
@@ -1288,6 +1288,7 @@ Phase 12.1 execution backlog (2026-11-18):
 | 261210-idp | Dependabot PRs 40 to 46: approve 4 actions, take 9 npm and 6 NuGet updates, hold majors | 2026-12-10 | 8d3ba106 | [261210-idp-dependabot-prs-40-46-approve-actions-tak](./quick/261210-idp-dependabot-prs-40-46-approve-actions-tak/) |
 | 54 | Phase 15 map: replace stale passages W1 to W4 with ruling pointers (D-32, D-33, D-36, D-37, D-40, D-46 to D-54) | 2026-12-11 | c06e167f | — |
 | 261212-bv1 | Phase 15 review info findings IN-01 to IN-06 (D-64 to D-70) | 2026-12-12 | 21b98181 | [261212-bv1-phase-15-review-info-findings-in-01-to-i](./quick/261212-bv1-phase-15-review-info-findings-in-01-to-i/) |
+| 261212-d34 | D-68: rewrite raw SQL in three test files with EF Core (D-71, D-72) | 2026-12-12 | de2a5273 | [261212-d34-d-68-rewrite-raw-sql-in-three-test-files](./quick/261212-d34-d-68-rewrite-raw-sql-in-three-test-files/) |
 
 ### Roadmap Evolution
 
