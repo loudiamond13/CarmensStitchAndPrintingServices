@@ -10,7 +10,7 @@ public sealed class LegacyModelTests
     private static readonly string[] BannedColumns =
     [
         "CreatedBy", "UpdatedBy", "DeletedBy", "CreatedDate", "UpdatedDate", "UpdateDate", "DiscountDate",
-        "FirstName", "LastName", "PhoneNumber", "PasswordHash", "LoginVerificationCode", "CodeSentAt",
+        "PhoneNumber", "PasswordHash", "LoginVerificationCode", "CodeSentAt",
     ];
 
     [Fact]
@@ -93,7 +93,7 @@ public sealed class LegacyModelTests
     }
 
     [Fact]
-    public async Task TheModelReadsNoCreatorStampOrPersonNameColumn()
+    public async Task TheModelReadsNoCreatorStampOrPersonColumnBeyondTheFirstAndLastName()
     {
         var token = TestContext.Current.CancellationToken;
         var fake = await FakeLegacyDatabase.CreateWithOneOrderAsync(token);
@@ -105,7 +105,7 @@ public sealed class LegacyModelTests
                 var columns = LegacyColumns(context);
 
                 columns.Where(column => BannedColumns.Contains(column.Column, StringComparer.OrdinalIgnoreCase)).ShouldBeEmpty();
-                columns.Where(column => column.Table == "AspNetUsers").Select(column => column.Column).Order().ShouldBe(["Email", "Id", "UserName"]);
+                columns.Where(column => column.Table == "AspNetUsers").Select(column => column.Column).Order().ShouldBe(["Email", "FirstName", "Id", "LastName", "UserName"]);
                 columns.Where(column => column.Table == "AspNetRoles").Select(column => column.Column).Order().ShouldBe(["Id", "Name"]);
                 columns.Where(column => column.Table == "AspNetUserRoles").Select(column => column.Column).Order().ShouldBe(["RoleId", "UserId"]);
             }

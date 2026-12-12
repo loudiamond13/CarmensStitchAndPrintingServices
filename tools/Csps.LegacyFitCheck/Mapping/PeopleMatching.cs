@@ -22,8 +22,9 @@ internal sealed record PersonMatch(Guid UserId, string? RuleKey, string? ListVal
 }
 
 /// <summary>
-/// Matches the people named in legacy payments and order expenses to trial staff (D-06). A legacy user whose role maps (Admin) becomes
-/// one pseudonymous trial staff member. Any other name uses the Legacy holder, and the caller reports why.
+/// Matches the people named in legacy payments and order expenses to trial staff (D-06). The text is matched to a legacy user by the shared
+/// <see cref="LegacyPersonResolver"/> (user name, then a display name held by exactly one user), the same as the balance preview (D-59, D-60).
+/// A legacy user whose role maps (Admin) becomes one pseudonymous trial staff member. Any other name uses the Legacy holder, and the caller reports why.
 /// </summary>
 internal sealed class PeopleMatching
 {
@@ -31,16 +32,18 @@ internal sealed class PeopleMatching
     private const string Blank = "person.blank";
     private const string RoleNoMatch = "person.role-no-match";
 
-    private readonly Dictionary<string, Candidate> _byUserName;
+    private readonly IReadOnlyList<LegacyUserRow> _users;
+    private readonly Dictionary<string, Candidate> _byUserId;
 
-    private PeopleMatching(Dictionary<string, Candidate> byUserName, IReadOnlyList<TrialStaff> trialStaff)
+    private PeopleMatching(IReadOnlyList<LegacyUserRow> users, Dictionary<string, Candidate> byUserId, IReadOnlyList<TrialStaff> trialStaff)
     {
-        _byUserName = byUserName;
+        _users = users;
+        _byUserId = byUserId;
         TrialStaff = trialStaff;
     }
 
     /// <summary>Gets a matching that knows no one, so every name uses the holder.</summary>
-    public static PeopleMatching Empty { get; } = new(new Dictionary<string, Candidate>(StringComparer.OrdinalIgnoreCase), []);
+    public static PeopleMatching Empty { get; } = new([], new Dictionary<string, Candidate>(StringComparer.Ordinal), []);
 
     /// <summary>Gets the trial staff to seed before the first import.</summary>
     public IReadOnlyList<TrialStaff> TrialStaff { get; }
@@ -57,9 +60,10 @@ internal sealed class PeopleMatching
             .Where(link => roleNames.ContainsKey(link.RoleId))
             .ToLookup(static link => link.UserId, link => roleNames[link.RoleId], StringComparer.Ordinal);
 
-        var byUserName = new Dictionary<string, Candidate>(StringComparer.OrdinalIgnoreCase);
+        var all = users.ToList();
+        var byUserId = new Dictionary<string, Candidate>(StringComparer.Ordinal);
         var staff = new List<TrialStaff>();
-        foreach (var user in users.OrderBy(static user => user.Id, StringComparer.Ordinal))
+        foreach (var user in all.OrderBy(static user => user.Id, StringComparer.Ordinal))
         {
             var names = rolesByUser[user.Id].Where(static name => name.Length > 0).Order(StringComparer.Ordinal).ToList();
             var isAdmin = names.Exists(static name => string.Equals(name, Roles.Admin, StringComparison.OrdinalIgnoreCase));
@@ -71,14 +75,10 @@ internal sealed class PeopleMatching
                 staff.Add(trial);
             }
 
-            var userName = user.UserName?.Trim();
-            if (!string.IsNullOrEmpty(userName))
-            {
-                byUserName.TryAdd(userName, new Candidate(trial?.Id, names.Count > 0 ? names[0] : null));
-            }
+            byUserId.TryAdd(user.Id, new Candidate(trial?.Id, names.Count > 0 ? names[0] : null));
         }
 
-        return new PeopleMatching(byUserName, staff);
+        return new PeopleMatching(all, byUserId, staff);
     }
 
     /// <summary>Resolves a legacy receiver or payer text to a trial staff member, or to the Legacy holder with a reason.</summary>
@@ -90,7 +90,8 @@ internal sealed class PeopleMatching
             return new PersonMatch(LegacyHolder.Id, Blank, null);
         }
 
-        if (!_byUserName.TryGetValue(trimmed, out var candidate))
+        var userId = LegacyPersonResolver.Resolve(trimmed, _users);
+        if (userId is null || !_byUserId.TryGetValue(userId, out var candidate))
         {
             return new PersonMatch(LegacyHolder.Id, UnknownName, trimmed);
         }

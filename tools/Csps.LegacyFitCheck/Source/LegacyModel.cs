@@ -96,14 +96,30 @@ internal sealed class LegacyExpenseRow
     public string PaidBy { get; set; } = string.Empty;
 }
 
-/// <summary>A legacy login account, read only to match people (id, user name and email, nothing else).</summary>
-internal sealed class LegacyUserRow
+/// <summary>The four fields of a legacy user that people matching reads: the id, the user name and the two names (D-60).</summary>
+internal interface ILegacyPerson
+{
+    string Id { get; }
+
+    string? UserName { get; }
+
+    string FirstName { get; }
+
+    string LastName { get; }
+}
+
+/// <summary>A legacy login account, read only to match people (id, user name, email and the two names, nothing else). The names stay in memory.</summary>
+internal sealed class LegacyUserRow : ILegacyPerson
 {
     public string Id { get; set; } = string.Empty;
 
     public string? UserName { get; set; }
 
     public string? Email { get; set; }
+
+    public string FirstName { get; set; } = string.Empty;
+
+    public string LastName { get; set; } = string.Empty;
 }
 
 /// <summary>A legacy role, read only to match people.</summary>

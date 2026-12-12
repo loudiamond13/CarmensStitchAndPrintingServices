@@ -562,6 +562,37 @@ public sealed class FitCheckRunnerTests
     }
 
     [Fact]
+    public async Task ASummaryHoldingALegacyFirstNameIsNotWritten()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyDatabase.CreateWithOneOrderAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            await AddSentinelOrderAsync(fake, "Sample thread", token);
+            await fake.AddUserAsync(new LegacyUserRow { Id = "user-2", UserName = "sentinel-login-2", Email = null, FirstName = "Trial database removed", LastName = "SENTINEL-LAST" }, token);
+            var server = await SqlServerInstance.GetSharedAsync();
+            var targets = new FitCheckTargets(fake.ConnectionString, server.MasterConnectionString);
+            var localRoot = NewLocalRoot();
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+
+            try
+            {
+                var exit = await FitCheckRunner.RunAsync(targets, localRoot, NewTime(), output, error, token);
+
+                exit.ShouldBe(1);
+                error.ToString().TrimEnd().ShouldBe("Failed: the summary held a personal value in section 'Run facts', so it was not written.");
+                Directory.EnumerateFiles(Path.Combine(localRoot, "legacy-fit-check"), "summary-*.md").ShouldBeEmpty();
+                output.ToString().ShouldNotContain("SENTINEL", Case.Insensitive);
+            }
+            finally
+            {
+                DeleteRoot(localRoot);
+            }
+        }
+    }
+
+    [Fact]
     public async Task ExpensesWithNoOrderThatAreNotCompanyExpensesAreCountedWithNoValues()
     {
         var token = TestContext.Current.CancellationToken;

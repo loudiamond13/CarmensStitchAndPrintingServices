@@ -180,7 +180,7 @@ internal sealed class FullStatusesRow
 }
 
 /// <summary>One row of the legacy AspNetUsers table. Its secret columns are in the model only, with no property here.</summary>
-internal sealed class FullAspNetUsersRow
+internal sealed class FullAspNetUsersRow : ILegacyPerson
 {
     public string Id { get; set; } = string.Empty;
 

@@ -246,7 +246,7 @@ internal static class FitCheckRunner
             .. linkedRows.SelectMany(static row => new[] { row.Description, row.PaidBy }),
             .. companyRows.SelectMany(static row => new[] { row.Description, row.PaidBy }),
             .. unplacedRows.SelectMany(static row => new[] { row.Description, row.PaidBy }),
-            .. set.Users.SelectMany(static user => new[] { user.UserName, user.Email }),
+            .. set.Users.SelectMany(static user => new[] { user.UserName, user.Email, user.FirstName, user.LastName }),
         ];
 
         // The list words the summary may print: the legacy order type, status and role names read here, and the CSPS list names.

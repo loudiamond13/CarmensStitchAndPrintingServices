@@ -1,12 +1,13 @@
 # Guide: running the legacy fit check
 
-*Created: 2026-10-29T10:30:00-05:00 · Updated: 2026-12-11T11:25:00-06:00*
+*Created: 2026-10-29T10:30:00-05:00 · Updated: 2026-12-11T23:45:00-06:00*
 
 The legacy fit check (Phase 7.1) answers one question before Phase 8 builds on the order rules: which legacy records break the CSPS order and expense rules? It lists them. It changes nothing. This page says what it reads, what it writes, how to run it, and what to do with its two output files.
 
 ## What the check does
 
 - It reads the legacy orders, items, payments, discounts, expenses, lists and the people tables from the restored legacy database (07.1 D-07). It never writes to it and never restores over anything.
+- From each legacy user it reads the user name, the email, the first name and the last name, in memory only (D-60). It uses them to match the person text on payments and expenses to a legacy user: the user name first, then a display name (first and last name) held by exactly one user. A name held by two users, or by none, goes to the Legacy holder. The review verb uses the same rule for its balance preview (D-59). The names are never printed and never written to any file the check produces, and the privacy self-check looks for them.
 - It turns each legacy order into the shape the Phase 7 import expects, using a draft mapping that is provisional (D-04), and runs it through the order rules. It lists every rule a record breaks, every relaxation it relies on, and every stored total that differs from the CSPS math (D-08).
 - It imports each mappable order into a throwaway trial database, to prove the real import path accepts it. It also judges each legacy company expense against the Phase 6 expense rules, report only (D-12). Nothing is saved to any real database.
 - A legacy expense that belongs to no order and is not marked as a company expense is read by no rule. The check only counts these (D-87), so the real run shows how many exist.
@@ -67,7 +68,7 @@ How the split is kept:
 
 - The full list is written only inside the repository's `_local/legacy-fit-check` folder. A folder not named `_local`, a path that escapes it, a link (reparse point) on the folder or the file, and a file that already exists are all refused.
 - The summary is built only from counts and the type of each finding. A list word (an order type, status or role name read in the run, or a CSPS list name) is printed only when it is on the allow-list. Any other list word shows as "(a list value)". A rule break with no plain-English label shows only its field name, never its message, because a message can hold an amount.
-- Before the summary is written, a self-check searches it for every personal-looking text the run read: order names and notes, payer and receiver text, discount givers, user names and emails, descriptions and the derived order numbers. It also looks for any peso sign, because amounts stay in `_local/`. If one appears, the summary is not written, the run exits with 1 and prints "Failed: the summary held a personal value, so it was not written." The full list is still written, because it stays private. Do not copy anything from `_local/` in that case. Tell the developer.
+- Before the summary is written, a self-check searches it for every personal-looking text the run read: order names and notes, payer and receiver text, discount givers, user names, emails, first and last names, descriptions and the derived order numbers. It also looks for any peso sign, because amounts stay in `_local/`. If one appears, the summary is not written, the run exits with 1 and prints "Failed: the summary held a personal value, so it was not written." The full list is still written, because it stays private. Do not copy anything from `_local/` in that case. Tell the developer.
 - The self-check is strict on purpose. A read value of three or more characters that stands as a whole word in the summary will refuse it. A value inside a longer word does not (D-21). A refusal never says which value matched.
 
 ## Clean-up after a killed run

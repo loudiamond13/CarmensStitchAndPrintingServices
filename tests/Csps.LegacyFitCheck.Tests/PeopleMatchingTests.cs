@@ -126,6 +126,100 @@ public sealed class PeopleMatchingTests
         }
     }
 
+    [Theory]
+    [InlineData("SENTINEL-ADA SENTINEL-ONE")]
+    [InlineData("  sentinel-ada   SENTINEL-one ")]
+    public void AUniqueDisplayNameMatchesTheUserWhenNoUserNameDoes(string text)
+    {
+        var people = Build([UserWithNames("u1", "sentinel-login", "SENTINEL-ADA", "SENTINEL-ONE")], [Role("r-admin", "Admin")], [Link("u1", "r-admin")]);
+
+        var match = people.Resolve(text);
+
+        match.IsHolder.ShouldBeFalse();
+        match.UserId.ShouldBe(people.TrialStaff.ShouldHaveSingleItem().Id);
+    }
+
+    [Fact]
+    public void ADisplayNameTwoLegacyUsersShareGoesToTheHolderAsAnUnknownName()
+    {
+        var people = Build(
+            [UserWithNames("u1", "login-1", "SENTINEL-ADA", "SENTINEL-ONE"), UserWithNames("u2", "login-2", "SENTINEL-ADA", "SENTINEL-ONE")],
+            [Role("r-admin", "Admin")],
+            [Link("u1", "r-admin"), Link("u2", "r-admin")]);
+
+        var match = people.Resolve("SENTINEL-ADA SENTINEL-ONE");
+
+        match.UserId.ShouldBe(LegacyHolder.Id);
+        match.RuleKey.ShouldBe("person.unknown-name");
+        match.ListValue.ShouldBe("SENTINEL-ADA SENTINEL-ONE");
+    }
+
+    [Fact]
+    public void AUserNameHeldByTwoLegacyUsersGoesToTheHolderNotToTheFirst()
+    {
+        var people = Build(
+            [UserWithNames("u1", "dup", "A", "B"), UserWithNames("u2", "DUP", "C", "D")],
+            [Role("r-admin", "Admin")],
+            [Link("u1", "r-admin"), Link("u2", "r-admin")]);
+
+        var match = people.Resolve("dup");
+
+        match.UserId.ShouldBe(LegacyHolder.Id);
+        match.RuleKey.ShouldBe("person.unknown-name");
+    }
+
+    [Fact]
+    public void AUserNameBeatsADisplayNameThatSomeoneElseHas()
+    {
+        var people = Build(
+            [UserWithNames("u1", "same text", "A", "B"), UserWithNames("u2", "other", "same", "text")],
+            [Role("r-admin", "Admin"), Role("r-co", "Company")],
+            [Link("u1", "r-admin"), Link("u2", "r-co")]);
+
+        var match = people.Resolve("same text");
+
+        match.UserId.ShouldBe(people.TrialStaff.ShouldHaveSingleItem().Id);
+    }
+
+    [Fact]
+    public void ADisplayNameMatchOnAUserWithoutAnAdminRoleNamesTheRole()
+    {
+        var people = Build([UserWithNames("u1", "login", "SENTINEL-ADA", "SENTINEL-ONE")], [Role("r1", "Company")], [Link("u1", "r1")]);
+
+        var match = people.Resolve("SENTINEL-ADA SENTINEL-ONE");
+
+        match.UserId.ShouldBe(LegacyHolder.Id);
+        match.RuleKey.ShouldBe("person.role-no-match");
+        match.ListValue.ShouldBe("Company");
+    }
+
+    [Theory]
+    [InlineData("login-1")]
+    [InlineData("SENTINEL-ADA SENTINEL-ONE")]
+    [InlineData("SENTINEL-CAL SENTINEL-TWO")]
+    [InlineData("dup")]
+    [InlineData("same")]
+    [InlineData("SENTINEL-NOBODY")]
+    [InlineData("")]
+    public void TheTrialMatchingAndThePreviewResolverAgreeOnWhoIsFound(string text)
+    {
+        LegacyUserRow[] users =
+        [
+            UserWithNames("u1", "login-1", "SENTINEL-ADA", "SENTINEL-ONE"),
+            UserWithNames("u2", "dup", "SENTINEL-BEN", "SENTINEL-TWO"),
+            UserWithNames("u3", "DUP", "SENTINEL-CAL", "SENTINEL-TWO"),
+            UserWithNames("u4", "login-4", "SENTINEL-CAL", "SENTINEL-TWO"),
+            UserWithNames("u5", "same", "SENTINEL-EVE", "SENTINEL-FIVE"),
+            UserWithNames("u6", "login-6", "same", string.Empty),
+        ];
+        var people = Build(users, [Role("r-admin", "Admin")], [.. users.Select(static user => Link(user.Id, "r-admin"))]);
+
+        people.Resolve(text).IsHolder.ShouldBe(LegacyPersonResolver.Resolve(text, users) is null);
+    }
+
+    private static LegacyUserRow UserWithNames(string id, string userName, string first, string last) =>
+        new() { Id = id, UserName = userName, Email = null, FirstName = first, LastName = last };
+
     private static PeopleMatching Build(LegacyUserRow[] users, LegacyRoleRow[] roles, LegacyUserRoleRow[] links) =>
         PeopleMatching.Build(users, roles, links);
 
