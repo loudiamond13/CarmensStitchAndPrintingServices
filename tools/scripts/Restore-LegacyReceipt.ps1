@@ -114,11 +114,17 @@ function Resolve-LocalBak([string]$path) {
     if (-not (Test-Path -LiteralPath $full -PathType Leaf)) {
         Stop-Script 'Refusing to run: the .bak file was not found.'
     }
-    # A link inside _local could point anywhere, so a linked file or folder is refused.
+    # A link inside _local could point anywhere, so a linked file is refused, and so is a link on any folder between the file and _local.
     $item = Get-Item -LiteralPath $full -Force
-    $folder = Get-Item -LiteralPath $localRoot -Force
-    if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -or ($folder.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
-        Stop-Script 'Refusing to run: the .bak and the _local folder must not be links.'
+    if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+        Stop-Script 'Refusing to run: the .bak must not be a link.'
+    }
+    $dir = Split-Path -Parent $full
+    while ($dir.Length -ge $localRoot.Length) {
+        if ((Get-Item -LiteralPath $dir -Force).Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+            Stop-Script 'Refusing to run: no folder on the way to the .bak, including _local, may be a link.'
+        }
+        $dir = Split-Path -Parent $dir
     }
     return $full
 }
@@ -142,10 +148,11 @@ function Set-RestoreReadOnly($openConnection) {
 # Every refusal that depends only on the arguments happens here, before any connection is opened.
 if ($PSCmdlet.ParameterSetName -eq 'Restore') {
     $bakFull = Resolve-LocalBak $BakPath
-    if ([string]::IsNullOrWhiteSpace($ReceiptPath)) {
-        $ReceiptPath = Join-Path $repoRoot '_local\legacy-receipt.md'
+    $receiptTarget = $ReceiptPath
+    if ([string]::IsNullOrWhiteSpace($receiptTarget)) {
+        $receiptTarget = Join-Path $repoRoot '_local\legacy-receipt.md'
     }
-    $receiptFull = Get-FullPath $ReceiptPath
+    $receiptFull = Get-FullPath $receiptTarget
     if (-not $receiptFull.EndsWith('.md', [System.StringComparison]::OrdinalIgnoreCase)) {
         Stop-Script 'Refusing to run: -ReceiptPath must end in .md.'
     }

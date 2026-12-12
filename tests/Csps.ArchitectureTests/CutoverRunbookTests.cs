@@ -65,6 +65,59 @@ public sealed partial class CutoverRunbookTests
     }
 
     [Fact]
+    public void ScriptRefusesALinkOnEveryFolderBetweenTheBakAndLocal()
+    {
+        var code = CodeOnly(ReadScript());
+
+        var loop = code.IndexOf("while ($dir.Length -ge $localRoot.Length)", StringComparison.Ordinal);
+        loop.ShouldBeGreaterThanOrEqualTo(0, "The script must walk every folder from the .bak up to _local.");
+
+        var linkCheck = code.IndexOf("ReparsePoint", loop, StringComparison.Ordinal);
+        linkCheck.ShouldBeGreaterThan(loop, "Each folder on the way must be checked for a link.");
+        code.IndexOf("Split-Path -Parent $dir", loop, StringComparison.Ordinal).ShouldBeGreaterThan(loop);
+        code.ShouldContain("no folder on the way", Case.Sensitive, "The refusal must name the folder rule.");
+    }
+
+    // PowerShell names ignore case, so a variable that differs from a parameter only in case is that parameter.
+    [Fact]
+    public void ScriptNeverReusesAParameterNameInAnotherCase()
+    {
+        var script = ReadScript();
+        var parameters = ParameterName().Matches(ParamBlock(script)).Select(match => match.Groups["name"].Value).ToList();
+
+        var clashes = VariableName().Matches(CodeOnly(script))
+            .Select(match => match.Groups["name"].Value)
+            .Where(name => parameters.Exists(parameter =>
+                string.Equals(parameter, name, StringComparison.OrdinalIgnoreCase) && !string.Equals(parameter, name, StringComparison.Ordinal)))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        clashes.ShouldBeEmpty("A variable that differs from a parameter only in case is that parameter; give it its own name.");
+    }
+
+    // An assignment to a parameter in its own spelling breaks it the same way, so no parameter is ever assigned.
+    [Fact]
+    public void ScriptNeverAssignsToAParameter()
+    {
+        AssignedNames("$Drop = $connection.CreateCommand()\n$x += 1\n$y -= 1\nif ($Replace -eq $true) {}\n$a == $b")
+            .ShouldBe(["Drop", "x", "y"]);
+
+        var script = ReadScript();
+        var parameters = ParameterName().Matches(ParamBlock(script)).Select(match => match.Groups["name"].Value).ToList();
+        var body = ParamSection().Replace(CodeOnly(script), string.Empty);
+
+        var assigned = AssignedNames(body)
+            .Where(name => parameters.Exists(parameter => string.Equals(parameter, name, StringComparison.OrdinalIgnoreCase)))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        assigned.ShouldBeEmpty("A parameter is never assigned; keep the caller's value and use a new variable.");
+    }
+
+    private static List<string> AssignedNames(string code) =>
+        Assignment().Matches(code).Select(match => match.Groups["name"].Value).ToList();
+
+    [Fact]
     public void ReceiptScriptValidatesTheBackupBeforeDroppingTheRestore()
     {
         var code = CodeOnly(ReadScript());
@@ -408,6 +461,15 @@ public sealed partial class CutoverRunbookTests
 
     [GeneratedRegex(@"param\((?<body>.*?)^\)", RegexOptions.CultureInvariant | RegexOptions.Singleline | RegexOptions.Multiline)]
     private static partial Regex ParamSection();
+
+    [GeneratedRegex(@"^\s*(?:\[[^\]]+\])*\$(?<name>\w+)", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
+    private static partial Regex ParameterName();
+
+    [GeneratedRegex(@"\$(?<name>\w+)", RegexOptions.CultureInvariant)]
+    private static partial Regex VariableName();
+
+    [GeneratedRegex(@"\$(?<name>\w+)\s*(?:=|\+=|-=)(?!=)", RegexOptions.CultureInvariant)]
+    private static partial Regex Assignment();
 
     [GeneratedRegex(@"\$(Server|Database|ConnectionString|Instance|DataSource)\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex ForbiddenParameter();
