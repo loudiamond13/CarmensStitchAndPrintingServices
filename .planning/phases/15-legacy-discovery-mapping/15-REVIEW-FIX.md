@@ -1,7 +1,7 @@
 ---
 phase: 15-legacy-discovery-mapping
 created: 2026-12-11T23:25:00-06:00
-updated: 2026-12-12T09:12:00-06:00
+updated: 2026-12-12T10:03:02-06:00
 fixed_at: 2026-12-12T00:05:00-06:00
 review_path: .planning/phases/15-legacy-discovery-mapping/15-REVIEW.md
 iteration: 1
@@ -14,7 +14,7 @@ status: all_fixed
 
 # Phase 15: Code Review Fix Report
 
-*Created: 2026-12-11T23:25:00-06:00 · Updated: 2026-12-12T09:12:00-06:00*
+*Created: 2026-12-11T23:25:00-06:00 · Updated: 2026-12-12T10:03:02-06:00*
 
 **Fixed at:** 2026-12-12T00:05:00-06:00 (WR-02 matcher part added in a second pass, after owner ruling D-60)
 **Source review:** `.planning/phases/15-legacy-discovery-mapping/15-REVIEW.md`
@@ -109,6 +109,8 @@ The owner ruled on the six Info findings on 2026-12-12 (D-64 to D-67), and answe
 **Commit:** 175522ff
 **Applied fix:** `NoTestFileHoldsRawSqlOutsideTheNamedExceptions` scans every .cs file under tests/ and fails on `ExecuteSql`, `FromSql` or `SqlQuery` in code (comments and string literals are skipped). Allowed files: `FakeLegacyRestore.cs` (D-64), `ReadOnlyGuardTests.cs` (07.1 D-86), `DiscoveryModelTests.cs` and `CreateUserDeadlockTests.cs` (D-68). The first run, with only the D-64 and D-86 files named, failed and listed exactly five files. `FakeLegacyRestore.ExecuteTestSqlAsync` now names D-64 in its summary. The T-SQL inside the two restore scripts is the named script exception in D-64.
 **Open (follow-up, D-68):** three files still hold raw SQL and are not allowed. They sit in the `ToBeRewritten` list: `CspsUnitOfWorkTests.cs` (an UPDATE), `PasswordResetTests.cs` (an UPDATE) and `OrderPublicSettingsEndpointTests.cs` (`SqlQuery`). A separate quick task rewrites them with `ExecuteUpdateAsync` or LINQ. `EveryNamedOrToBeRewrittenTestFileStillHoldsRawSql` fails when a listed file no longer holds raw SQL, so the list can only shrink.
+
+**D-68 follow-up done (quick 261212-d34):** `CspsUnitOfWorkTests` and `PasswordResetTests` now use `ExecuteUpdateAsync`, and `OrderPublicSettingsEndpointTests` reads with LINQ over `GalleryEntries`. Each test proves the same thing as before. The reset race test also checks that the update touched at least one session row (D-72). The pending list is gone. The rule test allows only the four named files, and the second test is kept as `EveryAllowedTestFileStillHoldsRawSql` for those four files (D-71). Its first run after the list was removed failed and listed exactly the three files. The four suites passed: Infrastructure.IntegrationTests 1367, Server.IntegrationTests 3261, LegacyFitCheck.Tests 613 (611 passed, 2 skipped), ArchitectureTests 625. Commit ff723a90.
 
 ### IN-02: review does not say when the live copy is writable
 
