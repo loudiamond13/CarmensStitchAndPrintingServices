@@ -6,7 +6,7 @@ status: verified
 threats_open: 0
 asvs_level: 1
 created: "2026-12-12T10:00:00-06:00"
-updated: "2026-12-12T10:00:00-06:00"
+updated: "2026-12-12T10:30:00-06:00"
 ---
 
 # Phase 15: Security
@@ -97,7 +97,7 @@ The register comes from the `<threat_model>` blocks in all 19 plans (15-01 to 15
 | Risk ID | Threat Ref | Rationale | Accepted By | Date |
 |---------|------------|-----------|-------------|------|
 | AR-15-01 | T-15-09 | Setting a database read-only flushes the shared instance plan cache once per restore. It changes no data and costs TheBETSLLC at most a brief recompile. | owner (ruling D-20) | 2026-12-12 |
-| AR-15-02 | T-15-23 | Person names are read into tool memory only to classify rows and feed the privacy check. Nothing is written or logged (the tool has no logging, enforced by `ToolSourceRulesTests`). | plan 15-08 threat model (accepted at plan time, not ruled by the owner by name) | 2026-12-12 |
+| AR-15-02 | T-15-23 | Person names are read into tool memory only to classify rows and feed the privacy check. Nothing is written or logged (the tool has no logging, enforced by `ToolSourceRulesTests`). | owner (ruling D-62) | 2026-12-12 |
 
 *Accepted risks do not resurface in future audit runs.*
 
