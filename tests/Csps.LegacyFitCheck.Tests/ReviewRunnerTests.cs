@@ -527,6 +527,26 @@ public sealed class ReviewRunnerTests
         outcome.Summary.ShouldNotBeNull().ShouldNotContain("₱");
     }
 
+    [Theory]
+    [InlineData("admin")]
+    [InlineData("Manager")]
+    [InlineData("Company")]
+    [InlineData("none")]
+    [InlineData("flagged")]
+    [InlineData("email")]
+    public async Task APersonNamedLikeAWordTheSummaryPrintsDoesNotBlockTheRun(string name)
+    {
+        var outcome = await ReviewAsync(async arrange =>
+        {
+            await AddMatchedAndFlaggedUsersAsync(arrange);
+            await arrange.Restore.AddRowAsync(new FullAspNetUsersRow { Id = "SENTINEL-USER-7", UserName = name, Email = null, FirstName = string.Empty, LastName = string.Empty }, arrange.Token);
+        });
+
+        outcome.Exit.ShouldBe(Program.Succeeded, outcome.Error);
+        outcome.Summary.ShouldNotBeNull();
+        outcome.Pairs.ShouldNotBeNull();
+    }
+
     [Fact]
     public async Task AMatchToAnInactiveStaffAccountIsMarkedAccountInactiveInThePairsFileOnly()
     {

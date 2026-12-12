@@ -1,5 +1,6 @@
 using System.Data;
 using System.Globalization;
+using Csps.Application.Security;
 using Csps.Domain.Time;
 using Csps.LegacyFitCheck.Findings;
 using Csps.LegacyFitCheck.Mapping;
@@ -82,7 +83,7 @@ internal static class ReviewRunner
 
             var now = time.GetLocalNow();
             var rendered = ReviewRenderer.RenderSummary(read.Summary, now);
-            var privacy = PrivacySelfCheck.Examine(rendered, read.ReadValues, read.StatusWords);
+            var privacy = PrivacySelfCheck.Examine(rendered, read.ReadValues, read.AllowedWords);
             if (privacy.Verdict != PrivacyVerdict.Clean)
             {
                 await error.WriteLineAsync($"Failed: the summary held a personal value in section '{privacy.Section}', so it was not written.").ConfigureAwait(false);
@@ -196,7 +197,14 @@ internal static class ReviewRunner
                         values.AddRange(staff.SelectMany(static person => new[] { person.Email, person.FirstName, person.LastName }));
                         var people = PeopleProposal.Build(legacyPeople, legacyRoles, legacyUserRoles, staff, overrides);
                         var preview = BalancePreview.Build(liveSums, people.Pairs, legacyPeople, legacyMoney);
-                        return new ReviewRead(new ReviewSummary(legacyPeople.Count, staff.Count, listFacts, people, orders.Result, preview), values, orders.StatusWords, legacyPeople, staff, before, after);
+
+                        // The words the summary prints that a person's name may equal: legacy statuses and roles, CSPS roles and the fixed vocabulary.
+                        var allowed = orders.StatusWords
+                            .Concat(legacyRoles.Select(static role => role.Name).Where(static name => !string.IsNullOrWhiteSpace(name)).Select(static name => name!.Trim()))
+                            .Concat([Roles.Admin, Roles.Manager])
+                            .Concat(ReviewRenderer.Vocabulary)
+                            .ToList();
+                        return new ReviewRead(new ReviewSummary(legacyPeople.Count, staff.Count, listFacts, people, orders.Result, preview), values, allowed, legacyPeople, staff, before, after);
                     }
                 }
             }
@@ -253,7 +261,7 @@ internal static class ReviewRunner
     private sealed record ReviewRead(
         ReviewSummary Summary,
         IReadOnlyList<string?> ReadValues,
-        IReadOnlyList<string> StatusWords,
+        IReadOnlyList<string> AllowedWords,
         IReadOnlyList<FullAspNetUsersRow> LegacyPeople,
         IReadOnlyList<LiveStaff> LiveStaffRows,
         WriteEvidenceSnapshot Before,

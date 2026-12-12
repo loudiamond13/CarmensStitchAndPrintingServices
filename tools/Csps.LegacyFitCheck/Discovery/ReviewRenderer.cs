@@ -18,6 +18,12 @@ internal static class ReviewRenderer
 {
     private const string NoneWord = "none";
 
+    /// <summary>The fixed words the tables print. A person named like one of them reveals nothing, so the privacy check lets them stand.</summary>
+    public static readonly IReadOnlyList<string> Vocabulary =
+    [
+        NoneWord, "email", "user name", "display name", "owner override", "ok", "flagged", "n/a", "yes", "no", "absent", "present", "present and retired",
+    ];
+
     private static readonly CultureInfo PesoCulture = CultureInfo.GetCultureInfo("en-PH");
 
     public static string RenderSummary(ReviewSummary summary, DateTimeOffset now)
