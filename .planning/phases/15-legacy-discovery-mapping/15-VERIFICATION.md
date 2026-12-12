@@ -1,8 +1,8 @@
 ---
 phase: 15-legacy-discovery-mapping
 created: 2026-12-11T17:10:00-06:00
-updated: 2026-12-11T17:10:00-06:00
-verified: 2026-12-11T17:10:00-06:00
+updated: 2026-12-12T11:36:00-06:00
+verified: 2026-12-12T11:36:00-06:00
 status: passed
 score: 4/4 must-haves verified
 covered_files:
@@ -44,20 +44,44 @@ covered_files:
   - .planning/phases/15-legacy-discovery-mapping/15-18-SUMMARY.md
   - .planning/phases/15-legacy-discovery-mapping/15-19-PLAN.md
   - .planning/phases/15-legacy-discovery-mapping/15-19-SUMMARY.md
+  - docs/operations/legacy-fit-check.md
+  - tests/Csps.ArchitectureTests/CutoverRunbookTests.cs
   - tests/Csps.LegacyFitCheck.Tests/LegacyMappingDocCoverageTests.cs
   - tests/Csps.LegacyFitCheck.Tests/LegacySchemaDocCoverageTests.cs
+  - tests/Csps.LegacyFitCheck.Tests/ReviewRunnerTests.cs
+  - tests/Csps.LegacyFitCheck.Tests/ToolSourceRulesTests.cs
+  - tools/Csps.LegacyFitCheck/Discovery/BalancePreview.cs
+  - tools/Csps.LegacyFitCheck/Discovery/PeopleProposal.cs
+  - tools/Csps.LegacyFitCheck/Discovery/ReviewRenderer.cs
+  - tools/Csps.LegacyFitCheck/Discovery/ReviewRunner.cs
+  - tools/Csps.LegacyFitCheck/Discovery/SchemaFactsRenderer.cs
+  - tools/Csps.LegacyFitCheck/Discovery/UnfinishedOrders.cs
+  - tools/Csps.LegacyFitCheck/Mapping/LegacyPersonResolver.cs
+  - tools/Csps.LegacyFitCheck/Mapping/PeopleMatching.cs
+  - tools/Csps.LegacyFitCheck/Source/LegacyFullModel.cs
+  - tools/Csps.LegacyFitCheck/Source/LegacyModel.cs
+  - tools/scripts/Restore-BackupDrill.ps1
   - tools/scripts/Restore-LegacyReceipt.ps1
-covered_digest: "v4:sha256:fb2a4cfd4e480aebcab599329d2b624377c84674c6238d079f6861d6ff8e65ce"
+covered_digest: "v4:sha256:1497a34210f0bc3c98c6afbd006bec92f2b7647d473ffb7fe6d06df14074bc3d"
 behavior_unverified: 0
 overrides_applied: 0
+re_verification:
+  previous_status: passed
+  previous_score: 4/4
+  gaps_closed: []
+  gaps_remaining: []
+  regressions: []
+  note: "Re-run after the code review fixes (WR-01 to WR-05, IN-01 to IN-06), the security audit, the UAT and the goal rewording (D-63). The earlier report was stale: the restore script and the discovery tool changed after it."
 ---
 
 # Phase 15: Legacy Discovery and Mapping: Verification Report
 
-**Phase Goal:** The owner approves a complete, written map of how every legacy table and field fits the new schema, before any import code exists.
-**Verified:** 2026-12-11T17:10:00-06:00 at HEAD 83a56042
-**Status:** passed (with 4 documentation warnings, none blocking)
-**Re-verification:** No, initial verification
+*Created: 2026-12-11T17:10:00-06:00 · Updated: 2026-12-12T11:36:00-06:00*
+
+**Phase Goal:** As a shop owner, I want to approve a complete, written map of how every legacy table and field fits the new schema, so that no import code is written before the mapping is agreed. (Reworded as a user story by D-63; same meaning as before.)
+**Verified:** 2026-12-12T11:36:00-06:00 at HEAD d2f34eec (working tree clean)
+**Status:** passed
+**Re-verification:** Yes, after the review fixes, the security audit, the UAT and the goal rewording. The earlier pass (HEAD 83a56042) is superseded.
 
 ## Goal Achievement
 
@@ -65,59 +89,75 @@ overrides_applied: 0
 
 | # | Truth | Status | Evidence |
 |---|-------|--------|----------|
-| 1 | Read-only restore into a disposable `CSPS_` database behind a prefix guard; no `BetsLLC_*`, `CSPS_Dev` or live system touched; the `.bak` never leaves `_local/` | VERIFIED | `tools/scripts/Restore-LegacyReceipt.ps1` fixes both the instance (`(localdb)\MSSQLLocalDB`) and the target name `CSPS_Legacy_Restore` in the script, not as parameters (header lines 13 to 16). `-Status` and a read-only mark use `ALTER DATABASE [CSPS_Legacy_Restore] SET READ_ONLY` (line 137, D-20). `git ls-files` lists no `.bak` and no `_local` path; `git check-ignore -v _local` returns `.gitignore:2:_local/`. LEGACY-SCHEMA.md "How this record was made" records the SHA-256 prefix, the one restore, the write-evidence check (counts before equal counts after) and the read-only layers. I did not read `_local/` or touch any database, as ordered. |
-| 2 | `LEGACY-SCHEMA.md` documents every table, column, type, key, relationship, row count, value shapes without real data, anomalies with counts, image storage and user accounts | VERIFIED | `.planning/LEGACY-SCHEMA.md` (577 lines) has sections Tables (17 tables, 988 rows), Columns (one subsection per table, all 17), Keys and links, Other objects, Value shapes (per table), People in records, User accounts, Anomalies, Image storage and What this record leaves out. Model coverage line: 0 unknown tables, 0 unknown columns, 0 missing columns. `LegacySchemaDocCoverageTests` passes (run below). |
-| 3 | `LEGACY-MAPPING.md` maps every legacy field to the new model or "Not migrated: reason", proposes new columns and tables, revisits stressed rulings, and includes the MIG-09 Received by rule and the MIG-10 Paid by and attribution rules | VERIFIED | `.planning/LEGACY-MAPPING.md` (730 lines) has one three-column section per legacy table (all 17: AspNetRoleClaims to `__EFMigrationsHistory`), then Value rules, "Received by rule (MIG-09)", "Paid by and creator attribution (MIG-10)", Proposals P1 to P10, Open questions Q1 to Q17, "Rulings real data stresses" (11 rows) and the wording table. `LegacyMappingDocCoverageTests.EveryModeledColumnHasATargetOrAReasonInTheMap` passes: every column of the 17-table model has a target or a non-empty "Not migrated:" reason, no column is mapped twice, none is invented. |
-| 4 | The owner approved `LEGACY-MAPPING.md`, and no ETL code was written before approval | VERIFIED | Approval: D-55 in `15-CONTEXT.md` (line 99) and the `## Approval` section of the map; 15-14-SUMMARY records the owner's "Yes" to "approve with every recommended option"; every open question and proposal shows a `Ruled:` line (27 lines) tied to D-20, D-21, D-29 and D-32 to D-54; D-56 and D-57 record the two later wording applications. No ETL: `tools/Csps.LegacyMigration` does not exist; `git diff --name-only ed15ee07 HEAD -- src web` is empty; `git diff --name-only ed15ee07 HEAD -- '*.csproj' '*.slnx' '*.props'` is empty (no new project). Everything under `tools/` changed since then is the read-only discovery tool (`tools/Csps.LegacyFitCheck/Discovery`, `Source`, `Findings`) and the two restore scripts. The discovery tool's own guard tests (read transaction never committed, write-evidence, tool-source rules) are part of the 540 passing tests the orchestrator reported. |
+| 1 | Read-only restore into a disposable `CSPS_` database behind a prefix guard. No `BetsLLC_*` database, `CSPS_Dev` or the live system is touched. The `.bak` never leaves `_local/`. | VERIFIED | I read `tools/scripts/Restore-LegacyReceipt.ps1` in full. The server (`(localdb)\MSSQLLocalDB`) and the target name (`CSPS_Legacy_Restore`) are fixed in the script, not parameters (lines 88 to 89, 143, 174, 199, 225, 299, 306). `Set-RestoreReadOnly` runs `ALTER DATABASE [CSPS_Legacy_Restore] SET READ_ONLY` and names nothing else (line 143, D-20). `Resolve-LocalBak` (lines 104 to 130) refuses a non-.bak, a path outside `_local`, a missing file, a linked file, and a link on every folder from the .bak up to and including `_local`. This is the IN-03 fix of commit 3cad4d67, which is in the file now. `-Replace` verifies the new backup (`RESTORE VERIFYONLY`) before it drops the fixed name. Receipts refuse paths inside the repo but outside `_local`. `git ls-files` lists no `.bak` and nothing under `_local/`. `git check-ignore -v _local` returns `.gitignore:2:_local/`. Tests I ran: `CutoverRunbookTests`, `LegacyDocsTests` and `RestoreDrillScriptTests` (58 passed, 0 failed) pin these script rules, including the link refusal on every folder, no parameter assignment, and read-only marking of only the restore. `ToolSourceRulesTests` (59 passed, 0 failed) pins that every runner holds a read transaction it never commits. The real restore itself was done earlier and is recorded in LEGACY-SCHEMA.md "How this record was made". I did not re-run a restore or open any database. |
+| 2 | `LEGACY-SCHEMA.md` documents every table, column, type, key, relationship, row count, value shapes without real data, anomalies with counts, image storage and user accounts. | VERIFIED | `.planning/LEGACY-SCHEMA.md` (577 lines) was last changed by commit f381bfac (the IN-06 label rename), after the review fixes. The anomaly line in the doc ("Completed orders with a stored balance above zero") matches the string in `SchemaFactsRenderer.cs` line 114, so the doc and the tool agree. `LegacySchemaDocCoverageTests` passed (run below) and opens no database: it checks every table heading and column of the full discovery model against the doc. A pattern scan of both docs for email addresses, phone numbers, user paths and peso amounts found nothing. UAT test 1 (owner read the schema record) passed. |
+| 3 | `LEGACY-MAPPING.md` maps every legacy field to the new model or "Not migrated: reason", proposes new columns and tables, revisits the stressed rulings, and includes the MIG-09 Received by rule and the MIG-10 Paid by and attribution rules. | VERIFIED | `.planning/LEGACY-MAPPING.md` (727 lines) has one section per legacy table (17, `AspNetRoleClaims` to `__EFMigrationsHistory`), then Value rules, "Received by rule (MIG-09)" (line 422), "Paid by and creator attribution (MIG-10)" (line 433), Proposals (line 452), Open questions (line 535), "Rulings real data stresses" (line 687), the wording table (line 705) and Approval (line 723). 28 `Ruled:` lines. `LegacyMappingDocCoverageTests` passed (run below): every modeled column has a target or a non-empty "Not migrated:" reason, none is mapped twice, none is invented. The four stale passages the first report warned about (W1 to W4) are gone: commit c06e167f replaced them, and a search for the old wording ("not yet approved", "Open question: the created", "To confirm: the done", "only after the owner approves") finds nothing. |
+| 4 | The owner approved `LEGACY-MAPPING.md`, and no ETL code was written before that approval. | VERIFIED | Approval is recorded as D-55 (`15-CONTEXT.md` line 99, owner, 2026-12-11) and in the map's `## Approval` section. The owner's later rulings D-56 and D-57 (wording) and D-58 to D-72 (review fixes) were each recorded as owner rulings. UAT test 3 (approval on record) passed. No ETL: `tools/Csps.LegacyMigration` does not exist. `git diff --name-only ed15ee07 HEAD -- src web` is empty. `git diff --name-only ed15ee07 HEAD -- '*.csproj' '*.slnx' '*.props'` is empty, so there is no new project. Everything changed under `tools/` since then is the read-only discovery tool (`Discovery`, `Source`, `Findings`, `Mapping`) and the two restore scripts. `rg` for `ExecuteSql`, `FromSql`, `SqlQuery` and `SaveChanges` in the tool finds only the throwing overrides in the two read-only contexts and the pre-existing trial seeder, which writes to a throwaway trial database and was not changed in this phase. |
 
 **Score:** 4/4 truths verified, 0 present-but-behavior-unverified.
+
+The behavior-dependent invariants (read transaction never committed, every `SaveChanges` throws, only the restore marked read-only, link refusal) each have a named passing test, listed under spot-checks. None rests on symbol presence alone.
 
 ### Requirements Coverage
 
 | Requirement | Source plans | Status | Evidence |
 |-------------|--------------|--------|----------|
-| MIG-01 | 15-01, 15-02, 15-04, 15-05, 15-06, 15-08, 15-10, 15-12, 15-15, 15-16 | SATISFIED | Restore script guarded and read-only; LEGACY-SCHEMA.md complete (truths 1 and 2). |
-| MIG-02 | 15-02, 15-03, 15-07, 15-09, 15-11, 15-13, 15-14, 15-17, 15-18, 15-19 | SATISFIED | LEGACY-MAPPING.md complete, owner approved (truths 3 and 4). |
+| MIG-01 | 15-01, 15-04, 15-05, 15-06, 15-08, 15-10, 15-12, 15-15, 15-16 (nine plans declare `requirements: [MIG-01]`; 15-02 declares both) | SATISFIED | Restore script guarded and read-only; LEGACY-SCHEMA.md complete (truths 1 and 2). |
+| MIG-02 | 15-02, 15-03, 15-07, 15-09, 15-11, 15-13, 15-14, 15-17, 15-18, 15-19 | SATISFIED | LEGACY-MAPPING.md complete and owner approved (truths 3 and 4). |
 
-All 19 plans declare a `requirements:` value, and each is MIG-01 or MIG-02. REQUIREMENTS.md maps exactly MIG-01 and MIG-02 to Phase 15 (traceability lines 502 and 503). No orphaned requirement. MIG-10 maps to Phase 16 and its text is aligned with D-33 and D-57 (REQUIREMENTS.md line 270), as are MIG-03 to MIG-06 and MIG-09 (D-38, applied in plan 15-14; confirmed by reading lines 263 to 269 and ROADMAP.md lines 1641 to 1654).
+Plan frontmatter count: 19 plans, 9 with `[MIG-01]`, 9 with `[MIG-02]`, 1 with both. Every ID is accounted for. REQUIREMENTS.md lines 261 and 262 show both as `[x]` and the traceability rows (lines 502 and 503) say Complete. No orphaned requirement: REQUIREMENTS.md maps only MIG-01 and MIG-02 to Phase 15. The earlier bookkeeping gap is closed: ROADMAP.md line 71 shows Phase 15 as `[x]` with its completion date and the Phase 15 section lists 19/19 plans complete.
+
+### Key Links and Artifacts
+
+I ran `verify.artifacts` and `verify.key-links` on all 19 plans. Fourteen plans pass fully. Five report a pattern miss. All five are literal-text drift after later work, not missing wiring:
+
+| Plan | Report | What is actually true |
+|------|--------|-----------------------|
+| 15-01, 15-07, 15-17 | Link pattern `PrivacySelfCheck.Check` not found | The method is now `PrivacySelfCheck.Examine`. It is called in `DiscoveryRunner.cs:53`, `ReviewRunner.cs:92` and `FitCheckRunner.cs:132`. Wired. |
+| 15-05 | `InventoryCheck.cs` missing pattern "Unknown columns" | The record field is `UnknownColumns` (line 10, built at line 54). Present. |
+| 15-12 | `LegacySchemaDocCoverageTests.cs` missing pattern "LegacyFullModel" | The test builds the model through `DiscoveryDbContext.Open(...)` (line 68), which uses the full model. The test passes. Present. |
 
 ### Behavioral Spot-Checks
 
 | Behavior | Command | Result | Status |
 |----------|---------|--------|--------|
-| Mapping and schema docs cover the whole discovery model (no database opened) | `dotnet test --project tests/Csps.LegacyFitCheck.Tests --filter-class "*DocCoverageTests"` | `Test run summary: Passed! total: 2 failed: 0 succeeded: 2 skipped: 0` | PASS |
-| Build, architecture and full tool tests | Orchestrator evidence at HEAD 83a56042: `-warnaserror` build 0 warnings and 0 errors; architecture tests 622/622; LegacyFitCheck tests 540 passed, 2 skipped, 0 failed. I did not re-run these. | taken from the orchestrator | Not independently re-run |
+| Mapping and schema docs cover the whole discovery model | `dotnet test --project tests/Csps.LegacyFitCheck.Tests --filter-class "*DocCoverageTests"` (CSPS_TEST_SQL=localdb, after preflight) | total 2, failed 0, succeeded 2, skipped 0 | PASS |
+| Restore script rules, legacy doc lint, drill script rules | `dotnet test --project tests/Csps.ArchitectureTests --filter-class "*CutoverRunbookTests" --filter-class "*LegacyDocsTests" --filter-class "*RestoreDrillScriptTests"` | total 58, failed 0, succeeded 58, skipped 0 | PASS |
+| Tool source rules (read transaction never committed, no logging, no raw SQL outside the named spots) | `dotnet test --project tests/Csps.LegacyFitCheck.Tests --filter-class "*ToolSourceRulesTests"` | total 59, failed 0, succeeded 59, skipped 0 | PASS |
+| Full suites on HEAD (evidence supplied by the orchestrator, gathered 2026-12-12 on HEAD) | `Csps.LegacyFitCheck.Tests`: 613 total, 611 passed, 0 failed, 2 skipped (symbolic-link cases this account cannot create). `Csps.ArchitectureTests`: 625 passed, 0 failed. Quick 261212-d34: `Infrastructure.IntegrationTests` 1367 total, 1366 passed, 1 skipped; `Server.IntegrationTests` 3261 passed. | taken from the orchestrator, not re-run by me | Not independently re-run |
 
-No database-backed test, restore script or sqlcmd was run by me.
+I started no server and ran no restore, `sqlcmd` or database-backed test.
 
-### Anti-Patterns and Gaps
+### Probe Execution
 
-No blocker. The files changed in this phase are planning docs, a PowerShell script, a read-only tool and tests, so the stub scan does not apply. Four warnings, all stale wording inside LEGACY-MAPPING.md that the approval did not clean up. They do not change any ruling, because each point is settled in the Q and P sections and in 15-CONTEXT.md.
+None declared in any plan and no `scripts/*/tests/probe-*.sh` exists. SKIPPED.
 
-| # | Where | Warning |
-|---|-------|---------|
-| W1 | LEGACY-MAPPING.md line 127 (Discounts, "Open question: the created time of a discount") | Still reads as open. It is settled by Q3 and D-33: a discount takes its order's created time (the option the text recommends). Phase 16 builders should read D-33, not this paragraph. |
-| W2 | Lines 139 and 160 (`ExpenseId`, `MoneyTransfersId` rows) | Say "proposal P6, not yet approved". P6 is approved (D-37, D-51). Line 160 also still maps `MoneyTransfers.LegacyId`, but D-51 says it is not needed because the 6 transfers are skipped (D-36). |
-| W3 | Line 207 (OrderItems, "To confirm: the done flag") | Still asks the owner. Settled by Q12 and D-40 (the 2 items import, only the flag is lost). |
-| W4 | Lines 441 to 452 and 455 (MIG-10 section and the Proposals intro) | The attribution table still points to "Q3" for created time and the Proposals intro still says "only after the owner approves them". Both are now answered by D-33 and D-46 to D-54. |
+### Anti-Patterns Found
 
-Suggested follow-up (a quick doc fix, owner call whether to do it before Phase 16 planning): replace the four passages with a pointer to the ruling.
+None. A scan of the discovery tool, both restore scripts and the tool tests for `TBD`, `FIXME`, `XXX`, `TODO` and `HACK` found no marker. The two docs and the runbook have no debt marker either.
 
-### Bookkeeping not yet done (for the orchestrator, not a gap in the goal)
+### Review and Security Trail
 
-- `REQUIREMENTS.md` lines 261 and 262 still show MIG-01 and MIG-02 as `[ ]`, and the traceability rows (lines 502 and 503) say Pending.
-- `ROADMAP.md` line 71 still shows Phase 15 as `[ ]`, and the phase header has no completed date.
-- STATE.md and ROADMAP progress should be advanced when the phase closes.
+- Code review (15-REVIEW.md): WR-01 to WR-05 fixed (15-REVIEW-FIX.md, status all_fixed). IN-01, IN-02, IN-03 and IN-06 (items 1 and 2) fixed. IN-06 item 3 accepted (D-67). IN-04 and IN-05 deferred to Phase 16 by owner ruling D-66. They give no wrong result on the legacy database today.
+- Security audit (15-SECURITY.md): `status: verified`, `threats_open: 0`. The one accepted risk is the discovery tool reading real staff names into memory only (AR-15-02, D-62, D-60). `ToolSourceRulesTests` passing confirms the tool has no logging.
+- UAT (15-UAT.md): `status: complete`, the owner-flow checks pass.
+- Validation (15-VALIDATION.md): `status: validated`.
+
+### Deferred Items
+
+| # | Item | Addressed In | Evidence |
+|---|------|--------------|----------|
+| 1 | IN-04 duplicated guard checks and tests, IN-05 foreign key pairing by position | Phase 16 | Owner ruling D-66. Quality notes, not part of the Phase 15 goal. |
 
 ### Human Verification Required
 
-None. The only human gate for this phase, the owner's approval, is recorded (D-55). The open follow-up on the engine read-only flag being found off after some runs (D-24, D-26, D-27, review item 25) is an operational note that the map already lists as open. It does not block this phase because every run re-marked and re-checked the flag and the tool's own read-only layers held.
+None. The one human gate for this phase, the owner's approval, is recorded (D-55) and was re-confirmed in the UAT.
 
 ### Gaps Summary
 
-No gaps. The phase goal is met: a complete map of all 17 legacy tables and every column exists, backed by a schema record and a passing coverage test, and the owner approved it (D-55) before any import code existed.
+No gaps. The phase goal is met. A complete map of all 17 legacy tables and every column exists (`LEGACY-MAPPING.md`), backed by a schema record (`LEGACY-SCHEMA.md`) and passing coverage tests. The owner approved the map (D-55) before any import code existed, and no import code, project or `src/` or `web/` change has appeared since. The restore script, changed after the first verification, still holds its guards and now also refuses a link on every folder between the .bak and `_local`.
 
 ---
 
-_Verified: 2026-12-11T17:10:00-06:00_
+_Verified: 2026-12-12T11:36:00-06:00_
 _Verifier: Claude (gsd-verifier)_
