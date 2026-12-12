@@ -1,6 +1,6 @@
 # Legacy database schema record
 
-*Created: 2026-12-11T12:15:00-06:00 · Updated: 2026-12-12T10:05:00-06:00*
+*Created: 2026-12-11T12:15:00-06:00 · Updated: 2026-12-12T09:10:00-06:00*
 
 This page records the whole legacy database as it was restored for Phase 15 (MIG-01, success criterion 2). It holds counts and schema names only. It holds no value, name, amount, address or credential.
 
