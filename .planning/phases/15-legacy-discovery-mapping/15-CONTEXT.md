@@ -1,6 +1,6 @@
 # Phase 15: Legacy Discovery & Mapping - Context
 
-*Created: 2026-12-10T19:18:00-06:00 · Updated: 2026-12-12T09:10:00-06:00*
+*Created: 2026-12-10T19:18:00-06:00 · Updated: 2026-12-12T09:45:00-06:00*
 
 **Gathered:** 2026-12-10
 **Status:** Ready for planning
@@ -112,6 +112,8 @@ The import itself, the reconciliation report and the dress rehearsal belong to P
 - **D-68:** **Raw SQL already in other test files (D-64 follow-up, quick 261212-bv1 Q-1)**: option A. Two more named exceptions, because EF cannot do them: the read-only guard proof in `tests/Csps.LegacyFitCheck.Tests/DiscoveryModelTests.cs` (same purpose as D-86) and `SET DEADLOCK_PRIORITY LOW` in `tests/Csps.Server.IntegrationTests/Users/CreateUserDeadlockTests.cs`. The other three (`CspsUnitOfWorkTests` UPDATE, `PasswordResetTests` UPDATE, `OrderPublicSettingsEndpointTests` `SqlQuery`) are rewritten with `ExecuteUpdateAsync` or LINQ in a follow-up quick task; until then the rule test lists them as "to be rewritten (D-68)" and the list may only shrink. (owner, 2026-12-12) **Reversibility:** reversible.
 - **D-69:** **New label words stay off the privacy allow-list (quick 261212-bv1 Q-2)**: the labels are "Completed orders with a stored balance above zero" and "Completed orders that still owe (computed balance)". Following D-22, "that", "still", "owe", "computed" and "above" are not allowed words, so a matching name or value refuses the run (fails safe). (owner, 2026-12-12) **Reversibility:** reversible: words can be approved by name later.
 - **D-70:** **An override clashing with an automatic match also fails (quick 261212-bv1 Q-3, extends D-67)**: the run fails when an override points a legacy user at a CSPS account that another legacy user holds, whether by another override or by automatic match. One fixed sentence names the override line. (owner, 2026-12-12) **Reversibility:** reversible.
+- **D-71:** **Keep a check that every allowed raw-SQL test file still holds raw SQL (quick 261212-d34 Q-1)**: option A. When the D-68 list is emptied, its second rule test stays, renamed `EveryAllowedTestFileStillHoldsRawSql`, and checks only the four allowed files, so an unused allowance fails and the list can only shrink. (owner, 2026-12-12) **Reversibility:** reversible.
+- **D-72:** **The rewritten reset race test proves a row changed (quick 261212-d34 Q-2)**: option A. `PasswordResetTests` counts the rows its race update touches and asserts the count is above zero. Test code only. (owner, 2026-12-12) **Reversibility:** reversible.
 
 ### Claude's Discretion
 - The layout of LEGACY-SCHEMA.md and LEGACY-MAPPING.md, as long as every table and column is covered with counts and value shapes and no real customer data.
