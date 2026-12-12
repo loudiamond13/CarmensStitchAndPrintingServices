@@ -153,7 +153,7 @@ internal sealed class FakeLegacyRestore : IAsyncDisposable
         }
     }
 
-    /// <summary>Runs one test-only statement, such as altering a fake table to stand for drift.</summary>
+    /// <summary>Runs one test-only statement, such as altering a fake table to stand for drift. The one raw SQL helper allowed in the fakes (owner ruling D-64), run only on throwaway CSPS_Test databases.</summary>
     public async Task ExecuteTestSqlAsync(string statement, CancellationToken cancellationToken)
     {
         var context = OpenWrite();
