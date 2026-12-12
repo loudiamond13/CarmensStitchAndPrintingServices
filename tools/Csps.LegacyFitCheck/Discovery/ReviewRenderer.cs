@@ -22,6 +22,7 @@ internal static class ReviewRenderer
     public static readonly IReadOnlyList<string> Vocabulary =
     [
         NoneWord, "email", "user name", "display name", "owner override", "ok", "flagged", "n/a", "yes", "no", "absent", "present", "present and retired",
+        "payments", "expenses", "order", "left", "out", "will", "not", "import", "date", "unknown", "status",
     ];
 
     private static readonly CultureInfo PesoCulture = CultureInfo.GetCultureInfo("en-PH");
@@ -62,8 +63,11 @@ internal static class ReviewRenderer
             .Append(CultureInfo.InvariantCulture, $"Staff in the balance preview: {summary.Preview.Rows.Count}\n")
             .Append(CultureInfo.InvariantCulture, $"Staff whose balance changes: {summary.Preview.StaffChanged}\n")
             .Append(CultureInfo.InvariantCulture, $"Legacy transfers counted: {summary.Preview.TransfersCounted}\n")
-            .Append(CultureInfo.InvariantCulture, $"Legacy transfers skipped (both sides Legacy holder): {summary.Preview.TransfersSkipped}\n")
+            .Append(CultureInfo.InvariantCulture, $"Legacy transfers skipped (same account on both sides): {summary.Preview.TransfersSkipped}\n")
             .Append(CultureInfo.InvariantCulture, $"Deleted legacy payments left out: {summary.Preview.DeletedPaymentsLeftOut}\n")
+            .Append(CultureInfo.InvariantCulture, $"Payments left out (order will not import): {summary.Preview.UnplacedPaymentsLeftOut}\n")
+            .Append(CultureInfo.InvariantCulture, $"Order expenses left out (no date): {summary.Preview.UndatedOrderExpensesLeftOut}\n")
+            .Append(CultureInfo.InvariantCulture, $"Order expenses left out (order will not import): {summary.Preview.UnplacedOrderExpensesLeftOut}\n")
             .Append('\n')
             .Append("## People by pseudonym\n")
             .Append('\n')

@@ -34,6 +34,7 @@ internal sealed record PreviewRow(Guid StaffId, string Name, decimal Now, decima
 /// <param name="DeletedPaymentsLeftOut">Legacy payments left out because the payment or its order is deleted.</param>
 /// <param name="UnplacedPaymentsLeftOut">Legacy payments left out because their order is not imported (no date, unknown status or no such order).</param>
 /// <param name="UndatedOrderExpensesLeftOut">Legacy order expenses left out because they have no date.</param>
+/// <param name="UnplacedOrderExpensesLeftOut">Legacy order expenses left out because their order is not imported (no date, unknown status or no such order). An expense with no date is counted in the undated count only.</param>
 internal sealed record BalancePreviewResult(
     IReadOnlyList<PreviewRow> Rows,
     decimal HolderTotal,
@@ -41,7 +42,8 @@ internal sealed record BalancePreviewResult(
     int TransfersSkipped,
     int DeletedPaymentsLeftOut,
     int UnplacedPaymentsLeftOut,
-    int UndatedOrderExpensesLeftOut)
+    int UndatedOrderExpensesLeftOut,
+    int UnplacedOrderExpensesLeftOut)
 {
     /// <summary>Gets how many staff members' balance changes.</summary>
     public int StaffChanged => Rows.Count(static row => row.Legacy != 0m);
@@ -97,6 +99,7 @@ internal static class BalancePreview
         }
 
         var undatedExpenses = 0;
+        var unplacedExpenses = 0;
         foreach (var expense in legacyMoney.Expenses)
         {
             var parts = Route(expense.PaidBy);
@@ -108,7 +111,19 @@ internal static class BalancePreview
             {
                 undatedExpenses++;
             }
-            else if (expense.OrderId is not { } orderId || !legacyMoney.DeletedOrderIds.Contains(orderId))
+            else if (expense.OrderId is not { } orderId)
+            {
+                parts.OrderExpensesPaid += expense.Amount;
+            }
+            else if (legacyMoney.DeletedOrderIds.Contains(orderId))
+            {
+                continue;
+            }
+            else if (!legacyMoney.ImportableOrderIds.Contains(orderId))
+            {
+                unplacedExpenses++;
+            }
+            else
             {
                 parts.OrderExpensesPaid += expense.Amount;
             }
@@ -148,7 +163,7 @@ internal static class BalancePreview
             })
             .ToList();
         var holderBalance = new StaffMoneySums(LegacyHolder.Id, LegacyHolder.DisplayName, holder.Received, holder.TransfersIn, holder.TransfersOut, holder.OrderExpensesPaid, holder.CompanyExpensesPaid, 0m).Balance();
-        return new BalancePreviewResult(rows, holderBalance, counted, skipped, deletedPayments, unplacedPayments, undatedExpenses);
+        return new BalancePreviewResult(rows, holderBalance, counted, skipped, deletedPayments, unplacedPayments, undatedExpenses, unplacedExpenses);
     }
 
     private sealed class Parts

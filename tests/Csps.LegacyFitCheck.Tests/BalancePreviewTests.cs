@@ -93,6 +93,29 @@ public sealed class BalancePreviewTests
     }
 
     [Fact]
+    public void AnOrderExpenseOnAnOrderThatWillNotImportIsLeftOutAndCountedOnItsOwn()
+    {
+        var money = new LegacyMoney(
+            [],
+            [
+                Expense(1, 10, false, "sentinel-1@example.invalid", 1m),
+                Expense(2, 13, false, "sentinel-1@example.invalid", 70m),
+                Expense(3, 99, false, "sentinel-1@example.invalid", 80m),
+                Expense(4, 13, false, "sentinel-1@example.invalid", 90m, undated: true),
+                Expense(5, null, true, "sentinel-1@example.invalid", 5m),
+            ],
+            [],
+            new HashSet<int>(),
+            AllOrders);
+
+        var result = BalancePreview.Build([Sums(FirstStaff, "First Staff")], [PairTo("SENTINEL-USER-1", FirstStaff)], Users, money);
+
+        result.Rows.Single().After.ShouldBe(-6m);
+        result.UnplacedOrderExpensesLeftOut.ShouldBe(2);
+        result.UndatedOrderExpensesLeftOut.ShouldBe(1);
+    }
+
+    [Fact]
     public void APaymentOnAnOrderThatWillNotImportIsLeftOutAndCounted()
     {
         var money = new LegacyMoney(

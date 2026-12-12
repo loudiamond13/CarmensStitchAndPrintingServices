@@ -534,6 +534,9 @@ public sealed class ReviewRunnerTests
     [InlineData("none")]
     [InlineData("flagged")]
     [InlineData("email")]
+    [InlineData("will")]
+    [InlineData("import")]
+    [InlineData("date")]
     public async Task APersonNamedLikeAWordTheSummaryPrintsDoesNotBlockTheRun(string name)
     {
         var outcome = await ReviewAsync(async arrange =>
@@ -680,9 +683,13 @@ public sealed class ReviewRunnerTests
             await arrange.Restore.AddRowAsync(new FullOrdersRow { OrderId = 41, OrderName = "SENTINEL-Undated", OrderDate = null, IsDeleted = false, OrderTypeId = FakeLegacyRestore.FirstOrderTypeId, StatusId = FakeLegacyRestore.OpenStatusId }, arrange.Token);
             await arrange.Restore.AddRowAsync(new FullPaymentsRow { PaymentId = 20, OrderId = 41, PaymentDate = new DateTime(2025, 6, 1), IsDeleted = false, Amount = 999.00m, PaidTo = AdminLegacyName }, arrange.Token);
             await arrange.Restore.AddRowAsync(new FullExpensesRow { ExpenseId = 21, OrderId = FakeLegacyRestore.InProgressOrderId, Description = "Sample", IsCompanyExpenses = false, Amount = 777.00m, PaidBy = AdminLegacyName, SpentDate = null }, arrange.Token);
+            await arrange.Restore.AddRowAsync(new FullExpensesRow { ExpenseId = 22, OrderId = 41, Description = "Sample", IsCompanyExpenses = false, Amount = 555.00m, PaidBy = AdminLegacyName, SpentDate = new DateTime(2025, 6, 1) }, arrange.Token);
         });
 
         outcome.Exit.ShouldBe(Program.Succeeded, outcome.Error);
+        outcome.SummaryLines.ShouldContain("Payments left out (order will not import): 1");
+        outcome.SummaryLines.ShouldContain("Order expenses left out (no date): 1");
+        outcome.SummaryLines.ShouldContain("Order expenses left out (order will not import): 1");
         var lines = outcome.Preview.ShouldNotBeNull().Split('\n');
         lines.ShouldContain($"| {FakeLiveCopy.AdminFirstName} {FakeLiveCopy.AdminLastName} | ₱1,000.00 | ₱90.25 | ₱1,090.25 |");
         lines.ShouldContain("Legacy holder (not in money on hand): ₱524.75");
@@ -698,8 +705,11 @@ public sealed class ReviewRunnerTests
         lines.ShouldContain("Staff in the balance preview: 2");
         lines.ShouldContain("Staff whose balance changes: 2");
         lines.ShouldContain("Legacy transfers counted: 1");
-        lines.ShouldContain("Legacy transfers skipped (both sides Legacy holder): 2");
+        lines.ShouldContain("Legacy transfers skipped (same account on both sides): 2");
         lines.ShouldContain("Deleted legacy payments left out: 1");
+        lines.ShouldContain("Payments left out (order will not import): 0");
+        lines.ShouldContain("Order expenses left out (no date): 0");
+        lines.ShouldContain("Order expenses left out (order will not import): 0");
         var summary = outcome.Summary.ShouldNotBeNull();
         summary.ShouldNotContain("₱");
         summary.ShouldNotContain("SENTINEL", Case.Insensitive);
