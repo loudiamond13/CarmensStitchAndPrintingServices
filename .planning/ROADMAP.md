@@ -1,6 +1,6 @@
 # Roadmap: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-11T15:42:00-06:00*
+*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-12T08:15:00-06:00*
 
 ## Overview
 
@@ -1571,7 +1571,8 @@ Plans:
 
 ### Phase 15: Legacy Discovery & Mapping
 
-**Goal**: The owner approves a complete, written map of how every legacy table and field fits the new schema, before any import code exists.
+**Goal**: As a shop owner, I want to approve a complete, written map of how every legacy table and field fits the new schema, so that no import code is written before the mapping is agreed.
+**Goal ruling:** D-63 (owner, 2026-12-12)
 **Mode:** mvp
 **Depends on**: Phase 14. Per Prime Directive 11, the complete app must run on an empty database first.
 **Requirements**: MIG-01, MIG-02

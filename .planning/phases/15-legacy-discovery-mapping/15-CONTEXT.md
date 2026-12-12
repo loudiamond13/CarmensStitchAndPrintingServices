@@ -1,6 +1,6 @@
 # Phase 15: Legacy Discovery & Mapping - Context
 
-*Created: 2026-12-10T19:18:00-06:00 · Updated: 2026-12-12T10:30:00-06:00*
+*Created: 2026-12-10T19:18:00-06:00 · Updated: 2026-12-12T08:15:00-06:00*
 
 **Gathered:** 2026-12-10
 **Status:** Ready for planning
@@ -104,6 +104,7 @@ The import itself, the reconciliation report and the dress rehearsal belong to P
 - **D-60:** **The fit-check tool may read legacy first and last names for people matching (D-59 follow-up)**: option 1. The 7.1 read model adds FirstName and LastName, the shared resolver moves to `Mapping` so the preview and the trial mapping both call it, the names join the fit-check privacy values, and the pinned column test and `docs/operations/legacy-fit-check.md` are updated. A display name shared by two legacy users goes to the Legacy holder in both paths. Names stay in memory and are never printed or written to a committed file. (owner, 2026-12-11) **Reversibility:** reversible: no data is written.
 - **D-61:** **Review fix follow-ups (WR-01 and WR-02)**: all four as suggested. (1) The summary label for skipped transfers becomes "Legacy transfers skipped (same account on both sides)". (2) The summary prints the payments left out and the order expenses with no date left out. (3) The preview also leaves out order expenses on orders that will not import. (4) The private unfinished list keeps the sentence "The draft mapping cannot place these orders, so they are not in the table above." (owner, 2026-12-12) **Reversibility:** reversible: no data is written.
 - **D-62:** **Accepted risk AR-15-02 (security audit, T-15-23)**: the owner accepts that the discovery tool reads real staff names into memory only, to classify rows and feed the privacy check. Nothing is written or logged, and the tool has no logging (`ToolSourceRulesTests`). Recorded in 15-SECURITY.md. (owner, 2026-12-12) **Reversibility:** reversible: no data is written.
+- **D-63:** **Phase 15 goal reworded as a user story (UAT, MVP mode)**: the ROADMAP goal now reads "As a shop owner, I want to approve a complete, written map of how every legacy table and field fits the new schema, so that no import code is written before the mapping is agreed." Same meaning as before. "As a shop owner" (not "As the owner") because the user-story check requires "As a". The wording lets `/gsd-verify-work 15` run with MVP framing. (owner, 2026-12-12) **Reversibility:** reversible: wording only.
 
 ### Claude's Discretion
 - The layout of LEGACY-SCHEMA.md and LEGACY-MAPPING.md, as long as every table and column is covered with counts and value shapes and no real customer data.
