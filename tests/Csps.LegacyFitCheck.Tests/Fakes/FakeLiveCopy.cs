@@ -27,6 +27,10 @@ internal sealed class FakeLiveCopy : IAsyncDisposable
 
     public const string ManagerEmail = "sentinel-live-2@example.invalid";
 
+    public const string InactiveEmail = "sentinel-live-3@example.invalid";
+
+    public const string DeletedEmail = "sentinel-live-4@example.invalid";
+
     private static readonly DateTimeOffset Now = new(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
 
     private readonly CspsDatabase _database;
@@ -58,6 +62,14 @@ internal sealed class FakeLiveCopy : IAsyncDisposable
             throw;
         }
     }
+
+    /// <summary>Adds a made-up Admin account that is switched off (inactive) but not deleted.</summary>
+    public Task<Guid> AddInactiveStaffAsync(CancellationToken cancellationToken) =>
+        AddStaffAsync("SENTINEL-LIVE-XIA", "SENTINEL-LIVE-THREE", InactiveEmail, Roles.Admin, cancellationToken, isActive: false);
+
+    /// <summary>Adds a made-up Admin account that is soft-deleted.</summary>
+    public Task<Guid> AddDeletedStaffAsync(CancellationToken cancellationToken) =>
+        AddStaffAsync("SENTINEL-LIVE-WEN", "SENTINEL-LIVE-FOUR", DeletedEmail, Roles.Admin, cancellationToken, deleted: true);
 
     /// <summary>Adds a product type, optionally retired.</summary>
     public async Task AddProductTypeAsync(string name, bool retired, CancellationToken cancellationToken)
@@ -111,7 +123,7 @@ internal sealed class FakeLiveCopy : IAsyncDisposable
 
     public ValueTask DisposeAsync() => _database.DisposeAsync();
 
-    private async Task<Guid> AddStaffAsync(string firstName, string lastName, string email, string roleName, CancellationToken cancellationToken)
+    private async Task<Guid> AddStaffAsync(string firstName, string lastName, string email, string roleName, CancellationToken cancellationToken, bool isActive = true, bool deleted = false)
     {
         var id = await OrderSeeding.AddStaffAsync(_database, firstName, Now, lastName).ConfigureAwait(false);
         var context = _database.CreateContext();
@@ -122,6 +134,8 @@ internal sealed class FakeLiveCopy : IAsyncDisposable
             user.NormalizedUserName = email.ToUpperInvariant();
             user.Email = email;
             user.NormalizedEmail = email.ToUpperInvariant();
+            user.IsActive = isActive;
+            user.DeletedAtUtc = deleted ? Now : null;
             var roleId = await context.Roles.Where(role => role.Name == roleName).Select(role => role.Id).SingleAsync(cancellationToken).ConfigureAwait(false);
             context.UserRoles.Add(new IdentityUserRole<Guid> { UserId = id, RoleId = roleId });
             await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);

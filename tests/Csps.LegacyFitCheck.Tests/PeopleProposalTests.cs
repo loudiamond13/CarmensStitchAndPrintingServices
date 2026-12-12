@@ -298,6 +298,71 @@ public sealed class PeopleProposalTests
         counts.RoleFlags.ShouldBe(2);
     }
 
+    [Fact]
+    public void ADeletedStaffAccountIsNeverMatchedByEmailUserNameOrDisplayName()
+    {
+        var result = Build(
+            [
+                User("a", userName: "x1", email: "gone@example.invalid"),
+                User("b", userName: "GONE@example.invalid", email: ""),
+                User("c", userName: "x3", first: "Gina", last: "Gone"),
+            ],
+            staff: [new LiveStaff(StaffOne, "gone@example.invalid", "Gina", "Gone", Admin, IsActive: true, IsDeleted: true)]);
+
+        result.Pairs.ShouldAllBe(static pair => pair.MatchedStaffId == null && !pair.Ambiguous && pair.MatchedBy == PeopleMatchedBy.None);
+        result.Counts.Unmatched.ShouldBe(3);
+    }
+
+    [Fact]
+    public void ADeletedAccountDoesNotMakeAnActiveAccountWithTheSameEmailAmbiguous()
+    {
+        var result = Build(
+            [User("a", email: "same@example.invalid")],
+            staff: [new LiveStaff(StaffOne, "same@example.invalid", "Old", "One", Admin, IsActive: true, IsDeleted: true), Staff(StaffTwo, "same@example.invalid", "New", "Two", Admin)]);
+
+        var pair = result.Pairs.ShouldHaveSingleItem();
+        pair.MatchedStaffId.ShouldBe(StaffTwo);
+        pair.Ambiguous.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void AnOverrideNamingADeletedAccountIsReportedAsUnknownStaff()
+    {
+        var result = Build(
+            [User("a")],
+            staff: [new LiveStaff(StaffOne, "gone@example.invalid", "Gina", "Gone", Admin, IsActive: true, IsDeleted: true)],
+            overrides: "Legacy staff 1: gone@example.invalid");
+
+        result.Problems.ShouldHaveSingleItem().Kind.ShouldBe(OverrideProblemKind.UnknownStaff);
+        result.Pairs.Single().MatchedStaffId.ShouldBeNull();
+    }
+
+    [Fact]
+    public void AnInactiveAccountCanStillBeMatchedAndThePairIsMarkedInactive()
+    {
+        var result = Build(
+            [User("a", email: "idle@example.invalid"), User("b", email: "busy@example.invalid")],
+            staff: [new LiveStaff(StaffOne, "idle@example.invalid", "Ida", "Idle", Admin, IsActive: false, IsDeleted: false), Staff(StaffTwo, "busy@example.invalid", "Bo", "Busy", Admin)]);
+
+        var idle = result.Pairs.Single(static pair => pair.LegacyUserId == "a");
+        idle.MatchedStaffId.ShouldBe(StaffOne);
+        idle.AccountInactive.ShouldBeTrue();
+        result.Pairs.Single(static pair => pair.LegacyUserId == "b").AccountInactive.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void AnOwnerOverrideToAnInactiveAccountIsMarkedInactiveToo()
+    {
+        var result = Build(
+            [User("a")],
+            staff: [new LiveStaff(StaffOne, "idle@example.invalid", "Ida", "Idle", Admin, IsActive: false, IsDeleted: false)],
+            overrides: "Legacy staff 1: idle@example.invalid");
+
+        var pair = result.Pairs.ShouldHaveSingleItem();
+        pair.MatchedStaffId.ShouldBe(StaffOne);
+        pair.AccountInactive.ShouldBeTrue();
+    }
+
     private static PeopleProposalResult Build(
         FullAspNetUsersRow[] users,
         FullAspNetRolesRow[]? roles = null,

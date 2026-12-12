@@ -100,7 +100,7 @@ internal static class ReviewRenderer
             var legacyRole = pair.LegacyRoles.Count == 0 ? NoneWord : string.Join(", ", pair.LegacyRoles);
             var email = pair.Ambiguous
                 ? "ambiguous: owner to choose (" + string.Join(", ", pair.CandidateStaffIds.Select(id => staffById[id].Email ?? NoneWord)) + ")"
-                : pair.MatchedStaffId is { } id ? staffById[id].Email ?? NoneWord : "Legacy holder";
+                : pair.MatchedStaffId is { } id ? (staffById[id].Email ?? NoneWord) + (pair.AccountInactive ? " (account inactive)" : string.Empty) : "Legacy holder";
             text.Append(CultureInfo.InvariantCulture, $"| {pair.Pseudonym} | {Cell(user.UserName)} | {Cell(displayName)} | {Cell(legacyRole)} | {Cell(email)} | {Cell(pair.StaffRole ?? NoneWord)} | {MatchedBy(pair.MatchedBy)} | {RoleCheck(pair.RoleCheck)} | {YesNo(pair.Ambiguous)} |\n");
         }
 

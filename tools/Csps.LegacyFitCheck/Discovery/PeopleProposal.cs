@@ -47,6 +47,7 @@ internal enum PeopleRoleCheck
 /// <param name="LegacyRoles">The legacy role names of the user, in ordinal order.</param>
 /// <param name="StaffRole">The CSPS role of the matched account, or null.</param>
 /// <param name="CandidateStaffIds">The accounts an ambiguous pair could mean.</param>
+/// <param name="AccountInactive">True when the matched account is switched off (D-58). The match stays; the private pairs file marks it.</param>
 internal sealed record PeoplePair(
     string Pseudonym,
     string LegacyUserId,
@@ -56,7 +57,8 @@ internal sealed record PeoplePair(
     bool Ambiguous,
     IReadOnlyList<string> LegacyRoles,
     string? StaffRole,
-    IReadOnlyList<Guid> CandidateStaffIds);
+    IReadOnlyList<Guid> CandidateStaffIds,
+    bool AccountInactive = false);
 
 /// <summary>Counts of the proposal. Numbers only.</summary>
 /// <param name="ByEmail">Pairs matched by email.</param>
@@ -204,9 +206,11 @@ internal static class PeopleProposal
             .Where(link => roleNames.ContainsKey(link.RoleId))
             .ToLookup(static link => link.UserId, link => roleNames[link.RoleId], StringComparer.Ordinal);
 
-        var staffById = liveStaff.ToDictionary(static staff => staff.Id);
-        var byEmail = liveStaff.Where(static staff => Clean(staff.Email).Length > 0).ToLookup(static staff => Clean(staff.Email), StringComparer.OrdinalIgnoreCase);
-        var byName = liveStaff.Where(static staff => DisplayKey(staff.FirstName, staff.LastName).Length > 0).ToLookup(static staff => DisplayKey(staff.FirstName, staff.LastName), StringComparer.OrdinalIgnoreCase);
+        // A deleted account is never matched (D-58); an inactive one can be, and the pair says so.
+        var matchable = liveStaff.Where(static staff => !staff.IsDeleted).ToList();
+        var staffById = matchable.ToDictionary(static staff => staff.Id);
+        var byEmail = matchable.Where(static staff => Clean(staff.Email).Length > 0).ToLookup(static staff => Clean(staff.Email), StringComparer.OrdinalIgnoreCase);
+        var byName = matchable.Where(static staff => DisplayKey(staff.FirstName, staff.LastName).Length > 0).ToLookup(static staff => DisplayKey(staff.FirstName, staff.LastName), StringComparer.OrdinalIgnoreCase);
 
         var rows = new List<Row>();
         foreach (var user in legacyUsers.OrderBy(static user => user.Id, StringComparer.Ordinal))
@@ -336,7 +340,8 @@ internal static class PeopleProposal
         {
             var staffRole = StaffId is { } id ? staffById[id].Role : null;
             var check = StaffId is null ? PeopleRoleCheck.NotApplicable : CheckRole(legacyRoles, staffRole);
-            return new PeoplePair(pseudonym, legacyUserId, StaffId, MatchedBy, check, Ambiguous, legacyRoles, staffRole, Candidates);
+            var inactive = StaffId is { } matched && !staffById[matched].IsActive;
+            return new PeoplePair(pseudonym, legacyUserId, StaffId, MatchedBy, check, Ambiguous, legacyRoles, staffRole, Candidates, inactive);
         }
     }
 }

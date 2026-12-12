@@ -528,6 +528,36 @@ public sealed class ReviewRunnerTests
     }
 
     [Fact]
+    public async Task AMatchToAnInactiveStaffAccountIsMarkedAccountInactiveInThePairsFileOnly()
+    {
+        var outcome = await ReviewAsync(async arrange =>
+        {
+            await arrange.Live.AddInactiveStaffAsync(arrange.Token);
+            await AddLegacyUserAsync(arrange.Restore, "SENTINEL-USER-6", "sentinel-6@example.invalid", FakeLiveCopy.InactiveEmail, "SENTINEL-FAY", "SENTINEL-SIX", FakeLegacyRestore.AdminRoleId, arrange.Token);
+        });
+
+        outcome.Exit.ShouldBe(Program.Succeeded, outcome.Error);
+        outcome.Pairs.ShouldNotBeNull().ShouldContain($"{FakeLiveCopy.InactiveEmail} (account inactive)");
+        outcome.Summary.ShouldNotBeNull().ShouldNotContain("inactive", Case.Insensitive);
+    }
+
+    [Fact]
+    public async Task ADeletedStaffAccountIsNeverMatchedSoTheLegacyUserGoesToTheHolder()
+    {
+        var outcome = await ReviewAsync(async arrange =>
+        {
+            await arrange.Live.AddDeletedStaffAsync(arrange.Token);
+            await AddLegacyUserAsync(arrange.Restore, "SENTINEL-USER-6", "sentinel-6@example.invalid", FakeLiveCopy.DeletedEmail, "SENTINEL-FAY", "SENTINEL-SIX", FakeLegacyRestore.AdminRoleId, arrange.Token);
+        });
+
+        outcome.Exit.ShouldBe(Program.Succeeded, outcome.Error);
+        var pairs = outcome.Pairs.ShouldNotBeNull();
+        pairs.ShouldNotContain(FakeLiveCopy.DeletedEmail);
+        pairs.ShouldNotContain("account inactive");
+        pairs.Split('\n').Single(static line => line.Contains("sentinel-6@example.invalid", StringComparison.Ordinal)).ShouldContain("| Legacy holder |");
+    }
+
+    [Fact]
     public async Task AnOrderTheMappingCannotPlaceIsCountedInTheSummaryAndItsIdIsInThePrivateList()
     {
         var outcome = await ReviewAsync(static arrange => arrange.Restore.AddRowAsync(
