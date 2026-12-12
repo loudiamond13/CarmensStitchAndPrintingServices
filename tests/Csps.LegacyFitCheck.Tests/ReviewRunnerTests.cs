@@ -659,7 +659,8 @@ public sealed class ReviewRunnerTests
         lines[0].ShouldBe("# Legacy balance preview (private)");
         lines[1].ShouldStartWith("*Created: ");
         preview.ShouldContain("never committed");
-        preview.ShouldContain("Dec 3 backup");
+        preview.ShouldContain("confirm nothing was recorded on the live copy since the backup this copy was restored from.");
+        preview.ShouldNotContain("Dec 3");
         lines.ShouldContain("| Staff | Now | Legacy | After |");
         var manager = Array.IndexOf(lines, $"| {FakeLiveCopy.ManagerFirstName} {FakeLiveCopy.ManagerLastName} | ₱0.00 | ₱10.00 | ₱10.00 |");
         var admin = Array.IndexOf(lines, $"| {FakeLiveCopy.AdminFirstName} {FakeLiveCopy.AdminLastName} | ₱1,000.00 | ₱90.25 | ₱1,090.25 |");

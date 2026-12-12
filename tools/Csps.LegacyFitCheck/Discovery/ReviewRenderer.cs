@@ -181,7 +181,7 @@ internal static class ReviewRenderer
             .Append(CultureInfo.InvariantCulture, $"*Created: {Stamp(now)} · Updated: {Stamp(now)}*\n")
             .Append('\n')
             .Append("This file is private. It holds real names and amounts, and it is never committed, uploaded or deployed.\n")
-            .Append("Before you approve, confirm nothing was recorded on the live copy since the Dec 3 backup. Money recorded after it is not in the legacy copy.\n")
+            .Append("Before you approve, confirm nothing was recorded on the live copy since the backup this copy was restored from. Money recorded after it is not in the legacy copy.\n")
             .Append("Now is the live copy's money on hand. After adds the legacy payments received, the order and company expenses paid and the transfers, and nothing else.\n")
             .Append('\n')
             .Append("| Staff | Now | Legacy | After |\n")
