@@ -33,7 +33,7 @@ public sealed class LegacyDocsTests
         "## What this record leaves out",
     ];
 
-    private static readonly string[] RequiredTables =["Orders", "MoneyTransfers", "OrderImages", "__EFMigrationsHistory"];
+    private static readonly string[] RequiredTables = ["Orders", "MoneyTransfers", "OrderImages", "__EFMigrationsHistory"];
 
     // The final order of the '## ' headings of LEGACY-MAPPING.md.
     private static readonly string[] MappingSections =
