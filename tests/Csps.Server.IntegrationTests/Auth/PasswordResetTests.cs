@@ -370,6 +370,7 @@ public sealed class PasswordResetTests(CspsDatabase database) : IClassFixture<Cs
 
         reset.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         race.Fired.ShouldBeTrue();
+        race.RowsBumped.ShouldBeGreaterThan(0);
         using var oldPassword = await AuthClient.SignInAsync(mailbox, staff.Email, staff.Password);
         oldPassword.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         using var refresh = await AuthClient.RefreshAsync(phone);
@@ -404,10 +405,15 @@ public sealed class PasswordResetTests(CspsDatabase database) : IClassFixture<Cs
     private sealed class RaceOnFirstRevoke
     {
         private int _fired;
+        private int _rowsBumped;
 
         public bool Fired => Volatile.Read(ref _fired) == 1;
 
+        public int RowsBumped => Volatile.Read(ref _rowsBumped);
+
         public bool TryFire() => Interlocked.Exchange(ref _fired, 1) == 0;
+
+        public void Record(int rows) => Volatile.Write(ref _rowsBumped, rows);
     }
 
     // Revokes through the real store, then bumps the row version of the user's sessions once, as a concurrent refresh would.
@@ -431,7 +437,10 @@ public sealed class PasswordResetTests(CspsDatabase database) : IClassFixture<Cs
             var revoked = await inner.RevokeAllAsync(userId, exceptSessionId, reason, now, cancellationToken);
             if (race.TryFire())
             {
-                await context.Database.ExecuteSqlInterpolatedAsync($"UPDATE UserSessions SET DeviceLabel = DeviceLabel WHERE UserId = {userId}", cancellationToken);
+                var rows = await context.UserSessions
+                    .Where(session => session.UserId == userId)
+                    .ExecuteUpdateAsync(set => set.SetProperty(session => session.DeviceLabel, session => session.DeviceLabel), cancellationToken);
+                race.Record(rows);
             }
 
             return revoked;

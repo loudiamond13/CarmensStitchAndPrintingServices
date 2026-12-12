@@ -625,9 +625,8 @@ public sealed class OrderPublicSettingsEndpointTests(CspsDatabase database) : IC
         var context = database.CreateContext();
         await using (context.ConfigureAwait(false))
         {
-            return await context.Database
-                .SqlQuery<int>($"SELECT COUNT(*) AS [Value] FROM dbo.GalleryEntries WHERE OrderId = {orderId}")
-                .SingleAsync(TestContext.Current.CancellationToken);
+            return await context.GalleryEntries.AsNoTracking()
+                .CountAsync(entry => entry.OrderId == orderId, TestContext.Current.CancellationToken);
         }
     }
 
@@ -636,8 +635,9 @@ public sealed class OrderPublicSettingsEndpointTests(CspsDatabase database) : IC
         var context = database.CreateContext();
         await using (context.ConfigureAwait(false))
         {
-            return await context.Database
-                .SqlQuery<int>($"SELECT [Position] AS [Value] FROM dbo.GalleryEntries WHERE OrderId = {orderId}")
+            return await context.GalleryEntries.AsNoTracking()
+                .Where(entry => entry.OrderId == orderId)
+                .Select(entry => entry.Position)
                 .SingleAsync(TestContext.Current.CancellationToken);
         }
     }

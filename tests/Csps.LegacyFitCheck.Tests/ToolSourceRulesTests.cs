@@ -32,14 +32,6 @@ public sealed partial class ToolSourceRulesTests
         "Csps.Server.IntegrationTests/Users/CreateUserDeadlockTests.cs",
     ];
 
-    // Not allowed. D-68 rewrites these with ExecuteUpdateAsync or LINQ in a follow-up quick task. The list can only shrink.
-    private static readonly string[] ToBeRewritten =
-    [
-        "Csps.Infrastructure.IntegrationTests/Persistence/CspsUnitOfWorkTests.cs",
-        "Csps.Server.IntegrationTests/Auth/PasswordResetTests.cs",
-        "Csps.Server.IntegrationTests/Orders/OrderPublicSettingsEndpointTests.cs",
-    ];
-
     private static readonly string[] BannedTokens =
     [
         "ExecuteSql",
@@ -176,17 +168,17 @@ public sealed partial class ToolSourceRulesTests
     [Fact]
     public void NoTestFileHoldsRawSqlOutsideTheNamedExceptions()
     {
-        var offenders = TestFilesWithRawSql().Except(AllowedRawSqlTestFiles).Except(ToBeRewritten).ToList();
+        var offenders = TestFilesWithRawSql().Except(AllowedRawSqlTestFiles).ToList();
 
         offenders.ShouldBeEmpty("Raw SQL calls under tests/ are allowed only in the files named in D-64 and D-68.");
     }
 
     [Fact]
-    public void EveryNamedOrToBeRewrittenTestFileStillHoldsRawSql()
+    public void EveryAllowedTestFileStillHoldsRawSql()
     {
         var holding = TestFilesWithRawSql();
 
-        AllowedRawSqlTestFiles.Concat(ToBeRewritten).Where(file => !holding.Contains(file)).ShouldBeEmpty("The lists can only shrink: remove an entry once its file holds no raw SQL.");
+        AllowedRawSqlTestFiles.Where(file => !holding.Contains(file)).ShouldBeEmpty("The list can only shrink: remove an entry once its file holds no raw SQL.");
     }
 
     [Theory]
