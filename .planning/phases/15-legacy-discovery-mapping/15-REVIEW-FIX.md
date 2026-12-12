@@ -1,42 +1,41 @@
 ---
 phase: 15-legacy-discovery-mapping
 created: 2026-12-11T23:25:00-06:00
-updated: 2026-12-11T23:25:00-06:00
-fixed_at: 2026-12-11T23:25:00-06:00
+updated: 2026-12-12T00:05:00-06:00
+fixed_at: 2026-12-12T00:05:00-06:00
 review_path: .planning/phases/15-legacy-discovery-mapping/15-REVIEW.md
 iteration: 1
 findings_in_scope: 5
-fixed: 4
+fixed: 5
 skipped: 0
-partial: 1
-status: partial
+partial: 0
+status: all_fixed
 ---
 
 # Phase 15: Code Review Fix Report
 
-*Created: 2026-12-11T23:25:00-06:00 · Updated: 2026-12-11T23:25:00-06:00*
+*Created: 2026-12-11T23:25:00-06:00 · Updated: 2026-12-12T00:05:00-06:00*
 
-**Fixed at:** 2026-12-11T23:25:00-06:00
+**Fixed at:** 2026-12-12T00:05:00-06:00 (WR-02 matcher part added in a second pass, after owner ruling D-60)
 **Source review:** `.planning/phases/15-legacy-discovery-mapping/15-REVIEW.md`
 **Iteration:** 1
 
 **Summary:**
 - Findings in scope: 5 (WR-01 to WR-05; Info items were not in scope)
-- Fixed: 4 (WR-01, WR-03, WR-04, WR-05)
-- Partly fixed: 1 (WR-02: the preview rules are done; the one-matcher part is stopped for an owner decision)
+- Fixed: 5 (WR-01 to WR-05)
 - Skipped: 0
 
-Each fix was written test first. The new tests failed (compile error or assertion) before the change and pass after it. The fixes were made in an isolated git worktree and fast-forwarded onto `gsd/phase-15-legacy-discovery-mapping`. The worktree and its temporary branch are removed.
+Each fix was written test first. The new tests failed (compile error or assertion) before the change and pass after it. The fixes were made in isolated git worktrees and fast-forwarded onto `gsd/phase-15-legacy-discovery-mapping`. The worktrees and their temporary branches are removed.
 
 **Where verification ran:** in the isolated worktree (a copy of the repo at the fix commits), with `CSPS_TEST_SQL=localdb` set for that one process. The same commits are now on the phase branch, so the numbers can be reproduced from the main checkout.
 
 ## Verification
 
-- `tests/Csps.LegacyFitCheck.Tests`: total 565, failed 0, succeeded 563, skipped 2 (the two skips are the existing "may not create symbolic links" cases).
+- `tests/Csps.LegacyFitCheck.Tests` (final, after the second pass): total 579, failed 0, succeeded 577, skipped 2 (the two skips are the existing "may not create symbolic links" cases). The first pass ended at 565 total.
 - `tests/Csps.ArchitectureTests`: total 622, failed 0, succeeded 622, skipped 0.
 - `dotnet build tests/Csps.LegacyFitCheck.Tests --no-incremental`: 0 warnings, 0 errors.
-- `ToolSourceRulesTests` is inside the 565 and passes. No SQL was added anywhere.
-- `gitleaks git --staged` ran before each of the five commits: no leaks. No local paths in any diff.
+- `ToolSourceRulesTests` is inside the 579 and passes. No SQL was added anywhere.
+- `gitleaks git --staged` ran before each of the six commits: no leaks. No local paths in any diff.
 
 ## Fixed Issues
 
@@ -49,15 +48,18 @@ Each fix was written test first. The new tests failed (compile error or assertio
 
 ### WR-02: The balance preview adds money that the import path would drop or refuse
 
-**Status:** partly fixed (the one-matcher part is NOT done: see "Needs an owner decision")
+**Status:** fixed (preview rules in the first pass; one matcher in the second pass, after owner ruling D-60)
 **Files modified:** `tools/Csps.LegacyFitCheck/Discovery/BalancePreview.cs`, `tools/Csps.LegacyFitCheck/Discovery/ReviewRunner.cs`, `tests/Csps.LegacyFitCheck.Tests/BalancePreviewTests.cs`, `tests/Csps.LegacyFitCheck.Tests/ReviewRunnerTests.cs`
-**Commit:** b3de76f0
+**Commits:** b3de76f0 (preview rules), c9470879 (one matcher)
 **Applied fix:**
 - Order expenses with no `SpentDate` are skipped and counted (company expenses with no date are kept, as the mapping keeps them).
 - Payments whose order is not importable are skipped and counted. "Importable" is "the draft mapping gave the order a snapshot" (so no date, unknown status, no usable type, deleted or missing order). `LegacyMoney` has a new `ImportableOrderIds`.
 - A transfer with the same account on both sides (the Legacy holder or one staff member) now counts as skipped, not counted.
 - New result counts `UnplacedPaymentsLeftOut` and `UndatedOrderExpensesLeftOut`. They are not printed in the summary (see open items).
 - One test per case in `BalancePreviewTests`, plus an end-to-end test in `ReviewRunnerTests`. An existing runner fixture expense had no date, so it now has one.
+- One matcher (D-59, D-60, commit c9470879): the resolver (user name, then a display name held by exactly one legacy user) moved to `Mapping/LegacyPersonResolver.cs`, generic over a new `ILegacyPerson`. `PeopleMatching.Resolve` (trial mapping) and `BalancePreview` both call it. A display name or user name held by two legacy users now goes to the Legacy holder in the trial too (it used to go to the first user), with the existing `person.unknown-name` reason.
+- The 7.1 read model `LegacyUserRow` now reads `FirstName` and `LastName`, in memory only. They join the fit-check privacy values, so the self-check refuses a summary that holds one. `LegacyModelTests` now allows only those two person columns (creator stamps and every other person column stay banned); the test is renamed `TheModelReadsNoCreatorStampOrPersonColumnBeyondTheFirstAndLastName`. `docs/operations/legacy-fit-check.md` says so (updated timestamp bumped).
+- New tests: display-name match in the trial, shared display name, shared user name, user name beats display name, role name on a display-name match, a theory that the trial matching and the preview resolver agree, and a fit-check test that a summary holding a first name is refused (it fails when the names are left out of the privacy values).
 
 ### WR-03: People matching ignores whether a live staff account is deleted or deactivated
 
@@ -80,19 +82,7 @@ Each fix was written test first. The new tests failed (compile error or assertio
 **Commit:** c64bd7e2
 **Applied fix:** The line now reads "confirm nothing was recorded on the live copy since the backup this copy was restored from." The existing test that pinned "Dec 3 backup" now pins the new wording and checks "Dec 3" is gone.
 
-## Needs an owner decision (nothing was chosen)
-
-### WR-02, one-matcher part (D-59): stopped
-
-D-59 asks the trial mapping (`PeopleMatching.Resolve`) to use the same matcher as the preview (user name, then a unique display name). That matcher needs each legacy user's first and last name. The 7.1 read model (`LegacyUserRow`, used by `fit-check` and by `LegacyOrderSet`) reads only Id, UserName and Email on purpose. `LegacyModelTests.TheModelReadsNoCreatorStampOrPersonNameColumn` bans `FirstName` and `LastName` there and pins the AspNetUsers column set to Email, Id, UserName.
-
-So doing D-59 means the 7.1 `fit-check` verb starts reading two person-name columns into memory (never printed; they would join the privacy self-check values), and that test and its rule change. That is a privacy-posture change, so it is not mine to choose. Options:
-
-1. Recommended: allow it. Add `FirstName` and `LastName` to the 7.1 model, move the resolver into `Mapping` so both paths call it, add the two columns to the fit-check privacy values, and update the pinned column test and `docs/operations/legacy-fit-check.md`. A shared name then resolves the same way in the preview and the trial mapping. A name held by two legacy users goes to the Legacy holder in both (today the trial gives it to the first user).
-2. Keep the 7.1 model narrow, and let only the `review` verb pass the names it already reads into the trial mapping. The `fit-check` verb would still match by user name only, so the two would still differ there.
-3. Reverse D-59 for the display-name step: drop the display-name match from the preview so both use the user name only.
-
-## Open items for the owner (wording, not decided)
+## Open items for the owner (wording and scope, not decided; still waiting)
 
 - The summary line "Legacy transfers skipped (both sides Legacy holder)" is now too narrow, because the count also holds same-staff transfers. I left the text alone. A suggested replacement is "Legacy transfers skipped (same account on both sides)". Its test pin is in `ReviewRunnerTests`.
 - The two new counts (`UnplacedPaymentsLeftOut`, `UndatedOrderExpensesLeftOut`) are on the result but not printed. If the owner wants them in the summary, that is a wording choice.
