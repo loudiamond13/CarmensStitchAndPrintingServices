@@ -1,6 +1,7 @@
 using Csps.Application.Orders;
 using Csps.Domain.Common;
 using Csps.Domain.Orders;
+using Csps.Legacy.Shared.Guards;
 using Csps.LegacyFitCheck.Checks;
 using Csps.LegacyFitCheck.Findings;
 using Csps.LegacyFitCheck.Mapping;

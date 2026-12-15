@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace Csps.LegacyFitCheck.Trial;
+namespace Csps.Legacy.Shared.Guards;
 
 /// <summary>Names of the throwaway trial database and the guard that decides which database the tool may create or drop.</summary>
 internal static partial class TrialDatabaseName

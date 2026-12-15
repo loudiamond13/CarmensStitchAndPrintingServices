@@ -573,6 +573,12 @@
           "Microsoft.Extensions.Http.Resilience": "[10.10.0, )"
         }
       },
+      "csps.legacy.shared": {
+        "type": "Project",
+        "dependencies": {
+          "Csps.Infrastructure": "[1.0.0, )"
+        }
+      },
       "BouncyCastle.Cryptography": {
         "type": "CentralTransitive",
         "requested": "[2.7.0, )",

@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Csps.Infrastructure\Csps.Infrastructure.csproj" />
+    <ProjectReference Include="..\Csps.Legacy.Shared\Csps.Legacy.Shared.csproj" />
   </ItemGroup>
 
   <ItemGroup>
