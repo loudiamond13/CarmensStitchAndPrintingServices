@@ -151,9 +151,12 @@ public sealed partial class ToolSourceRulesTests
     {
         const string GuardLine = "public override InterceptionResult<int> NonQueryExecuting(DbCommand command, CommandEventData eventData, InterceptionResult<int> result) =>";
 
-        FileOffences([GuardLine], "Source/ReadOnlyCommandGuard.cs").ShouldBeEmpty();
-        FileOffences([GuardLine], "Source/LegacySource.cs").ShouldNotBeEmpty();
-        FileOffences(["var command = connection.CreateCommand();"], "Source/ReadOnlyCommandGuard.cs").ShouldNotBeEmpty();
+        const string SharedGuard = "tools/Csps.Legacy.Shared/Source/ReadOnlyCommandGuard.cs";
+
+        FileOffences([GuardLine], SharedGuard).ShouldBeEmpty();
+        FileOffences([GuardLine], "tools/Csps.LegacyFitCheck/Source/ReadOnlyCommandGuard.cs").ShouldNotBeEmpty();
+        FileOffences([GuardLine], "tools/Csps.Legacy.Shared/Source/LegacySource.cs").ShouldNotBeEmpty();
+        FileOffences(["var command = connection.CreateCommand();"], SharedGuard).ShouldNotBeEmpty();
     }
 
     [Fact]
