@@ -13,6 +13,13 @@ public sealed class LegacyHolderTests
     }
 
     [Fact]
+    public void TheImportNameIsLegacyImportAndDiffersFromTheMoneyName()
+    {
+        LegacyHolder.ImportDisplayName.ShouldBe("Legacy import");
+        LegacyHolder.ImportDisplayName.ShouldNotBe(LegacyHolder.DisplayName);
+    }
+
+    [Fact]
     public void TheIdsStampsAndCreationTimeAreFixedLiterals()
     {
         new[] { LegacyHolder.Id, LegacyHolder.EditVersion }.ShouldAllBe(id => id != Guid.Empty);
