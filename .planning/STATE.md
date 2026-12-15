@@ -1,17 +1,17 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 9
-current_phase_name: Order Images & Maintenance Jobs
-status: verifying
+current_phase: 16
+current_phase_name: Legacy Data Import
+status: executing
 stopped_at: Phase 16 context gathered
-last_updated: "2026-12-12T20:20:04.169Z"
+last_updated: "2026-12-15T23:38:34.863Z"
 last_activity: 2026-12-12
 last_activity_desc: "Phase 15 shipped as PR #48"
-state_head: d567170f246e29e20e0454861a9f4e1052fbdcfc
+state_head: 21e1b97cf3f427682acb1cef9efc412af4b8e237
 progress:
   total_phases: 19
   completed_phases: 14
-  total_plans: 479
+  total_plans: 502
   completed_plans: 479
   percent: 74
 created: "2026-10-07T00:08:54-05:00"
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 
 ## Current Position
 
-Phase: 9 — Order Images & Maintenance Jobs
+Phase: 16 (Legacy Data Import) — READY TO EXECUTE
 Plan: 33
-Status: Phase complete — ready for verification
+Status: Ready to execute
 Last activity: 2026-12-12 -- Phase 15 shipped as PR #48
 Previous: 2026-12-09 - Completed plan 14-28: NVDA 89 of 89 Pass, VoiceOver flows 1 and 2 Pass, D.4 and D.5 Pass, staff app install Pass; rulings D-168 to D-171
 Previous: 2026-12-09 - Completed plan 14-27: ZAP on main, deploy, live audit and the live log check all passed; D-39 pin and the maintenance key stay Pending for the owner
