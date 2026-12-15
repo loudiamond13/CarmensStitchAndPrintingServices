@@ -14,6 +14,9 @@ public sealed class LegacyDocsTests
     private const string NotMigrated = "Not migrated:";
     private const string RunbookPath = "docs/operations/legacy-fit-check.md";
     private const string RunbookHeading = "## Discovery runs (Phase 15)";
+    private const string RootRulesPath = "CLAUDE.md";
+    private const string ProjectRulesPath = ".claude/CLAUDE.md";
+    private const string DevelopmentGuidePath = "docs/development.md";
     private const string TablesHeading = "## Tables";
     private const char PesoSign = '₱';
 
@@ -318,6 +321,33 @@ public sealed class LegacyDocsTests
         {
             row[1].ShouldNotBeNullOrWhiteSpace($"The current text of '{row[0]}' is empty.");
             row[2].ShouldNotBeNullOrWhiteSpace($"The proposed text of '{row[0]}' is empty.");
+        }
+    }
+
+    [Fact]
+    public void SharedMachineRulesNameTheRehearsalDatabaseAndTheImportPhases()
+    {
+        const string cleanupPattern = "^CSPS_Test_[0-9a-f-]{36}$";
+        const string newWording = "legacy discovery and import phases (15 to 17)";
+        const string oldWording = "legacy-discovery phase";
+
+        foreach (var path in new[] { RootRulesPath, ProjectRulesPath, DevelopmentGuidePath })
+        {
+            var text = MarkdownDoc.Read(path);
+            text.ShouldContain("CSPS_Rehearsal", Case.Sensitive, $"{path} must list CSPS_Rehearsal as an allowed database.");
+            text.ShouldContain("CSPS_Legacy_Restore", Case.Sensitive, $"{path} must still name CSPS_Legacy_Restore.");
+        }
+
+        foreach (var path in new[] { RootRulesPath, DevelopmentGuidePath })
+        {
+            var text = MarkdownDoc.Read(path);
+            text.ShouldContain(newWording, Case.Sensitive, $"{path} must say the backup may be opened in the {newWording}.");
+            text.ShouldNotContain(oldWording, Case.Sensitive, $"{path} must not go back to '{oldWording}'.");
+        }
+
+        foreach (var path in new[] { RootRulesPath, ProjectRulesPath })
+        {
+            MarkdownDoc.Read(path).ShouldContain(cleanupPattern, Case.Sensitive, $"{path} must keep the cleanup pattern for CSPS_Test databases only.");
         }
     }
 
