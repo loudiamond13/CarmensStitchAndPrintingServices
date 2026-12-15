@@ -1,6 +1,6 @@
 # Phase 16: Legacy Data Import - Context
 
-*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-12T16:10:00-06:00*
+*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-15T17:30:00-06:00*
 
 **Gathered:** 2026-12-12
 **Status:** Ready for planning
@@ -90,6 +90,8 @@ The data rules are fixed by the approved `.planning/LEGACY-MAPPING.md` (15 D-55)
 - **D-40:** **SEC-08 amendment approved as worded:** "Records written by the legacy import tool keep the creator and times from the approved legacy mapping. Only the import factories can carry them, and only the import tool can let the stamp keep them. The server never can. Anything else saved with an import stamp is refused." The planner records it in REQUIREMENTS.md under SEC-08. (owner, 2026-12-12)
 - **D-41:** **The backup wording covers phases 15 to 17.** `CLAUDE.md` and `docs/development.md` change "only in the legacy-discovery phase" to "the legacy discovery and import phases (15 to 17)", and `CSPS_Rehearsal` joins the allowed `CSPS_` database names (with D-24). Restores still go only into `CSPS_Legacy_Restore`, never `CSPS_Dev`. (owner, 2026-12-12)
 - **D-42:** **No UI design contract for this phase.** The planner's UI check fired on the word "form" in "the `L` form". No web screen changes here: display labels (P1, P5) are computed on the server. Plan as `--skip-ui`. (owner, 2026-12-12)
+- **D-43:** **Roadmap success criterion 1 is reworded.** The only approved legacy-only column is `CompanyExpenses.LegacyId`. Legacy order numbers are not a separate column: they live in `Orders.Number` as `ORD-{year}-L{id}` (15 D-01). SC1 now says so. (owner, 2026-12-15)
+- **D-44:** **The audit log screen gets a label for the import entry.** Add "Legacy data imported" for `legacy.import-completed` in the Orders group of `web/src/modules/admin/auditCopy.ts`, with its test. This small web change is the one exception to D-42. Plan 16-20 applies it without stopping again. (owner, 2026-12-15)
 - **Not asked, kept as locked:** `MoneyTransfer.Import` (P4) is built and unit-tested as approved but not called by the tool; any transfer outside the 15 D-36 skip class (LEGACY-MAPPING) is a D-01 rejected row. Note: 16 D-36 above is a different ruling from 15 D-36. Company expense writes go through a small `ImportCompanyExpensesHandler` in Application (Claude's call, research Q8).
 
 ### Claude's Discretion
