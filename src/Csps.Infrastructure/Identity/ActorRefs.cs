@@ -15,5 +15,8 @@ internal static class ActorRefs
     /// <param name="lastName">The last name from the joined user row.</param>
     /// <param name="former">Whether the person has been removed.</param>
     /// <returns>The reference, or null when there is no id or no user row.</returns>
-    public static ActorRef? Named(Guid? id, string? firstName, string? lastName, bool former) => null;
+    public static ActorRef? Named(Guid? id, string? firstName, string? lastName, bool former) =>
+        id is { } known && firstName is not null
+            ? new ActorRef(known, known == LegacyHolder.Id ? LegacyHolder.ImportDisplayName : $"{firstName} {lastName}", known != LegacyHolder.Id && former)
+            : null;
 }

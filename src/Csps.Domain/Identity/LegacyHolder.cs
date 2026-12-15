@@ -20,7 +20,7 @@ public static class LegacyHolder
     public const string DisplayName = "Legacy / unassigned";
 
     /// <summary>The name shown where the holder stands for an unknown creator, changer or actor.</summary>
-    public const string ImportDisplayName = "";
+    public const string ImportDisplayName = "Legacy import";
 
     /// <summary>The fixed edit version of the holder row.</summary>
     public static readonly Guid EditVersion = new("4094c10f-b3f9-4b9b-8368-ab918b46a3b2");
