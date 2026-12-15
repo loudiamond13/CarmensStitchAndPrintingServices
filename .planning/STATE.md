@@ -4,10 +4,10 @@ current_phase: 16
 current_phase_name: Legacy Data Import
 status: executing
 stopped_at: Phase 16 context gathered
-last_updated: "2026-12-15T23:38:34.863Z"
-last_activity: 2026-12-12
-last_activity_desc: "Phase 15 shipped as PR #48"
-state_head: 21e1b97cf3f427682acb1cef9efc412af4b8e237
+last_updated: "2026-12-15T23:41:50.788Z"
+last_activity: 2026-12-15
+last_activity_desc: Phase 16 execution started
+state_head: 0f30e796c5c6cb653a6c4656bf857f371ee8faee
 progress:
   total_phases: 19
   completed_phases: 14
@@ -25,14 +25,14 @@ updated: "2026-12-09T19:50:00-06:00"
 See: .planning/PROJECT.md (updated 2026-10-31)
 
 **Core value:** Staff can record every order (items, payments, discounts, expenses, images) and always see correct, server-computed totals and balances. Existing production data is carried over with zero loss.
-**Current focus:** Phase 15 — Legacy Discovery & Mapping
+**Current focus:** Phase 16 — Legacy Data Import
 
 ## Current Position
 
-Phase: 16 (Legacy Data Import) — READY TO EXECUTE
-Plan: 33
-Status: Ready to execute
-Last activity: 2026-12-12 -- Phase 15 shipped as PR #48
+Phase: 16 (Legacy Data Import) — EXECUTING
+Plan: 1 of 23
+Status: Executing Phase 16
+Last activity: 2026-12-15 — Phase 16 execution started
 Previous: 2026-12-09 - Completed plan 14-28: NVDA 89 of 89 Pass, VoiceOver flows 1 and 2 Pass, D.4 and D.5 Pass, staff app install Pass; rulings D-168 to D-171
 Previous: 2026-12-09 - Completed plan 14-27: ZAP on main, deploy, live audit and the live log check all passed; D-39 pin and the maintenance key stay Pending for the owner
 Previous: 2026-12-07 - Completed quick task 261207-7ss: fixed the third PR #36 CI run (worker spec in its own Chromium project with the certificate switch, font settle that skips missing local faces; D-162, D-163)
