@@ -443,7 +443,7 @@ public static class AuditChangeLines
         {
             if (part.Key == NumberKey)
             {
-                number = part.From is null && OrderNumber.TryParse(part.To, out _, out _) ? part.To : number;
+                number = part.From is null && OrderNumber.IsOrderNumber(part.To) ? part.To : number;
                 continue;
             }
 
@@ -515,7 +515,7 @@ public static class AuditChangeLines
             }
         }
 
-        if (!OrderNumber.TryParse(number, out _, out _))
+        if (!OrderNumber.IsOrderNumber(number))
         {
             return ParsedAuditChanges.None;
         }

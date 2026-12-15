@@ -8,6 +8,7 @@ public static class OrderNumber
     private const string Prefix = "ORD-";
     private const int YearDigits = 4;
     private const int MinimumDigits = 4;
+    private const char LegacyMarker = 'L';
 
     /// <summary>The most characters an order number can hold; the number column is this wide.</summary>
     public const int MaxLength = 32;
@@ -51,14 +52,40 @@ public static class OrderNumber
         return true;
     }
 
-    /// <summary>Reads a legacy number, <c>ORD-{YYYY}-L{NNNN}</c>.</summary>
+    /// <summary>Reads a legacy number, <c>ORD-{YYYY}-L{NNNN}</c>. It is for display only; the per-year counter never reads it.</summary>
+    /// <param name="text">The text to read.</param>
+    /// <param name="year">The year when the text is a legacy number.</param>
+    /// <param name="legacyId">The legacy order id when the text is a legacy number.</param>
+    /// <returns>True when the text is exactly four year digits, an uppercase L and at least four id digits, and neither the year nor the id is 0.</returns>
     public static bool TryParseLegacy(string? text, out int year, out int legacyId)
     {
         year = 0;
         legacyId = 0;
-        return false;
+        if (text is null || !text.StartsWith(Prefix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var parts = text[Prefix.Length..].Split('-');
+        if (parts.Length != 2
+            || parts[0].Length != YearDigits
+            || parts[1].Length < MinimumDigits + 1
+            || parts[1][0] != LegacyMarker
+            || !parts[0].All(char.IsAsciiDigit)
+            || parts[1].AsSpan(1).ContainsAnyExceptInRange('0', '9')
+            || !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var parsedYear)
+            || !int.TryParse(parts[1].AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out var parsedId)
+            || parsedYear < 1
+            || parsedId < 1)
+        {
+            return false;
+        }
+
+        year = parsedYear;
+        legacyId = parsedId;
+        return true;
     }
 
-    /// <summary>Whether the text is a number of either form.</summary>
-    public static bool IsOrderNumber(string? text) => TryParse(text, out _, out _);
+    /// <summary>Whether the text is a number of either form, the new one or the legacy one.</summary>
+    public static bool IsOrderNumber(string? text) => TryParse(text, out _, out _) || TryParseLegacy(text, out _, out _);
 }
