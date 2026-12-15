@@ -1,6 +1,6 @@
 # Roadmap: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-12T08:15:00-06:00*
+*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-12T18:00:00-06:00*
 
 ## Overview
 
@@ -1675,7 +1675,48 @@ Plans:
 
 **Research flag:** Needs research. The import route into the live database (the host's one database has been CSPS's since Phase 3) is LOW confidence, and whether the image mapping can resume depends on how legacy images turn out to be stored.
 
-**Plans**: TBD
+**Plans**: 20 plans in 11 waves (planned 2026-12-12; code plans lead with an end-to-end tracer task; TDD; no UI contract (16 D-42); owner gates in 16-10, 16-17, 16-19 and 16-20)
+**Wave 1**
+- [ ] 16-01-PLAN.md (wave 1): company expense import factory and the `LegacyId` column with its filtered unique index (MIG-03)
+- [ ] 16-02-PLAN.md (wave 1): audit lines keep `L` order numbers (P1) and one attribution helper shows "Legacy import" (P5)
+- [ ] 16-03-PLAN.md (wave 1): shared legacy library, part 1: guards, read-only contexts and models; test kit; IN-04 duplicate removed
+- [ ] 16-04-PLAN.md (wave 1): docs wording for phases 15 to 17 and the `CSPS_Rehearsal` name (16 D-24, D-41)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 16-05-PLAN.md (wave 2): the import stamp seam (P2), fail-closed, server can never activate it; SEC-08 amended (16 D-40)
+- [ ] 16-06-PLAN.md (wave 2): order import snapshot carries each part's legacy attribution (P3)
+- [ ] 16-07-PLAN.md (wave 2): shared library, part 2: approved people matcher and readers; IN-05 foreign key pairing
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 16-08-PLAN.md (wave 3): company expense import handler in batches, and the money transfer import factory
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 16-09-PLAN.md (wave 4): the pure approved mapping: values, note lines, attribution, ties and every reject class
+- [ ] 16-10-PLAN.md (wave 4): focused security review of the P2 seam; owner gate before any import code runs (16 D-31)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 16-11-PLAN.md (wave 5): import tool tracer: dry run, one order and one company expense end to end, second run changes nothing
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 16-12-PLAN.md (wave 6): every row checked before any write; totals compare; resume; second full import refused
+- [ ] 16-13-PLAN.md (wave 6): independent reconciler: counts, sums, per-order totals, attribution, explained classes
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 16-14-PLAN.md (wave 7): source guards: verified backup, read-only restore, fresh dry-run receipt (16 D-06, D-07)
+- [ ] 16-15-PLAN.md (wave 7): private full report and committed counts-only summary with the privacy self-check
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 16-16-PLAN.md (wave 8): target guard, encrypted live route with the hidden prompt, `reconcile` verb
+- [ ] 16-17-PLAN.md (wave 8): one summary audit entry per real run; owner decides the audit log label
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 16-18-PLAN.md (wave 9): timed rehearsal script into `CSPS_Rehearsal` from the production script, and the owner's steps
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [ ] 16-19-PLAN.md (wave 10): owner rehearsal runs (two clean plus one interrupted) and sign-off (SC5)
+
+**Wave 11** *(blocked on Wave 10 completion)*
+- [ ] 16-20-PLAN.md (wave 11): owner's look-only dry run against the live database (16 D-22)
 
 ### Phase 17: Legacy Data Cutover
 
