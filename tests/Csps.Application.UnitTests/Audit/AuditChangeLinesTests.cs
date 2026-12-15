@@ -345,6 +345,38 @@ public sealed class AuditChangeLinesTests
         parsed.OrderNumber.ShouldBe("ORD-2026-0148");
     }
 
+    [Fact]
+    public void ACreatedLegacyOrderKeepsItsLegacyNumber()
+    {
+        var parsed = AuditChangeLines.For(
+            AuditActions.OrderCreated, "number=ORD-2025-L0007;status=pending;orderDate=2025-10-28;dueDate=2025-11-11;items=1;total=9750.00");
+
+        parsed.OrderNumber.ShouldBe("ORD-2025-L0007");
+        parsed.Lines.Select(static line => line.Field).ShouldBe(["status", "orderDate", "dueDate"]);
+    }
+
+    [Theory]
+    [InlineData(AuditActions.OrderDeleted)]
+    [InlineData(AuditActions.OrderRestored)]
+    [InlineData(AuditActions.OrderPermanentlyDeleted)]
+    public void ADeletedRestoredOrPermanentlyDeletedLegacyOrderIsNotDropped(string action)
+    {
+        var parsed = AuditChangeLines.For(
+            action, "number=ORD-2025-L0007;status=cancelled;subtotal=22450.00;discount=1122.50;total=21327.50;paid=12000.00;refunded=0.00;balance=9327.50;expenses=6065.00;receivers=;payers=;refunders=");
+
+        parsed.Lines.ShouldBeEmpty();
+        parsed.OrderSnapshot.ShouldBe(new AuditOrderSnapshot("ORD-2025-L0007", "cancelled", 21327.50m, 12000.00m, 9327.50m));
+        parsed.OrderNumber.ShouldBe("ORD-2025-L0007");
+    }
+
+    [Theory]
+    [InlineData("number=ORD-2025-L007;status=pending;total=1.00;paid=0.00;balance=1.00")]
+    [InlineData("number=ORD-2025-l0007;status=pending;total=1.00;paid=0.00;balance=1.00")]
+    public void AMalformedLegacyNumberStillDropsTheSnapshot(string detail)
+    {
+        AuditChangeLines.For(AuditActions.OrderDeleted, detail).OrderSnapshot.ShouldBeNull();
+    }
+
     [Theory]
     [InlineData("number=not-a-number;status=pending;total=1.00;paid=0.00;balance=1.00")]
     [InlineData("number=ORD-2026-0148;status=bogus;total=1.00;paid=0.00;balance=1.00")]

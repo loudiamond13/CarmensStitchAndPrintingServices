@@ -50,6 +50,64 @@ public sealed class OrderNumberTests
         sequence.ShouldBe(0);
     }
 
+    [Theory]
+    [InlineData("ORD-2025-L0001", 2025, 1)]
+    [InlineData("ORD-2025-L0042", 2025, 42)]
+    [InlineData("ORD-2024-L12345", 2024, 12345)]
+    public void ALegacyNumberGivesBackItsYearAndLegacyId(string text, int year, int legacyId)
+    {
+        OrderNumber.TryParseLegacy(text, out var parsedYear, out var parsedId).ShouldBeTrue();
+
+        parsedYear.ShouldBe(year);
+        parsedId.ShouldBe(legacyId);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("ORD-2025-L001")]
+    [InlineData("ORD-2025-l0001")]
+    [InlineData("ORD-2025-L0001x")]
+    [InlineData("ORD-25-L0001")]
+    [InlineData("ORD-2025-L0000")]
+    [InlineData("ORD-0000-L0001")]
+    [InlineData("ORD-2025-L-001")]
+    [InlineData("ORD-2025-L00١٢")]
+    [InlineData("ORD-2025-0001")]
+    [InlineData("ord-2025-L0001")]
+    [InlineData("ORD-2025-L99999999999")]
+    public void ATextThatIsNotALegacyNumberFailsAndLeavesZeros(string? text)
+    {
+        OrderNumber.TryParseLegacy(text, out var year, out var legacyId).ShouldBeFalse();
+
+        year.ShouldBe(0);
+        legacyId.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData("ORD-2025-L0001")]
+    [InlineData("ORD-2025-L12345")]
+    public void TheCounterParserRefusesEveryLegacyNumber(string text)
+    {
+        OrderNumber.TryParse(text, out var year, out var sequence).ShouldBeFalse();
+
+        year.ShouldBe(0);
+        sequence.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData("ORD-2026-0001", true)]
+    [InlineData("ORD-2026-10000", true)]
+    [InlineData("ORD-2025-L0001", true)]
+    [InlineData("ORD-2025-L12345", true)]
+    [InlineData("ORD-2025-L001", false)]
+    [InlineData("ORD-2026-01", false)]
+    [InlineData("not-a-number", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void IsOrderNumberAcceptsBothFormsAndNothingElse(string? text, bool expected) =>
+        OrderNumber.IsOrderNumber(text).ShouldBe(expected);
+
     [Fact]
     public void ACounterStartsAtZeroAndGivesOutOneThenTwo()
     {

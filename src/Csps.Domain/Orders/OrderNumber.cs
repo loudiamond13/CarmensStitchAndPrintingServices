@@ -50,4 +50,15 @@ public static class OrderNumber
         sequence = parsedSequence;
         return true;
     }
+
+    /// <summary>Reads a legacy number, <c>ORD-{YYYY}-L{NNNN}</c>.</summary>
+    public static bool TryParseLegacy(string? text, out int year, out int legacyId)
+    {
+        year = 0;
+        legacyId = 0;
+        return false;
+    }
+
+    /// <summary>Whether the text is a number of either form.</summary>
+    public static bool IsOrderNumber(string? text) => TryParse(text, out _, out _);
 }
