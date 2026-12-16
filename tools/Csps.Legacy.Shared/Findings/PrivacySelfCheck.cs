@@ -1,4 +1,4 @@
-namespace Csps.LegacyFitCheck.Findings;
+namespace Csps.Legacy.Shared.Findings;
 
 /// <summary>The outcome of the privacy self-check.</summary>
 internal enum PrivacyVerdict

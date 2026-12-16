@@ -1,4 +1,5 @@
 using Csps.LegacyMigration.Reports;
+using Microsoft.Data.SqlClient;
 
 namespace Csps.LegacyMigration.Reconciliation;
 
@@ -52,6 +53,7 @@ internal static class ReconcileCommand
         var now = (request.Clock ?? TimeProvider.System).GetLocalNow();
 
         var rows = RowComparison.Compare(legacy, csps, result);
+        var readValues = legacy.ReadValues().Concat(csps.ReadValues()).Concat(ConnectionFacts(request));
 
         ReportWriteResult? privateReport = null;
         if (request.PrivateReportFolder is { } folder)
@@ -62,11 +64,17 @@ internal static class ReconcileCommand
         ReportWriteResult? summary = null;
         if (request.SummaryPath is { } summaryPath)
         {
-            summary = CommittedSummary.Save(summaryPath, result, now);
+            summary = CommittedSummary.Save(summaryPath, result, rows, readValues, now);
         }
 
         var refused = privateReport is { Written: false } || summary is { Written: false };
         var exit = refused ? ReportRefused : result.Passed ? Passed : Unexplained;
         return new ReconcileOutcome(exit, result, summary, privateReport);
     }
+
+    // The server and database names of both connections are read values too: the summary must never name them.
+    private static IEnumerable<string> ConnectionFacts(ReconcileRequest request) =>
+        new[] { request.SourceConnection, request.TargetConnection }
+            .Select(static text => new SqlConnectionStringBuilder(text))
+            .SelectMany(static builder => new[] { builder.DataSource, builder.InitialCatalog });
 }

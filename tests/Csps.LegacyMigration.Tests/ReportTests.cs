@@ -323,6 +323,130 @@ public sealed partial class ReportTests
     public void OnlyAWholeLocalSegmentCounts(string relative, bool inside) =>
         PrivateReport.IsInsideLocal(Path.Combine(Path.GetTempPath(), relative)).ShouldBe(inside);
 
+    [Fact]
+    public async Task TheSummaryCountsTheTransformedRowsByReason()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
+            using var folder = new TempFolder();
+            await ReconcileAsync(harness, folder, FirstRun);
+
+            var text = await File.ReadAllTextAsync(folder.SummaryPath, TestContext.Current.CancellationToken);
+
+            text.ShouldContain("| Transformed | 3 |");
+            text.ShouldContain("| text.trimmed | 1 |");
+            text.ShouldContain("| notes.lines-added | 2 |");
+        }
+    }
+
+    [Theory]
+    [InlineData("SENTINEL-NAME-7Q")]
+    [InlineData("sentinel-1@example.invalid")]
+    [InlineData("SENTINEL-USER-1")]
+    [InlineData("ORD-2025-L0001")]
+    [InlineData("legacy-backup-2026.bak")]
+    [InlineData("(localdb)\\MSSQLLocalDB")]
+    [InlineData("CSPS_Legacy_Restore")]
+    public void ASummaryThatHoldsAReadValueIsRefusedNamesTheSectionAndLeavesNoFile(string planted)
+    {
+        using var folder = new TempFolder();
+        var rows = new RowComparisonResult([new TransformedRow(ReconcileEntity.Orders, 1, $"text.trimmed {planted}")], [], [], []);
+
+        var outcome = CommittedSummary.Save(folder.SummaryPath, EmptyResult(), rows, [planted], FirstRun);
+
+        outcome.Written.ShouldBeFalse();
+        outcome.Refusal.ShouldBe(ReportRefusal.HeldPersonalValue);
+        outcome.Section.ShouldBe("Transformed by reason");
+        outcome.Path.ShouldBeNull();
+        File.Exists(folder.SummaryPath).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void APesoSignRefusesTheSummaryEvenWithNoReadValue()
+    {
+        using var folder = new TempFolder();
+        var rows = new RowComparisonResult([new TransformedRow(ReconcileEntity.Orders, 1, $"amount {Peso}5")], [], [], []);
+
+        var outcome = CommittedSummary.Save(folder.SummaryPath, EmptyResult(), rows, [], FirstRun);
+
+        outcome.Refusal.ShouldBe(ReportRefusal.HeldPersonalValue);
+        File.Exists(folder.SummaryPath).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ARefusalLeavesAnEarlierSummaryAsItWas()
+    {
+        using var folder = new TempFolder();
+        CommittedSummary.Save(folder.SummaryPath, EmptyResult(), RowComparisonResult.Empty, [], FirstRun).Written.ShouldBeTrue();
+        var before = File.ReadAllText(folder.SummaryPath);
+        var rows = new RowComparisonResult([new TransformedRow(ReconcileEntity.Orders, 1, "text.trimmed SENTINEL-NAME-7Q")], [], [], []);
+
+        CommittedSummary.Save(folder.SummaryPath, EmptyResult(), rows, ["SENTINEL-NAME-7Q"], FirstRun.AddDays(1)).Written.ShouldBeFalse();
+
+        File.ReadAllText(folder.SummaryPath).ShouldBe(before);
+    }
+
+    [Fact]
+    public async Task AReconcileRunRefusesTheSummaryWhenALegacyValueIsInItButStillWritesThePrivateReport()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
+            await harness.Restore.ExecuteTestSqlAsync("UPDATE [Orders] SET [OrderName] = '2026' WHERE [OrderId] = 3", TestContext.Current.CancellationToken);
+            using var folder = new TempFolder();
+
+            var outcome = await ReconcileAsync(harness, folder, FirstRun);
+
+            outcome.ExitCode.ShouldBe(ReconcileCommand.ReportRefused);
+            outcome.Summary.ShouldNotBeNull().Refusal.ShouldBe(ReportRefusal.HeldPersonalValue);
+            outcome.Summary.Section.ShouldBe("Legacy reconciliation summary");
+            File.Exists(folder.SummaryPath).ShouldBeFalse();
+            outcome.PrivateReport.ShouldNotBeNull().Written.ShouldBeTrue();
+        }
+    }
+
+    [Fact]
+    public async Task ALegacyValueThatIsOneOfTheSummaryOwnWordsIsNotAClash()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
+            await harness.Restore.ExecuteTestSqlAsync("UPDATE [OrderItems] SET [Description] = 'Numbers' WHERE [OrderItemId] = 1", TestContext.Current.CancellationToken);
+            using var folder = new TempFolder();
+
+            var outcome = await ReconcileAsync(harness, folder, FirstRun);
+
+            outcome.Summary.ShouldNotBeNull().Written.ShouldBeTrue();
+            File.Exists(folder.SummaryPath).ShouldBeTrue();
+        }
+    }
+
+    [Fact]
+    public async Task TheDatabaseAndServerNamesOfTheRunAreNeverInTheSummary()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
+            using var folder = new TempFolder();
+            await ReconcileAsync(harness, folder, FirstRun);
+
+            var text = await File.ReadAllTextAsync(folder.SummaryPath, TestContext.Current.CancellationToken);
+
+            text.ShouldNotContain(harness.RestoreDatabaseName);
+            text.ShouldNotContain(harness.TargetDatabaseName);
+            text.ShouldNotContain("localdb", Case.Insensitive);
+            text.ShouldNotContain("SENTINEL", Case.Insensitive);
+            text.ShouldNotContain("example.invalid");
+        }
+    }
+
+    private static ReconciliationResult EmptyResult() => Reconciler.Compare(LegacySide.Empty, CspsSide.Empty);
+
     private static Regex AsAmount(string amount) => new($@"(?<![\d.,]){Regex.Escape(amount)}(?![\d])", RegexOptions.CultureInvariant);
 
     private static Task<ReconcileOutcome> ReconcileAsync(ToolHarness harness, TempFolder folder, DateTimeOffset now) =>

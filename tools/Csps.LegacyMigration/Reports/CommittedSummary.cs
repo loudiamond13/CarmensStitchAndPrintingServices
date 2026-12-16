@@ -1,50 +1,59 @@
-using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using Csps.Legacy.Shared.Findings;
 using Csps.LegacyMigration.Reconciliation;
 
 namespace Csps.LegacyMigration.Reports;
 
 /// <summary>
 /// The counts-only summary that is committed (16 D-09, D-11). It is written from a fixed template: counts, class keys, 15 D-numbers and the
-/// words match, differ, pass and fail. A sum is never shown as a figure.
+/// words match, differ, pass and fail. A sum is never shown as a figure. Before it is written, the privacy self-check looks for every value
+/// the run read and for a peso sign, and a clash means no file is written (T-16-41).
 /// </summary>
 internal static partial class CommittedSummary
 {
     private const string Title = "# Legacy reconciliation summary";
 
-    /// <summary>Saves the summary and keeps the <c>Created</c> value of a file that is already there.</summary>
+    private static readonly Lazy<IReadOnlyList<string>> OwnWords = new(TemplateWords);
+
+    /// <summary>Saves the summary, keeping the <c>Created</c> value of a file that is already there, or refuses when it holds a value the run read.</summary>
     /// <param name="path">The summary file.</param>
     /// <param name="result">The reconciliation result.</param>
+    /// <param name="rows">The row lists, of which only the counts are used.</param>
+    /// <param name="readValues">Every name, email, id, note, description and server or database name the run read.</param>
     /// <param name="now">The local time, with the PC's offset.</param>
-    /// <returns>The file written.</returns>
-    public static ReportWriteResult Save(string path, ReconciliationResult result, DateTimeOffset now)
+    /// <returns>The file written, or the refusal with the section of the clash. A refusal leaves any earlier file as it was.</returns>
+    public static ReportWriteResult Save(string path, ReconciliationResult result, RowComparisonResult rows, IEnumerable<string?> readValues, DateTimeOffset now)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(rows);
+        ArgumentNullException.ThrowIfNull(readValues);
 
-        var created = KeptCreated(path) ?? Stamp(now);
-        var text = Render(result, created, Stamp(now));
-        var folder = Path.GetDirectoryName(Path.GetFullPath(path));
-        if (!string.IsNullOrEmpty(folder))
+        var created = KeptCreated(path) ?? ReportFormat.Stamp(now);
+        var text = Render(result, rows, created, ReportFormat.Stamp(now));
+
+        var privacy = PrivacySelfCheck.Examine(text, readValues, OwnWords.Value);
+        if (privacy.Verdict != PrivacyVerdict.Clean)
         {
-            Directory.CreateDirectory(folder);
+            return ReportWriteResult.Refused(ReportRefusal.HeldPersonalValue, privacy.Section);
         }
 
-        File.WriteAllText(path, text, new UTF8Encoding(false));
+        ReportFormat.Save(path, text);
         return ReportWriteResult.Done(path);
     }
 
     /// <summary>Renders the summary text.</summary>
     /// <param name="result">The reconciliation result.</param>
+    /// <param name="rows">The row lists.</param>
     /// <param name="created">The created stamp.</param>
     /// <param name="updated">The updated stamp.</param>
     /// <returns>The text.</returns>
-    internal static string Render(ReconciliationResult result, string created, string updated)
+    internal static string Render(ReconciliationResult result, RowComparisonResult rows, string created, string updated)
     {
         var text = new StringBuilder();
         Line(text, Title);
-        Line(text, string.Create(CultureInfo.InvariantCulture, $"*Created: {created} · Updated: {updated}*"));
+        Line(text, $"*Created: {created} · Updated: {updated}*");
         Line(text);
         Line(text, "This file holds counts only. It has no amounts, names, emails or order numbers (16 D-09, D-11). The full report is private.");
         Line(text);
@@ -89,8 +98,19 @@ internal static partial class CommittedSummary
         Line(text, $"| Orders compared | {Count(result.Orders.Count)} |");
         Line(text, $"| Orders matching | {Count(result.Orders.Count(static row => row.Matches))} |");
         Line(text, $"| Orders differing | {Count(result.Orders.Count(static row => !row.Matches))} |");
+        Line(text, $"| Transformed | {Count(rows.Transformed.Count)} |");
         Line(text, $"| Skipped | {Count(result.Explained.Sum(static line => line.Count))} |");
         Line(text, $"| Rejected | {Count(result.Unexplained.Count)} |");
+
+        Line(text);
+        Line(text, "## Transformed by reason");
+        Line(text);
+        Line(text, "| Reason | Rows |");
+        Line(text, "|---|---|");
+        foreach (var reason in rows.Transformed.GroupBy(static row => row.ReasonKey, StringComparer.Ordinal).OrderBy(static group => group.Key, StringComparer.Ordinal))
+        {
+            Line(text, $"| {reason.Key} | {Count(reason.Count())} |");
+        }
 
         Line(text);
         Line(text, "## Rejected by area");
@@ -115,10 +135,22 @@ internal static partial class CommittedSummary
         return text.ToString();
     }
 
-    /// <summary>Formats a time as ISO 8601 with its offset.</summary>
-    /// <param name="now">The time.</param>
-    /// <returns>The stamp.</returns>
-    internal static string Stamp(DateTimeOffset now) => now.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
+    // The words and phrases the template itself prints. A value the run read that is exactly one of them is not a leak: it is the template's own word.
+    private static IReadOnlyList<string> TemplateWords()
+    {
+        var empty = Reconciler.Compare(LegacySide.Empty, CspsSide.Empty);
+        var fixedText = Render(empty, RowComparisonResult.Empty, string.Empty, string.Empty);
+        string[] reasons = [RowComparison.TextTrimmed, RowComparison.TextChanged, RowComparison.NotesLinesAdded, RowComparison.MoneyTwoDecimals];
+
+        return
+        [
+            .. Letters().Matches(fixedText).Select(static match => match.Value)
+                .Concat(reasons.SelectMany(static key => Letters().Matches(key).Select(static match => match.Value)))
+                .Concat(empty.Entities.Select(static entity => entity.Entity))
+                .Concat(empty.Sums.Select(static sum => sum.Name))
+                .Distinct(StringComparer.OrdinalIgnoreCase),
+        ];
+    }
 
     private static string? KeptCreated(string path)
     {
@@ -131,10 +163,13 @@ internal static partial class CommittedSummary
         return match.Success ? match.Groups["created"].Value : null;
     }
 
-    private static string Count(int value) => value.ToString(CultureInfo.InvariantCulture);
+    private static string Count(int value) => ReportFormat.Count(value);
 
     private static void Line(StringBuilder text, string line = "") => text.Append(line).Append('\n');
 
     [GeneratedRegex(@"^\*Created: (?<created>\S+) · Updated: \S+\*\s*$", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
     private static partial Regex CreatedStamp();
+
+    [GeneratedRegex(@"\p{L}+", RegexOptions.CultureInvariant)]
+    private static partial Regex Letters();
 }
