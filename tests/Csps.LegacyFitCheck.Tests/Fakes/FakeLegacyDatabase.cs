@@ -1,4 +1,4 @@
-using Csps.LegacyFitCheck.Source;
+using Csps.Legacy.Shared.Source;
 using Csps.Testing;
 using Microsoft.EntityFrameworkCore;
 

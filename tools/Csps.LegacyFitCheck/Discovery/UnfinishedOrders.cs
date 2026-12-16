@@ -1,8 +1,8 @@
 using Csps.Domain.Orders;
+using Csps.Legacy.Shared.Source;
 using Csps.LegacyFitCheck.Checks;
 using Csps.LegacyFitCheck.Findings;
 using Csps.LegacyFitCheck.Mapping;
-using Csps.LegacyFitCheck.Source;
 
 namespace Csps.LegacyFitCheck.Discovery;
 

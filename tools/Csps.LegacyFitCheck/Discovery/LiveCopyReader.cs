@@ -5,7 +5,6 @@ using Csps.Domain.OrderLists;
 using Csps.Infrastructure.Money;
 using Csps.Infrastructure.Persistence;
 using Csps.Legacy.Shared.Source;
-using Csps.LegacyFitCheck.Source;
 using Microsoft.EntityFrameworkCore;
 
 namespace Csps.LegacyFitCheck.Discovery;
