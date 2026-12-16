@@ -16,6 +16,9 @@ internal sealed record MigrationSeams(string SourceConnection, string LocalTarge
     /// <summary>Gets the people pairs the run treats as confirmed (16 D-46). Only tests change it.</summary>
     public ConfirmedPeople ConfirmedPeople { get; init; } = ConfirmedPeople.OwnerConfirmed;
 
+    /// <summary>Gets how many orders a real import saves before it stops cleanly; null for no limit (<c>--stop-after-orders</c>).</summary>
+    public int? StopAfterOrders { get; init; }
+
     internal const string ApplicationName = "Csps.LegacyMigration";
 
     internal const string RehearsalDatabaseName = "CSPS_Rehearsal";

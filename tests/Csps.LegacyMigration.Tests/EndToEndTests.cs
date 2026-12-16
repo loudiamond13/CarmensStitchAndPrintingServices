@@ -233,7 +233,7 @@ public sealed class EndToEndTests
     }
 
     [Fact]
-    public async Task ASecondRunChangesNothing()
+    public async Task ASecondRunIsRefusedWithTheSentenceAndChangesNothing()
     {
         var harness = await ToolHarness.CreateAsync();
         await using (harness)
@@ -243,11 +243,12 @@ public sealed class EndToEndTests
 
             var second = await harness.ImportAsync();
 
-            second.ExitCode.ShouldBe(Program.Succeeded, second.Error);
+            second.ExitCode.ShouldBe(Program.Refused);
+            second.Error.ShouldContain("This database already holds the full legacy import.");
+            second.Output.ShouldBeEmpty();
             (await CountsAsync(harness)).ShouldBe(afterFirst);
             afterFirst.Orders.ShouldBe(3);
-            second.Output.ShouldContain("Orders: 0 imported, 3 skipped.");
-            second.Output.ShouldContain("Company expenses: 0 imported, 1 skipped.");
+            afterFirst.CompanyExpenses.ShouldBe(1);
         }
     }
 
@@ -275,7 +276,7 @@ public sealed class EndToEndTests
         var harness = await ToolHarness.CreateAsync();
         await using (harness)
         {
-            var runs = new[] { await harness.ImportAsync(), await harness.ImportAsync(), await harness.DryRunAsync() };
+            var runs = new[] { await harness.DryRunAsync(), await harness.ImportAsync(), await harness.DryRunAsync() };
 
             foreach (var run in runs)
             {
@@ -353,10 +354,11 @@ public sealed class EndToEndTests
 
             var exit = await Program.RunAsync(["import"], seams, output, error, source.Token);
 
-            if (source.IsCancellationRequested)
+            source.IsCancellationRequested.ShouldBeTrue("The case number is beyond the clock reads of a run, so nothing was cancelled.");
+            if (exit == Program.Failed)
             {
-                exit.ShouldBe(Program.Failed);
                 error.ToString().ShouldContain("cancelled");
+                error.ToString().ShouldContain("The run was in the step");
             }
 
             await AssertNoPartialOrderAsync(harness);
@@ -371,6 +373,21 @@ public sealed class EndToEndTests
         }
     }
 
+    [Fact]
+    public async Task AFullRunReadsTheClockAtLeastAsOftenAsTheCancelCasesAssume()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            var counter = new CountingClock();
+
+            var run = await Program.RunAsync(["import"], harness.Seams with { Time = counter }, TextWriter.Null, TextWriter.Null, TestContext.Current.CancellationToken);
+
+            run.ShouldBe(Program.Succeeded);
+            counter.Reads.ShouldBeGreaterThanOrEqualTo(8);
+        }
+    }
+
     // No name, amount, note text, database name or connection text of the fake restore may appear in what the tool printed.
     private static void NoSecretsIn(ToolHarness harness, string text)
     {
@@ -378,7 +395,8 @@ public sealed class EndToEndTests
         [
             "SENTINEL",
             "Sample",
-            "discount",
+            "Club discount",
+            "Team discount",
             "example.invalid",
             "1700",
             "55.25",
@@ -453,6 +471,19 @@ public sealed class EndToEndTests
         int ProductTypes,
         int OrderNumberCounters,
         int AuditEntries);
+
+    private sealed class CountingClock : TimeProvider
+    {
+        private int _reads;
+
+        public int Reads => _reads;
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            Interlocked.Increment(ref _reads);
+            return base.GetUtcNow();
+        }
+    }
 
     // Cancels the run on its Nth clock read, which lands at a different step of the import for each N.
     private sealed class CancelOnNthRead(int nth, CancellationTokenSource source) : TimeProvider

@@ -82,8 +82,8 @@ public sealed class ProgramTests
         const string Secret = "SENTINEL-SECRET-7Q at Server=example.invalid;Database=CSPS_Rehearsal";
         var verbs = new Dictionary<string, Program.Verb>(StringComparer.Ordinal)
         {
-            ["boom"] = new([], static (_, _, _, _, _) => throw new InvalidOperationException(Secret)),
-            ["wrapped"] = new([], static (_, _, _, _, _) => throw new AggregateException(new FormatException(Secret))),
+            ["boom"] = new([], static (_, _, _, _, _, _) => throw new InvalidOperationException(Secret)),
+            ["wrapped"] = new([], static (_, _, _, _, _, _) => throw new AggregateException(new FormatException(Secret))),
         };
 
         foreach (var verb in verbs.Keys)
@@ -109,7 +109,7 @@ public sealed class ProgramTests
     {
         var verbs = new Dictionary<string, Program.Verb>(StringComparer.Ordinal)
         {
-            ["wait"] = new([], static (_, _, _, _, token) => Task.FromCanceled<int>(token)),
+            ["wait"] = new([], static (_, _, _, _, _, token) => Task.FromCanceled<int>(token)),
         };
         using var cancel = new CancellationTokenSource();
         await cancel.CancelAsync();
@@ -180,5 +180,60 @@ public sealed class ProgramTests
 
         (await ToolHarness.CanConnectAsync(restoreConnection)).ShouldBeFalse();
         (await ToolHarness.CanConnectAsync(targetConnection)).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void TheFirstCtrlCKeepsTheProcessAliveAndTheSecondLetsItEnd()
+    {
+        using var cancel = new CancellationTokenSource();
+
+        Program.KeepRunning(cancel).ShouldBeTrue();
+        cancel.IsCancellationRequested.ShouldBeTrue();
+        Program.KeepRunning(cancel).ShouldBeFalse();
+        Program.KeepRunning(cancel).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task AnyExceptionAfterACancelRequestIsReportedAsACancel()
+    {
+        var verbs = new Dictionary<string, Program.Verb>(StringComparer.Ordinal)
+        {
+            ["wrapped"] = new([], static (_, _, _, _, _, _) => throw new InvalidOperationException("SENTINEL-SECRET-7Q")),
+        };
+        using var cancel = new CancellationTokenSource();
+        await cancel.CancelAsync();
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var exit = await Program.RunAsync(["wrapped"], verbs, DummySeams, output, error, cancel.Token);
+
+        exit.ShouldBe(Program.Failed);
+        error.ToString().ShouldContain("cancelled");
+        error.ToString().ShouldNotContain("SENTINEL");
+        error.ToString().ShouldNotContain("unexpected error");
+    }
+
+    [Fact]
+    public async Task AFailedOrCancelledRunPrintsItsStepTheLastLegacyIdAndTheSavedCounts()
+    {
+        var verbs = new Dictionary<string, Program.Verb>(StringComparer.Ordinal)
+        {
+            ["boom"] = new([], static (_, _, _, _, progress, _) =>
+            {
+                progress.Enter(RunStep.SavingOrders);
+                progress.Reach("Orders", 12);
+                progress.OrdersWereSaved(5);
+                throw new InvalidOperationException("SENTINEL-SECRET-7Q");
+            }),
+        };
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var exit = await Program.RunAsync(["boom"], verbs, DummySeams, output, error, TestContext.Current.CancellationToken);
+
+        exit.ShouldBe(Program.Failed);
+        error.ToString().ShouldContain("unexpected error");
+        error.ToString().ShouldContain("The run was in the step \"saving orders\". Last legacy record reached: Orders 12. Saved so far: 5 orders, 0 company expenses.");
+        error.ToString().ShouldNotContain("SENTINEL");
     }
 }

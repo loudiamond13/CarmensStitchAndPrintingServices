@@ -1,5 +1,6 @@
 using System.Globalization;
 using Csps.Application.Expenses;
+using Csps.Domain.Common;
 using Csps.Domain.Expenses;
 using Csps.Domain.OrderLists;
 using Csps.Domain.Orders;
@@ -29,21 +30,8 @@ internal static class LegacyImportMapping
 
         var notes = new RowNotes();
         var id = order.OrderId;
-        if (order.IsDeleted == true)
-        {
-            notes.Reject(LegacyReasons.Orders, id, LegacyReasons.OrderDeleted);
-        }
-
-        if (order.OrderDate is null)
-        {
-            notes.Reject(LegacyReasons.Orders, id, LegacyReasons.OrderNoDate);
-        }
-
-        var status = ReadStatus(order.StatusId, context.StatusNames);
-        if (status is null)
-        {
-            notes.Reject(LegacyReasons.Orders, id, LegacyReasons.OrderStatusUnknown);
-        }
+        var status = CheckOrderRow(order, context, notes);
+        CheckPartsBelong(order, parts, notes);
 
         var customerName = notes.RequiredText(LegacyReasons.Orders, id, order.OrderName, OrderRules.CustomerNameMaxLength);
         var originalNote = notes.Text(LegacyReasons.Orders, id, order.Note, OrderRules.NotesMaxLength);
@@ -59,29 +47,34 @@ internal static class LegacyImportMapping
             notes.Reject(LegacyReasons.Orders, id, LegacyReasons.NotesTooLong);
         }
 
-        if (notes.Rejected.Count > 0 || order.OrderDate is not { } stored || status is null)
+        if (order.OrderDate is not { } stored || status is null)
         {
-            return new MappedOrder(id, null, notes.Transformed, notes.Rejected, notes.Explained);
+            return Rejected(id, notes);
+        }
+
+        var createdAt = context.OrderCreatedAt.TryGetValue(id, out var tied) ? tied : LegacyAttribution.AsUtc(stored);
+        var stamps = BuildStamps(order, parts, keptExpenses, context, createdAt);
+        CheckStamps(stamps, context.Window ?? LegacyTimeWindow.Open, notes);
+        CheckDeletedPaymentTimes(parts, context.Window ?? LegacyTimeWindow.Open, notes);
+        if (notes.Rejected.Count > 0)
+        {
+            return Rejected(id, notes);
         }
 
         var orderDate = LegacyDates.ToManilaDate(stored);
         var number = string.Create(CultureInfo.InvariantCulture, $"ORD-{orderDate.Year:D4}-L{id:D4}");
         var details = new OrderDetails(customerName, null, null, null, null, orderDate, null, orderNotes);
-        var createdAt = context.OrderCreatedAt.TryGetValue(id, out var tied) ? tied : LegacyAttribution.AsUtc(stored);
-        var statusChangedAt = LegacyAttribution.StatusChangedAt(createdAt, parts);
-        var people = context.People;
-
         var snapshot = new OrderImportSnapshot(number, details, status.Value, items)
         {
             Discounts = discounts,
             Payments = payments,
             Expenses = expenses,
-            StatusHistory = [new ImportedStatusChange(null, status.Value, people.Resolve(order.UpdatedBy).UserId, statusChangedAt)],
-            Attribution = LegacyAttribution.ForOrder(order, people, createdAt, statusChangedAt),
-            ItemAttributions = [.. parts.Items.OrderBy(static item => item.OrderItemId).Select(item => LegacyAttribution.ForItem(item, people, createdAt))],
-            PaymentAttributions = [.. KeptPayments(parts).Select(payment => LegacyAttribution.ForPayment(payment, people))],
-            DiscountAttributions = [.. parts.Discounts.OrderBy(static discount => discount.OrderDiscountId).Select(discount => LegacyAttribution.ForDiscount(discount, people, createdAt))],
-            ExpenseAttributions = [.. keptExpenses.Where(static expense => expense.SpentDate is not null).Select(expense => LegacyAttribution.ForExpense(expense, expense.SpentDate.GetValueOrDefault(), people))],
+            StatusHistory = [new ImportedStatusChange(null, status.Value, context.People.Resolve(order.UpdatedBy).UserId, stamps.StatusChangedAt)],
+            Attribution = stamps.Order,
+            ItemAttributions = [.. stamps.Items.Select(static row => row.Stamp)],
+            PaymentAttributions = [.. stamps.Payments.Select(static row => row.Stamp)],
+            DiscountAttributions = [.. stamps.Discounts.Select(static row => row.Stamp)],
+            ExpenseAttributions = [.. stamps.Expenses.Select(static row => row.Stamp)],
         };
         return new MappedOrder(id, snapshot, notes.Transformed, notes.Rejected, notes.Explained);
     }
@@ -114,6 +107,11 @@ internal static class LegacyImportMapping
 
         var description = notes.RequiredText(LegacyReasons.Expenses, id, expense.Description, ExpenseRules.DescriptionMaxLength);
         var amount = notes.Money(LegacyReasons.Expenses, id, expense.Amount);
+        if (expense.SpentDate is { } spentOn)
+        {
+            CheckStamp(notes, LegacyReasons.Expenses, id, LegacyAttribution.ForExpense(expense, spentOn, context.People), context.Window ?? LegacyTimeWindow.Open);
+        }
+
         if (notes.Rejected.Count > 0 || expense.SpentDate is not { } spent)
         {
             return new MappedCompanyExpense(id, null, notes.Transformed, notes.Rejected);
@@ -164,6 +162,140 @@ internal static class LegacyImportMapping
                 .Select(static expense => new RowNote(LegacyReasons.Expenses, expense.ExpenseId, LegacyReasons.ExpenseNoOrder)),
         ];
     }
+
+    private static MappedOrder Rejected(int id, RowNotes notes) => new(id, null, notes.Transformed, notes.Rejected, notes.Explained);
+
+    // The checks on the order row itself: deleted (16 D-38), no date, the one used order type (15 D-41) and a known status.
+    private static OrderStatus? CheckOrderRow(FullOrdersRow order, LegacyMappingContext context, RowNotes notes)
+    {
+        var id = order.OrderId;
+        if (order.IsDeleted == true)
+        {
+            notes.Reject(LegacyReasons.Orders, id, LegacyReasons.OrderDeleted);
+        }
+
+        if (order.OrderDate is null)
+        {
+            notes.Reject(LegacyReasons.Orders, id, LegacyReasons.OrderNoDate);
+        }
+
+        if (context.UsedOrderTypeId is { } used && order.OrderTypeId != used)
+        {
+            notes.Reject(LegacyReasons.Orders, id, LegacyReasons.OrderTypeNotGarments);
+        }
+
+        var status = ReadStatus(order.StatusId, context.StatusNames);
+        if (status is null)
+        {
+            notes.Reject(LegacyReasons.Orders, id, LegacyReasons.OrderStatusUnknown);
+        }
+
+        return status;
+    }
+
+    // A part row must name the order it was handed to; the map never moves a row to another order.
+    private static void CheckPartsBelong(FullOrdersRow order, LegacyOrderParts parts, RowNotes notes)
+    {
+        var id = order.OrderId;
+        foreach (var item in parts.Items.Where(item => item.OrderId != id))
+        {
+            notes.Reject(LegacyReasons.OrderItems, item.OrderItemId, LegacyReasons.PartNotInOrder);
+        }
+
+        foreach (var payment in parts.Payments.Where(payment => payment.OrderId != id))
+        {
+            notes.Reject(LegacyReasons.Payments, payment.PaymentId, LegacyReasons.PartNotInOrder);
+        }
+
+        foreach (var discount in parts.Discounts.Where(discount => discount.OrderId != id))
+        {
+            notes.Reject(LegacyReasons.Discounts, discount.OrderDiscountId, LegacyReasons.PartNotInOrder);
+        }
+
+        foreach (var expense in parts.Expenses.Where(expense => !expense.IsCompanyExpenses && expense.OrderId != id))
+        {
+            notes.Reject(LegacyReasons.Expenses, expense.ExpenseId, LegacyReasons.PartNotInOrder);
+        }
+    }
+
+    private static OrderStamps BuildStamps(FullOrdersRow order, LegacyOrderParts parts, List<FullExpensesRow> keptExpenses, LegacyMappingContext context, DateTimeOffset createdAt)
+    {
+        var people = context.People;
+        var statusChangedAt = LegacyAttribution.StatusChangedAt(createdAt, parts);
+        return new OrderStamps(
+            order.OrderId,
+            LegacyAttribution.ForOrder(order, people, createdAt, statusChangedAt),
+            statusChangedAt,
+            [.. parts.Items.OrderBy(static item => item.OrderItemId).Select(item => (item.OrderItemId, LegacyAttribution.ForItem(item, people, createdAt)))],
+            [.. KeptPayments(parts).Select(payment => (payment.PaymentId, LegacyAttribution.ForPayment(payment, people)))],
+            [.. parts.Discounts.OrderBy(static discount => discount.OrderDiscountId).Select(discount => (discount.OrderDiscountId, LegacyAttribution.ForDiscount(discount, people, createdAt)))],
+            [.. keptExpenses.Where(static expense => expense.SpentDate is not null).Select(expense => (expense.ExpenseId, LegacyAttribution.ForExpense(expense, expense.SpentDate.GetValueOrDefault(), people)))]);
+    }
+
+    // 16 D-52 and D-47: a created or updated time outside the window, or an update before its creation, is refused and never re-dated.
+    private static void CheckStamps(OrderStamps stamps, LegacyTimeWindow window, RowNotes notes)
+    {
+        CheckStamp(notes, LegacyReasons.Orders, stamps.OrderId, stamps.Order with { UpdatedById = null, UpdatedAtUtc = null }, window);
+        foreach (var (id, stamp) in stamps.Items)
+        {
+            CheckStamp(notes, LegacyReasons.OrderItems, id, stamp, window);
+        }
+
+        foreach (var (id, stamp) in stamps.Payments)
+        {
+            CheckStamp(notes, LegacyReasons.Payments, id, stamp, window);
+        }
+
+        foreach (var (id, stamp) in stamps.Discounts)
+        {
+            CheckStamp(notes, LegacyReasons.Discounts, id, stamp, window);
+        }
+
+        foreach (var (id, stamp) in stamps.Expenses)
+        {
+            CheckStamp(notes, LegacyReasons.Expenses, id, stamp, window);
+        }
+    }
+
+    // A deleted payment is not imported as a record, but its date is printed in the order note, so its times are held to the same window.
+    private static void CheckDeletedPaymentTimes(LegacyOrderParts parts, LegacyTimeWindow window, RowNotes notes)
+    {
+        foreach (var payment in parts.Payments.Where(static payment => payment.IsDeleted == true))
+        {
+            foreach (var time in new DateTime?[] { payment.PaymentDate, payment.UpdatedDate }.OfType<DateTime>())
+            {
+                if (window.Check(LegacyAttribution.AsUtc(time)) is { } reason)
+                {
+                    notes.Reject(LegacyReasons.Payments, payment.PaymentId, reason);
+                }
+            }
+        }
+    }
+
+    private static void CheckStamp(RowNotes notes, string entity, int id, ImportedAttribution stamp, LegacyTimeWindow window)
+    {
+        foreach (var time in new DateTimeOffset?[] { stamp.CreatedAtUtc, stamp.UpdatedAtUtc }.OfType<DateTimeOffset>())
+        {
+            if (window.Check(time) is { } reason)
+            {
+                notes.Reject(entity, id, reason);
+            }
+        }
+
+        if (stamp.UpdatedAtUtc is { } updated && updated < stamp.CreatedAtUtc)
+        {
+            notes.Reject(entity, id, LegacyReasons.RowUpdatedBeforeCreated);
+        }
+    }
+
+    private sealed record OrderStamps(
+        int OrderId,
+        ImportedAttribution Order,
+        DateTimeOffset StatusChangedAt,
+        List<(int Id, ImportedAttribution Stamp)> Items,
+        List<(int Id, ImportedAttribution Stamp)> Payments,
+        List<(int Id, ImportedAttribution Stamp)> Discounts,
+        List<(int Id, ImportedAttribution Stamp)> Expenses);
 
     private static List<NewOrderItem> MapItems(LegacyOrderParts parts, LegacyMappingContext context, RowNotes notes)
     {

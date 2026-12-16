@@ -1,0 +1,62 @@
+using System.Text.RegularExpressions;
+using Csps.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Csps.LegacyMigration.Planning;
+
+/// <summary>
+/// What the target database already holds, read through EF (16 D-05, D-08, D-34): the numbers of the legacy orders, the legacy ids of the company
+/// expenses, and the numbers of the orders staff made, which are not legacy orders. Soft-deleted rows count.
+/// </summary>
+/// <param name="LegacyOrderNumbers">The numbers of the orders that came from the legacy import.</param>
+/// <param name="CompanyExpenseLegacyIds">The legacy ids of the imported company expenses.</param>
+/// <param name="StaffOrderNumbers">The numbers of every other order, in order.</param>
+internal sealed partial record TargetFacts(IReadOnlySet<string> LegacyOrderNumbers, IReadOnlySet<int> CompanyExpenseLegacyIds, IReadOnlyList<string> StaffOrderNumbers)
+{
+    /// <summary>The sentence the tool prints when a second real import is refused (16 D-34).</summary>
+    public const string AlreadyImportedSentence = "This database already holds the full legacy import.";
+
+    /// <summary>Reads the facts.</summary>
+    /// <param name="context">The context over the target.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The facts.</returns>
+    public static async Task<TargetFacts> ReadAsync(CspsDbContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        var numbers = await context.Orders.AsNoTracking().IgnoreQueryFilters().Select(static order => order.Number).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var expenseIds = await context.CompanyExpenses.AsNoTracking().IgnoreQueryFilters()
+            .Where(static expense => expense.LegacyId != null)
+            .Select(static expense => expense.LegacyId!.Value)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return new TargetFacts(
+            numbers.Where(IsLegacyNumber).ToHashSet(StringComparer.Ordinal),
+            expenseIds.ToHashSet(),
+            [.. numbers.Where(static number => !IsLegacyNumber(number)).Order(StringComparer.Ordinal)]);
+    }
+
+    /// <summary>Tells whether the target already holds every legacy order and every company expense of the plan (16 D-34).</summary>
+    /// <param name="plan">The plan of this run.</param>
+    /// <returns>
+    /// True when the plan has at least one order or company expense and each is already there. An empty restore is never "full": it
+    /// has nothing to refuse, so it runs and does nothing. An interrupted run leaves something missing and so stays resumable (16 D-05).
+    /// </returns>
+    public bool HoldsFullImport(ImportPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+
+        if (plan.Orders.Count + plan.CompanyExpenses.Count == 0)
+        {
+            return false;
+        }
+
+        return plan.Orders.All(order => order.Snapshot is { } snapshot && LegacyOrderNumbers.Contains(snapshot.Number))
+            && plan.CompanyExpenses.All(expense => CompanyExpenseLegacyIds.Contains(expense.LegacyId));
+    }
+
+    private static bool IsLegacyNumber(string number) => LegacyNumber().IsMatch(number);
+
+    [GeneratedRegex(@"^ORD-\d{4}-L\d{4,}$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
+    private static partial Regex LegacyNumber();
+}

@@ -7,18 +7,27 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Csps.LegacyMigration.Importing;
 
-/// <summary>Why a run stopped on one record. It holds the legacy id, an error code and field paths, never a value.</summary>
+/// <summary>Why a run stopped on one record. It holds the legacy id, an error code, field paths and approved messages, never a value.</summary>
 /// <param name="Entity">The legacy table of the record, one of the <see cref="LegacyReasons"/> table names.</param>
-/// <param name="LegacyId">The legacy id of the record, or of the first record of the batch.</param>
+/// <param name="LegacyId">The legacy id of the record the application refused.</param>
 /// <param name="Code">The application's error code.</param>
 /// <param name="Paths">The field paths the error names.</param>
-internal sealed record ImportFailure(string Entity, int LegacyId, string Code, IReadOnlyList<string> Paths);
+/// <param name="RowMessages">Approved one-line sentences to print under the stop line; empty for an order, whose messages are not approved wording.</param>
+internal sealed record ImportFailure(string Entity, int LegacyId, string Code, IReadOnlyList<string> Paths, IReadOnlyList<string>? RowMessages = null);
 
 /// <summary>What one kind of record did in a run.</summary>
 /// <param name="Imported">How many were saved, or would be saved in a dry run.</param>
 /// <param name="Skipped">How many were already in the target.</param>
 /// <param name="Failure">The record the run stopped on, or null.</param>
-internal sealed record ImportCounts(int Imported, int Skipped, ImportFailure? Failure = null);
+/// <param name="StoppedEarly">True when the run stopped on purpose after the number of orders it was asked for.</param>
+internal sealed record ImportCounts(int Imported, int Skipped, ImportFailure? Failure = null, bool StoppedEarly = false);
+
+/// <summary>Writes one order in its own scope and transaction. A test passes its own to prove the retry and the stops.</summary>
+/// <param name="provider">The tool's service provider.</param>
+/// <param name="snapshot">The order to write.</param>
+/// <param name="cancellationToken">Cancels the write.</param>
+/// <returns>The new order id, or the application's refusal.</returns>
+internal delegate Task<Result<Guid>> OrderWriter(IServiceProvider provider, OrderImportSnapshot snapshot, CancellationToken cancellationToken);
 
 /// <summary>
 /// Imports the mapped orders one at a time, each in its own scope and transaction with all its parts (16 D-04), in legacy id order. An order whose
@@ -28,21 +37,37 @@ internal static class OrderImporter
 {
     /// <summary>Imports the orders, or counts them in a dry run. Stops on the first order the handler refuses.</summary>
     /// <param name="provider">The tool's service provider.</param>
-    /// <param name="orders">The mapped orders; each must carry a snapshot.</param>
+    /// <param name="orders">The mapped orders; each must carry a snapshot, which is checked before the first write.</param>
     /// <param name="dryRun">True to write nothing.</param>
+    /// <param name="progress">Where the run notes the order it reached.</param>
     /// <param name="cancellationToken">Cancels the run between and during orders.</param>
+    /// <param name="stopAfter">Stops cleanly after this many orders were saved; null for no limit.</param>
+    /// <param name="writer">How one order is written; the handler call when null.</param>
     /// <returns>The counts, and the failure when the run stopped.</returns>
-    public static async Task<ImportCounts> RunAsync(IServiceProvider provider, IEnumerable<MappedOrder> orders, bool dryRun, CancellationToken cancellationToken)
+    public static async Task<ImportCounts> RunAsync(
+        IServiceProvider provider,
+        IEnumerable<MappedOrder> orders,
+        bool dryRun,
+        RunProgress progress,
+        CancellationToken cancellationToken,
+        int? stopAfter = null,
+        OrderWriter? writer = null)
     {
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(orders);
+        ArgumentNullException.ThrowIfNull(progress);
 
+        var rows = orders
+            .OrderBy(static order => order.LegacyId)
+            .Select(static order => (order.LegacyId, Snapshot: order.Snapshot ?? throw new InvalidOperationException("A rejected order reached the import.")))
+            .ToList();
+        var write = writer ?? AttemptAsync;
         var imported = 0;
         var skipped = 0;
-        foreach (var order in orders.OrderBy(static order => order.LegacyId))
+        foreach (var (legacyId, snapshot) in rows)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var snapshot = order.Snapshot ?? throw new InvalidOperationException("A rejected order reached the import.");
+            progress.Reach(LegacyReasons.Orders, legacyId);
             if (await NumberTakenAsync(provider, snapshot.Number, cancellationToken).ConfigureAwait(false))
             {
                 skipped++;
@@ -55,10 +80,15 @@ internal static class OrderImporter
                 continue;
             }
 
-            var result = await ImportOneAsync(provider, snapshot, cancellationToken).ConfigureAwait(false);
+            var result = await ImportOneAsync(provider, snapshot, write, cancellationToken).ConfigureAwait(false);
             if (result.IsSuccess)
             {
                 imported++;
+                progress.OrdersWereSaved(1);
+                if (stopAfter is { } limit && imported >= limit)
+                {
+                    return new ImportCounts(imported, skipped, null, StoppedEarly: true);
+                }
             }
             else if (result.Error.Code == OrderErrors.NumberTakenCode)
             {
@@ -66,7 +96,7 @@ internal static class OrderImporter
             }
             else
             {
-                return new ImportCounts(imported, skipped, new ImportFailure(LegacyReasons.Orders, order.LegacyId, result.Error.Code, [.. result.Error.FieldErrors?.Keys ?? []]));
+                return new ImportCounts(imported, skipped, new ImportFailure(LegacyReasons.Orders, legacyId, result.Error.Code, [.. result.Error.FieldErrors?.Keys ?? []]));
             }
         }
 
@@ -74,11 +104,11 @@ internal static class OrderImporter
     }
 
     // A busy answer is tried once more, like a staff member pressing Save again. Each attempt has its own scope, so a failed save cannot touch the retry.
-    private static async Task<Result<Guid>> ImportOneAsync(IServiceProvider provider, OrderImportSnapshot snapshot, CancellationToken cancellationToken)
+    private static async Task<Result<Guid>> ImportOneAsync(IServiceProvider provider, OrderImportSnapshot snapshot, OrderWriter write, CancellationToken cancellationToken)
     {
-        var result = await AttemptAsync(provider, snapshot, cancellationToken).ConfigureAwait(false);
+        var result = await write(provider, snapshot, cancellationToken).ConfigureAwait(false);
         return result.IsFailure && result.Error.Code == OrderErrors.BusyCode
-            ? await AttemptAsync(provider, snapshot, cancellationToken).ConfigureAwait(false)
+            ? await write(provider, snapshot, cancellationToken).ConfigureAwait(false)
             : result;
     }
 

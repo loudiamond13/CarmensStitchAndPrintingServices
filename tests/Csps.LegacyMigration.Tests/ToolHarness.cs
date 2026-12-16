@@ -63,6 +63,7 @@ internal sealed class ToolHarness : IAsyncDisposable
         var restore = await FakeLegacyRestore.CreateAsync(token);
         try
         {
+            await MakeTheFakeRestoreImportableAsync(restore, token);
             var target = await CspsDatabase.CreateAsync();
             return new ToolHarness(restore, target, confirmed ?? FakeConfirmedPeople);
         }
@@ -71,6 +72,14 @@ internal sealed class ToolHarness : IAsyncDisposable
             await restore.DisposeAsync();
             throw;
         }
+    }
+
+    // The standard fake stores the order totals before the discount, and its second order uses the second order type. The tool refuses both
+    // (15 D-06, 15 D-41), so the harness corrects them here and leaves the shared kit as it is.
+    private static async Task MakeTheFakeRestoreImportableAsync(FakeLegacyRestore restore, CancellationToken token)
+    {
+        await restore.ExecuteTestSqlAsync("UPDATE [Orders] SET [TotalAmount] = 1600 WHERE [OrderId] = 1", token);
+        await restore.ExecuteTestSqlAsync("UPDATE [Orders] SET [TotalAmount] = 550, [OrderTypeId] = 1 WHERE [OrderId] = 2", token);
     }
 
     /// <summary>True when the database named by the connection string can be reached.</summary>

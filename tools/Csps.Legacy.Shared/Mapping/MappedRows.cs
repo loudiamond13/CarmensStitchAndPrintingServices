@@ -57,12 +57,16 @@ internal sealed record LegacyOrderParts(
 /// <param name="GarmentsProductTypeId">The id of the retired Garments product type (15 D-14, P7).</param>
 /// <param name="StaffNames">The display names of the staff accounts, for the note lines; anyone missing reads "Legacy import".</param>
 /// <param name="OrderCreatedAt">The created instant of each legacy order after ties (<see cref="TieOffsets.Assign"/>); a missing order uses its stored date.</param>
+/// <param name="Window">The times a record may carry (16 D-52); open when null.</param>
+/// <param name="UsedOrderTypeId">The one order type every order must use (15 D-41); not checked when null.</param>
 internal sealed record LegacyMappingContext(
     LegacyPeople People,
     IReadOnlyDictionary<int, string?> StatusNames,
     Guid GarmentsProductTypeId,
     IReadOnlyDictionary<Guid, string> StaffNames,
-    IReadOnlyDictionary<int, DateTimeOffset> OrderCreatedAt)
+    IReadOnlyDictionary<int, DateTimeOffset> OrderCreatedAt,
+    LegacyTimeWindow? Window = null,
+    int? UsedOrderTypeId = null)
 {
     /// <summary>Gets the name a note line shows for a person: the staff display name, or "Legacy import" for the holder and anyone unknown.</summary>
     public string NameOf(Guid userId) =>
@@ -138,6 +142,21 @@ internal static class LegacyReasons
     /// <summary>Order notes that pass 2000 characters once the P9 lines are added (16 D-01).</summary>
     public const string NotesTooLong = "notes.too-long";
 
+    /// <summary>A legacy order whose type is not the one type every order uses (15 D-41).</summary>
+    public const string OrderTypeNotGarments = "order.type-not-garments";
+
+    /// <summary>A row whose update time is earlier than its creation time; never re-dated (16 D-47, D-02).</summary>
+    public const string RowUpdatedBeforeCreated = "row.updated-before-created";
+
+    /// <summary>A created or updated time before the earliest year in the legacy data (16 D-52).</summary>
+    public const string TimeBeforeEarliest = "time.before-earliest";
+
+    /// <summary>A created or updated time later than the start of the run (16 D-52).</summary>
+    public const string TimeAfterRunStart = "time.after-run-start";
+
+    /// <summary>A part row (item, payment, discount or expense) that names a different order than the one it was given to.</summary>
+    public const string PartNotInOrder = "part.not-in-order";
+
     /// <summary>Gets every reason key, once each.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
@@ -158,5 +177,10 @@ internal static class LegacyReasons
         MoneyTwoDecimals,
         MoneyExtraDecimals,
         NotesTooLong,
+        OrderTypeNotGarments,
+        RowUpdatedBeforeCreated,
+        TimeBeforeEarliest,
+        TimeAfterRunStart,
+        PartNotInOrder,
     ];
 }
