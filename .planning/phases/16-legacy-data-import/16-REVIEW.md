@@ -1,7 +1,7 @@
 ---
 phase: 16-legacy-data-import
 created: 2026-12-15T19:30:00-06:00
-updated: 2026-12-15T23:40:09-06:00
+updated: 2026-12-16T05:31:21-06:00
 reviewed: 2026-12-15T19:45:53-06:00
 depth: standard
 files_reviewed: 62
@@ -70,13 +70,14 @@ files_reviewed_list:
   - tests/Csps.LegacyFitCheck.Tests/ReadOnlyGuardTests.cs
 findings:
   critical: 0
-  warning: 14
-  info: 23
-  total: 37
+  warning: 22
+  info: 29
+  total: 51
   wave1: 9
   wave2: 9
   wave3: 11
   wave4: 8
+  wave5: 14
 status: issues_found
 ---
 
@@ -608,3 +609,157 @@ _Depth: standard_
 | IN4-03 | Accepted: the read-only guard is the real protection; the reflection test is extra. |
 | IN4-04 | Deferred to 16-11: drop the empty wrapper if no caller needs it, refresh the csproj comment. |
 | IN4-05 | Deferred to 16-11: pin the missing matcher cases with tests. |
+
+## Wave 5 review
+
+*Created: 2026-12-16T00:45:00-06:00 · Updated: 2026-12-16T00:45:00-06:00*
+
+**Reviewed:** 2026-12-16
+**Depth:** standard
+**Plans:** 16-11 (the approved mapping as pure functions, `LegacyPeople` pairs and counts, wave 4 fixes) and 16-13 (import tool skeleton, D-45 guard fixes).
+**Files Reviewed:** the 41 files (non-planning) in `git diff 40a428a5 HEAD -- . ':!.planning'` (lock files only checked for package names), plus the code they call: `Order.Import` checks, `ImportedAttribution`, `LegacyDates`, `ImportOrderHandler`, `TrialImport`, `Csps.Server.csproj`, `Program.cs`, the Server integration tests that use the import handler.
+**Findings:** 0 Critical, 8 Warning, 6 Info (wave 5 only)
+
+### Summary
+
+**Mapping against LEGACY-MAPPING.md and D-47.** I traced every row of the approved tables through `LegacyImportMapping`, `LegacyAttribution`, `LegacyValues`, `NoteLines` and `TieOffsets`.
+- Order number, year at the Manila boundary, status words, Cash, Garments, Fixed discounts, Others, P9 line wording, note order and the 2000 limit, item and payment positions by legacy id, the per-kind stamp lists lining up with the part lists, D-33 created times, D-36 updated times, D-47 (3), (4) and (5): all match the map. No stored legacy total is read.
+- Money: `LegacyValues.Money` never rounds a value. It keeps a value only when rounding to two decimals gives the same number, so no cent can change silently. Zeros past two decimals are listed as transformed. A nonzero third or fourth decimal is a rejected row. That is the safe reading of D-02 and D-47 (1).
+- Dates: stored times are read as UTC with `SpecifyKind`, the Manila date comes from `ConvertTimeFromUtc`, and ties get 1 ms in legacy id order.
+- Gaps: D-47 (6) is not enforced anywhere (WR5-02), `OrderTypeId` is never read (WR5-03), and several D-45 to D-47 follow-ups have no plan that owns them (WR5-01).
+
+**Guards.** The ArchUnit seam rules are real: the matching side has positive controls (`ThePortIsImplementedByExactlyOneType`, `TheApplicationRegistrationHoldsNeitherImportHandler` asserts it still sees `CreateOrderHandler`, the Debug-only fact proves the two excepted types do name the import types). The two Debug exceptions are whole Testing-only types that do not exist in a Release assembly, so they cannot hide a production dependency. I confirmed `TestingHostRegistration` is wrapped in `#if CSPS_TESTING`, `Csps.Server.csproj` defines the constant for Debug only, and `Program.cs` calls it only inside `#if CSPS_TESTING`. `ImportOrderHandler` is now named only by `TestingOrdersController`, `TestingHostRegistration`, the fit-check's own registration (it registers its own at `TrialImport.cs:42`) and tests. What is missing is an in-repo failing case for each rule (IN5-03), a scope rule that is not name-based (WR5-05), and a Release-config test that now fails (WR5-04).
+
+**Tool skeleton.** Bad usage exits 64 (no verb, unknown verb, option with no verb), nothing is written to the output writer, and no option can carry a connection string. The source rules ban hand-written SQL, `EnableSensitiveDataLogging`, `LogTo(`, `LoggerFactory`, `*Runner.cs` names, and `ActiveImportStampScope` outside the tool, and I checked the scanners' comment handling. The rules for sensitive logging stop short of the default host loggers and exception text (WR5-06, WR5-08), and the scope rule is by name (WR5-05).
+
+**Data.** Added lines hold only made-up names, `@example.invalid` emails, fixed GUIDs and `Sentinel`-style strings. No em or en dash, no local path, no secret. The two new lock files add no package that the other legacy test projects do not already resolve at the same version. I did not run the suite or the tool.
+
+No necessity findings. I read `necessity-review.md`; the new guards each cover a state this stack can reach.
+
+### Warnings
+
+#### WR5-01: Several D-45, D-46 and D-47 follow-ups have no plan that owns them
+
+**File:** `.planning/phases/16-legacy-data-import/16-14-PLAN.md`, `16-15-PLAN.md`, `16-16-PLAN.md`, `16-18-PLAN.md` (last edited 2026-12-15 17:37, before D-45, D-46 and D-47)
+**Issue:** I searched plans 16-14 to 16-23 for `ImportedAttribution`, `P2-0`, "each record once", "up front", "Recorded by", "pairs" and `D-46`. There are no hits, and plans 16-14 to 16-18 do not mention `D-47`, a staff names step or an update-before-creation check. The summaries point elsewhere: the 16-13 summary says "P2-01, P2-02, P2-05, P2-09 and the D-46 refusal belong to other plans"; the 16-11 summary says "the refusal itself is for 16-14" and the 16-12 summary says "16-13 and 16-14" own P2-01, P2-02 and P2-05. Plan 16-14 holds none of them. D-45 says all of these land before the first rehearsal import, and D-47 names 16-14, 16-15, 16-16 and 16-18. Today nothing builds or tests:
+- the four tighter `ImportedAttribution` checks (`ImportedAttribution.Check` still only refuses an empty creator and an updater with no time);
+- the up-front id check with a plain 400 (P2-02);
+- "an import saves each record once" (P2-05);
+- the transfer "Recorded by" and expense search follow-up (P2-09);
+- the D-46 refusal when the people pairs or counts differ;
+- the "First Last" staff names for note lines (D-47 (2)): `LegacyMappingContext.StaffNames` has no producer;
+- the rejection of an update time before creation (D-47 (6), see WR5-02);
+- one count per entity for rounding in the report (D-47 (1)).
+The test `EveryStampOfARichOrderKeepsTheTighterRulesOfPlan1614` also names plan 16-14 for rules that plan does not contain.
+**Fix:** Before 16-14 runs, amend the plans (the owner's gate on a plan edit applies): add a task per item above to the plan the ruling names, with its test, and add `D-45`, `D-46`, `D-47` to those plans' `must_haves`. If P2-01, P2-02 and P2-05 belong to a new plan, create it ahead of 16-14 so "before the first rehearsal import" holds. Rename the test to say what it checks.
+
+#### WR5-02: A row whose update time is before its creation time is accepted, against D-47 (6)
+
+**File:** `tools/Csps.Legacy.Shared/Mapping/LegacyAttribution.cs:82-92`
+**Issue:** `Stamp` returns `new ImportedAttribution(createdBy, createdAt, updater, updatedDate is { } time ? AsUtc(time) : createdAt)` with no comparison. For an item with no created date (created time is its order's), a payment (created at its payment date), an expense (created at its spent date) or a discount, a legacy `UpdatedDate` earlier than that created time passes through. `Order.Import` does not catch it either, because `ImportedAttribution.Check` has no ordering rule (WR5-01). So the row would import with `UpdatedAtUtc < CreatedAtUtc`. D-47 (6) says such a row is rejected and listed with the reason, never re-dated. The 16-11 summary admits the mapping "passes the values through". The restored copy has 1 expense with an update time, so at least one row is exposed. A spent date is chosen by staff and an edit time is a system time, so the order of the two is not guaranteed.
+**Fix:** The mapping is the right place, because it already owns `RowNotes`. Add `LegacyReasons.UpdatedBeforeCreated = "row.updated-before-created"` (and to `All`). Make `Stamp` take the entity, id and `RowNotes` (or return a note), and reject when `updatedDate is { } time && AsUtc(time) < createdAt`. Do the same for the order's own pair if it can occur. Add one fact per record kind, using the existing `LegacyExpense(...)`, `LegacyPayment(...)` helpers, that sets `UpdatedDate` one second before the created time and expects a null snapshot and a `RowNote` with that key, and one that sets it equal and expects success.
+
+#### WR5-03: `OrderTypeId` is never read, so an order with any order type imports as Garments
+
+**File:** `tools/Csps.Legacy.Shared/Mapping/LegacyImportMapping.cs:24-87`, `tools/Csps.Legacy.Shared/Mapping/MappedRows.cs:60-65`
+**Issue:** The map's `Orders.OrderTypeId` row says the id is matched by value to `OrderTypes`, and every legacy item takes the retired "Garments" type (D-14) only because all 202 items use the first row. D-41 leaves the second `OrderTypes` row out because "no order and no item uses it (0 and 0)". The mapping reads neither `order.OrderTypeId` nor any order type list, and `MappingTestData.LegacyOrder` sets `OrderTypeId = 1` that nothing reads. An order that uses type 2 (or null) would silently import as Garments, which is a silent data change that D-01 is meant to stop. The premise of D-41 is checked nowhere: plan 16-15 only lists "the unused order type" as skipped.
+**Fix:** Give `LegacyMappingContext` the id of the first `OrderTypes` row (`GarmentsOrderTypeId`). In `MapOrder`, `notes.Reject(Orders, id, LegacyReasons.OrderTypeNotGarments)` (`order.type-not-garments`) when `order.OrderTypeId != context.GarmentsOrderTypeId`. A rejected row stops the run for the owner to rule on, so it needs no new "explained" class (D-12). Add facts for type 1 (kept), type 2 and null (rejected).
+
+#### WR5-04: `ImportOrderEndToEndTests` fails in a Release test build, and the Release guard cannot see it
+
+**File:** `tests/Csps.Server.IntegrationTests/Orders/ImportOrderEndToEndTests.cs:233`, `tests/Csps.Server.IntegrationTests/Csps.Server.IntegrationTests.csproj:12-30`
+**Issue:** `Rig.ImportAsync` resolves `ImportOrderHandler` from the real Server host with `GetRequiredService`. P2-04 moved that registration into the Debug-only `TestingHostRegistration`. In a Release build of the Server host the service no longer exists, so all of this class's facts would throw "No service for type ImportOrderHandler". The csproj's Release block lists the test files that name Testing-only types, and `ReleaseBuildTests` builds that list from types declared inside `#if CSPS_TESTING`. `ImportOrderHandler` is declared in Application, so neither sees this file. The 16-13 summary ran only the Architecture tests in Release. I did not run this project in Release; this comes from reading the code. CI builds no Release tests (14 D-119), so it would show up on a developer machine only.
+**Fix:** In `Rig.StartAsync`, register the handler in the test's own host (`builder.ConfigureTestServices(services => services.AddScoped<ImportOrderHandler>())`). The test then passes in both configurations and no longer depends on a Debug-only registration. If it stays on the host's registration, add `<Compile Remove="Orders\ImportOrderEndToEndTests.cs" />` to the Release block. Run `dotnet test --project tests/Csps.Server.IntegrationTests -c Release --filter-class "*ImportOrderEndToEndTests"` once to confirm.
+
+#### WR5-05: The import stamp scope rules are by name, so another implementer outside `src/` passes them
+
+**File:** `tests/Csps.LegacyMigration.Tests/MigrationToolSourceRulesTests.cs:48-62` and `:144-145`, `tests/Csps.ArchitectureTests/ImportStampSeamTests.cs:19-28`
+**Issue:** The ArchUnit rules load only the four `src/` assemblies. The text rule matches `class|record|struct ActiveImportStampScope`. A class named anything else that implements `IImportStampScope` and returns `true`, placed in `tools/Csps.Legacy.Shared`, `tools/Csps.LegacyFitCheck` or any other tool, fails neither rule. `grep` shows no such class today (only test fixtures and `NoImportStampScope`), so nothing is broken now. But D-40 says "only the import tool can let the stamp keep them", and the fit-check is meant to be look-only. The fit-check and the shared library both have Infrastructure access.
+**Fix:** Add a fact next to the existing one: scan every `.cs` file under `tools/` and `src/` (skipping `bin` and `obj`) for a type that lists `IImportStampScope` as a base (`:\s*[^{;]*\bIImportStampScope\b` on a type declaration line, with the existing comment skipping) and require that each hit is either `src/Csps.Infrastructure/Persistence/NoImportStampScope.cs` or under `tools/Csps.LegacyMigration/`. Add scanner facts for a differently named implementer in `tools/Csps.LegacyFitCheck` (flagged) and one in the tool folder (allowed).
+
+#### WR5-06: `Main` has no top-level catch, so the "1 = failed" contract does not exist and exception text can reach the console
+
+**File:** `tools/Csps.LegacyMigration/Program.cs:14-17` and `:28-45`
+**Issue:** The class says exit 1 means failed, but `RunAsync` has no `try`/`catch`, and `Failed`, `Refused` and `Succeeded` are never returned. When plan 16-14 adds verbs, any exception (a `SqlException`, a `DbUpdateException`, an `InvalidOperationException` from a bad row) ends the process through the runtime's unhandled-exception path: a stack trace and the exception message on stderr, and an exit code that is not 1. `SqlException` messages carry the server and database names and, for a truncation error, the offending value. `DbUpdateException` and `FormatException` can carry row text. The privacy promise (counts and legacy ids only) is tested only for the usage error. `CancellationToken.None` is also passed in `Main`, so Ctrl+C is not handled at all.
+**Fix:** Wrap the verb call in `RunAsync`:
+```csharp
+try { return await handler(args[1..], seams, output, error, cancellationToken).ConfigureAwait(false); }
+catch (OperationCanceledException) { await error.WriteLineAsync("Cancelled.").ConfigureAwait(false); return Failed; }
+catch (Exception ex) { await error.WriteLineAsync($"The run failed ({ex.GetType().Name}). See the run log.").ConfigureAwait(false); return Failed; }
+```
+Wire a `CancellationTokenSource` to `Console.CancelKeyPress` in `Main`. Make the verb table injectable (an internal overload taking it) so a test can register a verb that throws with a message holding a made-up secret, and assert exit 1, no secret on either writer, and `Failed` used.
+
+#### WR5-07: `InternalsVisibleTo Csps.LegacyMigration` is granted before anything uses it, to the assembly that holds the active stamp scope
+
+**File:** `src/Csps.Infrastructure/Csps.Infrastructure.csproj:23-24`, `tests/Csps.ArchitectureTests/InfrastructureInternalsTests.cs:25-26`
+**Issue:** Wave 4's WR4-01 asked for the internals list to be small and pinned. The pin test is good, but the new entry was added with the reason "plan 16-14's host needs the internal `AuditTrail`". Plan 16-14 does not use `AuditTrail`: it only needs `IAuditTrail` to resolve (a public port), and the audit entry is plan 16-20. The 16-13 summary says "Nothing in this plan uses it yet". Until then the grant gives the one tool that will switch the stamp seam on a way to name every internal store, `RecordStampInterceptor`, `CspsUnitOfWork` and the readers, which the source rules do not cover (they ban SQL tokens, not internal types). The pinned test records the rationale as if it were settled.
+**Fix:** Remove the grant and its line in `AllowedGrants` now. When 16-20 needs `AuditTrail`, prefer a public composition method in Infrastructure (for example `AddCspsAuditTrail(this IServiceCollection)`) so the tool needs no internals; only if that is not possible, add the grant in 16-20 with a source rule that the tool names no Infrastructure internal type except `AuditTrail`.
+
+#### WR5-08: The sensitive-logging source rule bans EF hooks only, not the default host loggers or exception text
+
+**File:** `tests/Csps.LegacyMigration.Tests/MigrationToolSourceRulesTests.cs:16-29`
+**Issue:** The banned tokens are `EnableSensitiveDataLogging`, `LogTo(` and `LoggerFactory`. The tool's host (plan 16-14, `MigrationHost`) will almost certainly use `Host.CreateApplicationBuilder` or `Host.CreateDefaultBuilder`, which register console and debug logging at Information. EF Core then logs commands and, on failure, the exception, which for a SQL truncation error holds the offending value. None of `Host.Create`, `AddConsole`, `AddDebug`, `AddSimpleConsole`, `AddSerilog`, `AddLogging`, `ILogger<`, `Console.Write(` followed by an exception, or `ConnectionString` in a write call is covered. The plan says the rule guards "sensitive logging" and T-16-63 (CWE-532) rests on it. The fit-check has the same list, but it never builds a host.
+**Fix:** Add the tokens `AddConsole`, `AddDebug`, `AddSimpleConsole`, `AddSerilog`, `AddLogging`, `ILogger<`, `Host.CreateDefaultBuilder` and `Host.CreateApplicationBuilder`. Also add a rule that only `Program.cs` touches `Console.Out` or `Console.Error`, and let `RunLog.cs` (plan 16-14) be the one logger. Add scanner facts for each new token. If the host needs `Host.CreateApplicationBuilder`, clear the providers (`builder.Logging.ClearProviders()`) in the same file and test it.
+
+### Info
+
+#### IN5-01: Tie offsets can collide with another order's stored time and nothing checks that created times stay distinct
+
+**File:** `tools/Csps.Legacy.Shared/Mapping/TieOffsets.cs:20-28`, `tools/Csps.Legacy.Shared/Mapping/LegacyImportMapping.cs:67-70`
+**Issue:** D-05's aim is stable newest-first sorting. Each tied order gets 1 ms per earlier tied order. SQL `datetime` stores about 3 ms steps, so a group of four or more ties can reach the next stored time, and two different orders then share one created instant. The 16-11 summary notes this and nothing enforces it. Also `OrderDate` (the Manila date) and the order number's year come from the stored value, not from the offset instant. An offset across 16:00:00 UTC on 31 December would give a created instant in the new Manila year with the old year in the number. Neither can happen in the restored copy (0 ties).
+**Fix:** After `Assign`, check that all created instants are distinct and fail with a plain message if not (or return a note the report lists). Optionally derive the Manila date and year from the stored value on purpose and add one fact that documents it.
+
+#### IN5-02: The Debug exceptions in the Server rule are wider than the positive control
+
+**File:** `tests/Csps.ArchitectureTests/LayerTests.cs:83-91` and `:93-106`
+**Issue:** `ServerNeverNamesTheImportSnapshotOrTheImportHandlers` exempts the whole of `TestingOrdersController` and `TestingHostRegistration` for all three types. The Debug fact proves only that they depend on `OrderImportSnapshot` and `ImportOrderHandler`. Either type could also start naming `ImportCompanyExpensesHandler` and no rule would fail. Both types are absent from Release, so no production code is hidden, but the exemption is bigger than the need. Also, CI never loads a Release assembly into ArchUnit (14 D-119), so "no Release registration" rests on `#if CSPS_TESTING` plus the csproj's Debug-only define.
+**Fix:** Add a second Server rule with the same exemptions that bans `ImportCompanyExpensesHandler` for every Server type without exemptions. Optionally add a text fact that `src/Csps.Server/Testing/TestingHostRegistration.cs` starts with `#if CSPS_TESTING` and that `Csps.Server.csproj` defines the constant only under `'$(Configuration)' == 'Debug'`.
+
+#### IN5-03: The new ArchUnit rules have no in-repo failing case
+
+**File:** `tests/Csps.ArchitectureTests/ImportStampSeamTests.cs:21-39`, `tests/Csps.ArchitectureTests/LayerTests.cs:83-91`
+**Issue:** The 16-13 summary lists mutation checks (a Server class `AlwaysOn : IImportStampScope`, a Server type registering the handler, the handler put back in `OrdersApplicationRegistration`) that were done by hand and deleted. The positive controls prove the rules can see the allowed types. Nothing in the repository proves a rule fails on a violation, so a future ArchUnitNET upgrade or a refactor that changes how generic method calls or primary-constructor parameters count as dependencies could turn a rule into a pass with no test failing. P2-03 exists because the old regex missed exactly such a case.
+**Fix:** Add a small fixture assembly or a few fixture types in the test project (for example `FixtureAlwaysOnScope : IImportStampScope` and `FixtureRegistration` calling `AddScoped<ImportOrderHandler>()`), load them into a second `Architecture`, and assert each rule throws `FailedArchRuleException` for them. That is one fact per rule.
+
+#### IN5-04: Skeleton test and constants that prove less than they say
+
+**File:** `tests/Csps.LegacyMigration.Tests/ProgramTests.cs:26-37`, `tools/Csps.LegacyMigration/Program.cs:14-16`
+**Issue:** `AConnectionStringOnTheCommandLineIsRefusedAndNeverPrinted` passes only because the verb table is empty, so every first argument is a usage error. When 16-14 adds `dry-run` and `import`, `dry-run --source <text>` is not covered. `ToolHarness.DryRunAsync` and `ImportAsync` have no caller yet, and `Succeeded`, `Failed` and `Refused` are unused (see WR5-06). This is expected for a skeleton, but nothing records that the test must be extended.
+**Fix:** In plan 16-14, add the same fact for each known verb (`dry-run --source <fake connection text>`, `import --target <text>`) and assert exit 64 and that the text appears on neither writer.
+
+#### IN5-05: Small gaps in the mapping function
+
+**File:** `tools/Csps.Legacy.Shared/Mapping/LegacyImportMapping.cs:24-87`, `tools/Csps.Legacy.Shared/Mapping/LegacyAttribution.cs:68-79`
+**Issue:** (1) `MapOrder` never checks that each part row's `OrderId` equals `order.OrderId`. A wrong grouping by the caller would import a payment onto the wrong order with no note. `FindUnplacedRows` checks only set membership. (2) `StatusChangedAt` follows the map text (discount updated dates only), but a discount that has its own date (D-47 (4)) can then be created after its order's status-changed time. It is harmless for the data today (all 52 are empty) and the domain does not compare them, so this is only a note. (3) `MapOrder` is 63 lines, over the usual 50.
+**Fix:** (1) Throw `ArgumentException` when any part's `OrderId` differs, or reject it with `*.no-order`. (2) Add the discount's own date to `StatusChangedAt`, or write down in the method comment that it is left out on purpose. (3) Extract the attribution block into a helper.
+
+#### IN5-06: Small text slips in the docs
+
+**File:** `docs/operations/ci.md:213`, `docs/api/orders.md:699`
+**Issue:** The new sentence in the CI table lists three test projects with a missing comma after the first ("(`tests/Csps.LegacyFitCheck.Tests`) the shared legacy tests (...) and the legacy import tool tests"). The orders API sentence is now one very long line that mixes three facts.
+**Fix:** Add the comma and split the orders sentence at "The production server does not register the handler at all".
+
+---
+
+_Wave 5 reviewed: 2026-12-16T00:45:00-06:00_
+_Reviewer: Claude (gsd-code-reviewer)_
+_Depth: standard_
+
+## Wave 5 outcomes (orchestrator, 2026-12-16)
+
+| Finding | Outcome |
+|---|---|
+| WR5-01 | Fixed by ownership (owner D-48): new plan 16-24 owns the server-side D-45 fixes (P2-01, P2-02, P2-05, P2-09) and the review test gaps; 16-14 owns the D-46 refusal; 16-15 owns the D-47 "First Last" names and rejections; 16-18 owns the D-47 money counts. |
+| WR5-02 | Deferred to 16-15 (plan step): reject and list a row whose update time is before its creation (D-47 item 6), test first. |
+| WR5-03 | Deferred to 16-15: reject and list an order whose type is not the one used type (D-41, D-01), test first. |
+| WR5-04 | Deferred to 16-24: make the Release test build of `ImportOrderEndToEndTests` safe (exclude or resolve differently) and add it to the Release guard. |
+| WR5-05 | Deferred to 16-24: stamp scope rules by interface across src, tools and the shared library, not by name. |
+| WR5-06 | Deferred to 16-14: a top-level catch that returns exit 1 with a plain message (no exception text, no server or database names) and Ctrl+C handling. |
+| WR5-07 | Deferred to 16-14: keep `InternalsVisibleTo Csps.LegacyMigration` only if 16-14 needs an internal type; otherwise remove it and update the pinned list. |
+| WR5-08 | Deferred to 16-14: the tool host clears default console and debug loggers and the source rule bans exception text in output. |
+| IN5-01 | Deferred to 16-15: keep a tie group clear of the next stored time. |
+| IN5-02 | Deferred to 16-24: narrow the Debug exceptions to what the positive control proves. |
+| IN5-03 | Deferred to 16-24: add an in-repo failing fixture for the ArchUnit rules. |
+| IN5-04 | Accepted: 16-14 adds the first verbs and real tests. |
+| IN5-05 | Deferred to 16-15: check part rows belong to the order; split `MapOrder` on the next touch. |
+| IN5-06 | Accepted: wording nits, fixed on the next touch of those docs. |
