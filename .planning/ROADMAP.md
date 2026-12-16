@@ -1675,7 +1675,7 @@ Plans:
 
 **Research flag:** Needs research. The import route into the live database (the host's one database has been CSPS's since Phase 3) is LOW confidence, and whether the image mapping can resume depends on how legacy images turn out to be stored.
 
-**Plans**: 4/23 plans executed in 12 waves (planned 2026-12-12, revised the same day to keep each plan small; code plans lead with an end-to-end tracer task; TDD; no UI contract (16 D-42); owner gates in 16-12, 16-22 and 16-23)
+**Plans**: 7/23 plans executed in 12 waves (planned 2026-12-12, revised the same day to keep each plan small; code plans lead with an end-to-end tracer task; TDD; no UI contract (16 D-42); owner gates in 16-12, 16-22 and 16-23)
 **Wave 1**
 - [x] 16-01-PLAN.md (wave 1): company expense import factory and the `LegacyId` column with its filtered unique index (MIG-03)
 - [x] 16-02-PLAN.md (wave 1): audit lines keep `L` order numbers (P1) and one attribution helper shows "Legacy import" (P5)
@@ -1683,9 +1683,9 @@ Plans:
 - [x] 16-06-PLAN.md (wave 1): docs wording for phases 15 to 17 and the `CSPS_Rehearsal` name (16 D-24, D-41)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 16-04-PLAN.md (wave 2): shared legacy library, part 1b: both read-only contexts and their models behind one base (IN-04)
-- [ ] 16-07-PLAN.md (wave 2): the import stamp seam (P2), fail-closed, server can never activate it; SEC-08 amended (16 D-40)
-- [ ] 16-08-PLAN.md (wave 2): order import snapshot carries each part's legacy attribution (P3)
+- [x] 16-04-PLAN.md (wave 2): shared legacy library, part 1b: both read-only contexts and their models behind one base (IN-04)
+- [x] 16-07-PLAN.md (wave 2): the import stamp seam (P2), fail-closed, server can never activate it; SEC-08 amended (16 D-40)
+- [x] 16-08-PLAN.md (wave 2): order import snapshot carries each part's legacy attribution (P3)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 16-05-PLAN.md (wave 3): shared legacy library, part 1c: test kit, shared test project, one raw-SQL refusal Theory (IN-04)
@@ -1829,7 +1829,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 17. Decimal insertion
 | 13. Quote Inquiries | 27/27 | Complete    | 2026-11-26 |
 | 14. Hardening & Release Readiness | 43/43 | Complete    | 2026-12-09 |
 | 15. Legacy Discovery & Mapping | 19/19 | Complete    | 2026-12-11 |
-| 16. Legacy Data Import | 4/23 | In Progress | - |
+| 16. Legacy Data Import | 7/23 | In Progress | - |
 | 17. Legacy Data Cutover | 0/TBD | Not started | - |
 
 ## Backlog
