@@ -2,16 +2,16 @@
 phase: "16"
 slug: "legacy-data-import"
 plan: "16-12"
-status: pending-owner-review
+status: passed
 created: "2026-12-15T23:05:12-06:00"
-updated: "2026-12-15T23:05:12-06:00"
+updated: "2026-12-15T23:28:54-06:00"
 ---
 
 # Phase 16: Focused security review of the stamp seam (P2)
 
-*Created: 2026-12-15T23:05:12-06:00 · Updated: 2026-12-15T23:05:12-06:00*
+*Created: 2026-12-15T23:05:12-06:00 · Updated: 2026-12-15T23:28:54-06:00*
 
-Verdict: **Pending owner review**
+Verdict: **Passed by the owner (D-45, 2026-12-15)**
 
 This is the focused review the owner asked for in 16 D-32. Nothing is imported, even locally, until the owner passes it (16 D-31). It follows the format of `15-SECURITY.md`.
 
@@ -68,7 +68,7 @@ Severity scale as in `15-SECURITY.md`: critical, high, medium, low. Disposition 
 | T-16-14 | Spoofing (CWE-915) | order snapshot attribution | high | The attribution is init-only on `OrderImportSnapshot`. `ApplyImportStamp` is `internal` on all six order types and has one caller chain: `Order.Import` (`Order.cs:437`) to `ApplyImportStamps` (`Order.cs:1595`). Staff create and child-add paths never call it. The save seam refuses marked records outside the tool. `CheckAttributions` makes the marker all or nothing across the graph. | `OrderImportAttributionTests` (domain side); `ForgedImportMembersInTheBodyAreIgnored` in `OrderAttributionTests`; `RecordStampInterceptorTests` | open, awaiting owner (see P2-01, P2-03; the order graph is not yet pushed through the real interceptor, which plans 16-13 and 16-14 add) |
 | T-16-19 | Elevation of privilege | `ImportCompanyExpensesHandler` and `ImportOrderHandler` reachable from HTTP | high | No controller or route uses either handler in production. `ImportCompanyExpensesHandler` is registered nowhere in `src/Csps.Server` (grep: 0). `ImportOrderHandler` is registered in Server DI (`OrdersApplicationRegistration.cs:75`, not under `#if`), but its only Server caller, `TestingOrdersController`, is inside `#if CSPS_TESTING` and builds its snapshot with no attribution. Any stamp that did arrive is refused by the seam. | grep results below; `ImportStampScopeTests`; no architecture test pins this (P2-03, P2-04) | open, awaiting owner |
 | T-16-25 | Elevation of privilege | an unreviewed seam used for an import (16 D-31) | high | This gate. Plans 16-13 and 16-14 depend on this plan. | the owner's own reply | open until the owner passes |
-| T-16-26 | Repudiation | review outcomes not recorded | medium | Every finding carries an Outcome. The pass is a dated D-number in `16-CONTEXT.md`. | Findings table | open until the owner rules |
+| T-16-26 | Repudiation | review outcomes not recorded | medium | Every finding carries an Outcome. The pass is a dated D-number in `16-CONTEXT.md`. | Findings table | closed (D-45) |
 | T-16-SC | Tampering | package installs | high | This plan adds and bumps no package. | `git diff --stat` shows only `.planning/` files | closed |
 
 CWE notes. CWE-345 (insufficient verification of data authenticity): a forged creator or time must not be kept; handled by the marker plus scope plus fail-closed refusal. CWE-915 (mass assignment): a request body must not set the stamp or marker; handled by request types that have no such members. CWE-269 (improper privilege management): no host code can turn the seam on; handled by one off registration, with the source-scan weakness noted in P2-03.
@@ -118,15 +118,15 @@ Nothing in this table is fixed in this plan. The plan says a real defect is reco
 
 | ID | What | Review IDs | Severity | Outcome |
 |----|------|-----------|----------|---------|
-| P2-01 | `ImportedAttribution.Check` accepts a default created time, an update time with no updater, `Guid.Empty` as updater and an update before the creation. A part's created time is not compared with its order's. This reaches `Order` and its five parts, `CompanyExpense` and `MoneyTransfer`. | WR-02, WR2-01, IN3-01 | medium | owner to rule |
-| P2-02 | An unknown stamp user, payer or category id fails at save as a raw database error and rolls the whole batch back, not as a plain "bad reference" 400. Orders miss the stamp ids; expenses miss the stamp ids, payer and category. | WR2-02, IN3-01 | low | owner to rule |
-| P2-03 | The seam's guard-rail tests are weaker than they look: the source scan can be bypassed by a defaulted constructor parameter (shown above); no test stops Server from using the import types or handlers; "import handlers stay out of the server" was a one-time grep. | WR2-04, WR3-04 | medium | owner to rule |
-| P2-04 | `ImportOrderHandler` is registered in the production Server DI (`OrdersApplicationRegistration.cs:75`) although only the Testing-only controller uses it. Is that intended? | WR3-04 | low | owner to rule |
-| P2-05 | A marked record that is `Modified` (not `Added`) while the scope is on is stamped as a staff edit and loses its legacy updater. Only `Added` records are gated. | IN2-01, 16-07 note | low | owner to rule |
-| P2-06 | A permanently deleted ("delete forever") imported row is gone from the re-run check, so a re-run can create it again. | IN3-03 | low | owner to rule |
-| P2-07 | The import tool must live outside `src/`, or the source scan must be changed by name with the owner's approval. | 16-07 note | info | owner to rule |
-| P2-08 | New staff-visible-in-principle wording "Choose who sent the cash." (`MoneyRules.FromRequired`, `MoneyRules.cs:49`) needs the owner's yes. It is shown only if the import is called with an empty sender. | 16-10 note | info | owner to rule |
-| P2-09 | "Legacy import" display gaps: money transfer Recorded by, the audit person filter, expense search, and three screens that build names by hand. | WR-01, IN-02, IN-03 | low | owner to rule |
+| P2-01 | `ImportedAttribution.Check` accepts a default created time, an update time with no updater, `Guid.Empty` as updater and an update before the creation. A part's created time is not compared with its order's. This reaches `Order` and its five parts, `CompanyExpense` and `MoneyTransfer`. | WR-02, WR2-01, IN3-01 | medium | Owner (D-45): "Tighten all four". Refuse all four cases, test first, before the first rehearsal import (16-13/16-14). The part versus order created-time comparison is not ruled; current behavior stays. |
+| P2-02 | An unknown stamp user, payer or category id fails at save as a raw database error and rolls the whole batch back, not as a plain "bad reference" 400. Orders miss the stamp ids; expenses miss the stamp ids, payer and category. | WR2-02, IN3-01 | low | Owner (D-45): "Check orders and expenses". Look up ids before saving and return a plain 400 naming the row, in 16-14. |
+| P2-03 | The seam's guard-rail tests are weaker than they look: the source scan can be bypassed by a defaulted constructor parameter (shown above); no test stops Server from using the import types or handlers; "import handlers stay out of the server" was a one-time grep. | WR2-04, WR3-04 | medium | Owner (D-45): "Strengthen fully". ArchUnit rules replace the text scan; Server never depends on the import types or handlers (TestingOrdersController is the named Debug exception). In 16-13/16-14. |
+| P2-04 | `ImportOrderHandler` is registered in the production Server DI (`OrdersApplicationRegistration.cs:75`) although only the Testing-only controller uses it. Is that intended? | WR3-04 | low | Owner (D-45): "Strengthen fully". Register `ImportOrderHandler` only under `CSPS_TESTING`. In 16-13/16-14. |
+| P2-05 | A marked record that is `Modified` (not `Added`) while the scope is on is stamped as a staff edit and loses its legacy updater. Only `Added` records are gated. | IN2-01, 16-07 note | low | Owner (D-45): "Write the rule, add a test". The rule "an import saves each record once" is written down and pinned by a test. No behavior change. |
+| P2-06 | A permanently deleted ("delete forever") imported row is gone from the re-run check, so a re-run can create it again. | IN3-03 | low | Owner (D-45): "Accept, add a runbook line". The runbook says never to run the import against a database staff have started using (matches D-05). |
+| P2-07 | The import tool must live outside `src/`, or the source scan must be changed by name with the owner's approval. | 16-07 note | info | Owner (D-45): "Strengthen fully". Keep the rule: the import tool lives under `tools/`. |
+| P2-08 | New staff-visible-in-principle wording "Choose who sent the cash." (`MoneyRules.FromRequired`, `MoneyRules.cs:49`) needs the owner's yes. It is shown only if the import is called with an empty sender. | 16-10 note | info | Owner (D-45): "Keep it". The wording "Choose who sent the cash." stays. |
+| P2-09 | "Legacy import" display gaps: money transfer Recorded by, the audit person filter, expense search, and three screens that build names by hand. | WR-01, IN-02, IN-03 | low | Owner (D-45): "Fix the two that matter". Transfers show "Legacy import" as Recorded by, and expense search finds "Legacy import", in one small follow-up plan. The audit person filter (07 D-37) and the three list screens stay as they are. |
 
 Not findings, for the record: the other review items (WR-03, WR2-03, WR3-01 to WR3-03, IN-01, IN-04 to IN-06, IN2-02 to IN2-05, IN3-02, IN3-04 to IN3-07) already have outcomes in `16-REVIEW.md`. WR2-03 and WR3-03 (push an imported order graph and a transfer through the real interceptor, and pin the implementers of `IImportStamped`) are deferred to 16-13 and 16-14. They matter to this gate because the order graph and the transfer have no real-interceptor proof yet; the expense does (run 1). I did not raise them again.
 
@@ -221,6 +221,4 @@ Choices:
 
 ## Verdict
 
-**Pending owner review**
-
-The review is complete and awaits your reading. Recorded outcomes will replace "owner to rule" in the Findings table, and your pass will be recorded as a dated D-number in `16-CONTEXT.md` (the next free number is D-45; D-43 and D-44 are already used).
+**Passed by the owner (D-45, 2026-12-15).** The owner passed the review in chat and chose "pass now, fix before import": the fixes in the Findings table are built in 16-13, 16-14 and one small follow-up plan, all before the first rehearsal import.
