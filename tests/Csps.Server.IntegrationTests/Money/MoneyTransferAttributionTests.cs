@@ -62,6 +62,44 @@ public sealed class MoneyTransferAttributionTests(CspsDatabase database) : IClas
     }
 
     [Fact]
+    public async Task ForgedImportMembersInTheBodyAreIgnored()
+    {
+        await database.ResetAsync();
+        await using var factory = CspsApiFactory.ForDatabase(database.ConnectionString);
+        using var client = factory.CreateClient();
+        var carmen = await MoneyFixtures.StartStaffAsync(factory, database, Roles.Manager, "Carmen", "Reyes");
+        var liza = await MoneyFixtures.StartStaffAsync(factory, database, Roles.Admin, "Liza", "Mercado");
+        var other = await MoneyFixtures.StartStaffAsync(factory, database, Roles.Admin, "Paolo", "Garcia");
+        var today = await ExpenseFixtures.TodayAsync(factory);
+        await MoneyFixtures.SeedPaymentAsync(database, carmen.UserId, "ORD-2026-0001", 1000.00m, today, Now);
+        var body = MoneyFixtures.TransferBody(liza.UserId, 300.00m, today);
+        body["legacyId"] = 7;
+        body["carriesImportStamp"] = true;
+        body["attribution"] = new Dictionary<string, object?>
+        {
+            ["createdById"] = other.UserId,
+            ["createdAtUtc"] = "1999-01-01T00:00:00Z",
+            ["updatedById"] = other.UserId,
+            ["updatedAtUtc"] = "1999-01-01T00:00:00Z",
+        };
+        body.ContainsKey("legacyId").ShouldBeTrue();
+        body.ContainsKey("carriesImportStamp").ShouldBeTrue();
+        body.ContainsKey("attribution").ShouldBeTrue();
+        carmen.UserId.ShouldNotBe(other.UserId);
+        var before = TimeProvider.System.GetUtcNow();
+
+        using var response = await MoneyFixtures.PostTransferAsync(client, carmen.AccessToken, body);
+
+        var after = TimeProvider.System.GetUtcNow();
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var row = (await MoneyFixtures.ReadTransfersAsync(database)).ShouldHaveSingleItem();
+        row.CreatedById.ShouldBe(carmen.UserId);
+        row.CreatedAtUtc.ShouldBeInRange(before.AddSeconds(-1), after.AddSeconds(1));
+        row.UpdatedById.ShouldBeNull();
+        row.UpdatedAtUtc.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task ATransferRecordedByAnAdminIsStampedWithThatAdmin()
     {
         await database.ResetAsync();

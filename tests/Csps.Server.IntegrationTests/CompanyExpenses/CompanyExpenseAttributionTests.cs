@@ -53,6 +53,44 @@ public sealed class CompanyExpenseAttributionTests(CspsDatabase database) : ICla
     }
 
     [Fact]
+    public async Task ForgedImportMembersInTheBodyAreIgnored()
+    {
+        await using var factory = CspsApiFactory.ForDatabase(database.ConnectionString);
+        using var client = factory.CreateClient();
+        var caller = await TestSessions.StartAsync(factory, Roles.Admin);
+        var other = await TestSessions.StartAsync(factory, Roles.Manager);
+        var today = await ExpenseFixtures.TodayAsync(factory);
+        var body = ExpenseFixtures.ValidBody(ExpenseFixtures.SuppliesId, caller.UserId, today);
+        body["legacyId"] = 7;
+        body["carriesImportStamp"] = true;
+        body["attribution"] = new Dictionary<string, object?>
+        {
+            ["createdById"] = other.UserId,
+            ["createdAtUtc"] = "1999-01-01T00:00:00Z",
+            ["updatedById"] = other.UserId,
+            ["updatedAtUtc"] = "1999-01-01T00:00:00Z",
+        };
+        body.ContainsKey("legacyId").ShouldBeTrue();
+        body.ContainsKey("carriesImportStamp").ShouldBeTrue();
+        body.ContainsKey("attribution").ShouldBeTrue();
+        caller.UserId.ShouldNotBe(other.UserId);
+        var before = TimeProvider.System.GetUtcNow();
+
+        var created = await ExpenseFixtures.CreateAsync(client, caller.AccessToken, body);
+
+        var after = TimeProvider.System.GetUtcNow();
+        await using var context = database.CreateContext();
+        var row = await context.CompanyExpenses.AsNoTracking()
+            .SingleAsync(expense => expense.Id == created.GetProperty("id").GetGuid(), TestContext.Current.CancellationToken);
+        row.LegacyId.ShouldBeNull();
+        row.CarriesImportStamp.ShouldBeFalse();
+        row.CreatedById.ShouldBe(caller.UserId);
+        row.CreatedAtUtc.ShouldBeInRange(before.AddSeconds(-1), after.AddSeconds(1));
+        row.UpdatedById.ShouldBeNull();
+        row.UpdatedAtUtc.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task AnExpenseRecordedByAnAdminAndPaidByAManagerReadsPaidByTheManagerAndRecordedByTheAdmin()
     {
         await using var factory = CspsApiFactory.ForDatabase(database.ConnectionString);
