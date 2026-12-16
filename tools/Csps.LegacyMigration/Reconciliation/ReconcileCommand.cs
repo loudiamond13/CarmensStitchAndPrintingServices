@@ -1,16 +1,20 @@
+using Csps.LegacyMigration.Reports;
+
 namespace Csps.LegacyMigration.Reconciliation;
 
-/// <summary>What the reconcile step needs. The report paths are for plan 16-18; this step writes no file.</summary>
+/// <summary>What the reconcile step needs.</summary>
 /// <param name="SourceConnection">The legacy restore.</param>
 /// <param name="TargetConnection">The migrated target.</param>
-/// <param name="PrivateReportFolder">Where the private report goes, or null.</param>
-/// <param name="SummaryPath">Where the committed summary goes, or null.</param>
-internal sealed record ReconcileRequest(string SourceConnection, string TargetConnection, string? PrivateReportFolder, string? SummaryPath);
+/// <param name="PrivateReportFolder">Where the private report goes (a folder inside <c>_local</c>), or null to write none.</param>
+/// <param name="SummaryPath">Where the committed summary goes, or null to write none.</param>
+/// <param name="Clock">The clock the report timestamps come from; the system clock when null.</param>
+internal sealed record ReconcileRequest(string SourceConnection, string TargetConnection, string? PrivateReportFolder, string? SummaryPath, TimeProvider? Clock = null);
 
 /// <summary>What the reconcile step found.</summary>
-/// <param name="ExitCode">0 when everything is explained, 2 when anything is not.</param>
+/// <param name="ExitCode">0 when everything is explained, 2 when anything is not, 1 when a report was refused.</param>
 /// <param name="Result">The full result. Its summary lines hold counts and pass or fail only.</param>
-internal sealed record ReconcileOutcome(int ExitCode, ReconciliationResult Result);
+/// <param name="Summary">What the committed summary writer did, or null when no path was given.</param>
+internal sealed record ReconcileOutcome(int ExitCode, ReconciliationResult Result, ReportWriteResult? Summary = null);
 
 /// <summary>
 /// The reconcile step (MIG-07, 16 D-14): reads the legacy restore and the target again, compares them and exits 2 on any unexplained
@@ -21,11 +25,14 @@ internal static class ReconcileCommand
     /// <summary>The exit code when every difference is explained.</summary>
     public const int Passed = 0;
 
+    /// <summary>The exit code when a report was refused (the folder is outside <c>_local</c>, or the summary held a value the run read).</summary>
+    public const int ReportRefused = 1;
+
     /// <summary>The exit code when anything is unexplained.</summary>
     public const int Unexplained = 2;
 
-    /// <summary>Reads both sides and compares them.</summary>
-    /// <param name="request">The two databases.</param>
+    /// <summary>Reads both sides, compares them and writes the reports the request asks for.</summary>
+    /// <param name="request">The two databases and the report paths.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The exit code and the result.</returns>
     public static async Task<ReconcileOutcome> RunAsync(ReconcileRequest request, CancellationToken cancellationToken)
@@ -41,6 +48,15 @@ internal static class ReconcileCommand
         }
 
         var result = Reconciler.Compare(legacy, csps);
-        return new ReconcileOutcome(result.Passed ? Passed : Unexplained, result);
+        var now = (request.Clock ?? TimeProvider.System).GetLocalNow();
+
+        ReportWriteResult? summary = null;
+        if (request.SummaryPath is { } summaryPath)
+        {
+            summary = CommittedSummary.Save(summaryPath, result, now);
+        }
+
+        var exit = summary is { Written: false } ? ReportRefused : result.Passed ? Passed : Unexplained;
+        return new ReconcileOutcome(exit, result, summary);
     }
 }
