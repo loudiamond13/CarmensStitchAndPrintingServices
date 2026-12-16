@@ -49,6 +49,27 @@ public sealed class ConstraintCatalogTests
     }
 
     [Fact]
+    public async Task AForeignKeyInAnotherSchemaThatReusesADboForeignKeyNameIsNotAddedToTheDboFact()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyRestore.CreateAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            await fake.ExecuteTestSqlAsync("CREATE TABLE SentinelParent ([A] int NOT NULL CONSTRAINT PK_SentinelParent PRIMARY KEY)", token);
+            await fake.ExecuteTestSqlAsync("CREATE TABLE SentinelChild ([X] int NOT NULL)", token);
+            await fake.ExecuteTestSqlAsync("ALTER TABLE SentinelChild ADD CONSTRAINT FK_SentinelSame FOREIGN KEY ([X]) REFERENCES SentinelParent ([A])", token);
+            await fake.ExecuteTestSqlAsync("CREATE SCHEMA SentinelOther", token);
+            await fake.ExecuteTestSqlAsync("CREATE TABLE SentinelOther.OtherParent ([P] int NOT NULL CONSTRAINT PK_OtherParent PRIMARY KEY)", token);
+            await fake.ExecuteTestSqlAsync("CREATE TABLE SentinelOther.OtherChild ([Q] int NOT NULL)", token);
+            await fake.ExecuteTestSqlAsync("ALTER TABLE SentinelOther.OtherChild ADD CONSTRAINT FK_SentinelSame FOREIGN KEY ([Q]) REFERENCES SentinelOther.OtherParent ([P])", token);
+
+            var facts = await ReadAsync(fake, token);
+
+            facts.ForeignKeys.ShouldHaveSingleItem().ShouldBe(new ForeignKeyFact("SentinelChild", "X", "SentinelParent", "A", "NO ACTION"));
+        }
+    }
+
+    [Fact]
     public async Task AForeignKeyToAUniqueIndexShowsTheParentTableAndColumn()
     {
         var token = TestContext.Current.CancellationToken;
