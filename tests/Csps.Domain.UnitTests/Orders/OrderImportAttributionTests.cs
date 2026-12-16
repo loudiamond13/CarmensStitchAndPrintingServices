@@ -231,6 +231,85 @@ public sealed class OrderImportAttributionTests
     }
 
     [Fact]
+    public void AStampWithADefaultCreatedTimeIsRefusedOnTheOrderAndOnEveryKindOfChild()
+    {
+        var noTime = Stamp(62) with { CreatedAtUtc = default };
+
+        AssertRefusedEverywhere(noTime, "createdAtUtc", ImportedAttribution.CreatedAtRequired);
+    }
+
+    [Fact]
+    public void AnUpdateTimeWithNoUpdaterIsRefusedOnTheOrderAndOnEveryKindOfChild()
+    {
+        var noUpdater = Stamp(63) with { UpdatedById = null, UpdatedAtUtc = Stamp(63).CreatedAtUtc.AddDays(1) };
+
+        AssertRefusedEverywhere(noUpdater, "updatedById", ImportedAttribution.UpdaterRequired);
+    }
+
+    [Fact]
+    public void AnAllZeroUpdaterIsRefusedOnTheOrderAndOnEveryKindOfChild()
+    {
+        var zeroUpdater = Stamp(64) with { UpdatedById = Guid.Empty, UpdatedAtUtc = Stamp(64).CreatedAtUtc.AddDays(1) };
+
+        AssertRefusedEverywhere(zeroUpdater, "updatedById", ImportedAttribution.UpdaterRequired);
+    }
+
+    [Fact]
+    public void AnUpdateBeforeTheCreationIsRefusedOnTheOrderAndOnEveryKindOfChild()
+    {
+        var before = Stamp(65) with { UpdatedById = Maker, UpdatedAtUtc = Stamp(65).CreatedAtUtc.AddMilliseconds(-1) };
+
+        AssertRefusedEverywhere(before, "updatedAtUtc", ImportedAttribution.UpdateBeforeCreation);
+    }
+
+    [Fact]
+    public void AnUpdateAtTheSameInstantAsTheCreationIsAccepted()
+    {
+        var same = Stamp(66) with { UpdatedById = Maker, UpdatedAtUtc = Stamp(66).CreatedAtUtc };
+
+        var order = Order.Import(Full() with { Attribution = same }, OrderImportRules.Default, Now, Today);
+
+        order.IsSuccess.ShouldBeTrue();
+        AssertStamp(order.Value, same);
+    }
+
+    [Fact]
+    public void TheCreatedTimeIsCheckedBeforeTheUpdateTime()
+    {
+        var both = Stamp(67) with { CreatedAtUtc = default, UpdatedById = Maker, UpdatedAtUtc = new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero) };
+
+        ShouldRefuseOn(Order.Import(Full() with { Attribution = both }, OrderImportRules.Default, Now, Today), "attribution.createdAtUtc", "order");
+    }
+
+    [Fact]
+    public void TheRefusalsUseTheOwnerApprovedWords()
+    {
+        ImportedAttribution.CreatedAtRequired.ShouldBe("An imported record needs the time it was created.");
+        ImportedAttribution.UpdaterRequired.ShouldBe("An imported update needs the person who made it.");
+        ImportedAttribution.UpdateBeforeCreation.ShouldBe("An imported update can't be earlier than the record's creation.");
+        ImportedAttribution.PersonNotFound.ShouldBe("This person has no CSPS account.");
+        ImportedAttribution.CreatedAtField.ShouldBe("createdAtUtc");
+        ImportedAttribution.UpdatedByField.ShouldBe("updatedById");
+    }
+
+    private static void AssertRefusedEverywhere(ImportedAttribution broken, string field, string message)
+    {
+        var order = Order.Import(Full() with { Attribution = broken }, OrderImportRules.Default, Now, Today);
+        ShouldRefuseOn(order, $"attribution.{field}", "order");
+        order.Error.FieldErrors![$"attribution.{field}"].ShouldBe([message]);
+        foreach (var (kind, list) in Kinds)
+        {
+            var stamps = Stamps(kind);
+            stamps[1] = broken;
+
+            var result = Order.Import(Full(kind, stamps), OrderImportRules.Default, Now, Today);
+
+            ShouldRefuseOn(result, $"{list}[1].{field}", kind);
+            result.Error.FieldErrors![$"{list}[1].{field}"].ShouldBe([message]);
+        }
+    }
+
+    [Fact]
     public void ANullStampListIsAProgrammingError()
     {
         Should.Throw<ArgumentNullException>(() => Order.Import(Valid() with { ItemAttributions = null! }, OrderImportRules.Default, Now, Today));

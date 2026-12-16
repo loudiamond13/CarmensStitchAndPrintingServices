@@ -152,6 +152,40 @@ public sealed class MoneyTransferImportTests
     }
 
     [Fact]
+    public void ADefaultCreatedTimeIsRefused()
+    {
+        var result = Import(attribution: new ImportedAttribution(Sender, default, null, null));
+
+        ShouldFailAttribution(result, ImportedAttribution.CreatedAtField, ImportedAttribution.CreatedAtRequired);
+    }
+
+    [Fact]
+    public void AnUpdateTimeWithNoUpdaterIsRefused()
+    {
+        var result = Import(attribution: new ImportedAttribution(Sender, CreatedAt, null, UpdatedAt));
+
+        ShouldFailAttribution(result, ImportedAttribution.UpdatedByField, ImportedAttribution.UpdaterRequired);
+    }
+
+    [Fact]
+    public void AnAllZeroUpdaterIsRefused()
+    {
+        var result = Import(attribution: new ImportedAttribution(Sender, CreatedAt, Guid.Empty, UpdatedAt));
+
+        ShouldFailAttribution(result, ImportedAttribution.UpdatedByField, ImportedAttribution.UpdaterRequired);
+    }
+
+    [Fact]
+    public void AnUpdateOneMillisecondBeforeTheCreationIsRefusedAndTheSameInstantIsAccepted()
+    {
+        var before = Import(attribution: new ImportedAttribution(Sender, CreatedAt, Updater, CreatedAt.AddMilliseconds(-1)));
+        var same = Import(attribution: new ImportedAttribution(Sender, CreatedAt, Updater, CreatedAt));
+
+        ShouldFailAttribution(before, ImportedAttribution.UpdatedAtField, ImportedAttribution.UpdateBeforeCreation);
+        same.IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
     public void ANullAttributionThrows()
     {
         Should.Throw<ArgumentNullException>(() => MoneyTransfer.Import(Sender, Recipient, 10m, Date, null, null!, Now));
@@ -180,5 +214,15 @@ public sealed class MoneyTransferImportTests
         result.Error.Code.ShouldBe(MoneyRules.InvalidCode);
         result.Error.FieldErrors.ShouldNotBeNull().Keys.ShouldBe([field]);
         result.Error.FieldErrors[field].ShouldBe([message]);
+    }
+
+    private static void ShouldFailAttribution(Result<MoneyTransfer> result, string field, string message)
+    {
+        result.IsFailure.ShouldBeTrue();
+        result.Error.Kind.ShouldBe(ErrorKind.Validation);
+        result.Error.Code.ShouldBe(ImportedAttribution.InvalidCode);
+        var fields = result.Error.FieldErrors.ShouldNotBeNull();
+        fields.Keys.ShouldBe([field]);
+        fields[field].ShouldBe([message]);
     }
 }

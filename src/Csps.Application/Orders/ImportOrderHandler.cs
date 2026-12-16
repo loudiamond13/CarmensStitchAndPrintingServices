@@ -14,6 +14,8 @@ namespace Csps.Application.Orders;
 /// import call it. The order is built and checked by <see cref="Order.Import"/> first. Then every product type, payment method and
 /// order expense category it names must exist (retired ones only when the rules allow it), and every receiver, refunder, payer and
 /// history person must be a known account (the Legacy holder and people who can no longer be chosen only when the rules allow it).
+/// The creator and updater of the order's stamp and of each part's stamp must have a user row, however long ago they left; the
+/// Legacy holder always passes.
 /// All failures come back together in one 400 on their own paths. Only after every check passed is the order number lock taken: the
 /// number must not be taken, the year's counter is lifted past the legacy number (ORD-14), and the order, its history and the
 /// counter save in one transaction. An import is tooling, not a staff change, so it writes no audit entry.
@@ -144,7 +146,66 @@ public sealed class ImportOrderHandler(
             }
         }
 
+        foreach (var (path, stamp) in SnapshotStamps(snapshot))
+        {
+            await AddStampPersonFailureAsync($"{path}.{ImportedAttribution.CreatedByField}", stamp.CreatedById, known, result, cancellationToken).ConfigureAwait(false);
+            if (stamp.UpdatedById is { } updater)
+            {
+                await AddStampPersonFailureAsync($"{path}.{ImportedAttribution.UpdatedByField}", updater, known, result, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
         return result;
+    }
+
+    // The order's stamp, then each list in list order, each with the path the domain checks use.
+    private static IEnumerable<(string Path, ImportedAttribution Stamp)> SnapshotStamps(OrderImportSnapshot snapshot)
+    {
+        if (snapshot.Attribution is { } order)
+        {
+            yield return ("attribution", order);
+        }
+
+        (string Field, IReadOnlyList<ImportedAttribution> Stamps)[] lists =
+        [
+            ("itemAttributions", snapshot.ItemAttributions),
+            ("discountAttributions", snapshot.DiscountAttributions),
+            ("paymentAttributions", snapshot.PaymentAttributions),
+            ("refundAttributions", snapshot.RefundAttributions),
+            ("expenseAttributions", snapshot.ExpenseAttributions),
+        ];
+        foreach (var (field, stamps) in lists)
+        {
+            for (var index = 0; index < stamps.Count; index++)
+            {
+                yield return ($"{field}[{index}]", stamps[index]);
+            }
+        }
+    }
+
+    // A stamp is history, not a money field: a person who left still passes. Only a missing user row fails.
+    private async Task AddStampPersonFailureAsync(
+        string path,
+        Guid personId,
+        Dictionary<Guid, StaffState?> known,
+        ValidationResult result,
+        CancellationToken cancellationToken)
+    {
+        if (personId == LegacyHolder.Id)
+        {
+            return;
+        }
+
+        if (!known.TryGetValue(personId, out var state))
+        {
+            state = await staff.GetStaffStateAsync(personId, cancellationToken).ConfigureAwait(false);
+            known[personId] = state;
+        }
+
+        if (state is null)
+        {
+            result.Errors.Add(new ValidationFailure(path, ImportedAttribution.PersonNotFound));
+        }
     }
 
     // One lookup serves all distinct ids of a list. A list nobody names is not asked.
