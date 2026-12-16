@@ -368,7 +368,8 @@ public sealed class Order : IAttributedRecord, IEditVersioned, IImportStamped
     /// <summary>
     /// Builds an order from legacy data (ORD-21). The number is kept as given with spaces around it dropped, the children keep their list order as their position,
     /// and every money figure is worked out again by <see cref="OrderMath"/> from the children, so none can be brought in. With no
-    /// status history one row is written (no earlier status, no person, at <paramref name="now"/>). Nothing is saved and nothing is audited.
+    /// status history one row is written (no earlier status, no person, at <paramref name="now"/>). With an attribution, the order and each part
+    /// carry the legacy creator and times and are marked, and only an import scope lets a save keep them (16 D-40). Nothing is saved and nothing is audited.
     /// </summary>
     /// <param name="snapshot">The legacy order.</param>
     /// <param name="rules">The relaxations to apply; <see cref="OrderImportRules.Default"/> for the migration.</param>

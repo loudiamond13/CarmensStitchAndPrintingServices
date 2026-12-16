@@ -298,6 +298,41 @@ public sealed class ImportOrderHandlerTests
     }
 
     [Fact]
+    public async Task ADiscountStampAndAnExpenseStampWithNoAccountAreRefusedOnTheirOwnPaths()
+    {
+        var harness = new Harness();
+        var snapshot = Stamped() with
+        {
+            Discounts = [new NewOrderDiscount(DiscountKind.Fixed, 100.00m, "Team deal")],
+            DiscountAttributions = [Stamp(UnknownId, null)],
+            ExpenseAttributions = [Stamp(ActiveId, UnknownId)],
+        };
+
+        var result = await harness.Handler.HandleAsync(snapshot, OrderImportRules.Default, TestContext.Current.CancellationToken);
+
+        Fields(result).Keys.Order(StringComparer.Ordinal).ShouldBe(["discountAttributions[0].createdById", "expenseAttributions[0].updatedById"]);
+        foreach (var messages in Fields(result).Values)
+        {
+            messages.ShouldBe([ImportedAttribution.PersonNotFound]);
+        }
+
+        harness.Unit.Saves.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task TheOrderStampsOwnUpdaterWithNoAccountIsRefusedOnTheAttributionPath()
+    {
+        var harness = new Harness();
+        var snapshot = Stamped() with { Attribution = Stamp(ActiveId, UnknownId) };
+
+        var result = await harness.Handler.HandleAsync(snapshot, OrderImportRules.Default, TestContext.Current.CancellationToken);
+
+        Fields(result).Keys.ShouldBe(["attribution.updatedById"]);
+        Fields(result)["attribution.updatedById"].ShouldBe([ImportedAttribution.PersonNotFound]);
+        harness.Unit.Saves.ShouldBe(0);
+    }
+
+    [Fact]
     public async Task ATakenNumberIsA422OrdersNumberTakenAndNothingIsLockedOrSaved()
     {
         var harness = new Harness();

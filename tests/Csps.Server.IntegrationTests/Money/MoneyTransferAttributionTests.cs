@@ -82,9 +82,6 @@ public sealed class MoneyTransferAttributionTests(CspsDatabase database) : IClas
             ["updatedById"] = other.UserId,
             ["updatedAtUtc"] = "1999-01-01T00:00:00Z",
         };
-        body.ContainsKey("legacyId").ShouldBeTrue();
-        body.ContainsKey("carriesImportStamp").ShouldBeTrue();
-        body.ContainsKey("attribution").ShouldBeTrue();
         carmen.UserId.ShouldNotBe(other.UserId);
         var before = TimeProvider.System.GetUtcNow();
 

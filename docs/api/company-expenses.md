@@ -1,6 +1,6 @@
 ---
 created: 2026-10-25T06:55:00-05:00
-updated: 2026-10-25T23:58:00-05:00
+updated: 2026-12-16T10:50:00-06:00
 ---
 
 # The company expenses API
@@ -319,7 +319,9 @@ Both roles get every expense (D-25). Nothing is cached.
   today in the business zone (Asia/Manila by default), both days included. The answer carries the `from`, `to` and `today` it used,
   so the browser never reads the device clock for any of them.
 - **Search** matches the description, the payer's name and the recorder's name (first name, last name, or "first last"),
-  ignoring case. `%`, `_`, `[` and `\` are taken literally. Notes are never searched or returned (D-19).
+  ignoring case. `%`, `_`, `[` and `\` are taken literally. Notes are never searched or returned (D-19). The records the legacy
+  import created show their recorder as "Legacy import", so a search for "Legacy import" (or part of it, such as "import") finds the
+  expenses the import recorded (16 D-45).
 - Soft-deleted expenses are never listed or counted (D-01).
 
 ### The answer

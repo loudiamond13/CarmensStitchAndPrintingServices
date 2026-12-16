@@ -7,6 +7,7 @@ using Csps.Infrastructure.Expenses;
 using Csps.Infrastructure.Persistence;
 using Csps.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Csps.Infrastructure.IntegrationTests.Expenses;
@@ -168,7 +169,7 @@ public sealed class ImportCompanyExpensesTests
     }
 
     [Fact]
-    public async Task ARefusedBatchFollowedByAGoodBatchInTheSameScopeSavesOnlyTheGoodBatch()
+    public async Task ABatchRefusedUpFrontIsFollowedByAGoodBatchInTheSameScopeThatSavesOnlyItself()
     {
         var database = await CspsDatabase.CreateAsync();
         await using (database.ConfigureAwait(true))
@@ -180,6 +181,35 @@ public sealed class ImportCompanyExpensesTests
             results[0].IsFailure.ShouldBeTrue();
             results[1].Value.ShouldBe(new CompanyExpenseImportResult(1, 0));
             (await ReadAsync(database)).Select(static row => row.LegacyId).ShouldBe([13]);
+        }
+    }
+
+    // The unknown ids are caught before the save, so the tracker proof needs a save that fails: another writer takes legacy id 11 in the
+    // moment before the save, and the unique index refuses the batch. Without the tracker clear the next save would add row 11 again.
+    [Fact]
+    public async Task ARefusedBatchLeavesNothingBehindForTheNextBatchInTheSameScope()
+    {
+        var database = await CspsDatabase.CreateAsync();
+        await using (database.ConfigureAwait(true))
+        {
+            var rival = new FirstSaveHook(() => AddRivalExpenseAsync(database, 11));
+            var provider = BuildProvider(database, services => services.ConfigureDbContext<CspsDbContext>(options => options.AddInterceptors(rival)));
+            await using (provider.ConfigureAwait(true))
+            {
+                var scope = provider.CreateAsyncScope();
+                await using (scope.ConfigureAwait(true))
+                {
+                    var handler = scope.ServiceProvider.GetRequiredService<ImportCompanyExpensesHandler>();
+
+                    await Should.ThrowAsync<DbUpdateException>(() => handler.HandleAsync([Row(11), Row(12)], TestContext.Current.CancellationToken));
+                    var next = await handler.HandleAsync([Row(13)], TestContext.Current.CancellationToken);
+
+                    next.Value.ShouldBe(new CompanyExpenseImportResult(1, 0));
+                }
+            }
+
+            (await ReadAsync(database)).Select(static row => row.LegacyId).Order().ShouldBe([11, 13]);
+            (await ReadAsync(database)).Single(static row => row.LegacyId == 11).Description.ShouldBe("Rival expense 11");
         }
     }
 
@@ -217,14 +247,7 @@ public sealed class ImportCompanyExpensesTests
     // Every batch runs in the same scope, so one run could leave tracked rows for the next.
     private static async Task<List<Result<CompanyExpenseImportResult>>> ImportEachInOneScopeAsync(CspsDatabase database, params CompanyExpenseImport[][] batches)
     {
-        var services = new ServiceCollection();
-        services.AddSingleton<IImportStampScope, ActiveScope>();
-        services.AddCspsPersistence(database.ConnectionString);
-        services.AddCspsExpenses();
-        services.AddSingleton<IBusinessCalendar>(new FixedBusinessCalendar(Now));
-        services.AddScoped<IUnitOfWork, CspsUnitOfWork>();
-        services.AddScoped<ImportCompanyExpensesHandler>();
-        var provider = services.BuildServiceProvider();
+        var provider = BuildProvider(database);
         await using (provider.ConfigureAwait(true))
         {
             var scope = provider.CreateAsyncScope();
@@ -239,6 +262,32 @@ public sealed class ImportCompanyExpensesTests
 
                 return results;
             }
+        }
+    }
+
+    private static ServiceProvider BuildProvider(CspsDatabase database, Action<IServiceCollection>? extra = null)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IImportStampScope, ActiveScope>();
+        services.AddCspsPersistence(database.ConnectionString);
+        services.AddCspsExpenses();
+        services.AddSingleton<IBusinessCalendar>(new FixedBusinessCalendar(Now));
+        services.AddScoped<IUnitOfWork, CspsUnitOfWork>();
+        services.AddScoped<ImportCompanyExpensesHandler>();
+        extra?.Invoke(services);
+        return services.BuildServiceProvider();
+    }
+
+    private static async Task AddRivalExpenseAsync(CspsDatabase database, int legacyId)
+    {
+        var rival = CompanyExpense.Import(
+            legacyId, Spent, ExpenseCategorySeed.OthersId, $"Rival expense {legacyId}", 99.00m, LegacyHolder.Id, null,
+            new ImportedAttribution(LegacyHolder.Id, LegacyCreated, null, null), Now).Value;
+        var context = database.CreateContext();
+        await using (context.ConfigureAwait(true))
+        {
+            context.CompanyExpenses.Add(rival);
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
     }
 
@@ -290,5 +339,23 @@ public sealed class ImportCompanyExpensesTests
     private sealed class ActiveScope : IImportStampScope
     {
         public bool IsActive => true;
+    }
+
+    // Runs the action once, in the moment before the first save reaches the database.
+    private sealed class FirstSaveHook(Func<Task> action) : SaveChangesInterceptor
+    {
+        private bool _fired;
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (!_fired)
+            {
+                _fired = true;
+                await action().ConfigureAwait(false);
+            }
+
+            return await base.SavingChangesAsync(eventData, result, cancellationToken).ConfigureAwait(false);
+        }
     }
 }

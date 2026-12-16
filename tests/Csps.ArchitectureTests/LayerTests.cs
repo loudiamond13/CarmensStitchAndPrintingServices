@@ -79,24 +79,43 @@ public sealed class LayerTests
         rule.Check(Architecture);
     }
 
-    [Fact]
-    public void ServerNeverNamesTheImportSnapshotOrTheImportHandlers()
-    {
-        IArchRule rule = Types().That().Are(ServerLayer)
+    // Each Server import rule is a builder over the types it judges, so the fixture facts in ImportStampSeamTests run the same rule over types that break it.
+    // The snapshot rule exempts only the Testing orders controller; the order handler rule exempts that controller and the Testing registration that wires
+    // it; the expense handler rule exempts nothing.
+    internal static IArchRule NeverNamesTheImportSnapshot(IObjectProvider<IType> server) =>
+        Types().That().Are(server)
+            .And().DoNotHaveFullNameMatching(TestingOrdersController)
+            .Should().NotDependOnAny(typeof(OrderImportSnapshot));
+
+    internal static IArchRule NeverNamesTheOrderImportHandler(IObjectProvider<IType> server) =>
+        Types().That().Are(server)
             .And().DoNotHaveFullNameMatching(TestingOrdersController)
             .And().DoNotHaveFullNameMatching(TestingHostRegistration)
-            .Should().NotDependOnAny(typeof(OrderImportSnapshot), typeof(ImportOrderHandler), typeof(ImportCompanyExpensesHandler));
+            .Should().NotDependOnAny(typeof(ImportOrderHandler));
 
-        rule.Check(Architecture);
-    }
+    internal static IArchRule NeverNamesTheExpenseImportHandler(IObjectProvider<IType> server) =>
+        Types().That().Are(server).Should().NotDependOnAny(typeof(ImportCompanyExpensesHandler));
+
+    internal static IArchRule NeverImplementsTheImportStampScope(IObjectProvider<IType> server) =>
+        Classes().That().Are(server).Should().NotImplementInterface(typeof(IImportStampScope));
+
+    [Fact]
+    public void ServerNeverNamesTheImportSnapshot() => NeverNamesTheImportSnapshot(ServerLayer).Check(Architecture);
+
+    [Fact]
+    public void ServerNeverNamesTheOrderImportHandler() => NeverNamesTheOrderImportHandler(ServerLayer).Check(Architecture);
+
+    [Fact]
+    public void ServerNeverNamesTheExpenseImportHandler() => NeverNamesTheExpenseImportHandler(ServerLayer).Check(Architecture);
 
 #if DEBUG
-    // The named Debug exceptions really do name the types, so the rule above can see constructor injection and a generic registration.
+    // The named Debug exceptions really do name the types they are exempt for, so the rules above can see constructor injection and a generic
+    // registration. Neither names the expense handler, which has no exemption.
     [Fact]
     public void TheDebugOnlyTestingTypesDoNameTheImportTypes()
     {
         IArchRule controller = Types().That().HaveFullNameMatching(TestingOrdersControllerItself)
-            .Should().DependOnAny(typeof(OrderImportSnapshot), typeof(ImportOrderHandler));
+            .Should().DependOnAny(typeof(OrderImportSnapshot)).AndShould().DependOnAny(typeof(ImportOrderHandler));
         IArchRule registration = Types().That().HaveFullNameMatching(TestingHostRegistrationItself)
             .Should().DependOnAny(typeof(ImportOrderHandler));
 
@@ -106,12 +125,7 @@ public sealed class LayerTests
 #endif
 
     [Fact]
-    public void ServerNeverImplementsTheImportStampScope()
-    {
-        IArchRule rule = Classes().That().ResideInAssembly(ServerAssembly).Should().NotImplementInterface(typeof(IImportStampScope));
-
-        rule.Check(Architecture);
-    }
+    public void ServerNeverImplementsTheImportStampScope() => NeverImplementsTheImportStampScope(ServerLayer).Check(Architecture);
 
     [Fact]
     public void DomainReferencesOnlyTheBaseClassLibrary()

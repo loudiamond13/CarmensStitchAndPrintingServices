@@ -4,8 +4,8 @@ namespace Csps.Domain.Orders;
 
 /// <summary>
 /// One expense of an order (ORD-05, ORD-23): money the shop spent on the order on a day, in one category, paid by one staff
-/// member. The payer is who spent the money, not who typed the expense in; who recorded it and when are set only by the database
-/// layer (SEC-08).
+/// member. The payer is who spent the money, not who typed the expense in; who recorded it and when are set by the database
+/// layer, or by the import factory (SEC-08, 16 D-40).
 /// </summary>
 public sealed class OrderExpense : IAttributedRecord, IImportStamped
 {

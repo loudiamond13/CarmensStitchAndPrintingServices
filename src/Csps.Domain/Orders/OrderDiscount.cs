@@ -4,7 +4,7 @@ namespace Csps.Domain.Orders;
 
 /// <summary>
 /// One discount on an order (D-15, ORD-05): a fixed peso amount or a percentage of the subtotal, with the reason it was given.
-/// An order may hold many. Who added it and when are set only by the database layer (SEC-08).
+/// An order may hold many. Who added it and when are set by the database layer, or by the import factory (SEC-08, 16 D-40).
 /// </summary>
 public sealed class OrderDiscount : IAttributedRecord, IImportStamped
 {

@@ -4,8 +4,8 @@ namespace Csps.Domain.Money;
 
 /// <summary>
 /// Money one staff member sent to another (MONEY-04), or money a Manager handed from former staff to a coworker (D-17). Once
-/// recorded nothing about it changes; a wrong transfer is deleted and recorded again (D-22). The attribution members are set only
-/// by the database layer from the token and the clock (SEC-08).
+/// recorded nothing about it changes; a wrong transfer is deleted and recorded again (D-22). The attribution members are set by the
+/// database layer from the token and the clock, or by <see cref="Import"/>, whose values are kept only while an import scope is active (SEC-08, 16 D-40).
 /// </summary>
 public sealed class MoneyTransfer : IAttributedRecord, IImportStamped
 {
@@ -197,7 +197,8 @@ public sealed class MoneyTransfer : IAttributedRecord, IImportStamped
     /// <summary>
     /// Records a transfer from the old system (P4). The two sides must differ and the amount and note rules of <see cref="Record"/>
     /// apply, but the balance, active-status and future-date checks do not, because old money moved under other rules. The four legacy
-    /// stamp values are carried and the row is marked so the stamp seam keeps them. Nothing in this phase calls it.
+    /// stamp values are carried and the row is marked so the stamp seam keeps them. A transfer has no legacy id column, so unlike the
+    /// expense import it has no re-run key: that is fine while the tool does not call it (15 D-36), and matters if it is ever wired in.
     /// </summary>
     /// <param name="fromUserId">The sender.</param>
     /// <param name="toUserId">The recipient.</param>

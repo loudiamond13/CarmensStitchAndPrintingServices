@@ -273,7 +273,7 @@ public sealed class LegacyAttributionTests
     }
 
     [Fact]
-    public void EveryStampOfARichOrderKeepsTheTighterRulesOfPlan1614()
+    public void EveryStampOfARichOrderHasACreatorACreatedTimeAndATimeForEachUpdater()
     {
         var order = LegacyOrder(updatedBy: "bea");
         var item = LegacyItem();

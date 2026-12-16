@@ -129,9 +129,6 @@ public sealed class OrderAttributionTests(CspsDatabase database) : IClassFixture
             ["updatedById"] = other.UserId,
             ["updatedAtUtc"] = "1999-01-01T00:00:00Z",
         };
-        body.ContainsKey("legacyId").ShouldBeTrue();
-        body.ContainsKey("carriesImportStamp").ShouldBeTrue();
-        body.ContainsKey("attribution").ShouldBeTrue();
         caller.UserId.ShouldNotBe(other.UserId);
         var before = TimeProvider.System.GetUtcNow();
 

@@ -11,7 +11,8 @@ namespace Csps.Application.Expenses;
 /// again (16 D-05). Every other row is built by <see cref="CompanyExpense.Import"/> first. Then the category, the payer and the
 /// stamp creator and updater of those rows must exist (a retired category or a person who left still counts; the Legacy holder is
 /// never looked up). Every bad row comes back together in one 400, each key carrying the row index and each message the legacy id,
-/// and nothing is added. The good rows then save in one transaction, so a failed save keeps none of them (16 D-04). An import is
+/// and nothing is added. Each good row is added once and all of them save in one save and one transaction, so a failed save keeps
+/// none of them (16 D-04), and no row is saved again as an edit. An import is
 /// tooling, not a staff change, so it writes no audit entry (16 D-29).
 /// </summary>
 public sealed class ImportCompanyExpensesHandler(
@@ -96,15 +97,10 @@ public sealed class ImportCompanyExpensesHandler(
 
     private static string Describe(int legacyId, string message) => $"{RowPrefix}{legacyId}: {message}";
 
+    // Every rule failure of CompanyExpense.Import names its field.
     private static void AddRuleFailures(Dictionary<string, string[]> failures, int index, int legacyId, Error error)
     {
-        if (error.FieldErrors is not { Count: > 0 } fields)
-        {
-            failures[$"[{index}]"] = [Describe(legacyId, error.Message)];
-            return;
-        }
-
-        foreach (var (field, messages) in fields)
+        foreach (var (field, messages) in error.FieldErrors!)
         {
             failures[$"[{index}].{field}"] = [.. messages.Select(message => Describe(legacyId, message))];
         }
