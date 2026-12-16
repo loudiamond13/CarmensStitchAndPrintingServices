@@ -41,6 +41,108 @@ public sealed class ProgramTests
         output.ToString().ShouldBeEmpty();
     }
 
+    [Theory]
+    [InlineData("import", "--bogus")]
+    [InlineData("dry-run", "--bogus")]
+    [InlineData("import", "--dry-run", "--bogus")]
+    [InlineData("import", "--dry-run", "--dry-run")]
+    [InlineData("--dry-run", "--bogus")]
+    [InlineData("import", "--source", "Server=example.invalid;Password=not-a-real-password")]
+    [InlineData("dry-run", "--source", "Server=example.invalid;Password=not-a-real-password")]
+    [InlineData("import", "--target", "Server=example.invalid;Password=not-a-real-password")]
+    public async Task AnUnknownOptionOnAKnownVerbIsAUsageErrorBeforeAnyDatabaseIsOpened(params string[] args)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var exit = await Program.RunAsync(args, DummySeams, output, error, TestContext.Current.CancellationToken);
+
+        exit.ShouldBe(Program.UsageError);
+        error.ToString().ShouldStartWith("Usage:");
+        error.ToString().ShouldNotContain("Server=");
+        error.ToString().ShouldNotContain("not-a-real-password");
+        output.ToString().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task TheUsageLineListsTheVerbsAndTheRunbookWarning()
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        await Program.RunAsync([], DummySeams, output, error, TestContext.Current.CancellationToken);
+
+        error.ToString().ShouldContain("<dry-run|import> [--dry-run]");
+        error.ToString().ShouldContain("Never run the import against a database staff have started using.");
+    }
+
+    [Fact]
+    public async Task AnExceptionEndsTheRunWithExitOneAndAFixedMessageThatHoldsNoDetail()
+    {
+        const string Secret = "SENTINEL-SECRET-7Q at Server=example.invalid;Database=CSPS_Rehearsal";
+        var verbs = new Dictionary<string, Program.Verb>(StringComparer.Ordinal)
+        {
+            ["boom"] = new([], static (_, _, _, _, _) => throw new InvalidOperationException(Secret)),
+            ["wrapped"] = new([], static (_, _, _, _, _) => throw new AggregateException(new FormatException(Secret))),
+        };
+
+        foreach (var verb in verbs.Keys)
+        {
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+
+            var exit = await Program.RunAsync([verb], verbs, DummySeams, output, error, TestContext.Current.CancellationToken);
+
+            exit.ShouldBe(Program.Failed);
+            output.ToString().ShouldBeEmpty();
+            error.ToString().ShouldNotContain("SENTINEL");
+            error.ToString().ShouldNotContain("Server=");
+            error.ToString().ShouldNotContain("CSPS_");
+            error.ToString().ShouldNotContain("Exception");
+            error.ToString().ShouldNotContain("   at ");
+            error.ToString().ShouldContain("unexpected error");
+        }
+    }
+
+    [Fact]
+    public async Task ACancelledTokenEndsTheRunWithExitOneAndTheCancelledMessage()
+    {
+        var verbs = new Dictionary<string, Program.Verb>(StringComparer.Ordinal)
+        {
+            ["wait"] = new([], static (_, _, _, _, token) => Task.FromCanceled<int>(token)),
+        };
+        using var cancel = new CancellationTokenSource();
+        await cancel.CancelAsync();
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var exit = await Program.RunAsync(["wait"], verbs, DummySeams, output, error, cancel.Token);
+
+        exit.ShouldBe(Program.Failed);
+        error.ToString().ShouldContain("cancelled");
+        error.ToString().ShouldContain("Nothing partial was written");
+    }
+
+    [Fact]
+    public async Task ARunThatCannotReachItsDatabasesFailsWithoutNamingThem()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            var missing = harness.Seams with { LocalTargetConnection = harness.Seams.LocalTargetConnection.Replace(harness.TargetDatabaseName, "CSPS_Test_00000000-0000-0000-0000-000000000000", StringComparison.Ordinal) };
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+
+            var exit = await Program.RunAsync(["import"], missing, output, error, TestContext.Current.CancellationToken);
+
+            exit.ShouldBe(Program.Failed);
+            output.ToString().ShouldBeEmpty();
+            error.ToString().ShouldNotContain("CSPS_Test_");
+            error.ToString().ShouldNotContain(harness.RestoreDatabaseName);
+            error.ToString().ShouldNotContain("MSSQLLocalDB");
+        }
+    }
+
     [Fact]
     public void TheOwnerPcDefaultsPointAtTheRestoreAndTheRehearsalDatabaseOnLocalDb()
     {

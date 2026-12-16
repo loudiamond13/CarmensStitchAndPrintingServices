@@ -232,6 +232,196 @@ public sealed class EndToEndTests
         }
     }
 
+    [Fact]
+    public async Task ASecondRunChangesNothing()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
+            var afterFirst = await CountsAsync(harness);
+
+            var second = await harness.ImportAsync();
+
+            second.ExitCode.ShouldBe(Program.Succeeded, second.Error);
+            (await CountsAsync(harness)).ShouldBe(afterFirst);
+            afterFirst.Orders.ShouldBe(3);
+            second.Output.ShouldContain("Orders: 0 imported, 3 skipped.");
+            second.Output.ShouldContain("Company expenses: 0 imported, 1 skipped.");
+        }
+    }
+
+    [Fact]
+    public async Task ADryRunAfterAnImportCountsEverythingAsSkipped()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
+            var before = await CountsAsync(harness);
+
+            var dry = await harness.DryRunAsync();
+
+            dry.ExitCode.ShouldBe(Program.Succeeded, dry.Error);
+            dry.Output.ShouldContain("Orders: 0 would be imported, 3 skipped.");
+            dry.Output.ShouldContain("Company expenses: 0 would be imported, 1 skipped.");
+            (await CountsAsync(harness)).ShouldBe(before);
+        }
+    }
+
+    [Fact]
+    public async Task TheLogHoldsOnlyCountsAndLegacyIds()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            var runs = new[] { await harness.ImportAsync(), await harness.ImportAsync(), await harness.DryRunAsync() };
+
+            foreach (var run in runs)
+            {
+                run.ExitCode.ShouldBe(Program.Succeeded, run.Error);
+                NoSecretsIn(harness, run.Output + run.Error);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ARejectedRowStopsTheRunBeforeAnyWriteAndNamesOnlyItsLegacyId()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            await harness.Restore.AddRowAsync(
+                new FullOrdersRow { OrderId = 99, OrderName = "SENTINEL-NAME-7Q Deleted", OrderDate = FakeLegacyRestore.TiedOrderDate, IsDeleted = true, OrderTypeId = FakeLegacyRestore.FirstOrderTypeId, StatusId = FakeLegacyRestore.OpenStatusId },
+                TestContext.Current.CancellationToken);
+            var before = await CountsAsync(harness);
+
+            var import = await harness.ImportAsync();
+            var dry = await harness.DryRunAsync();
+
+            foreach (var run in new[] { import, dry })
+            {
+                run.ExitCode.ShouldBe(Program.Refused);
+                run.Error.ShouldContain("Rejected: Orders 99 (order.deleted).");
+                run.Error.ShouldContain("Rejected rows: 1. Nothing was written.");
+                run.Output.ShouldBeEmpty();
+                NoSecretsIn(harness, run.Output + run.Error);
+            }
+
+            (await CountsAsync(harness)).ShouldBe(before);
+        }
+    }
+
+    [Fact]
+    public async Task TheDryRunOptionMatchesTheDryRunVerb()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            var before = await CountsAsync(harness);
+
+            var verb = await harness.DryRunAsync();
+            var withImport = await harness.ImportAsync("--dry-run");
+            var alone = await harness.RunAsync("--dry-run");
+
+            verb.ExitCode.ShouldBe(Program.Succeeded, verb.Error);
+            verb.Output.ShouldContain("would be imported");
+            withImport.ShouldBe(verb);
+            alone.ShouldBe(verb);
+            (await CountsAsync(harness)).ShouldBe(before);
+        }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(8)]
+    public async Task ACancelledRunLeavesNoPartialOrderAndTheNextRunFinishesTheJob(int cancelAtClockRead)
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            using var source = new CancellationTokenSource();
+            var seams = harness.Seams with { Time = new CancelOnNthRead(cancelAtClockRead, source) };
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+
+            var exit = await Program.RunAsync(["import"], seams, output, error, source.Token);
+
+            if (source.IsCancellationRequested)
+            {
+                exit.ShouldBe(Program.Failed);
+                error.ToString().ShouldContain("cancelled");
+            }
+
+            await AssertNoPartialOrderAsync(harness);
+
+            var rerun = await harness.ImportAsync();
+
+            rerun.ExitCode.ShouldBe(Program.Succeeded, rerun.Error);
+            var counts = await CountsAsync(harness);
+            counts.Orders.ShouldBe(3);
+            counts.Items.ShouldBe(4);
+            counts.CompanyExpenses.ShouldBe(1);
+        }
+    }
+
+    // No name, amount, note text, database name or connection text of the fake restore may appear in what the tool printed.
+    private static void NoSecretsIn(ToolHarness harness, string text)
+    {
+        string[] secrets =
+        [
+            "SENTINEL",
+            "Sample",
+            "discount",
+            "example.invalid",
+            "1700",
+            "55.25",
+            "Data Source",
+            "Server=",
+            "CSPS_",
+            harness.RestoreDatabaseName,
+            harness.TargetDatabaseName,
+        ];
+        foreach (var secret in secrets)
+        {
+            text.ShouldNotContain(secret, Case.Insensitive);
+        }
+    }
+
+    // Every order in the target has all the parts the fake restore gives it: no order is ever half saved.
+    private static async Task AssertNoPartialOrderAsync(ToolHarness harness)
+    {
+        var expected = new Dictionary<string, (int Items, int Payments, int Discounts, int Expenses)>
+        {
+            ["ORD-2025-L0001"] = (2, 1, 1, 1),
+            ["ORD-2025-L0002"] = (1, 1, 1, 1),
+            ["ORD-2025-L0003"] = (1, 0, 0, 0),
+        };
+        var context = harness.Target.CreateContext();
+        await using (context.ConfigureAwait(false))
+        {
+            var orders = await context.Orders.AsNoTracking()
+                .Include(static row => row.Items)
+                .Include(static row => row.Payments)
+                .Include(static row => row.Discounts)
+                .Include(static row => row.Expenses)
+                .Include(static row => row.StatusChanges)
+                .ToListAsync(TestContext.Current.CancellationToken);
+            foreach (var order in orders)
+            {
+                var want = expected[order.Number];
+                (order.Items.Count, order.Payments.Count, order.Discounts.Count, order.Expenses.Count).ShouldBe(want);
+                order.StatusChanges.Count.ShouldBe(1);
+            }
+        }
+    }
+
     private static async Task<Counts> CountsAsync(ToolHarness harness)
     {
         var token = TestContext.Current.CancellationToken;
@@ -240,6 +430,11 @@ public sealed class EndToEndTests
         {
             return new Counts(
                 await context.Orders.AsNoTracking().CountAsync(token),
+                await context.Set<OrderItem>().AsNoTracking().CountAsync(token),
+                await context.Set<OrderPayment>().AsNoTracking().CountAsync(token),
+                await context.Set<OrderDiscount>().AsNoTracking().CountAsync(token),
+                await context.Set<OrderExpense>().AsNoTracking().CountAsync(token),
+                await context.Set<OrderStatusChange>().AsNoTracking().CountAsync(token),
                 await context.CompanyExpenses.AsNoTracking().IgnoreQueryFilters().CountAsync(token),
                 await context.ProductTypes.AsNoTracking().CountAsync(token),
                 await context.OrderNumberCounters.AsNoTracking().CountAsync(token),
@@ -247,5 +442,31 @@ public sealed class EndToEndTests
         }
     }
 
-    private sealed record Counts(int Orders, int CompanyExpenses, int ProductTypes, int OrderNumberCounters, int AuditEntries);
+    private sealed record Counts(
+        int Orders,
+        int Items,
+        int Payments,
+        int Discounts,
+        int OrderExpenses,
+        int StatusChanges,
+        int CompanyExpenses,
+        int ProductTypes,
+        int OrderNumberCounters,
+        int AuditEntries);
+
+    // Cancels the run on its Nth clock read, which lands at a different step of the import for each N.
+    private sealed class CancelOnNthRead(int nth, CancellationTokenSource source) : TimeProvider
+    {
+        private int _reads;
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            if (Interlocked.Increment(ref _reads) == nth)
+            {
+                source.Cancel();
+            }
+
+            return base.GetUtcNow();
+        }
+    }
 }

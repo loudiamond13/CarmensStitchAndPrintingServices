@@ -46,7 +46,7 @@ internal sealed class RunLog(TextWriter output, TextWriter error, bool dryRun)
             await error.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"Rejected: {note.Entity} {note.LegacyId} ({note.ReasonKey}).")).ConfigureAwait(false);
         }
 
-        await error.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"{rejected.Count} rows are rejected. Nothing was written.")).ConfigureAwait(false);
+        await error.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"Rejected rows: {rejected.Count}. Nothing was written.")).ConfigureAwait(false);
     }
 
     private Task Counts(string what, ImportCounts counts)
