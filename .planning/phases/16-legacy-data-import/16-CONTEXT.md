@@ -1,6 +1,6 @@
 # Phase 16: Legacy Data Import - Context
 
-*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-16T17:00:37-06:00*
+*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-16T17:14:04-06:00*
 
 **Gathered:** 2026-12-12
 **Status:** Ready for planning
@@ -112,6 +112,10 @@ The data rules are fixed by the approved `.planning/LEGACY-MAPPING.md` (15 D-55)
 - **D-62:** **Finishing an interrupted import needs a fresh dry run.** The dry-run receipt's plan hash covers only the rows still to import, so it also catches rows that changed between runs. The failed-run message tells the operator to run the dry run first when asked. (owner, 2026-12-16)
 - **D-63:** **An inactive matched staff account is still accepted.** The D-51 fingerprint holds account ids only. Legacy records are attributed to the matched person even if their account is now turned off, as before. (owner, 2026-12-16)
 - **D-64:** **16-17 operator wording approved.** The refusal, warning and failed-run lines listed under "New wording for the owner" in 16-17-SUMMARY.md are approved as written. The owner reviews them in context at the 16-22 rehearsal. (owner, 2026-12-16)
+- **D-65:** **Changed text blocks the reconcile.** All imported text is compared: order name and notes, and item, discount and expense descriptions. Only the approved clean-ups are explained (trimmed edge spaces, the added note lines). Any other difference is unexplained and the result fails (WR9-04). 16-26 builds it. (owner, 2026-12-16)
+- **D-66:** **The summary privacy check skips digit-only values.** A value read from the old data made only of digits (for example an order named "2026") cannot identify a person, so it does not block the committed summary. Names, emails, ids and order numbers stay blocked (IN9-06). 16-26 builds it. (owner, 2026-12-16)
+- **D-67:** **D-59 covers the test-only read-only switch.** Tests may switch the fake legacy restore to read-only and back with `ALTER DATABASE` through a test-only helper. This applies only to the made-up test database. Application and tool code stay SQL-free (IN9-09). (owner, 2026-12-16)
+- **D-68:** **New plan 16-26 owns the reconciler and report fixes.** It owns D-57, D-65 and D-66, plus the review items WR8-03 to WR8-06, IN8-01, IN8-02, IN9-03 to IN9-07 and the IN9-10 tidy-up in its files. It runs in wave 9 alongside 16-19 and 16-20, depends on 16-18, and keeps to the Reconciliation and Reports folders and their tests. 16-19 keeps its own plan plus WR9-01 to WR9-03, IN9-02, IN9-08 and the IN9-10 tidy-up in Guards. (owner, 2026-12-16)
 - **Not asked, kept as locked:** `MoneyTransfer.Import` (P4) is built and unit-tested as approved but not called by the tool; any transfer outside the 15 D-36 skip class (LEGACY-MAPPING) is a D-01 rejected row. Note: 16 D-36 above is a different ruling from 15 D-36. Company expense writes go through a small `ImportCompanyExpensesHandler` in Application (Claude's call, research Q8).
 
 ### Claude's Discretion

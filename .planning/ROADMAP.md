@@ -1675,7 +1675,7 @@ Plans:
 
 **Research flag:** Needs research. The import route into the live database (the host's one database has been CSPS's since Phase 3) is LOW confidence, and whether the image mapping can resume depends on how legacy images turn out to be stored.
 
-**Plans**: 18/25 plans executed in 12 waves (planned 2026-12-12, revised the same day to keep each plan small; code plans lead with an end-to-end tracer task; TDD; no UI contract (16 D-42); owner gates in 16-12, 16-22 and 16-23)
+**Plans**: 20/25 plans executed in 12 waves (planned 2026-12-12, revised the same day to keep each plan small; code plans lead with an end-to-end tracer task; TDD; no UI contract (16 D-42); owner gates in 16-12, 16-22 and 16-23)
 **Wave 1**
 - [x] 16-01-PLAN.md (wave 1): company expense import factory and the `LegacyId` column with its filtered unique index (MIG-03)
 - [x] 16-02-PLAN.md (wave 1): audit lines keep `L` order numbers (P1) and one attribution helper shows "Legacy import" (P5)
@@ -1709,8 +1709,8 @@ Plans:
 - [x] 16-25-PLAN.md (wave 7): owner-ruled server-side fixes, part 2 (16 D-48, D-49): the save-once rule, "Legacy import" display fixes and the seam guards
 
 **Wave 8** *(blocked on Wave 7 completion)*
-- [ ] 16-17-PLAN.md (wave 8): source guards: verified backup, read-only restore, fresh dry-run receipt (16 D-06, D-07)
-- [ ] 16-18-PLAN.md (wave 8): private full report and committed counts-only summary with the privacy self-check
+- [x] 16-17-PLAN.md (wave 8): source guards: verified backup, read-only restore, fresh dry-run receipt (16 D-06, D-07)
+- [x] 16-18-PLAN.md (wave 8): private full report and committed counts-only summary with the privacy self-check
 
 **Wave 9** *(blocked on Wave 8 completion)*
 - [ ] 16-19-PLAN.md (wave 9): target guard, encrypted live route with the hidden prompt, `reconcile` verb
@@ -1831,7 +1831,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 17. Decimal insertion
 | 13. Quote Inquiries | 27/27 | Complete    | 2026-11-26 |
 | 14. Hardening & Release Readiness | 43/43 | Complete    | 2026-12-09 |
 | 15. Legacy Discovery & Mapping | 19/19 | Complete    | 2026-12-11 |
-| 16. Legacy Data Import | 18/25 | In Progress | - |
+| 16. Legacy Data Import | 20/25 | In Progress | - |
 | 17. Legacy Data Cutover | 0/TBD | Not started | - |
 
 ## Backlog

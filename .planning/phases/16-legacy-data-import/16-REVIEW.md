@@ -1,7 +1,7 @@
 ---
 phase: 16-legacy-data-import
 created: 2026-12-15T19:30:00-06:00
-updated: 2026-12-16T12:23:02-06:00
+updated: 2026-12-16T17:14:04-06:00
 reviewed: 2026-12-15T19:45:53-06:00
 depth: standard
 files_reviewed: 62
@@ -70,9 +70,9 @@ files_reviewed_list:
   - tests/Csps.LegacyFitCheck.Tests/ReadOnlyGuardTests.cs
 findings:
   critical: 0
-  warning: 37
-  info: 51
-  total: 88
+  warning: 41
+  info: 61
+  total: 102
   wave1: 9
   wave2: 9
   wave3: 11
@@ -80,6 +80,7 @@ findings:
   wave5: 14
   wave6: 21
   wave7: 16
+  wave8: 14
 status: issues_found
 ---
 
@@ -1187,3 +1188,148 @@ _Depth: standard_
 | IN8-08 | Accepted (owner D-59) | Raw SQL stays in test-only edits of the fake legacy restore. |
 | IN8-09 | Accepted | The test that reads `.planning/LEGACY-SCHEMA.md` is the intended D-52 pin on the earliest legacy year. |
 | IN8-10 | Accepted | Finding the Testing host and the handlers by name is the stated design. The architecture tests guard the layers separately. |
+
+## Wave 8 review (16-17, 16-18)
+
+*Created: 2026-12-16T17:12:00-06:00 · Updated: 2026-12-16T17:12:00-06:00*
+
+**Reviewed:** 2026-12-16
+**Depth:** standard
+**Plans:** 16-17 (backup hash, restore receipt, read-only restore, dry-run receipt, staff fingerprint, dry-run host guard, carry-forwards) and 16-18 (reconciliation reports, privacy self-check moved to the shared library).
+**Files Reviewed:** the 43 non-planning files of `git diff bd47dbd0 972f73e4`. I read in full: `RunGuard`, `DryRunReceipt`, `RestoreReceipt`, `RestoreFacts`, `RunFingerprints`, `RunFiles`, `MigrationHost`, `MigrationSeams`, `ImportCommand`, `Program`, `CommittedSummary`, `PrivateReport`, `ReportFormat`, `PrivacySelfCheck`, `ReconcileCommand`, `ReportWriteResult`, `RowComparison`, `TargetReadContext` and the diffs of `LegacySide`, `CspsSide`, `RunLog`, `RunProgress`, `CompanyExpenseImporter`, `LegacyImportMapping`, `MappedRows` and `FakeLegacyRestore`. I also read `ReadOnlyCommandGuard`, `DiscoveryDbContext.Open`, `ConfirmedPeople`, the receipt writer in `Restore-LegacyReceipt.ps1`, and the tests `BackupGuardTests`, `DryRunReceiptTests`, `DryRunHostTests`, `ToolHarness`, most of `ReportTests` and `RowComparisonTests`, plus the diffs of `EndToEndTests`, `ProgramTests`, `RunGuardsTests`, `ImporterTests` and `ImportPlanTests`. I did not build or run anything, and I did not read `_local/`.
+**Findings:** 0 Critical, 4 Warning, 10 Info (wave 8 only). No necessity finding: the guards are deliberate second layers or run on trust boundaries (files, the restore), so the rubric does not apply.
+
+### Summary
+
+**No blocker.** I could not find a way to bypass the source guards or to make the committed summary print a read value. The four warnings are a security guard clause that no test pins, a second "before the first write" check that can only fail on the clock, a test-harness retry that can hide a real nondeterministic refusal, and a reconcile gap that lets changed text pass.
+
+**Answers to the focus questions.**
+
+- **Hash compare and prefix.** `RunGuard.CheckSourceAsync` requires a hex prefix of at least 16 characters, so an empty or short prefix cannot match everything. It then compares the streamed hash with the receipt and with the prefix, both on lowercase hex. The receipt parser is strict (one hash row, a table list with no repeated name, a total equal to the sum), and a table name with an escaped bar fails closed. The hash clause against the receipt has no test that isolates it (WR9-01).
+- **Receipt age and clock.** `IsFreshAt` is `now >= passed && now - passed <= 60 min`, so a receipt from the future is refused and the edge of 60 minutes is accepted (the plan text says "under 60 minutes"; the code and tests say "up to and including 60"). The time comes from `seams.Time` at both ends, so a fake clock proves it. The receipt time is when the dry run ended, not when it started, which is the safe side.
+- **Double check before the first write.** It only repeats the time test (WR9-02).
+- **Staff fingerprint with no match.** For zero matched accounts `StaffFingerprint` is the SHA-256 of the empty string, a valid constant. In production that state cannot be reached: `ConfirmedPeople.OwnerConfirmed` pins "Legacy staff 5" as matched, and the people gate refuses first. The harness runs the test pairs, which match nobody, so a swap test needs `Matched(3)` (it has it).
+- **Dry-run write guard.** `ReadOnlyCommandGuard` lets a reader through only when EF marks it a LINQ query and the text starts with SELECT, and it throws on every non-query and scalar command. `SaveChanges` readers carry the `SaveChanges` source, `FromSql` and `ExecuteSql` carry other sources, and `ExecuteUpdate` and `ExecuteDelete` are non-queries, so all are refused. `CspsDbContext` is registered once (`AddDbContextFactory`), and I found no other `SqlConnection` or second context in `src/`. `ConfigureDbContext` is applied to the factory, and `DryRunHostTests` proves a save is refused and that the snapshot sees an update. I found no write that gets through.
+- **Privacy self-check (D-60).** The committed summary has no data-dependent text: every printed word is a constant, a count, or `match` or `differ`. The areas in `Rejected by area` are the fixed strings `Counts`, `Sums`, `Order figures`, `Extra orders`, `Attribution`. So the allow list (all letter runs of the empty render, plus entity, sum and reason words) cannot let a real value through, because a value equal to a template word is already printed by the template and nothing prints data beside it. The check is a second layer; its input wiring is not tested (IN9-05). The risk is later: plan 16-19 adds unexplained lines, and any new printed `Subject` or `Area` that comes from data must not be added to the summary.
+- **Private folder check.** `IsInsideLocal` normalises with `GetFullPath` first, so `..` and `_locals` fail as tested. It is lexical only (IN9-03).
+- **Leaks in output lines.** Every refusal and warning is a constant of `RunGuard`. The new lines hold no row content, hash, path or connection text. I found no leak. The dry-run receipt holds the `server|database` of the target, in the git-ignored `_local/` file only.
+- **Project rules.** I searched the diff for em dash and en dash: none. No SQL text was added under `src/` or `tools/`. The only raw SQL is in the test kit (D-59, IN9-09). Some comments carry review ids or history (IN9-10).
+
+### Warnings
+
+#### WR9-01: The clause "file hash equals the receipt hash" is not pinned by any test
+
+**File:** `tools/Csps.LegacyMigration/Guards/RunGuard.cs:146`, `tests/Csps.LegacyMigration.Tests/BackupGuardTests.cs:17-37`, `:75-95`
+**Issue:** D-07 says the tool compares the backup's SHA-256 with the Phase 3 receipt. The condition is `hash != receipt.Sha256 || !hash.StartsWith(prefix)`. Every test that makes the guard refuse also changes the file's hash away from the committed prefix (`CorruptBackupAsync`), so the prefix clause alone refuses. The one test that separates the clauses (`AHashThatMatchesTheReceiptButNotTheCommittedPrefixIsRefused`) tests only the prefix clause. No test has a file whose hash starts with the prefix but differs from the receipt. If `hash != receipt.Sha256` were deleted, every test would still pass.
+**Failure scenario:** A refactor of `CheckSourceAsync` drops or inverts the receipt comparison. The tool then trusts a 64-bit prefix alone, and a backup that matches the prefix but is not the receipted file (a damaged copy, a second file with a forged prefix) is read. All 320 tests stay green. This is the main D-07 control (CWE-345).
+**Fix:** Add a harness helper that writes a receipt whose hash differs from the file but shares its first 16 characters (change only the tail), and a fact that `dry-run` and `import` both refuse with `RunGuard.NotVerified`. Mutation-check once by deleting the clause.
+
+#### WR9-02: The second "before the first write" check passes the same facts, so it can fail only on the clock
+
+**File:** `tools/Csps.LegacyMigration/Importing/ImportCommand.cs:98-103`, `:120-131`; `tools/Csps.LegacyMigration/Guards/RunGuard.cs:76-92`
+**Issue:** The plan says the guard runs "before the plan and again before the first write" and T-16-39 says the real run "re-plans before writing". The summary says "the real run checks it twice". `PrepareAsync` calls `BeforeFirstWriteAsync(runFacts)`, and `WriteAsync` calls it again with the same `prepared.Facts`, the same cached `_backupHash`, and the same `run.Seams.LocalTargetConnection`. Between the two calls only log lines are written. The second call re-reads the receipt file and the clock, nothing else. It does not hash the file again, does not read the restore's read-only flag or counts again, and does not recompute the plan hash or the staff fingerprint. The plan that is written (rebuilt at line 130 after Garments) is not compared with the receipt and its rejected list is not looked at. In a real run the span from the source check to the first write covers reading all legacy rows, the people read, the plan and the reference lookups. No test fails if the second call is deleted.
+**Failure scenario:** The restore is made writable, a row is edited and the flag is set again during that span (an owner mistake, or a script run in a second window). Both receipt checks pass because they only compare values computed earlier, and the real run imports from the edited restore. The same hole exists for a row added to the target between the facts read and the first write, which only the per-order skip protects.
+**Fix:** Either make the second call do real work or drop it and say so. Real work: have `BeforeFirstWriteAsync` take the restore facts again (`RestoreFacts.ReadAsync`, which is cheap) and compare the flag and counts, recompute `RunFingerprints.PlanHash` over a fresh `TargetFacts`, and compare the rebuilt plan's numbers with the receipt. Add one fact that clears the read-only flag through `FakeLegacyRestore` between the two checks (a seam on the guard is enough) and expects exit 2.
+
+#### WR9-03: The harness retry on "not read-only" can hide a real, intermittent tool refusal
+
+**File:** `tests/Csps.LegacyMigration.Tests/ToolHarness.cs:158-184`
+**Issue:** `RunOnReadOnlyRestoreAsync` runs the command, and if the exit is 2 with the sentence `NotReadOnly` it sets the flag again and runs the command a second time, returning only the second result. The loop in `MakeRestoreReadOnlyAsync` confirms the flag through `RestoreFacts.ReadAsync`, which is the code under test. The flake note says about 2 runs in 320 saw the flag unset "a moment after the harness had read it as set", cause not found. The retry removes the evidence: nothing records that a retry happened, so a rate that climbs from 2 in 320 to 20 in 320 stays invisible. If the cause is in `RestoreFacts` (a read that returns no row, a name or collation match, a race with `ALTER DATABASE ... WITH ROLLBACK IMMEDIATE`), the same intermittent refusal will reach the owner at the 16-22 rehearsal, and the harness already trained everyone to ignore it. Direct `Program.RunAsync` callers (the cancel theory, the fake-clock facts) have no retry, so the flake can still turn them red with no explanation.
+**Failure scenario:** A later change to `RestoreFacts` (for example `Take(2)` replaced by a join that can return zero rows while the database is changing state) makes the tool refuse intermittently on a correctly marked restore. Tests stay green because of the retry. The owner meets "The legacy restore is not read-only" on a restore that is read-only and loses trust in the guard, or turns it off.
+**Fix:** Keep the retry only as a counted exception. Count each retry in a static, and add one test (or a dispose check on the last test of the run) that fails when the count is above a small number, with the run's exit and the flag read from a separate master connection in the message. Verify the flag through a master-database query in the harness, not through `RestoreFacts`. Better: find the cause (log `state_desc`, `is_read_only` and the connection's database for the failing read) and remove the retry. Record the open cause in the backlog.
+
+#### WR9-04: Changed text never blocks the reconcile, and a stored note is accepted as "lines added" whatever it says
+
+**File:** `tools/Csps.LegacyMigration/Reconciliation/RowComparison.cs:117-169`, `tests/Csps.LegacyMigration.Tests/RowComparisonTests.cs:54-70`
+**Issue:** `text.changed` is informational (16-18 summary, "Stated limits"). The reconciler's exit code does not read the transformed list, so a stored customer name or note that differs from the legacy text still ends in `Result: pass`. Item, discount and expense text is not compared at all (deviation 6). The note comparison also has a hole: when the legacy note is empty and the stored note is not, the code adds `notes.lines-added` without checking that the stored lines are the known payment or discount lines (`stored is not null && (note is null || ...)`). The theory has no row for "legacy note empty, stored note is other text". The summary calls the limit "the owner's call", but no ruling is recorded in 16-CONTEXT.
+**Failure scenario:** An import bug (or a mapping change) writes another order's note, or a swapped customer name, on two orders. The legacy note of the first is empty. The reconcile reports `notes.lines-added` or `text.changed` as an informational row, `Result: pass`, and the owner signs it off under D-13. Customer-facing text is wrong in production, which is exactly the "zero loss" promise.
+**Fix:** Ask the owner for a ruling and record it as a D-number. Recommended: make a customer-name mismatch and a stored note that is neither the legacy note nor "legacy note, newline, known lines" an unexplained line (exit 2). For the empty-note case, require every stored line to start with the fixed words of the two note formats (`Legacy payment removed:` and `Legacy discount "`, as D-57 plans for the payment lines). Add the missing theory rows. Until then, list "text differences are not blocking" under the stated limits in the report.
+
+### Info
+
+#### IN9-01: The guards bind the file, the receipt and the table counts, not the restore's content
+
+**File:** `tools/Csps.LegacyMigration/Guards/RunGuard.cs:146-155`
+**Issue:** Plan truth 2 says "so the restore read is the verified backup". The tool hashes `_local/legacy-20261006.bak` and compares the restore's per-table row counts with the receipt. It cannot tell that the restore holds that file's data: any in-place edit that keeps the counts (a corrected amount) passes, as long as the read-only flag is set again. The script's receipt carries no content checksum by design (D-04, "no user table is ever read").
+**Fix:** Accept and say so in the 16-17 summary and the runbook, or ask the owner whether the receipt script may add one aggregate checksum per table (a named exception to the no-raw-SQL rule, like 15 D-64). Do not claim more than the counts prove.
+
+#### IN9-02: A failed or interrupted dry run leaves the earlier receipt valid
+
+**File:** `tools/Csps.LegacyMigration/Importing/ImportCommand.cs:157-161`, `tools/Csps.LegacyMigration/Guards/RunGuard.cs:98-121`
+**Issue:** The receipt is written only by a passing dry run and never deleted. After a pass, a second dry run that is refused or cancelled does not touch the file, so an import in the next hour can still use the first receipt. Today this is harmless because the real run repeats every check itself.
+**Failure scenario:** A later change adds a check to the dry run that the real run does not repeat. The owner sees the dry run fail, runs the import anyway, and the stale receipt lets it through.
+**Fix:** Delete the receipt at the start of every dry run, before the guard runs. Add a fact: pass, corrupt the backup, dry run fails, `File.Exists` is false.
+
+#### IN9-03: `IsInsideLocal` is a text test on the path, not a test of the repository's ignored folder
+
+**File:** `tools/Csps.LegacyMigration/Reports/PrivateReport.cs:20-25`, `tools/Csps.LegacyMigration/Reports/ReportFormat.cs:41-50`
+**Issue:** It accepts a path when any segment equals `_local` in any letter case, including an ancestor outside the repository (`D:\_local\sync\repo\docs`), and it does not resolve links or junctions. `ReportFormat.Save`, the one shared writer, does not check anything, so the guard lives only in `PrivateReport.Save`. `.gitignore` has an unanchored `_local/`, so any real folder named `_local` is ignored inside the repository, which makes the common case safe. The caller of plan 16-19 builds the folder from `RunFiles` and the tool never reads it from the command line, so there is no path from input to a bad folder today.
+**Fix:** Anchor the check to the repository root that `RunFiles.RepositoryRoot` finds: the full path must start with `<root>/_local/`. Pass the root to `PrivateReport.Save` (or the request). Keep the segment test as a second check. Add a fact for an ancestor `_local` outside the root.
+
+#### IN9-04: A refused summary hides an unexplained result behind exit 1
+
+**File:** `tools/Csps.LegacyMigration/Reconciliation/ReconcileCommand.cs:70-71`
+**Issue:** `exit = refused ? ReportRefused : result.Passed ? Passed : Unexplained`. If the summary is refused and the reconciliation also has unexplained differences, the exit is 1, the same as a failed read. The 16-19 verb and any script that reads "2 means cutover is blocked" will see "tool problem" instead.
+**Fix:** Return `Unexplained` first when the result did not pass, and `ReportRefused` only for a passing result, or add a distinct code. The refusal sentence is printed either way.
+
+#### IN9-05: Nothing proves that the values the run read reach the self-check
+
+**File:** `tools/Csps.LegacyMigration/Reconciliation/ReconcileCommand.cs:56`, `:75-79`, `tests/Csps.LegacyMigration.Tests/ReportTests.cs:428-446`
+**Issue:** `TheDatabaseAndServerNamesOfTheRunAreNeverInTheSummary` cannot fail on a broken guard: the template prints no name, so the file would hold none whether `ConnectionFacts` is wired or not. I found no test that mentions `ConnectionFacts` or `ReadValues`. One run test plants the value `2026` in an order name, which proves only the legacy order text path. Deleting `.Concat(ConnectionFacts(request))`, the users part of `LegacySide.ReadValues`, or `CspsSide.ReadValues` leaves every test green. The planted-value facts call `CommittedSummary.Save` directly with their own list.
+**Fix:** Make `ConnectionFacts` internal and assert it returns the four names. Add reconcile-level facts that plant a value through each source (a legacy item description, a legacy user name, a target customer name, a target note line, a staff email) in a way that reaches the template, for example by printing it as a reason key through a test-only `RowComparisonResult`, or unit-test `ReadValues()` against the rows you seed.
+
+#### IN9-06: A legacy text that is only a year or a count blocks the committed summary for good
+
+**File:** `tools/Csps.Legacy.Shared/Findings/PrivacySelfCheck.cs:53-65`, `tools/Csps.LegacyMigration/Reports/CommittedSummary.cs:56`, `tests/Csps.LegacyMigration.Tests/ReportTests.cs:391-409`
+**Issue:** The 16-18 summary states this limit and a test pins it. The summary always prints the current year (the `Created` and `Updated` stamp) and its counts (91 orders, 202 items, 189 company expenses and so on). Any legacy text value of three or more characters equal to one of those tokens, such as an order named `2026`, a note `189`, or an item `202`, refuses the summary with no way to produce it, because the restore is read-only and D-03 forbids an overrides file. The probability is small. The effect is that the D-09 summary cannot be written until the owner changes the legacy data.
+**Fix:** Search purely numeric values only as part of a longer token, or skip numeric values when the summary has no data position (it has none). Or ask the owner whether such a value should be allowed (a recorded ruling), as D-60 did for template words.
+
+#### IN9-07: The user list shares the import's people matcher, which the independence rule for plan 16-19 will forbid
+
+**File:** `tools/Csps.LegacyMigration/Reconciliation/RowComparison.cs:201-215`, `tools/Csps.LegacyMigration/Reconciliation/CspsSide.cs:3`, `tools/Csps.LegacyMigration/Reconciliation/TargetReadContext.cs:8`
+**Issue:** `RowComparison.Users` calls `LegacyPeople.Build`, the matcher the import uses. 16-18 deviation 5 states this. The orchestrator outcome for WR8-03 sends a guard to 16-19 that forbids `Csps.Legacy.Shared.Mapping`, `LegacyDates` and `LegacyValues`, and the original WR8-03 fix also lists `Csps.Legacy.Shared.People` and `LegacyPeople`. Plan 16-19 will either trip over its own guard or leave `People` out without a record.
+**Fix:** Decide now and write it in 16-19: either allow `Csps.Legacy.Shared.People` for the user list with a recorded reason (it only lists, and D-46 and D-51 already pin the pairs), or compute the MIG-06 list from the legacy user rows and the staff list with a small matcher of its own.
+
+#### IN9-08: The failed-run sentence is wrong for a failed dry run and for a failure in the first step
+
+**File:** `tools/Csps.LegacyMigration/Program.cs:30`, `:129-134`
+**Issue:** D-58 and D-64 approved "Run the import again to finish: what is already saved is skipped. If it asks for a dry run first, do that and then run the import." The handler prints it for any exception, also when the verb was `dry-run` or when the step was "checking the backup and the restore" (for example the restore database is missing, or the file is locked). Then nothing was saved and the operator is told to run the import, which will refuse for the missing receipt.
+**Fix:** Print the D-58 sentence only when `progress.Step` is at or after `SavingOrders`. Otherwise print "The run failed with an unexpected error. No details are printed, because they can hold names or amounts. Fix the problem named by the step and run the dry run again." Show the owner the second sentence, because D-64 approved wording was for the first case.
+
+#### IN9-09: The read-only switch is DDL through a second raw-SQL helper, which D-59 does not name
+
+**File:** `tests/Csps.Legacy.Testing/FakeLegacyRestore.cs:168-201`
+**Issue:** D-59 allows "test-only edits of rows in the fake legacy restore through the kit's existing `ExecuteTestSqlAsync` helper". `MakeReadOnlyAsync` and `MakeWritableAsync` run `ALTER DATABASE` through a new private helper, `ExecuteOnMasterAsync`, with `ExecuteSqlRawAsync` and an `EF1002` suppression. The plan (16-17) itself names one `ALTER DATABASE` statement, and the name is guarded by `TestDatabaseName.IsDisposable`, so the risk is low. But the helper is a second raw-SQL entry the owner did not name.
+**Fix:** Add one sentence to D-59 ("and `ALTER DATABASE ... READ_ONLY` or `READ_WRITE` on the fake's own throwaway name, from the master database") so the next review does not ask again.
+
+#### IN9-10: Some new comments carry review ids or history
+
+**File:** `tests/Csps.LegacyMigration.Tests/ImportPlanTests.cs:310`, `tests/Csps.LegacyMigration.Tests/ToolHarness.cs:158-159`, `tools/Csps.LegacyMigration/Hosting/MigrationHost.cs:19`, `tests/Csps.LegacyMigration.Tests/DryRunHostTests.cs:17`, `tools/Csps.LegacyMigration/Guards/RunGuard.cs:123`
+**Issue:** The rule is "minimal comments, no history narration". Examples: "IN8-07: the map no longer re-checks ...", the harness note "about 2 runs in 300, cause not found, recorded in the 16-17 summary", "(IN6-02)" and "(WR8-01)" in summaries, and "A later plan adds the database's create date (16-19)".
+**Fix:** State what the code does now and drop the review ids and "no longer" or "later plan" wording. Keep the decision ids (D-nn) that explain a rule.
+
+---
+
+_Wave 8 reviewed: 2026-12-16T17:12:00-06:00_
+_Reviewer: Claude (gsd-code-reviewer)_
+_Depth: standard_
+
+## Wave 8 outcomes (orchestrator, 2026-12-16)
+
+| Finding | Outcome | Note |
+|---|---|---|
+| WR9-01 | Deferred to 16-19 (owns RunGuard) | A test where the prefix matches but the file hash differs from the receipt, so removing the receipt compare fails a test. |
+| WR9-02 | Deferred to 16-19 | The check before the first write re-reads what can change: re-hash the backup, re-read the read-only flag and table counts, and recompute the plan and staff hashes. A test fails if that check is deleted. |
+| WR9-03 | Deferred to 16-19 (owns ToolHarness) | Count harness retries and fail on more than one per run. Confirm the read-only flag through a separate master query, not through the code under test. |
+| WR9-04 | Deferred to 16-26 (owner D-65) | Changed text blocks the reconcile, apart from the approved clean-ups. |
+| IN9-01 | Accepted | D-07 anchors trust on the verified backup file. The restore is made from that file, and the counts check catches a different restore. |
+| IN9-02 | Deferred to 16-19 | A dry run that starts deletes any earlier receipt, so a failed or interrupted dry run leaves none. |
+| IN9-03 | Deferred to 16-26 | Resolve the full path (links included) and require it under the repository's own `_local` folder. |
+| IN9-04 | Deferred to 16-26 | Exit 2 (unexplained differences) wins over exit 1 (report refused), and both are reported. |
+| IN9-05 | Deferred to 16-26 | A test proves the read values, including the connection facts, reach the self-check: a planted server name in the read values is refused. |
+| IN9-06 | Deferred to 16-26 (owner D-66) | Digit-only values are skipped by the privacy check. |
+| IN9-07 | Deferred to 16-26 | Settle the user list against the WR8-03 independence guard: the reconciler gets its own people match, or a named exception is recorded. |
+| IN9-08 | Deferred to 16-19 | The failed-run sentence matches the verb (a failed dry run says to run the dry run again). The new line goes on the rehearsal wording list. |
+| IN9-09 | Accepted (owner D-67) | The test-only read-only switch is covered by D-59. |
+| IN9-10 | Deferred to 16-19 and 16-26 | Each plan removes review ids and history from comments in its own files. |
+| WR8-03 to WR8-06, IN8-01, IN8-02 | Moved from 16-19 to 16-26 (owner D-68) | Same fixes as in the Wave 7 outcomes. |
