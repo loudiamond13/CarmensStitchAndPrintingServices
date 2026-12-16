@@ -19,6 +19,12 @@ internal static class OrderImportChecks
     /// <summary>The field prefix of the refunds.</summary>
     internal const string RefundsField = "refunds";
 
+    /// <summary>The field the order's own stamp is reported on.</summary>
+    internal const string AttributionField = "attribution";
+
+    /// <summary>The message for a part stamp given when the order has no stamp.</summary>
+    internal const string AttributionNeedsOrder = "Give the order a stamp before stamping its parts.";
+
     /// <summary>The message for an empty order number.</summary>
     internal const string NumberRequired = "Enter the order number.";
 
@@ -65,6 +71,11 @@ internal static class OrderImportChecks
         ArgumentNullException.ThrowIfNull(snapshot.Refunds);
         ArgumentNullException.ThrowIfNull(snapshot.Expenses);
         ArgumentNullException.ThrowIfNull(snapshot.StatusHistory);
+        ArgumentNullException.ThrowIfNull(snapshot.ItemAttributions);
+        ArgumentNullException.ThrowIfNull(snapshot.DiscountAttributions);
+        ArgumentNullException.ThrowIfNull(snapshot.PaymentAttributions);
+        ArgumentNullException.ThrowIfNull(snapshot.RefundAttributions);
+        ArgumentNullException.ThrowIfNull(snapshot.ExpenseAttributions);
 
         if (!rules.AllowFutureDates && today is null)
         {
@@ -130,6 +141,12 @@ internal static class OrderImportChecks
             return Result.Failure<OrderImportSnapshot>(history.Error);
         }
 
+        var stamps = CheckAttributions(snapshot);
+        if (stamps.IsFailure)
+        {
+            return Result.Failure<OrderImportSnapshot>(stamps.Error);
+        }
+
         return Result.Success(snapshot with
         {
             Number = number.Value,
@@ -140,6 +157,68 @@ internal static class OrderImportChecks
             Refunds = refunds.Value,
             Expenses = expenses.Value,
         });
+    }
+
+    // With no order stamp no part may have one. With one, each kind of part has exactly one stamp per part, and every stamp is
+    // valid. Fields are named by list and position, like the refunds.
+    private static Result<bool> CheckAttributions(OrderImportSnapshot snapshot)
+    {
+        (string Field, string Noun, int Count, IReadOnlyList<ImportedAttribution> Stamps)[] kinds =
+        [
+            ("itemAttributions", "item", snapshot.Items.Count, snapshot.ItemAttributions),
+            ("discountAttributions", "discount", snapshot.Discounts.Count, snapshot.DiscountAttributions),
+            ("paymentAttributions", "payment", snapshot.Payments.Count, snapshot.PaymentAttributions),
+            ("refundAttributions", "refund", snapshot.Refunds.Count, snapshot.RefundAttributions),
+            ("expenseAttributions", "expense", snapshot.Expenses.Count, snapshot.ExpenseAttributions),
+        ];
+
+        if (snapshot.Attribution is null)
+        {
+            var orphan = kinds.FirstOrDefault(static kind => kind.Stamps.Count > 0);
+            return orphan.Field is null
+                ? Result.Success(true)
+                : OrderRules.Reject<bool>(orphan.Field, AttributionNeedsOrder);
+        }
+
+        var order = CheckStamp(AttributionField, snapshot.Attribution);
+        if (order.IsFailure)
+        {
+            return order;
+        }
+
+        foreach (var (field, noun, count, stamps) in kinds)
+        {
+            if (stamps.Count != count)
+            {
+                return OrderRules.Reject<bool>(field, $"Give one stamp for each {noun}.");
+            }
+
+            for (var index = 0; index < stamps.Count; index++)
+            {
+                var stamp = CheckStamp($"{field}[{index}]", stamps[index]);
+                if (stamp.IsFailure)
+                {
+                    return stamp;
+                }
+            }
+        }
+
+        return Result.Success(true);
+    }
+
+    private static Result<bool> CheckStamp(string path, ImportedAttribution stamp)
+    {
+        var checkedStamp = ImportedAttribution.Check(stamp);
+        if (checkedStamp.IsSuccess)
+        {
+            return Result.Success(true);
+        }
+
+        var error = checkedStamp.Error;
+        return Result.Failure<bool>(Error.Validation(
+            error.Code,
+            error.Message,
+            error.FieldErrors!.ToDictionary(pair => $"{path}.{pair.Key}", static pair => pair.Value)));
     }
 
     // The number goes into an ASCII column, so a character outside plain text would be changed on the way in. Spaces around it are

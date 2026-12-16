@@ -6,8 +6,11 @@ namespace Csps.Domain.Orders;
 /// One discount on an order (D-15, ORD-05): a fixed peso amount or a percentage of the subtotal, with the reason it was given.
 /// An order may hold many. Who added it and when are set only by the database layer (SEC-08).
 /// </summary>
-public sealed class OrderDiscount : IAttributedRecord
+public sealed class OrderDiscount : IAttributedRecord, IImportStamped
 {
+    // Set only by Order.Import; never stored.
+    private bool _carriesImportStamp;
+
     // Used by EF Core (constructor binding) and by Order.
     internal OrderDiscount(Guid id, Guid orderId, DiscountKind kind, decimal value, string reason, int position)
     {
@@ -51,6 +54,19 @@ public sealed class OrderDiscount : IAttributedRecord
 
     /// <inheritdoc />
     public DateTimeOffset? UpdatedAtUtc { get; private set; }
+
+    /// <inheritdoc />
+    public bool CarriesImportStamp => _carriesImportStamp;
+
+    // Sets the legacy stamps and the marker; only Order.Import calls it.
+    internal void ApplyImportStamp(ImportedAttribution attribution)
+    {
+        CreatedById = attribution.CreatedById;
+        CreatedAtUtc = attribution.CreatedAtUtc.ToUniversalTime();
+        UpdatedById = attribution.UpdatedById;
+        UpdatedAtUtc = attribution.UpdatedAtUtc?.ToUniversalTime();
+        _carriesImportStamp = true;
+    }
 
     // Takes the new values, already checked and trimmed by Order.UpdateDiscount.
     internal void Apply(NewOrderDiscount values)
