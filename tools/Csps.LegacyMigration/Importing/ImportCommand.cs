@@ -11,7 +11,8 @@ namespace Csps.LegacyMigration.Importing;
 
 /// <summary>
 /// The <c>dry-run</c> and <c>import</c> verbs. Both read the legacy restore, read the people of the target, and map every row with the approved
-/// mapping. A dry run stops there and counts. An import then writes: Garments first, then each order in its own transaction in legacy id order, then the company expenses in batches.
+/// mapping. Both stop before anything is written if the people pairs are not the confirmed ones (16 D-46). A dry run then counts. An import
+/// then writes: Garments first, then each order in its own transaction in legacy id order, then the company expenses in batches.
 /// </summary>
 internal static class ImportCommand
 {
@@ -34,6 +35,13 @@ internal static class ImportCommand
         await using (provider.ConfigureAwait(false))
         {
             var people = await ReadPeopleAsync(provider, set, cancellationToken).ConfigureAwait(false);
+            var differences = seams.ConfirmedPeople.Differences(people);
+            if (differences.Count > 0)
+            {
+                await log.PeopleChangedAsync(differences).ConfigureAwait(false);
+                return Program.Refused;
+            }
+
             var garments = await GarmentsProductType.FindAsync(provider, cancellationToken).ConfigureAwait(false) ?? Guid.Empty;
             var mapped = Map(set, people, garments);
             if (mapped.Rejected.Count > 0)

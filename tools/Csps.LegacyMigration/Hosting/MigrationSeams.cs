@@ -1,4 +1,5 @@
 using Csps.Legacy.Shared.Source;
+using Csps.LegacyMigration.Importing;
 using Microsoft.Data.SqlClient;
 
 namespace Csps.LegacyMigration.Hosting;
@@ -12,6 +13,9 @@ namespace Csps.LegacyMigration.Hosting;
 /// <param name="Time">The clock.</param>
 internal sealed record MigrationSeams(string SourceConnection, string LocalTargetConnection, TimeProvider Time)
 {
+    /// <summary>Gets the people pairs the run treats as confirmed (16 D-46). Only tests change it.</summary>
+    public ConfirmedPeople ConfirmedPeople { get; init; } = ConfirmedPeople.OwnerConfirmed;
+
     internal const string ApplicationName = "Csps.LegacyMigration";
 
     internal const string RehearsalDatabaseName = "CSPS_Rehearsal";

@@ -199,7 +199,7 @@ public sealed class PeopleGateTests
                 PasswordHash = "AAAA",
                 SecurityStamp = Guid.NewGuid().ToString("N"),
                 IsActive = true,
-                CreatedAtUtc = DateTimeOffset.UtcNow,
+                CreatedAtUtc = TimeProvider.System.GetUtcNow(),
             });
             context.UserRoles.Add(new IdentityUserRole<Guid> { UserId = id, RoleId = roleId });
             await context.SaveChangesAsync(token);

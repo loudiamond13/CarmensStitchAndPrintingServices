@@ -49,6 +49,22 @@ internal sealed class RunLog(TextWriter output, TextWriter error, bool dryRun)
         await error.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"Rejected rows: {rejected.Count}. Nothing was written.")).ConfigureAwait(false);
     }
 
+    /// <summary>Says that the people pairs changed, so the run stopped before anything was written (16 D-46).</summary>
+    /// <param name="differences">The differences, pseudonyms and counts only.</param>
+    /// <returns>A task that completes when the lines are written.</returns>
+    public async Task PeopleChangedAsync(IReadOnlyList<string> differences)
+    {
+        ArgumentNullException.ThrowIfNull(differences);
+
+        await error.WriteLineAsync("The people pairs are not the ones the owner confirmed (15 D-30). Nothing was written.").ConfigureAwait(false);
+        foreach (var line in differences)
+        {
+            await error.WriteLineAsync(line).ConfigureAwait(false);
+        }
+
+        await error.WriteLineAsync("Ask the owner to confirm the new pairs, then run again.").ConfigureAwait(false);
+    }
+
     private Task Counts(string what, ImportCounts counts)
     {
         var verb = dryRun ? "would be imported" : "imported";
