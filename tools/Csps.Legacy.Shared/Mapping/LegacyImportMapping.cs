@@ -55,7 +55,37 @@ internal static class LegacyImportMapping
                 context.People.Resolve(payment.PaidTo).UserId))
             .ToList();
 
-        var snapshot = new OrderImportSnapshot(number, details, status.Value, items) { Payments = payments };
+        var discounts = parts.Discounts
+            .OrderBy(static discount => discount.OrderDiscountId)
+            .Select(discount => new NewOrderDiscount(DiscountKind.Fixed, discount.Amount, discount.Description.Trim()))
+            .ToList();
+        var keptExpenses = parts.Expenses
+            .Where(static expense => !expense.IsCompanyExpenses && expense.SpentDate is not null)
+            .OrderBy(static expense => expense.ExpenseId)
+            .ToList();
+        var expenses = keptExpenses
+            .Select(expense => new NewOrderExpense(
+                LegacyDates.ToManilaDate(expense.SpentDate!.Value),
+                expense.Amount,
+                OrderListSeed.OrderExpenseOthersId,
+                string.IsNullOrWhiteSpace(expense.Description) ? null : expense.Description.Trim(),
+                context.People.Resolve(expense.PaidBy).UserId))
+            .ToList();
+
+        var createdAt = context.OrderCreatedAt.TryGetValue(order.OrderId, out var tied) ? tied : LegacyAttribution.AsUtc(stored);
+        var statusChangedAt = LegacyAttribution.StatusChangedAt(createdAt, parts);
+        var snapshot = new OrderImportSnapshot(number, details, status.Value, items)
+        {
+            Discounts = discounts,
+            Payments = payments,
+            Expenses = expenses,
+            StatusHistory = [new ImportedStatusChange(null, status.Value, context.People.Resolve(order.UpdatedBy).UserId, statusChangedAt)],
+            Attribution = LegacyAttribution.ForOrder(order, context.People, createdAt, statusChangedAt),
+            ItemAttributions = [.. parts.Items.OrderBy(static item => item.OrderItemId).Select(item => LegacyAttribution.ForItem(item, context.People, createdAt))],
+            PaymentAttributions = [.. parts.Payments.Where(static payment => payment.IsDeleted != true).OrderBy(static payment => payment.PaymentId).Select(payment => LegacyAttribution.ForPayment(payment, context.People))],
+            DiscountAttributions = [.. parts.Discounts.OrderBy(static discount => discount.OrderDiscountId).Select(discount => LegacyAttribution.ForDiscount(discount, context.People, createdAt))],
+            ExpenseAttributions = [.. keptExpenses.Select(expense => LegacyAttribution.ForExpense(expense, expense.SpentDate!.Value, context.People))],
+        };
         return new MappedOrder(order.OrderId, snapshot, [], [], []);
     }
 
