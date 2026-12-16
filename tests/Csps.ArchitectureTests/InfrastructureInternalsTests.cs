@@ -24,7 +24,7 @@ public sealed class InfrastructureInternalsTests
         // The fit check registers the internal unit of work for its trial import (07.1 D-07) and builds the internal staff money reader.
         "Csps.LegacyFitCheck",
 
-        // The import tool composes the internal audit trail for its host (16 D-33, plan 16-14).
+        // The import tool registers the internal unit of work for its per-order transactions (16 D-33, plan 16-14, WR5-07). The tool's source rules allow it no other internal type.
         "Csps.LegacyMigration",
     ];
 

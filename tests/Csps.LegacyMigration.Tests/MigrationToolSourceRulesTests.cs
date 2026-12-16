@@ -3,7 +3,8 @@ using System.Text.RegularExpressions;
 namespace Csps.LegacyMigration.Tests;
 
 /// <summary>
-/// The import tool's own source rules, in force from its first file: no hand-written SQL and no EF logging hooks (owner rule, D-50, T-16-63),
+/// The import tool's own source rules, in force from its first file: no hand-written SQL, no EF logging hooks and no default host loggers (owner rule,
+/// D-50, T-16-63, WR5-08), the Console touched only by Program, lines written only by Program and the run log, no exception text in any output,
 /// no <c>*Runner.cs</c> file (the fit-check's runner rule scans that name), and the active import stamp scope may be declared only inside the tool
 /// and is named nowhere under <c>src/</c> (T-16-12). Every C# file of the tool folder is scanned; comments are skipped so documentation may name the banned calls.
 /// </summary>
@@ -26,7 +27,19 @@ public sealed partial class MigrationToolSourceRulesTests
         "EnableSensitiveDataLogging",
         "LogTo(",
         "LoggerFactory",
+        "AddConsole",
+        "AddDebug",
+        "AddSimpleConsole",
+        "AddSerilog",
+        "ILogger<",
+        "Host.CreateDefaultBuilder",
+        "Host.CreateApplicationBuilder",
     ];
+
+    private const string AllowedInternal = "CspsUnitOfWork";
+    private const string ProgramFile = "tools/Csps.LegacyMigration/Program.cs";
+    private const string LogFile = "tools/Csps.LegacyMigration/RunLog.cs";
+    private const string HostFile = "tools/Csps.LegacyMigration/Hosting/MigrationHost.cs";
 
     [Fact]
     public void NoToolFileHoldsHandWrittenSqlOrLogging()
@@ -39,6 +52,62 @@ public sealed partial class MigrationToolSourceRulesTests
             .ToList();
 
         offenders.ShouldBeEmpty("The tool holds no raw SQL and no EF logging hooks.");
+    }
+
+    [Fact]
+    public void OnlyProgramTouchesTheConsoleAndOnlyTheRunLogWritesLines()
+    {
+        var root = FindRepoRoot();
+        var files = ToolFiles();
+
+        var consoleUsers = files.Where(relative => relative != ProgramFile && ConsoleUse(File.ReadLines(Path.Combine(root, relative))).Count > 0).ToList();
+        var writers = files.Where(relative => relative is not (ProgramFile or LogFile) && LineWrites(File.ReadLines(Path.Combine(root, relative))).Count > 0).ToList();
+
+        consoleUsers.ShouldBeEmpty("Only Program.cs touches the Console.");
+        writers.ShouldBeEmpty("Only RunLog.cs and Program.cs write lines to the output and error writers.");
+    }
+
+    [Fact]
+    public void NoToolFileWritesExceptionText()
+    {
+        var root = FindRepoRoot();
+
+        var offenders = ToolFiles()
+            .SelectMany(relative => ExceptionText(File.ReadLines(Path.Combine(root, relative))).Select(offence => $"{relative}: {offence}"))
+            .ToList();
+
+        offenders.ShouldBeEmpty("No exception message, stack trace or inner exception reaches the output: it can hold server names, database names or row values.");
+    }
+
+    [Fact]
+    public void TheToolNamesNoInfrastructureInternalExceptTheUnitOfWork()
+    {
+        var root = FindRepoRoot();
+        var internals = InfrastructureInternalNames();
+        internals.ShouldContain(AllowedInternal);
+
+        var offenders = ToolFiles()
+            .SelectMany(relative => NamedInternals(File.ReadLines(Path.Combine(root, relative)), internals).Select(name => $"{relative}: {name}"))
+            .ToList();
+
+        offenders.ShouldBeEmpty($"The Infrastructure grant is for {AllowedInternal} only: the tool names no other internal Infrastructure type.");
+    }
+
+    [Theory]
+    [InlineData("services.AddScoped<IAuditTrail, AuditTrail>();", true)]
+    [InlineData("var store = new OrderStore(context);", true)]
+    [InlineData("services.AddScoped<IUnitOfWork, CspsUnitOfWork>();", false)]
+    [InlineData("// AuditTrail is not used here", false)]
+    [InlineData("var auditTrailCount = 1;", false)]
+    public void TheInternalNameScannerFlagsAWholeWordOnly(string line, bool flagged) =>
+        NamedInternals([line], ["AuditTrail", "OrderStore", AllowedInternal]).Count.ShouldBe(flagged ? 1 : 0);
+
+    [Fact]
+    public void TheHostClearsEveryLoggerProvider()
+    {
+        var text = File.ReadAllText(Path.Combine(FindRepoRoot(), HostFile));
+
+        text.ShouldContain("ClearProviders()");
     }
 
     [Fact]
@@ -90,6 +159,63 @@ public sealed partial class MigrationToolSourceRulesTests
     [InlineData("SqlConnection.ClearAllPools();")]
     [InlineData("var builder = new SqlConnectionStringBuilder(text);")]
     public void TheScannerAllowsReadsAndComments(string line) => FileOffences([line]).ShouldBeEmpty();
+
+    [Theory]
+    [InlineData("services.AddLogging(static logging => logging.AddConsole());")]
+    [InlineData("builder.Logging.AddDebug();")]
+    [InlineData("builder.AddSimpleConsole();")]
+    [InlineData("builder.AddSerilog();")]
+    [InlineData("private readonly ILogger<ImportCommand> _log;")]
+    [InlineData("var host = Host.CreateDefaultBuilder(args).Build();")]
+    [InlineData("var builder = Host.CreateApplicationBuilder(args);")]
+    public void TheScannerFlagsEachHostLoggerToken(string line) => FileOffences([line]).ShouldNotBeEmpty();
+
+    [Theory]
+    [InlineData("services.AddLogging(static logging => logging.ClearProviders());")]
+    [InlineData("var provider = services.BuildServiceProvider();")]
+    public void TheScannerAllowsClearingTheProviders(string line) => FileOffences([line]).ShouldBeEmpty();
+
+    [Theory]
+    [InlineData("Console.WriteLine(text);")]
+    [InlineData("Console.Error.WriteLine(text);")]
+    [InlineData("var writer = Console.Out;")]
+    public void TheConsoleScannerFlagsAUse(string line) => ConsoleUse([line]).ShouldNotBeEmpty();
+
+    [Theory]
+    [InlineData("// Console.WriteLine is only for Program.")]
+    [InlineData("var writer = output;")]
+    [InlineData("ConsoleCancelEventHandler handler = null;")]
+    public void TheConsoleScannerAllowsOtherLines(string line) => ConsoleUse([line]).ShouldBeEmpty();
+
+    [Theory]
+    [InlineData("await output.WriteLineAsync(text);")]
+    [InlineData("error.WriteLine(text);")]
+    [InlineData("await error.WriteAsync(text);")]
+    public void TheWriteScannerFlagsAWrite(string line) => LineWrites([line]).ShouldNotBeEmpty();
+
+    [Theory]
+    [InlineData("await log.OrdersAsync(orders);")]
+    [InlineData("// output.WriteLineAsync(text)")]
+    public void TheWriteScannerAllowsOtherLines(string line) => LineWrites([line]).ShouldBeEmpty();
+
+    [Theory]
+    [InlineData("await error.WriteLineAsync(exception.Message);")]
+    [InlineData("await error.WriteLineAsync(ex.Message);")]
+    [InlineData("var text = exception.ToString();")]
+    [InlineData("var text = ex.ToString();")]
+    [InlineData("var trace = failure.StackTrace;")]
+    [InlineData("var inner = failure.InnerException;")]
+    [InlineData("await error.WriteLineAsync($\"failed: {exception}\");")]
+    [InlineData("await error.WriteLineAsync($\"failed: {ex}\");")]
+    [InlineData("var type = exception.GetType().Name; var text = exception.Message;")]
+    public void TheExceptionScannerFlagsExceptionText(string line) => ExceptionText([line]).ShouldNotBeEmpty();
+
+    [Theory]
+    [InlineData("catch (Exception exception) when (exception is not OperationCanceledException)")]
+    [InlineData("throw new InvalidOperationException(\"A rejected order reached the import.\");")]
+    [InlineData("await error.WriteLineAsync(FailedMessage);")]
+    [InlineData("// exception.Message is never written")]
+    public void TheExceptionScannerAllowsOtherLines(string line) => ExceptionText([line]).ShouldBeEmpty();
 
     [Fact]
     public void ABlockCommentIsSkippedButCodeAfterOneIsScanned()
@@ -143,6 +269,36 @@ public sealed partial class MigrationToolSourceRulesTests
 
     [GeneratedRegex(@"\b(?:class|record|struct)\s+ActiveImportStampScope\b", RegexOptions.CultureInvariant)]
     private static partial Regex ScopeDeclaration();
+
+    [GeneratedRegex(@"\bConsole\s*\.", RegexOptions.CultureInvariant)]
+    private static partial Regex ConsoleType();
+
+    [GeneratedRegex(@"\.\s*Write(?:Line)?(?:Async)?\s*\(", RegexOptions.CultureInvariant)]
+    private static partial Regex WriterCall();
+
+    // The text of an exception: its message, its string form, its stack trace or its inner exception, or the exception itself in an interpolation.
+    [GeneratedRegex(@"\b(?:ex|exception|error|failure|caught|inner)\s*\.\s*(?:Message|ToString\s*\()|\.\s*(?:StackTrace|InnerException)\b|\{\s*(?:ex|exception)\s*[}:]", RegexOptions.CultureInvariant)]
+    private static partial Regex ExceptionTextUse();
+
+    private static List<string> ConsoleUse(IEnumerable<string> lines) => ScanCode(lines, static code => ConsoleType().IsMatch(code) ? ["Console"] : []);
+
+    private static List<string> LineWrites(IEnumerable<string> lines) => ScanCode(lines, static code => WriterCall().IsMatch(code) ? ["Write"] : []);
+
+    private static List<string> ExceptionText(IEnumerable<string> lines) => ScanCode(lines, static code => ExceptionTextUse().IsMatch(code) ? ["exception text"] : []);
+
+    // The internal types of Csps.Infrastructure that a tool granted its internals could name, less the one allowed.
+    private static HashSet<string> InfrastructureInternalNames() =>
+        [
+            .. typeof(Csps.Infrastructure.AssemblyMarker).Assembly.GetTypes()
+                .Where(static type => !type.IsPublic && !type.IsNestedPublic && !type.Name.Contains('<', StringComparison.Ordinal) && !type.IsNested)
+                .Select(static type => type.Name),
+        ];
+
+    private static List<string> NamedInternals(IEnumerable<string> lines, IReadOnlyCollection<string> internals) =>
+        ScanCode(lines, code => [.. internals.Where(name => name != AllowedInternal && WholeWord(code, name))]);
+
+    private static bool WholeWord(string code, string name) =>
+        Regex.IsMatch(code, $@"\b{Regex.Escape(name)}\b", RegexOptions.CultureInvariant);
 
     private static bool NamesTheActiveScope(string text) => text.Contains(ActiveScope, StringComparison.Ordinal);
 
