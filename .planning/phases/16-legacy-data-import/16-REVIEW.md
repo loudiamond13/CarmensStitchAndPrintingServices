@@ -1,7 +1,7 @@
 ---
 phase: 16-legacy-data-import
 created: 2026-12-15T19:30:00-06:00
-updated: 2026-12-15T19:45:49-06:00
+updated: 2026-12-15T22:42:09-06:00
 reviewed: 2026-12-15T19:45:53-06:00
 depth: standard
 files_reviewed: 62
@@ -70,11 +70,12 @@ files_reviewed_list:
   - tests/Csps.LegacyFitCheck.Tests/ReadOnlyGuardTests.cs
 findings:
   critical: 0
-  warning: 7
-  info: 11
-  total: 18
+  warning: 11
+  info: 18
+  total: 29
   wave1: 9
   wave2: 9
+  wave3: 11
 status: issues_found
 ---
 
@@ -339,3 +340,146 @@ _Depth: standard_
 | IN2-03 | Accepted as is: the copied helper is small and internal. |
 | IN2-04 | Deferred to 16-14 (next touch of `Order.Import`): refresh the doc comments and move the message to a const. |
 | IN2-05 | Deferred to 16-13/16-14: replace the two assertions that cannot fail with ones that can. |
+
+## Wave 3 review
+
+*Created: 2026-12-15T22:41:00-06:00 · Updated: 2026-12-15T22:41:00-06:00*
+
+**Reviewed:** 2026-12-15
+**Depth:** standard
+**Plans:** 16-05 (legacy test kit and shared tests project), 16-10 (company expense import, `MoneyTransfer.Import`)
+**Files Reviewed:** 40 (the listed set; the moved fit-check files only for usings and lost content)
+**Findings:** 0 Critical, 4 Warning, 7 Info (wave 3 only)
+
+### Summary
+
+I read every listed `src/` file and every new test in full, plus `CspsUnitOfWork`, `RecordStampInterceptor`, `CompanyExpense.Import`, `ImportedAttribution` and the unchanged seam tests, to trace what the new code relies on.
+
+**The SEC-08 seam is not weakened.** `RecordStampInterceptor`, `NoImportStampScope`, `IImportStampScope`, `DependencyInjection` and `ImportStampSeamTests` have no change in `git diff 90bdb149 HEAD`. The only test code that implements `IImportStampScope` is the private `ActiveScope` in `ImportCompanyExpensesTests`, and it lives under `tests/`, which the source scan of `src/` does not cover and which no host loads. `MoneyTransfer` now carries the marker, and the interceptor reads it through `Entries<IImportStamped>()`, so an imported transfer saved with the scope off is refused like any other marked record. No SQL triggers, no inline SQL in app code (the store uses LINQ with `IgnoreQueryFilters(["SoftDelete"])`), no JSON columns, no `DateTime.Now`, and no em or en dashes in the changed code. The handler does not take `IAuditTrail`, so D-29 holds. Money rules in `MoneyTransfer.Import` match the plan: sides differ, amount above zero with two decimals, note of 200 characters, no balance, active or future-date check.
+
+**Re-run safety, as built:** the present-id lookup runs inside the transaction, ignores the soft-delete filter, and the filtered unique index `UX_CompanyExpenses_LegacyId` backs it. A repeated id inside one batch is refused before any write. A rule failure adds nothing (build all, then add). A failed save rolls the whole batch back. These all work. The Warnings below are about error reporting, leftover tracker state and unpinned guards, not about data loss.
+
+**Plan 16-05 (test kit):** the move is clean.
+- Test count is unchanged: `Csps.LegacyFitCheck.Tests` 614 before, 549 after, plus `Csps.Legacy.Shared.Tests` 65, which makes 614 (16-05 SUMMARY). I re-counted by file. The two raw-SQL facts became one theory with two cases, so no case was lost. `LegacySourceTests` and the other 9 theory and fact counts match.
+- A `diff --strip-trailing-cr` of the three moved test files against `90bdb149` shows only the namespace, the `using` swap and that theory merge.
+- The 22 untouched fit-check files differ only in `using` lines. The one other change, `ToolSourceRulesTests`, only retargets and shrinks the raw-SQL allow list; the "list can only shrink" rule still holds because both remaining entries still hold raw SQL.
+- CI runs the new project (`ci.yml:142`, inside the `3 integration tests` step, full mode), and `CiWorkflowTests.IntegrationTestsRunTheSharedLegacyTests` pins the line. `docs/operations/ci.md` matches. `Csps.slnx` and `SolutionLayoutTests` list both new projects.
+
+No necessity findings. I read `necessity-review.md`; each new guard sits on a trust or process boundary.
+
+No Critical findings.
+
+### Warnings
+
+#### WR3-01: A rule failure in the expense batch does not say which row failed
+
+**File:** `src/Csps.Application/Expenses/ImportCompanyExpensesHandler.cs:48` (and the pinning assertion in `tests/Csps.Application.UnitTests/Expenses/ImportCompanyExpensesHandlerTests.cs:73`)
+**Issue:** `CompanyExpense.Import` returns field errors keyed `description`, `amount`, `notes` and so on. The handler returns `imported.Error` unchanged, with no row index and no legacy id. For a batch of up to 189 rows, "Keep the description to 200 characters or fewer." with key `description` does not tell the operator which legacy row to fix. The duplicate-id refusal in the same handler does use `[index].legacyId` paths, and `ImportOrderHandler` reports every failure together on named paths, so this is the odd one out. It also stops at the first bad row, so a run with several bad rows needs one pass per row, each pass after a full rollback. The unit test asserts the bare key `ExpenseRules.DescriptionField`, so the gap is pinned.
+**Fix:** Build every row first, collect failures, and prefix each key with the row path, then return one `Error.Validation` with all of them:
+```csharp
+var failures = new Dictionary<string, string[]>();
+for (var index = 0; index < batch.Count; index++)
+{
+    var row = batch[index];
+    if (present.Contains(row.LegacyId)) { continue; }
+    var imported = CompanyExpense.Import(...);
+    if (imported.IsFailure)
+    {
+        foreach (var (field, messages) in imported.Error.FieldErrors ?? new Dictionary<string, string[]>())
+        {
+            failures[$"[{index}].{field}"] = messages;
+        }
+        continue;
+    }
+    built.Add(imported.Value);
+}
+if (failures.Count > 0) { return Result.Failure<CompanyExpenseImportResult>(Error.Validation(ExpenseErrors.ValidationCode, ExpenseErrors.ValidationMessage, failures)); }
+```
+Update the unit test to expect `[1].description` and add a case with two bad rows.
+
+#### WR3-02: A failed save leaves the failed rows tracked, so the next batch on the same scope saves them again
+
+**File:** `src/Csps.Application/Expenses/ImportCompanyExpensesHandler.cs:56` with `src/Csps.Infrastructure/Persistence/CspsUnitOfWork.cs:30`
+**Issue:** `CspsUnitOfWork.SaveChangesAsync` clears the change tracker only for the translated failures (category, order list, order number, deadlock). Any other `DbUpdateException` (a missing payer, category or stamp user, or the legacy id unique index) is rethrown with `throw;` and the Added expenses stay in the context. The transaction rolls back, but the entities are still `Added`. If the caller catches the error and imports the next batch on the same scope or context, `SaveChangesAsync` inserts the failed rows again together with the new ones, so the second batch fails with the same error, or worse, partly succeeds for a wrong reason. The handler's own doc promises that a failed save keeps none of the rows. The integration test `AStampUserThatDoesNotExistFailsTheSaveAndNothingOfTheBatchIsKept` builds a fresh service scope per call, so it never sees this. This is the exact flow the 16-20 tool will have if it catches and continues, or if it holds one scope for the whole run.
+**Fix:** Pick one and test it:
+1. In `CspsUnitOfWork`, clear the tracker before rethrowing the untranslated `DbUpdateException` (`context.ChangeTracker.Clear(); throw;`). The translated branch already does it, so this makes the behavior uniform.
+2. Or state in the handler doc and in the 16-20 plan that the tool opens one scope per batch, and add an integration test that runs a failing batch and then a good batch on the same scope.
+Option 1 is the safer default. Add the same-scope test either way.
+
+#### WR3-03: `MoneyTransfer` now carries the import marker, but nothing proves the seam for it and nothing pins who may carry it
+
+**File:** `src/Csps.Domain/Money/MoneyTransfer.cs:10` and `tests/Csps.Infrastructure.IntegrationTests/Persistence/RecordStampInterceptorTests.cs`
+**Issue:** This is the WR2-03 pattern again, now for a third record type. `MoneyTransferImportTests` proves only the in-memory marker and values. No test saves an imported transfer through `RecordStampInterceptor`, so these claims have no proof for transfers: the scope off refuses the save and writes no row; the scope on keeps the creator, created time, updater and update time; the marker is not stored (no `CarriesImportStamp` column, which depends on EF skipping a get-only property whose name matches the `_carriesImportStamp` field, the same convention that `CompanyExpense` relies on). In addition, no architecture test lists the types that implement `IImportStamped` (the only test reference is the generic constraint in `OrderImportAttributionTests`). The set is now eight types and grows by one with each plan; a new implementer gets no seam test and nothing fails. Wave 2's reasoning for the seam ("the entities that implement the marker are exactly those the factories stamp") is true today only by inspection.
+**Fix:** Add a transfer case next to the expense cases in `RecordStampInterceptorTests` (scope off throws and writes nothing; scope on keeps all four stamps; reload shows the values and no extra column). Add an ArchUnitNET rule in `LayerTests` or `ImportStampSeamTests` that the implementers of `IImportStamped` are exactly `Order`, `OrderItem`, `OrderDiscount`, `OrderPayment`, `OrderRefund`, `OrderExpense`, `CompanyExpense` and `MoneyTransfer`, so adding a ninth needs a deliberate edit and a seam test.
+
+#### WR3-04: The "never registered in the server" gate for the import handler is a one-time grep, not a test
+
+**File:** `.planning/phases/16-legacy-data-import/16-10-PLAN.md` (acceptance greps), `tests/Csps.ArchitectureTests/LayerTests.cs:65`
+**Issue:** T-16-19 (a high-severity threat) is mitigated by "not registered in the server", checked once by `grep` in the plan. No test in the repo names `ImportCompanyExpensesHandler`. `LayerTests` forbids Server types from depending on `ImportedAttribution`, but a line such as `services.AddScoped<ImportCompanyExpensesHandler>()` or a constructor that takes the handler names the handler, not the attribution, so that rule does not trip. There is a live precedent: `OrdersApplicationRegistration.cs:75` already registers `ImportOrderHandler` in the server (for `TestingOrdersController`). A later plan that copies that pattern for expenses would pass every test. The seam would still refuse the save (the real defense), so this is a thin gate, not an open hole.
+**Fix:** Add to `LayerTests`: `Types().That().Are(ServerLayer).Should().NotDependOnAny(typeof(ImportCompanyExpensesHandler)).Check(Architecture)`. For the registration line (which `NotDependOnAny` may not see inside a method body), also add a text scan of `src/Csps.Server/**/*.cs` for `ImportCompanyExpensesHandler`, or move the check into `ImportStampScopeTests` by resolving the handler from the running API and asserting it is not registered.
+
+### Info
+
+#### IN3-01: 16-10 inherits WR-02, WR2-01 and WR2-02, and widens the last one to the payer and the category
+
+**File:** `src/Csps.Domain/Money/MoneyTransfer.cs:219`, `src/Csps.Application/Expenses/ImportCompanyExpensesHandler.cs:11`, `tests/Csps.Infrastructure.IntegrationTests/Expenses/ImportCompanyExpensesTests.cs:117`
+**Issue:** `MoneyTransfer.Import` calls `ImportedAttribution.Check`, so it accepts a default created time, an update time with no updater, `Guid.Empty` as updater, and an update before the creation (WR-02, WR2-01). The 16-10 SUMMARY says so. The expense handler checks no reference (WR2-02): not only the stamp users but also `PaidByUserId` and `CategoryId` go straight to the database and fail as a raw `DbUpdateException` that rolls the whole batch back. For orders, `ImportOrderHandler` checks categories and payers up front; the expense path does not, so a single mapping slip on one of 189 rows costs the whole batch and gives the operator a foreign key message. The integration test pins the raw exception type, so a later fix has to change that test on purpose.
+**Fix:** No new decision. When the owner settles WR-02 and WR2-02, apply them here too: check the distinct payer, category, creator and updater ids in the handler (treat `LegacyHolder.Id` as known) and return them on indexed paths with the WR3-01 fix.
+
+#### IN3-02: A lost race on the legacy id comes back as a raw database exception
+
+**File:** `src/Csps.Infrastructure/Expenses/CompanyExpenseStore.cs:33`
+**Issue:** The lookup and the insert run at READ COMMITTED, so two runs that start together can both see an id as missing. The filtered unique index stops the second insert, so data stays correct, but the loser gets a `DbUpdateException` naming an index, not a plain result, and `CompanyExpenseStore` has no `TranslateSaveFailure` as `OrderStore` has. The 16-10 SUMMARY notes it. The import tool is a single process by design, so the risk is low.
+**Fix:** Either accept it and say so in the 16-20 runbook ("do not start two imports"), or add a `TranslateSaveFailure` for index `UX_CompanyExpenses_LegacyId` and have the handler treat that as "someone else imported it, skip".
+
+#### IN3-03: "Delete forever" in the bin makes the row vanish from the re-run check
+
+**File:** `src/Csps.Infrastructure/Expenses/CompanyExpenseStore.cs:38`
+**Issue:** D-05 covers a soft-deleted import. `PermanentlyDeleteCompanyExpenseHandler` removes the row for good, and then the legacy id is gone from the table, so a later re-run creates the expense again. D-05 says the live database holds no data during the import, so this should not happen before cutover, but the rehearsal and any second run after staff start cleaning up can resurrect rows silently.
+**Fix:** Decide and write it down. Either the runbook says "never run the import against a database staff have started using", or keep a tombstone of legacy ids on permanent delete. No code change needed if the owner accepts the first.
+
+#### IN3-04: Integration tests miss two real cases
+
+**File:** `tests/Csps.Infrastructure.IntegrationTests/Expenses/ImportCompanyExpensesTests.cs:25`
+**Issue:** No test puts a staff-made expense (`LegacyId` null) in the table before the import. `FindPresentLegacyIdsAsync` projects `expense.LegacyId!.Value` from a nullable column through a `List<int?>.Contains`, so a null row meeting the filter would throw; the passing tests never test the case that is normal in a real database. There is also no test for the unique-index race (IN3-02) or for a failed batch followed by a good one on the same scope (WR3-02).
+**Fix:** Add a fact that creates one expense through `CompanyExpense.Create`, then imports ids 11 and 12 and re-runs; assert the counts and the staff row untouched.
+
+#### IN3-05: A null element in the batch fails with a bare `NullReferenceException`
+
+**File:** `src/Csps.Application/Expenses/ImportCompanyExpensesHandler.cs:68`
+**Issue:** `ArgumentNullException.ThrowIfNull(batch)` guards the list but not its items. A null row reaches `batch[index].LegacyId`. Low impact: the caller is the tool.
+**Fix:** In `FindRepeatedLegacyId`, return a validation error for a null element on `[index]`, or add one `ArgumentException` check; add a unit fact.
+
+#### IN3-06: The `MoneyTransfer` class summary is now stale
+
+**File:** `src/Csps.Domain/Money/MoneyTransfer.cs:8`
+**Issue:** The class summary still says the attribution members "are set only by the database layer from the token and the clock (SEC-08)". `Import` now sets them too. Same pattern as IN2-04.
+**Fix:** Reword to "set by the database layer, or by `Import` (kept only while an import scope is active, SEC-08, 16 D-40)". Also note on `Import` that a transfer has no legacy id column, so unlike the expense import it has no re-run key; that is fine while it is uncalled (15 D-36) and matters if it is ever wired in.
+
+#### IN3-07: CI lists each test project by hand, and one existing project is already missing
+
+**File:** `.github/workflows/ci.yml:139` and `tests/Csps.ArchitectureTests/CiWorkflowTests.cs:366`
+**Issue:** `CiWorkflowTests` pins one line per project (a new fact per project). Nothing checks that every `tests/*Tests` project in `Csps.slnx` is run. That is how `tests/Csps.CiMailbox.Tests` (in `Csps.slnx` line 15) is not run by any `dotnet test` line in the workflows (pre-existing, outside this wave), and how the next project, `Csps.LegacyMigration.Tests` (already named in `Csps.Legacy.Testing.csproj`'s `InternalsVisibleTo`), can be forgotten. Wave 3 itself did add its line correctly.
+**Fix:** Add one architecture fact that reads `Csps.slnx` and fails when a `tests/<name>Tests` project has no matching `dotnet test --project tests/<name>` line in `ci.yml`, with `Csps.CiMailbox.Tests` either added to CI or listed as an explicit, dated exception. Then the per-project facts can go.
+
+---
+
+_Wave 3 reviewed: 2026-12-15T22:41:00-06:00_
+_Reviewer: Claude (gsd-code-reviewer)_
+_Depth: standard_
+
+## Wave 3 outcomes (orchestrator, 2026-12-15)
+
+| Finding | Outcome |
+|---|---|
+| WR3-01 | Deferred to 16-14 (the plan that calls the expense import): report the row's legacy id with each rule failure so the operator can find it. Error wording for the operator goes to the owner if it changes staff-visible copy. |
+| WR3-02 | Deferred to 16-14: use a fresh scope per batch (or clear tracked rows after a failed save), test first. |
+| WR3-03 | Deferred to 16-13/16-14 with WR2-03: one test that saves imported records through the real interceptor, plus an architecture test pinning the `IImportStamped` implementers. |
+| WR3-04 | Deferred to the owner at the 16-12 security review, with WR2-04: turn the "import handlers stay out of the server" rule into a test, and confirm whether the existing `ImportOrderHandler` server registration is intended. |
+| IN3-01 | Deferred to the owner with WR-02/WR2-01/WR2-02. |
+| IN3-02 | Accepted: a lost race leaves data correct and a re-run fixes it. |
+| IN3-03 | Deferred to the owner at 16-12: whether a permanently deleted imported row may come back on a re-run. |
+| IN3-04 | Deferred to 16-14: add a test with a staff-made expense in the table. |
+| IN3-05 | Deferred to 16-14: refuse a null element in the batch. |
+| IN3-06 | Deferred to 16-14: refresh the `MoneyTransfer` class doc. |
+| IN3-07 | Recorded as a follow-up: `Csps.CiMailbox.Tests` is not run by CI (older than this phase). The forward `InternalsVisibleTo` is expected; 16-13 creates that project. |
