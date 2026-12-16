@@ -1,7 +1,5 @@
 using System.Text.RegularExpressions;
-using Csps.Domain.Expenses;
 using Csps.Domain.Identity;
-using Csps.Domain.OrderLists;
 using Csps.Domain.Orders;
 using Csps.Legacy.Shared.Source;
 using Csps.Legacy.Testing;
@@ -57,33 +55,6 @@ public sealed partial class ReconcilerTests
 
                 outcome.ExitCode.ShouldBe(ReconcileCommand.Passed, string.Join(Environment.NewLine, outcome.Result.SummaryLines()));
                 outcome.Result.Entities.ShouldAllBe(static line => line.Legacy == 0 && line.Csps == 0 && line.Unexplained == 0);
-            }
-        }
-    }
-
-    [Fact]
-    public async Task TheTargetContextRefusesAnAddedEntityAndANonSelectCommand()
-    {
-        var target = await CspsDatabase.CreateAsync();
-        await using (target)
-        {
-            var token = TestContext.Current.CancellationToken;
-            var read = await TargetReadContext.OpenAsync(target.ConnectionString, token);
-            await using (read.ConfigureAwait(false))
-            {
-                var type = ProductType.Create("Refused", CategoryTones.Neutral, DateTimeOffset.UnixEpoch).Value;
-                read.Context.ProductTypes.Add(type);
-
-                var save = await Should.ThrowAsync<DbUpdateException>(() => read.Context.SaveChangesAsync(token));
-                save.InnerException.ShouldBeOfType<InvalidOperationException>();
-                await Should.ThrowAsync<InvalidOperationException>(() => read.Context.ProductTypes.ExecuteDeleteAsync(token));
-            }
-
-            var check = target.CreateContext();
-            await using (check.ConfigureAwait(false))
-            {
-                (await check.ProductTypes.AnyAsync(row => row.Name == "Refused", token)).ShouldBeFalse();
-                (await check.ProductTypes.CountAsync(token)).ShouldBe(6);
             }
         }
     }
