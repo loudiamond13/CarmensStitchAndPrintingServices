@@ -184,6 +184,40 @@ public sealed class CompanyExpenseImportTests
     }
 
     [Fact]
+    public void ADefaultCreatedTimeIsRefused()
+    {
+        var result = Import(attribution: new ImportedAttribution(CreatorId, default, null, null));
+
+        ShouldFailAttribution(result, ImportedAttribution.CreatedAtField, ImportedAttribution.CreatedAtRequired);
+    }
+
+    [Fact]
+    public void AnUpdateTimeWithNoUpdaterIsRefused()
+    {
+        var result = Import(attribution: new ImportedAttribution(CreatorId, CreatedAt, null, UpdatedAt));
+
+        ShouldFailAttribution(result, ImportedAttribution.UpdatedByField, ImportedAttribution.UpdaterRequired);
+    }
+
+    [Fact]
+    public void AnAllZeroUpdaterIsRefused()
+    {
+        var result = Import(attribution: new ImportedAttribution(CreatorId, CreatedAt, Guid.Empty, UpdatedAt));
+
+        ShouldFailAttribution(result, ImportedAttribution.UpdatedByField, ImportedAttribution.UpdaterRequired);
+    }
+
+    [Fact]
+    public void AnUpdateOneMillisecondBeforeTheCreationIsRefusedAndTheSameInstantIsAccepted()
+    {
+        var before = Import(attribution: new ImportedAttribution(CreatorId, CreatedAt, UpdaterId, CreatedAt.AddMilliseconds(-1)));
+        var same = Import(attribution: new ImportedAttribution(CreatorId, CreatedAt, UpdaterId, CreatedAt));
+
+        ShouldFailAttribution(before, ImportedAttribution.UpdatedAtField, ImportedAttribution.UpdateBeforeCreation);
+        same.IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
     public void ANullAttributionIsAProgrammingError()
     {
         Should.Throw<ArgumentNullException>(

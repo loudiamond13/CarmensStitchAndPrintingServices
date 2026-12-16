@@ -1,3 +1,4 @@
+#if DEBUG
 using Csps.Application.Orders;
 using Csps.Application.Ports;
 using Csps.Application.Security;
@@ -12,11 +13,15 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Csps.Server.IntegrationTests.Orders;
 
-/// <summary>ORD-21, ORD-14: a legacy order comes in as it was, with exact figures, and the numbers after it never collide.</summary>
+/// <summary>
+/// ORD-21, ORD-14: a legacy order comes in as it was, with exact figures, and the numbers after it never collide. The Testing host
+/// cannot start in a Release build (no email sink), so the whole class is Debug only, as the other Testing host classes are.
+/// </summary>
 public sealed class ImportOrderEndToEndTests(CspsDatabase database) : IClassFixture<CspsDatabase>
 {
     private static readonly DateTimeOffset Start = new(2026, 10, 28, 3, 0, 0, TimeSpan.Zero);
@@ -138,6 +143,41 @@ public sealed class ImportOrderEndToEndTests(CspsDatabase database) : IClassFixt
         (await after.AuditLog.AsNoTracking().CountAsync(entry => entry.TargetId == imported.Value.ToString("D"), TestContext.Current.CancellationToken)).ShouldBe(0);
     }
 
+    [Fact]
+    public async Task AnUnknownStampPersonIsA400BeforeTheSaveAndNothingIsWritten()
+    {
+        await using var rig = await Rig.StartAsync(database, Start);
+        var unknown = Guid.Parse("c0de0b13-72a4-4f58-8c1d-3a5b7e9f0c26");
+        var snapshot = Stamped(Ord0148(rig.Today), unknown);
+
+        var result = await rig.ImportAsync(snapshot);
+
+        result.IsFailure.ShouldBeTrue();
+        result.Error.Kind.ShouldBe(ErrorKind.Validation);
+        result.Error.Code.ShouldBe("orders.invalid-request");
+        var fields = result.Error.FieldErrors.ShouldNotBeNull();
+        fields.Keys.ShouldBe(["attribution.createdById"]);
+        fields["attribution.createdById"].ShouldBe([ImportedAttribution.PersonNotFound]);
+        await using var context = database.CreateContext();
+        (await context.Orders.IgnoreQueryFilters().CountAsync(order => order.Number == "ORD-2026-0148", TestContext.Current.CancellationToken)).ShouldBe(0);
+    }
+
+    // One stamp for the order and one for each part, so the shape is valid; only the order's creator is the given person.
+    private static OrderImportSnapshot Stamped(OrderImportSnapshot snapshot, Guid orderCreator)
+    {
+        var created = Start.AddYears(-1);
+        ImportedAttribution Part() => new(LegacyHolder.Id, created, null, null);
+        return snapshot with
+        {
+            Attribution = new ImportedAttribution(orderCreator, created, null, null),
+            ItemAttributions = [.. snapshot.Items.Select(_ => Part())],
+            DiscountAttributions = [.. snapshot.Discounts.Select(_ => Part())],
+            PaymentAttributions = [.. snapshot.Payments.Select(_ => Part())],
+            RefundAttributions = [.. snapshot.Refunds.Select(_ => Part())],
+            ExpenseAttributions = [.. snapshot.Expenses.Select(_ => Part())],
+        };
+    }
+
     /// <summary>The legacy ORD-2026-0148 as import data: five lines, the 5% league discount, two payments and three expenses, all held by the Legacy holder.</summary>
     internal static OrderImportSnapshot Ord0148(DateOnly today) => new(
         "ORD-2026-0148",
@@ -198,12 +238,17 @@ public sealed class ImportOrderEndToEndTests(CspsDatabase database) : IClassFixt
 
                 // The bearer check reads the wall clock; judge a token's lifetime by the test clock instead.
                 factory = AuthClient.WithClock(baseFactory, clock).WithWebHostBuilder(builder => builder.ConfigureTestServices(
-                    services => services.PostConfigureAll<JwtBearerOptions>(options =>
-                        options.TokenValidationParameters.LifetimeValidator = (notBefore, expires, _, parameters) =>
-                        {
-                            var now = clock.GetUtcNow().UtcDateTime;
-                            return (notBefore is null || now + parameters.ClockSkew >= notBefore) && (expires is null || now - parameters.ClockSkew <= expires);
-                        })));
+                    services =>
+                    {
+                        // The rig registers the handler itself, so it never depends on a Debug-only host registration.
+                        services.TryAddScoped<ImportOrderHandler>();
+                        services.PostConfigureAll<JwtBearerOptions>(options =>
+                            options.TokenValidationParameters.LifetimeValidator = (notBefore, expires, _, parameters) =>
+                            {
+                                var now = clock.GetUtcNow().UtcDateTime;
+                                return (notBefore is null || now + parameters.ClockSkew >= notBefore) && (expires is null || now - parameters.ClockSkew <= expires);
+                            });
+                    }));
                 var admin = await TestSessions.StartAsync(factory, Roles.Admin);
                 var scope = factory.Services.CreateAsyncScope();
                 await using (scope)
@@ -243,3 +288,4 @@ public sealed class ImportOrderEndToEndTests(CspsDatabase database) : IClassFixt
         }
     }
 }
+#endif

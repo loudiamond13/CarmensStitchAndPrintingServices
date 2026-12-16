@@ -1,25 +1,37 @@
 using Csps.Application.Ports;
 using Csps.Domain.Common;
 using Csps.Domain.Expenses;
+using Csps.Domain.Identity;
 
 namespace Csps.Application.Expenses;
 
 /// <summary>
 /// Use case: migration tooling imports a batch of legacy company expenses (MIG-04, MIG-10). There is no HTTP route and the server
 /// does not register it. A legacy id that is already stored, including one staff soft-deleted since, is skipped and never created
-/// again (16 D-05). Every other row is built by <see cref="CompanyExpense.Import"/> first, so a rule failure saves nothing; the rows
-/// then save in one transaction, so a failed save keeps none of them (16 D-04). Category, payer and stamp user ids are not checked
-/// here: an unknown one fails the save and the whole batch with it. An import is tooling, not a staff change, so it writes no audit
-/// entry (16 D-29).
+/// again (16 D-05). Every other row is built by <see cref="CompanyExpense.Import"/> first. Then the category, the payer and the
+/// stamp creator and updater of those rows must exist (a retired category or a person who left still counts; the Legacy holder is
+/// never looked up). Every bad row comes back together in one 400, each key carrying the row index and each message the legacy id,
+/// and nothing is added. The good rows then save in one transaction, so a failed save keeps none of them (16 D-04). An import is
+/// tooling, not a staff change, so it writes no audit entry (16 D-29).
 /// </summary>
-public sealed class ImportCompanyExpensesHandler(ICompanyExpenses expenses, IBusinessCalendar calendar, IUnitOfWork unitOfWork)
+public sealed class ImportCompanyExpensesHandler(
+    ICompanyExpenses expenses,
+    IExpenseCategories categories,
+    IStaffDirectory staff,
+    IBusinessCalendar calendar,
+    IUnitOfWork unitOfWork)
 {
     private const string LegacyIdField = "legacyId";
+    private const string RowPrefix = "Legacy expense ";
+    private const string EmptyRow = "This row is empty.";
 
     /// <summary>Imports the batch.</summary>
     /// <param name="batch">The legacy expenses; each legacy id may appear once.</param>
     /// <param name="cancellationToken">Cancels the work.</param>
-    /// <returns>How many rows were saved and skipped, or the first validation failure; a repeated legacy id in the batch is a 400.</returns>
+    /// <returns>
+    /// How many rows were saved and skipped, or a 400 listing every bad row; an empty row and a repeated legacy id in the batch are
+    /// also a 400.
+    /// </returns>
     public async Task<Result<CompanyExpenseImportResult>> HandleAsync(IReadOnlyList<CompanyExpenseImport> batch, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(batch);
@@ -29,10 +41,10 @@ public sealed class ImportCompanyExpensesHandler(ICompanyExpenses expenses, IBus
             return Result.Success(new CompanyExpenseImportResult(0, 0));
         }
 
-        var repeated = FindRepeatedLegacyId(batch);
-        if (repeated is not null)
+        var refused = FindEmptyRows(batch) ?? FindRepeatedLegacyId(batch);
+        if (refused is not null)
         {
-            return Result.Failure<CompanyExpenseImportResult>(repeated);
+            return Result.Failure<CompanyExpenseImportResult>(refused);
         }
 
         var clock = await calendar.GetClockAsync(cancellationToken).ConfigureAwait(false);
@@ -40,20 +52,34 @@ public sealed class ImportCompanyExpensesHandler(ICompanyExpenses expenses, IBus
             async token =>
             {
                 var present = await expenses.FindPresentLegacyIdsAsync([.. batch.Select(static row => row.LegacyId)], token).ConfigureAwait(false);
-                var built = new List<CompanyExpense>(batch.Count);
-                foreach (var row in batch.Where(row => !present.Contains(row.LegacyId)))
+                var failures = new Dictionary<string, string[]>();
+                var built = new List<(int Index, CompanyExpenseImport Row, CompanyExpense Expense)>(batch.Count);
+                for (var index = 0; index < batch.Count; index++)
                 {
+                    var row = batch[index];
+                    if (present.Contains(row.LegacyId))
+                    {
+                        continue;
+                    }
+
                     var imported = CompanyExpense.Import(
                         row.LegacyId, row.Date, row.CategoryId, row.Description, row.Amount, row.PaidByUserId, row.Notes, row.Attribution, clock.UtcNow);
                     if (imported.IsFailure)
                     {
-                        return Result.Failure<CompanyExpenseImportResult>(imported.Error);
+                        AddRuleFailures(failures, index, row.LegacyId, imported.Error);
+                        continue;
                     }
 
-                    built.Add(imported.Value);
+                    built.Add((index, row, imported.Value));
                 }
 
-                foreach (var expense in built)
+                await AddReferenceFailuresAsync(built, failures, token).ConfigureAwait(false);
+                if (failures.Count > 0)
+                {
+                    return Result.Failure<CompanyExpenseImportResult>(Error.Validation(ExpenseErrors.ValidationCode, ExpenseErrors.ValidationMessage, failures));
+                }
+
+                foreach (var (_, _, expense) in built)
                 {
                     expenses.Add(expense);
                 }
@@ -66,6 +92,95 @@ public sealed class ImportCompanyExpensesHandler(ICompanyExpenses expenses, IBus
                 return Result.Success(new CompanyExpenseImportResult(built.Count, batch.Count - built.Count));
             },
             cancellationToken).ConfigureAwait(false);
+    }
+
+    private static string Describe(int legacyId, string message) => $"{RowPrefix}{legacyId}: {message}";
+
+    private static void AddRuleFailures(Dictionary<string, string[]> failures, int index, int legacyId, Error error)
+    {
+        if (error.FieldErrors is not { Count: > 0 } fields)
+        {
+            failures[$"[{index}]"] = [Describe(legacyId, error.Message)];
+            return;
+        }
+
+        foreach (var (field, messages) in fields)
+        {
+            failures[$"[{index}].{field}"] = [.. messages.Select(message => Describe(legacyId, message))];
+        }
+    }
+
+    // One lookup serves every use of an id. The Legacy holder is never asked: the directory treats it as unknown on purpose (D-37).
+    private async Task AddReferenceFailuresAsync(
+        List<(int Index, CompanyExpenseImport Row, CompanyExpense Expense)> built,
+        Dictionary<string, string[]> failures,
+        CancellationToken cancellationToken)
+    {
+        var knownCategories = new Dictionary<Guid, bool>();
+        var knownPeople = new Dictionary<Guid, bool>();
+        foreach (var (index, row, _) in built)
+        {
+            if (!await CategoryExistsAsync(row.CategoryId, knownCategories, cancellationToken).ConfigureAwait(false))
+            {
+                failures[$"[{index}].{ExpenseRules.CategoryField}"] = [Describe(row.LegacyId, ExpenseRules.CategoryRequired)];
+            }
+
+            if (!await PersonExistsAsync(row.PaidByUserId, knownPeople, cancellationToken).ConfigureAwait(false))
+            {
+                failures[$"[{index}].{ExpenseRules.PaidByField}"] = [Describe(row.LegacyId, ExpenseRules.PaidByRequired)];
+            }
+
+            if (!await PersonExistsAsync(row.Attribution.CreatedById, knownPeople, cancellationToken).ConfigureAwait(false))
+            {
+                failures[$"[{index}].{ImportedAttribution.CreatedByField}"] = [Describe(row.LegacyId, ImportedAttribution.PersonNotFound)];
+            }
+
+            if (row.Attribution.UpdatedById is { } updater && !await PersonExistsAsync(updater, knownPeople, cancellationToken).ConfigureAwait(false))
+            {
+                failures[$"[{index}].{ImportedAttribution.UpdatedByField}"] = [Describe(row.LegacyId, ImportedAttribution.PersonNotFound)];
+            }
+        }
+    }
+
+    private async Task<bool> CategoryExistsAsync(Guid id, Dictionary<Guid, bool> known, CancellationToken cancellationToken)
+    {
+        if (!known.TryGetValue(id, out var exists))
+        {
+            exists = await categories.GetStateAsync(id, cancellationToken).ConfigureAwait(false) is not null;
+            known[id] = exists;
+        }
+
+        return exists;
+    }
+
+    private async Task<bool> PersonExistsAsync(Guid id, Dictionary<Guid, bool> known, CancellationToken cancellationToken)
+    {
+        if (id == LegacyHolder.Id)
+        {
+            return true;
+        }
+
+        if (!known.TryGetValue(id, out var exists))
+        {
+            exists = await staff.GetStaffStateAsync(id, cancellationToken).ConfigureAwait(false) is not null;
+            known[id] = exists;
+        }
+
+        return exists;
+    }
+
+    private static Error? FindEmptyRows(IReadOnlyList<CompanyExpenseImport> batch)
+    {
+        var empty = new Dictionary<string, string[]>();
+        for (var index = 0; index < batch.Count; index++)
+        {
+            if (batch[index] is null)
+            {
+                empty[$"[{index}]"] = [EmptyRow];
+            }
+        }
+
+        return empty.Count == 0 ? null : Error.Validation(ExpenseErrors.ValidationCode, ExpenseErrors.ValidationMessage, empty);
     }
 
     private static Error? FindRepeatedLegacyId(IReadOnlyList<CompanyExpenseImport> batch)

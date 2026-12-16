@@ -11,7 +11,10 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Csps.Infrastructure.IntegrationTests.Expenses;
 
-/// <summary>MIG-04, MIG-10, 16 D-04, D-05, D-29: company expenses import in one batch with their legacy stamps, a re-run saves nothing new, and no audit entry is written.</summary>
+/// <summary>
+/// MIG-04, MIG-10, 16 D-04, D-05, D-29, D-45: company expenses import in one batch with their legacy stamps, a re-run saves nothing new,
+/// an unknown id is a plain 400 before any save, and no audit entry is written.
+/// </summary>
 public sealed class ImportCompanyExpensesTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 15, 10, 0, 0, TimeSpan.Zero);
@@ -107,16 +110,76 @@ public sealed class ImportCompanyExpensesTests
     }
 
     [Fact]
-    public async Task AStampUserThatDoesNotExistFailsTheSaveAndNothingOfTheBatchIsKept()
+    public async Task AStampUserThatDoesNotExistIsA400ThatNamesTheRowAndNothingOfTheBatchIsKept()
     {
         var database = await CspsDatabase.CreateAsync();
         await using (database.ConfigureAwait(true))
         {
             var unknown = Row(12) with { Attribution = new ImportedAttribution(Guid.NewGuid(), LegacyCreated, null, null) };
 
-            await Should.ThrowAsync<DbUpdateException>(() => ImportAsync(database, Row(11), unknown));
+            var result = await ImportAsync(database, Row(11), unknown);
 
+            result.IsFailure.ShouldBeTrue();
+            result.Error.Kind.ShouldBe(ErrorKind.Validation);
+            result.Error.Code.ShouldBe(ExpenseErrors.ValidationCode);
+            var fields = result.Error.FieldErrors.ShouldNotBeNull();
+            fields.Keys.ShouldBe(["[1].createdById"]);
+            fields["[1].createdById"].ShouldBe(["Legacy expense 12: This person has no CSPS account."]);
             (await ReadAsync(database)).ShouldBeEmpty();
+        }
+    }
+
+    [Fact]
+    public async Task AnUnknownCategoryAndAnUnknownPayerAreBothReportedInOne400AndNothingIsSaved()
+    {
+        var database = await CspsDatabase.CreateAsync();
+        await using (database.ConfigureAwait(true))
+        {
+            var result = await ImportAsync(database, Row(11) with { CategoryId = Guid.NewGuid() }, Row(12) with { PaidByUserId = Guid.NewGuid() });
+
+            var fields = result.Error.FieldErrors.ShouldNotBeNull();
+            fields.Keys.Order(StringComparer.Ordinal).ShouldBe(["[0].categoryId", "[1].paidByUserId"]);
+            fields["[0].categoryId"].ShouldBe(["Legacy expense 11: Choose a category."]);
+            fields["[1].paidByUserId"].ShouldBe(["Legacy expense 12: Choose who paid."]);
+            (await ReadAsync(database)).ShouldBeEmpty();
+        }
+    }
+
+    [Fact]
+    public async Task AStaffMadeExpenseWithNoLegacyIdIsLeftAloneAndDoesNotChangeTheCounts()
+    {
+        var database = await CspsDatabase.CreateAsync();
+        await using (database.ConfigureAwait(true))
+        {
+            var staffId = await AddStaffExpenseAsync(database);
+
+            var first = await ImportAsync(database, Row(11), Row(12));
+            var again = await ImportAsync(database, Row(11), Row(12));
+
+            first.Value.ShouldBe(new CompanyExpenseImportResult(2, 0));
+            again.Value.ShouldBe(new CompanyExpenseImportResult(0, 2));
+            var rows = await ReadAsync(database);
+            rows.Count.ShouldBe(3);
+            var staff = rows.Single(row => row.Id == staffId);
+            staff.LegacyId.ShouldBeNull();
+            staff.Description.ShouldBe("Staff made expense");
+            staff.Amount.ShouldBe(99.00m);
+        }
+    }
+
+    [Fact]
+    public async Task ARefusedBatchFollowedByAGoodBatchInTheSameScopeSavesOnlyTheGoodBatch()
+    {
+        var database = await CspsDatabase.CreateAsync();
+        await using (database.ConfigureAwait(true))
+        {
+            var unknown = Row(12) with { PaidByUserId = Guid.NewGuid() };
+
+            var results = await ImportEachInOneScopeAsync(database, [Row(11), unknown], [Row(13)]);
+
+            results[0].IsFailure.ShouldBeTrue();
+            results[1].Value.ShouldBe(new CompanyExpenseImportResult(1, 0));
+            (await ReadAsync(database)).Select(static row => row.LegacyId).ShouldBe([13]);
         }
     }
 
@@ -148,7 +211,11 @@ public sealed class ImportCompanyExpensesTests
             : new ImportedAttribution(LegacyHolder.Id, LegacyCreated, null, null));
 
     // A fresh scope per run, like a tool process that runs the import again. The active scope is registered before persistence, as the tool does.
-    private static async Task<Result<CompanyExpenseImportResult>> ImportAsync(CspsDatabase database, params CompanyExpenseImport[] batch)
+    private static async Task<Result<CompanyExpenseImportResult>> ImportAsync(CspsDatabase database, params CompanyExpenseImport[] batch) =>
+        (await ImportEachInOneScopeAsync(database, batch))[0];
+
+    // Every batch runs in the same scope, so one run could leave tracked rows for the next.
+    private static async Task<List<Result<CompanyExpenseImportResult>>> ImportEachInOneScopeAsync(CspsDatabase database, params CompanyExpenseImport[][] batches)
     {
         var services = new ServiceCollection();
         services.AddSingleton<IImportStampScope, ActiveScope>();
@@ -164,9 +231,31 @@ public sealed class ImportCompanyExpensesTests
             await using (scope.ConfigureAwait(true))
             {
                 var handler = scope.ServiceProvider.GetRequiredService<ImportCompanyExpensesHandler>();
-                return await handler.HandleAsync(batch, TestContext.Current.CancellationToken);
+                var results = new List<Result<CompanyExpenseImportResult>>();
+                foreach (var batch in batches)
+                {
+                    results.Add(await handler.HandleAsync(batch, TestContext.Current.CancellationToken));
+                }
+
+                return results;
             }
         }
+    }
+
+    private static async Task<Guid> AddStaffExpenseAsync(CspsDatabase database)
+    {
+        var expense = CompanyExpense.Create(Spent, ExpenseCategorySeed.OthersId, "Staff made expense", 99.00m, LegacyHolder.Id, null, Spent, Now).Value;
+        var context = database.CreateContext();
+        await using (context.ConfigureAwait(true))
+        {
+            context.CompanyExpenses.Add(expense);
+            var entry = context.Entry(expense);
+            entry.Property(row => row.CreatedById).CurrentValue = LegacyHolder.Id;
+            entry.Property(row => row.CreatedAtUtc).CurrentValue = Now;
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        return expense.Id;
     }
 
     private static async Task<List<CompanyExpense>> ReadAsync(CspsDatabase database)
