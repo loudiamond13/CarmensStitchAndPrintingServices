@@ -1,7 +1,7 @@
 using System.Globalization;
 using Csps.Application.Security;
 using Csps.Domain.Identity;
-using Csps.LegacyFitCheck.Source;
+using Csps.Legacy.Shared.Source;
 
 namespace Csps.LegacyFitCheck.Mapping;
 

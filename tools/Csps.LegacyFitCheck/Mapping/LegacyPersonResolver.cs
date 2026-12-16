@@ -1,5 +1,5 @@
 using System.Text.RegularExpressions;
-using Csps.LegacyFitCheck.Source;
+using Csps.Legacy.Shared.Source;
 
 namespace Csps.LegacyFitCheck.Mapping;
 

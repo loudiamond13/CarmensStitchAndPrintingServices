@@ -1,10 +1,9 @@
-using Csps.Legacy.Shared.Source;
 using Microsoft.EntityFrameworkCore;
 
-namespace Csps.LegacyFitCheck.Source;
+namespace Csps.Legacy.Shared.Source;
 
 /// <summary>The legacy restore as discovery reads it, over the full model: LINQ reads only, no tracking, and every save is refused.</summary>
-internal sealed class DiscoveryDbContext(DbContextOptions<DiscoveryDbContext> options) : DbContext(options)
+internal sealed class DiscoveryDbContext(DbContextOptions<DiscoveryDbContext> options) : ReadOnlyLegacyContext(options)
 {
     public IQueryable<FullOrdersRow> Orders => Set<FullOrdersRow>();
 
@@ -58,19 +57,9 @@ internal sealed class DiscoveryDbContext(DbContextOptions<DiscoveryDbContext> op
             .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking)
             .Options);
 
-    public override int SaveChanges() => throw ReadOnly();
-
-    public override int SaveChanges(bool acceptAllChangesOnSuccess) => throw ReadOnly();
-
-    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => throw ReadOnly();
-
-    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default) => throw ReadOnly();
-
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         LegacyFullModel.Configure(modelBuilder);
         CatalogViews.Configure(modelBuilder);
     }
-
-    private static InvalidOperationException ReadOnly() => new("The legacy restore is read-only.");
 }

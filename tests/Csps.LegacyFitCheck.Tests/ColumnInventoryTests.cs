@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
+using Csps.Legacy.Shared.Source;
 using Csps.LegacyFitCheck.Findings;
 using Csps.LegacyFitCheck.Mapping;
-using Csps.LegacyFitCheck.Source;
 using Csps.LegacyFitCheck.Tests.Fakes;
 using Csps.Testing;
 using Microsoft.Extensions.Time.Testing;

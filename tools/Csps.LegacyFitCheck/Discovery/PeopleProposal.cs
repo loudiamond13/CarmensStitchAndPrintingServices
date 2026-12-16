@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Csps.Application.Security;
-using Csps.LegacyFitCheck.Source;
+using Csps.Legacy.Shared.Source;
 
 namespace Csps.LegacyFitCheck.Discovery;
 

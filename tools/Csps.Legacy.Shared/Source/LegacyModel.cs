@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 
-namespace Csps.LegacyFitCheck.Source;
+namespace Csps.Legacy.Shared.Source;
 
 /// <summary>One row of the legacy Orders table (only the columns the check reads).</summary>
 internal sealed class LegacyOrderRow

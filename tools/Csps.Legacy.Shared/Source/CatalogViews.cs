@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 
-namespace Csps.LegacyFitCheck.Source;
+namespace Csps.Legacy.Shared.Source;
 
 /// <summary>A row of sys.databases.</summary>
 internal sealed class CatalogDatabaseRow
