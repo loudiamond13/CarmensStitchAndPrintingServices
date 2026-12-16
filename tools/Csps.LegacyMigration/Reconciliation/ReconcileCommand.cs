@@ -14,7 +14,8 @@ internal sealed record ReconcileRequest(string SourceConnection, string TargetCo
 /// <param name="ExitCode">0 when everything is explained, 2 when anything is not, 1 when a report was refused.</param>
 /// <param name="Result">The full result. Its summary lines hold counts and pass or fail only.</param>
 /// <param name="Summary">What the committed summary writer did, or null when no path was given.</param>
-internal sealed record ReconcileOutcome(int ExitCode, ReconciliationResult Result, ReportWriteResult? Summary = null);
+/// <param name="PrivateReport">What the private report writer did, or null when no folder was given.</param>
+internal sealed record ReconcileOutcome(int ExitCode, ReconciliationResult Result, ReportWriteResult? Summary = null, ReportWriteResult? PrivateReport = null);
 
 /// <summary>
 /// The reconcile step (MIG-07, 16 D-14): reads the legacy restore and the target again, compares them and exits 2 on any unexplained
@@ -50,13 +51,22 @@ internal static class ReconcileCommand
         var result = Reconciler.Compare(legacy, csps);
         var now = (request.Clock ?? TimeProvider.System).GetLocalNow();
 
+        var rows = RowComparison.Compare(legacy, csps, result);
+
+        ReportWriteResult? privateReport = null;
+        if (request.PrivateReportFolder is { } folder)
+        {
+            privateReport = PrivateReport.Save(folder, result, rows, csps.UserNames, now);
+        }
+
         ReportWriteResult? summary = null;
         if (request.SummaryPath is { } summaryPath)
         {
             summary = CommittedSummary.Save(summaryPath, result, now);
         }
 
-        var exit = summary is { Written: false } ? ReportRefused : result.Passed ? Passed : Unexplained;
-        return new ReconcileOutcome(exit, result, summary);
+        var refused = privateReport is { Written: false } || summary is { Written: false };
+        var exit = refused ? ReportRefused : result.Passed ? Passed : Unexplained;
+        return new ReconcileOutcome(exit, result, summary, privateReport);
     }
 }

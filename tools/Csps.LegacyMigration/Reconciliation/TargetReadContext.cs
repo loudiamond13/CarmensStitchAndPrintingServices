@@ -1,8 +1,11 @@
 using System.Data;
+using Csps.Application.Security;
 using Csps.Domain.Expenses;
+using Csps.Domain.Identity;
 using Csps.Domain.OrderLists;
 using Csps.Domain.Orders;
 using Csps.Infrastructure.Persistence;
+using Csps.Legacy.Shared.People;
 using Csps.Legacy.Shared.Source;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -34,6 +37,52 @@ internal sealed class TargetReadContext : IAsyncDisposable
 
     /// <summary>Gets every product type.</summary>
     public IQueryable<ProductType> ProductTypes => Context.ProductTypes;
+
+    /// <summary>
+    /// Reads the Admin and Manager accounts the way the ledger page lists staff: an account counts when it holds either role. The Legacy
+    /// holder is left out.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The staff accounts, in id order.</returns>
+    public async Task<IReadOnlyList<LiveStaff>> ReadStaffAsync(CancellationToken cancellationToken)
+    {
+        var rows = await Context.Users
+            .Where(static user => user.Id != LegacyHolder.Id)
+            .Select(user => new
+            {
+                user.Id,
+                user.Email,
+                user.FirstName,
+                user.LastName,
+                user.IsActive,
+                Deleted = user.DeletedAtUtc != null,
+                Role = (from userRole in Context.UserRoles
+                        join role in Context.Roles on userRole.RoleId equals role.Id
+                        where userRole.UserId == user.Id && (role.Name == Roles.Admin || role.Name == Roles.Manager)
+                        orderby role.Name
+                        select role.Name).FirstOrDefault(),
+            })
+            .Where(static row => row.Role != null)
+            .OrderBy(static row => row.Id)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return [.. rows.Select(static row => new LiveStaff(row.Id, row.Email, row.FirstName, row.LastName, row.Role ?? string.Empty, row.IsActive, row.Deleted))];
+    }
+
+    /// <summary>Reads the display name ("First Last") of every account except the Legacy holder.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The names by account id.</returns>
+    public async Task<IReadOnlyDictionary<Guid, string>> ReadUserNamesAsync(CancellationToken cancellationToken)
+    {
+        var rows = await Context.Users
+            .Where(static user => user.Id != LegacyHolder.Id)
+            .Select(static user => new { user.Id, user.FirstName, user.LastName })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return rows.ToDictionary(static row => row.Id, static row => $"{row.FirstName} {row.LastName}".Trim());
+    }
 
     /// <summary>Opens the read context and its read transaction.</summary>
     /// <param name="connectionString">The target database.</param>

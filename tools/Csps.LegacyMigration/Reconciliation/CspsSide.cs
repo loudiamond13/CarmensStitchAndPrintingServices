@@ -1,5 +1,6 @@
 using Csps.Domain.OrderLists;
 using Csps.Domain.Orders;
+using Csps.Legacy.Shared.People;
 using Microsoft.EntityFrameworkCore;
 
 namespace Csps.LegacyMigration.Reconciliation;
@@ -43,6 +44,8 @@ internal sealed record CspsOrderExpense(decimal Amount, Guid PaidByUserId, Guid?
 /// <param name="Discounts">Its discounts.</param>
 /// <param name="Expenses">Its order expenses.</param>
 /// <param name="ImageCount">How many images it holds.</param>
+/// <param name="CustomerName">The stored customer name.</param>
+/// <param name="Notes">The stored order notes, or null when there are none.</param>
 internal sealed record CspsOrder(
     string Number,
     int LegacyId,
@@ -57,7 +60,9 @@ internal sealed record CspsOrder(
     IReadOnlyList<CspsPayment> Payments,
     IReadOnlyList<CspsDiscount> Discounts,
     IReadOnlyList<CspsOrderExpense> Expenses,
-    int ImageCount);
+    int ImageCount,
+    string CustomerName = "",
+    string? Notes = null);
 
 /// <summary>One company expense of the target that carries a legacy id.</summary>
 /// <param name="LegacyId">The legacy expense id.</param>
@@ -74,6 +79,12 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
 {
     /// <summary>Gets a target with nothing imported.</summary>
     public static CspsSide Empty { get; } = new([], [], 0);
+
+    /// <summary>Gets the Admin and Manager accounts, for the people list of the private report.</summary>
+    public IReadOnlyList<LiveStaff> Staff { get; init; } = [];
+
+    /// <summary>Gets the display name of every account by id, for the money-on-hand list of the private report.</summary>
+    public IReadOnlyDictionary<Guid, string> UserNames { get; init; } = new Dictionary<Guid, string>();
 
     /// <summary>Reads the target through the read-only context.</summary>
     /// <param name="target">The open read context.</param>
@@ -113,8 +124,19 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
 
         var garments = OrderListEntry.Normalize("Garments");
         var garmentsCount = await target.ProductTypes.CountAsync(entry => entry.NormalizedName == garments, cancellationToken).ConfigureAwait(false);
-        return new CspsSide(orders, expenses, garmentsCount);
+        return new CspsSide(orders, expenses, garmentsCount)
+        {
+            Staff = await target.ReadStaffAsync(cancellationToken).ConfigureAwait(false),
+            UserNames = await target.ReadUserNamesAsync(cancellationToken).ConfigureAwait(false),
+        };
     }
+
+    /// <summary>Gets every text value the run read from the target: order numbers, customer names, note lines, staff emails and names. The committed summary must hold none of them.</summary>
+    /// <returns>The values; some may be blank.</returns>
+    public IEnumerable<string?> ReadValues() =>
+        Orders.SelectMany(static order => new[] { order.Number, order.CustomerName }.Concat(order.Notes?.Split('\n') ?? []))
+            .Concat(UserNames.Values)
+            .Concat(Staff.SelectMany(static staff => new[] { staff.Email, staff.FirstName, staff.LastName }));
 
     private static CspsOrder Map(Order row, int legacyId) =>
         new(
@@ -131,5 +153,7 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
             [.. row.Payments.Select(static payment => new CspsPayment(payment.Amount, payment.ReceivedByUserId, payment.CreatedById))],
             [.. row.Discounts.Select(static discount => new CspsDiscount(discount.Kind == DiscountKind.Fixed, discount.Value, discount.CreatedById))],
             [.. row.Expenses.Select(static expense => new CspsOrderExpense(expense.Amount, expense.PaidByUserId, expense.CreatedById))],
-            row.Images.Count);
+            row.Images.Count,
+            row.CustomerName,
+            row.Notes);
 }
