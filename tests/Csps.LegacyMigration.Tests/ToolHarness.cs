@@ -1,0 +1,96 @@
+using Csps.Legacy.Testing;
+using Csps.LegacyMigration.Hosting;
+using Csps.Testing;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+
+namespace Csps.LegacyMigration.Tests;
+
+/// <summary>What one run of the tool printed and returned.</summary>
+/// <param name="ExitCode">The exit code.</param>
+/// <param name="Output">Everything written to the output writer.</param>
+/// <param name="Error">Everything written to the error writer.</param>
+internal sealed record ToolRun(int ExitCode, string Output, string Error);
+
+/// <summary>
+/// The one helper every tool test drives the tool through: a fake legacy restore and a migrated target, both throwaway
+/// <c>CSPS_Test_{guid}</c> databases, and seams that point the tool at them. Disposing drops both.
+/// </summary>
+internal sealed class ToolHarness : IAsyncDisposable
+{
+    private readonly FakeLegacyRestore _restore;
+    private readonly CspsDatabase _target;
+
+    private ToolHarness(FakeLegacyRestore restore, CspsDatabase target)
+    {
+        _restore = restore;
+        _target = target;
+        Seams = new MigrationSeams(restore.ConnectionString, target.ConnectionString, TimeProvider.System);
+    }
+
+    /// <summary>The seams the tool runs with in this harness.</summary>
+    public MigrationSeams Seams { get; }
+
+    /// <summary>The name of the fake legacy restore database.</summary>
+    public string RestoreDatabaseName => new SqlConnectionStringBuilder(_restore.ConnectionString).InitialCatalog;
+
+    /// <summary>The name of the migrated target database.</summary>
+    public string TargetDatabaseName => _target.DatabaseName;
+
+    /// <summary>Builds the fake restore and a migrated target. Both are dropped on disposal.</summary>
+    /// <returns>The ready harness.</returns>
+    public static async Task<ToolHarness> CreateAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var restore = await FakeLegacyRestore.CreateAsync(token);
+        try
+        {
+            var target = await CspsDatabase.CreateAsync();
+            return new ToolHarness(restore, target);
+        }
+        catch
+        {
+            await restore.DisposeAsync();
+            throw;
+        }
+    }
+
+    /// <summary>True when the database named by the connection string can be reached.</summary>
+    /// <param name="connectionString">The connection string of a throwaway database.</param>
+    /// <returns>Whether the database exists.</returns>
+    public static async Task<bool> CanConnectAsync(string connectionString)
+    {
+        var options = new DbContextOptionsBuilder<DbContext>().UseSqlServer(new SqlConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString).Options;
+        var context = new DbContext(options);
+        await using (context)
+        {
+            return await context.Database.CanConnectAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
+    /// <summary>Runs the tool in process with these seams and captured writers.</summary>
+    /// <param name="args">The command-line arguments.</param>
+    /// <returns>The exit code and what was written.</returns>
+    public async Task<ToolRun> RunAsync(params string[] args)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var exit = await Program.RunAsync(args, Seams, output, error, TestContext.Current.CancellationToken);
+        return new ToolRun(exit, output.ToString(), error.ToString());
+    }
+
+    /// <summary>Runs the <c>dry-run</c> verb.</summary>
+    /// <returns>The exit code and what was written.</returns>
+    public Task<ToolRun> DryRunAsync() => RunAsync("dry-run");
+
+    /// <summary>Runs the <c>import</c> verb with extra arguments.</summary>
+    /// <param name="extraArgs">Arguments after the verb.</param>
+    /// <returns>The exit code and what was written.</returns>
+    public Task<ToolRun> ImportAsync(params string[] extraArgs) => RunAsync(["import", .. extraArgs]);
+
+    public async ValueTask DisposeAsync()
+    {
+        await _target.DisposeAsync();
+        await _restore.DisposeAsync();
+    }
+}

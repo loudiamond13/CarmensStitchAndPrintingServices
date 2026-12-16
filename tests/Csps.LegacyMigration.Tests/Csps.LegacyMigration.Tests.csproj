@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Tests for the legacy import tool (Phase 16). They use made-up rows in throwaway CSPS_Test databases only. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\tools\Csps.LegacyMigration\Csps.LegacyMigration.csproj" />
+    <ProjectReference Include="..\Csps.Legacy.Testing\Csps.Legacy.Testing.csproj" />
+    <ProjectReference Include="..\Csps.Testing\Csps.Testing.csproj" />
+  </ItemGroup>
+
+</Project>

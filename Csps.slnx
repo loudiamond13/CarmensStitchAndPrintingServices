@@ -17,6 +17,7 @@
     <Project Path="tests/Csps.LegacyFitCheck.Tests/Csps.LegacyFitCheck.Tests.csproj" />
     <Project Path="tests/Csps.Legacy.Testing/Csps.Legacy.Testing.csproj" />
     <Project Path="tests/Csps.Legacy.Shared.Tests/Csps.Legacy.Shared.Tests.csproj" />
+    <Project Path="tests/Csps.LegacyMigration.Tests/Csps.LegacyMigration.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/Csps.BootstrapManager/Csps.BootstrapManager.csproj" />
@@ -27,5 +28,6 @@
     <Project Path="tools/Csps.Legacy.Shared/Csps.Legacy.Shared.csproj" />
     <Project Path="tools/Csps.HostProbe/Csps.HostProbe.csproj" />
     <Project Path="tools/Csps.LegacyFitCheck/Csps.LegacyFitCheck.csproj" />
+    <Project Path="tools/Csps.LegacyMigration/Csps.LegacyMigration.csproj" />
   </Folder>
 </Solution>
