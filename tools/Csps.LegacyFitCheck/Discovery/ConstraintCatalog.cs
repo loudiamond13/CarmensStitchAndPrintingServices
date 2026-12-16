@@ -140,11 +140,14 @@ internal static class ConstraintCatalog
     ];
 
     // Pairs come from sys.foreign_key_columns, child column id to referenced column id, so the order the parent key lists its columns in does not matter.
+    // Only foreign keys of a dbo table and in the dbo schema are read, because a constraint name is unique per schema, not per database.
     private static async Task<List<ForeignKeyPair>> ForeignKeyColumnsAsync(DbContext context, CancellationToken cancellationToken) =>
         await (
             from link in context.Set<CatalogForeignKeyColumnRow>()
             join constraint in context.Set<CatalogObjectRow>().Where(static row => row.Type == ForeignKeyObjectType) on link.ConstraintObjectId equals constraint.ObjectId
             join childTable in context.Set<CatalogTableRow>() on link.ChildObjectId equals childTable.ObjectId
+            join schema in context.Set<CatalogSchemaRow>().Where(static row => row.Name == DboSchema) on childTable.SchemaId equals schema.SchemaId
+            where constraint.SchemaId == schema.SchemaId
             join childColumn in context.Set<CatalogColumnRow>() on new { ObjectId = link.ChildObjectId, ColumnId = link.ChildColumnId } equals new { childColumn.ObjectId, childColumn.ColumnId }
             join parentTable in context.Set<CatalogTableRow>() on link.ReferencedObjectId equals parentTable.ObjectId
             join parentColumn in context.Set<CatalogColumnRow>() on new { ObjectId = link.ReferencedObjectId, ColumnId = link.ReferencedColumnId } equals new { parentColumn.ObjectId, parentColumn.ColumnId }

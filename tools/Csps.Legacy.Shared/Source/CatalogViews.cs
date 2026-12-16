@@ -21,6 +21,8 @@ internal sealed class CatalogTableRow
 
     public string Name { get; set; } = string.Empty;
 
+    public int SchemaId { get; set; }
+
     public bool IsMsShipped { get; set; }
 }
 
@@ -150,12 +152,22 @@ internal sealed class CatalogColumnRow
     public string Name { get; set; } = string.Empty;
 }
 
+/// <summary>A row of sys.schemas.</summary>
+internal sealed class CatalogSchemaRow
+{
+    public int SchemaId { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+}
+
 /// <summary>A row of sys.objects. Only the name and the type letters are read, never a definition.</summary>
 internal sealed class CatalogObjectRow
 {
     public int ObjectId { get; set; }
 
     public string Name { get; set; } = string.Empty;
+
+    public int SchemaId { get; set; }
 
     /// <summary>The type letters, such as "P", "V", "FN" or "TR".</summary>
     public string Type { get; set; } = string.Empty;
@@ -205,6 +217,7 @@ internal static class CatalogViews
             entity.ToView("tables", "sys");
             entity.Property(row => row.ObjectId).HasColumnName("object_id");
             entity.Property(row => row.Name).HasColumnName("name");
+            entity.Property(row => row.SchemaId).HasColumnName("schema_id");
             entity.Property(row => row.IsMsShipped).HasColumnName("is_ms_shipped");
         });
 
@@ -306,12 +319,21 @@ internal static class CatalogViews
             entity.Property(row => row.Name).HasColumnName("name");
         });
 
+        builder.Entity<CatalogSchemaRow>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToView("schemas", "sys");
+            entity.Property(row => row.SchemaId).HasColumnName("schema_id");
+            entity.Property(row => row.Name).HasColumnName("name");
+        });
+
         builder.Entity<CatalogObjectRow>(entity =>
         {
             entity.HasNoKey();
             entity.ToView("objects", "sys");
             entity.Property(row => row.ObjectId).HasColumnName("object_id");
             entity.Property(row => row.Name).HasColumnName("name");
+            entity.Property(row => row.SchemaId).HasColumnName("schema_id");
             entity.Property(row => row.Type).HasColumnName("type");
             entity.Property(row => row.IsMsShipped).HasColumnName("is_ms_shipped");
         });
