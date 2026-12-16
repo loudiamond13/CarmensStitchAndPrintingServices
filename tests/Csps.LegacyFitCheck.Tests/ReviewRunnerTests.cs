@@ -1,5 +1,6 @@
 using Csps.Application.Security;
 using Csps.Infrastructure.Identity;
+using Csps.Legacy.Shared.Source;
 using Csps.LegacyFitCheck.Discovery;
 using Csps.LegacyFitCheck.Source;
 using Csps.LegacyFitCheck.Tests.Fakes;

@@ -1064,10 +1064,17 @@
           "Microsoft.Extensions.Http.Resilience": "[10.10.0, )"
         }
       },
-      "csps.legacyfitcheck": {
+      "csps.legacy.shared": {
         "type": "Project",
         "dependencies": {
           "Csps.Infrastructure": "[1.0.0, )"
+        }
+      },
+      "csps.legacyfitcheck": {
+        "type": "Project",
+        "dependencies": {
+          "Csps.Infrastructure": "[1.0.0, )",
+          "Csps.Legacy.Shared": "[1.0.0, )"
         }
       },
       "csps.server": {

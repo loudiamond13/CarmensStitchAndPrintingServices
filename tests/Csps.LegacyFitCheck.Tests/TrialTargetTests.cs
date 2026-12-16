@@ -1,4 +1,5 @@
 using Csps.Infrastructure.Persistence;
+using Csps.Legacy.Shared.Guards;
 using Csps.LegacyFitCheck.Trial;
 using Csps.Testing;
 using Microsoft.Data.SqlClient;

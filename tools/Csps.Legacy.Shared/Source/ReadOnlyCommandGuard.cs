@@ -1,7 +1,7 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
-namespace Csps.LegacyFitCheck.Source;
+namespace Csps.Legacy.Shared.Source;
 
 /// <summary>
 /// Lets only LINQ reads through to the legacy restore (D-14). A reader command passes only when EF built it from a LINQ query and its

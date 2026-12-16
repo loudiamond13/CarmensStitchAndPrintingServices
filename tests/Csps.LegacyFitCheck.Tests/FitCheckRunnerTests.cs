@@ -1,6 +1,7 @@
 using Csps.Domain.Expenses;
 using Csps.Domain.Identity;
 using Csps.Infrastructure.Persistence;
+using Csps.Legacy.Shared.Guards;
 using Csps.LegacyFitCheck.Source;
 using Csps.LegacyFitCheck.Tests.Fakes;
 using Csps.LegacyFitCheck.Trial;
