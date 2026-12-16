@@ -153,12 +153,33 @@ internal sealed class CatalogColumnRow
 /// <summary>A row of sys.objects. Only the name and the type letters are read, never a definition.</summary>
 internal sealed class CatalogObjectRow
 {
+    public int ObjectId { get; set; }
+
     public string Name { get; set; } = string.Empty;
 
     /// <summary>The type letters, such as "P", "V", "FN" or "TR".</summary>
     public string Type { get; set; } = string.Empty;
 
     public bool IsMsShipped { get; set; }
+}
+
+/// <summary>
+/// A row of sys.foreign_key_columns: one column pair of a foreign key. The catalog calls the referencing (child) side "parent", so
+/// ChildObjectId and ChildColumnId read parent_object_id and parent_column_id.
+/// </summary>
+internal sealed class CatalogForeignKeyColumnRow
+{
+    public int ConstraintObjectId { get; set; }
+
+    public int ConstraintColumnId { get; set; }
+
+    public int ChildObjectId { get; set; }
+
+    public int ChildColumnId { get; set; }
+
+    public int ReferencedObjectId { get; set; }
+
+    public int ReferencedColumnId { get; set; }
 }
 
 /// <summary>Keyless views of the SQL Server catalog, read with LINQ only. They hold the write evidence and the column list.</summary>
@@ -289,9 +310,22 @@ internal static class CatalogViews
         {
             entity.HasNoKey();
             entity.ToView("objects", "sys");
+            entity.Property(row => row.ObjectId).HasColumnName("object_id");
             entity.Property(row => row.Name).HasColumnName("name");
             entity.Property(row => row.Type).HasColumnName("type");
             entity.Property(row => row.IsMsShipped).HasColumnName("is_ms_shipped");
+        });
+
+        builder.Entity<CatalogForeignKeyColumnRow>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToView("foreign_key_columns", "sys");
+            entity.Property(row => row.ConstraintObjectId).HasColumnName("constraint_object_id");
+            entity.Property(row => row.ConstraintColumnId).HasColumnName("constraint_column_id");
+            entity.Property(row => row.ChildObjectId).HasColumnName("parent_object_id");
+            entity.Property(row => row.ChildColumnId).HasColumnName("parent_column_id");
+            entity.Property(row => row.ReferencedObjectId).HasColumnName("referenced_object_id");
+            entity.Property(row => row.ReferencedColumnId).HasColumnName("referenced_column_id");
         });
     }
 }

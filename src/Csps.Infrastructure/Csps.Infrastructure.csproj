@@ -20,6 +20,8 @@
     <InternalsVisibleTo Include="Csps.EmailPreview" />
     <!-- The legacy fit check registers the internal unit of work for its trial import (07.1 D-07). -->
     <InternalsVisibleTo Include="Csps.LegacyFitCheck" />
+    <!-- The shared legacy library reads staff through the internal staff money reader (16 D-33). -->
+    <InternalsVisibleTo Include="Csps.Legacy.Shared" />
   </ItemGroup>
 
   <ItemGroup>

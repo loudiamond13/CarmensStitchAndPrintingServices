@@ -47,6 +47,8 @@ internal sealed class DiscoveryDbContext(DbContextOptions<DiscoveryDbContext> op
 
     public IQueryable<CatalogIndexUsageRow> CatalogIndexUsage => Set<CatalogIndexUsageRow>();
 
+    public IQueryable<CatalogForeignKeyColumnRow> ForeignKeyColumns => Set<CatalogForeignKeyColumnRow>();
+
     public IQueryable<LegacyColumn> Columns => Set<LegacyColumn>();
 
     /// <summary>Opens a read context on the given connection string. No logging is attached.</summary>

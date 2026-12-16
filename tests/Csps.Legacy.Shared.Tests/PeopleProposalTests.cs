@@ -1,7 +1,8 @@
+using Csps.Legacy.Shared.Mapping;
+using Csps.Legacy.Shared.People;
 using Csps.Legacy.Shared.Source;
-using Csps.LegacyFitCheck.Discovery;
 
-namespace Csps.LegacyFitCheck.Tests;
+namespace Csps.Legacy.SharedTests;
 
 /// <summary>D-07 and D-08 people matching as pure functions. Made-up values only (@example.invalid).</summary>
 public sealed class PeopleProposalTests
@@ -13,6 +14,15 @@ public sealed class PeopleProposalTests
 
     private static readonly Guid StaffOne = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid StaffTwo = Guid.Parse("22222222-2222-2222-2222-222222222222");
+
+    [Fact]
+    public void TheMatcherAndTheLegacyReadersLiveInTheSharedLibrary()
+    {
+        typeof(PeopleProposal).Assembly.GetName().Name.ShouldBe("Csps.Legacy.Shared");
+        typeof(StaffReader).Assembly.GetName().Name.ShouldBe("Csps.Legacy.Shared");
+        typeof(LegacyPersonResolver).Assembly.GetName().Name.ShouldBe("Csps.Legacy.Shared");
+        typeof(LegacyDates).Assembly.GetName().Name.ShouldBe("Csps.Legacy.Shared");
+    }
 
     [Fact]
     public void PseudonymsAreNumberedInOrdinalOrderOfTheLegacyUserId()

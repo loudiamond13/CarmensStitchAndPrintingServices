@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 using Csps.Application.Security;
 using Csps.Legacy.Shared.Source;
 
-namespace Csps.LegacyFitCheck.Discovery;
+namespace Csps.Legacy.Shared.People;
 
 /// <summary>How a legacy user was matched to a CSPS account.</summary>
 internal enum PeopleMatchedBy

@@ -29,9 +29,9 @@ internal sealed record ConstraintFacts(
 /// <summary>Reads keys, foreign keys, unique indexes and object names from catalog views with LINQ only. It never reads an object body.</summary>
 internal static class ConstraintCatalog
 {
-    private const string Unknown = "(unknown)";
     private const string DboSchema = "dbo";
     private const string PrimaryKeyType = "PRIMARY KEY";
+    private const string ForeignKeyObjectType = "F";
 
     private static readonly string[] IdTypes = ["int", "bigint", "smallint", "tinyint", "uniqueidentifier"];
     private static readonly string[] ObjectTypes = ["P", "V", "FN", "IF", "TF", "TR"];
@@ -53,7 +53,7 @@ internal static class ConstraintCatalog
 
         var keyColumnsByName = keyColumns.ToLookup(static row => row.ConstraintName, StringComparer.Ordinal);
         var primaryKeys = PrimaryKeys(constraints, keyColumnsByName);
-        var foreignKeys = ForeignKeys(references, keyColumns, keyColumnsByName);
+        var foreignKeys = ForeignKeys(references, await ForeignKeyColumnsAsync(context, cancellationToken).ConfigureAwait(false));
         var uniqueIndexes = await UniqueIndexesAsync(context, cancellationToken).ConfigureAwait(false);
         var unlinked = await UnlinkedIdColumnsAsync(context, primaryKeys, foreignKeys, cancellationToken).ConfigureAwait(false);
         var objects = await ObjectsAsync(context, cancellationToken).ConfigureAwait(false);
@@ -139,33 +139,31 @@ internal static class ConstraintCatalog
             .OrderBy(static key => key.Table, StringComparer.Ordinal),
     ];
 
-    private static List<ForeignKeyFact> ForeignKeys(
-        List<CatalogReferentialRow> references,
-        List<CatalogKeyColumnRow> keyColumns,
-        ILookup<string, CatalogKeyColumnRow> keyColumnsByName)
-    {
-        var facts = new List<(string Constraint, int Position, ForeignKeyFact Fact)>();
-        foreach (var reference in references)
-        {
-            foreach (var child in keyColumnsByName[reference.ConstraintName])
-            {
-                // Column n of the foreign key is paired with column n of the parent key.
-                var parent = reference.UniqueConstraintName is null
-                    ? null
-                    : keyColumns.FirstOrDefault(column =>
-                        string.Equals(column.ConstraintName, reference.UniqueConstraintName, StringComparison.Ordinal)
-                        && column.OrdinalPosition == child.OrdinalPosition);
-                facts.Add((reference.ConstraintName, child.OrdinalPosition, new ForeignKeyFact(child.TableName, child.ColumnName, parent?.TableName ?? Unknown, parent?.ColumnName ?? Unknown, reference.DeleteRule)));
-            }
-        }
+    // Pairs come from sys.foreign_key_columns, child column id to referenced column id, so the order the parent key lists its columns in does not matter.
+    private static async Task<List<ForeignKeyPair>> ForeignKeyColumnsAsync(DbContext context, CancellationToken cancellationToken) =>
+        await (
+            from link in context.Set<CatalogForeignKeyColumnRow>()
+            join constraint in context.Set<CatalogObjectRow>().Where(static row => row.Type == ForeignKeyObjectType) on link.ConstraintObjectId equals constraint.ObjectId
+            join childTable in context.Set<CatalogTableRow>() on link.ChildObjectId equals childTable.ObjectId
+            join childColumn in context.Set<CatalogColumnRow>() on new { ObjectId = link.ChildObjectId, ColumnId = link.ChildColumnId } equals new { childColumn.ObjectId, childColumn.ColumnId }
+            join parentTable in context.Set<CatalogTableRow>() on link.ReferencedObjectId equals parentTable.ObjectId
+            join parentColumn in context.Set<CatalogColumnRow>() on new { ObjectId = link.ReferencedObjectId, ColumnId = link.ReferencedColumnId } equals new { parentColumn.ObjectId, parentColumn.ColumnId }
+            select new ForeignKeyPair(constraint.Name, link.ConstraintColumnId, childTable.Name, childColumn.Name, parentTable.Name, parentColumn.Name))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
 
+    private static List<ForeignKeyFact> ForeignKeys(List<CatalogReferentialRow> references, List<ForeignKeyPair> pairs)
+    {
+        var deleteRules = references.ToDictionary(static row => row.ConstraintName, static row => row.DeleteRule, StringComparer.Ordinal);
         return
         [
-            .. facts
-                .OrderBy(static item => item.Fact.ChildTable, StringComparer.Ordinal)
-                .ThenBy(static item => item.Constraint, StringComparer.Ordinal)
-                .ThenBy(static item => item.Position)
-                .Select(static item => item.Fact),
+            .. pairs
+                .Where(pair => deleteRules.ContainsKey(pair.Constraint))
+                .OrderBy(static pair => pair.ChildTable, StringComparer.Ordinal)
+                .ThenBy(static pair => pair.Constraint, StringComparer.Ordinal)
+                .ThenBy(static pair => pair.Position)
+                .Select(pair => new ForeignKeyFact(pair.ChildTable, pair.ChildColumn, pair.ParentTable, pair.ParentColumn, deleteRules[pair.Constraint])),
         ];
     }
+
+    private sealed record ForeignKeyPair(string Constraint, int Position, string ChildTable, string ChildColumn, string ParentTable, string ParentColumn);
 }

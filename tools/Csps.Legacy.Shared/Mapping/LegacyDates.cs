@@ -1,6 +1,6 @@
 using Csps.Domain.Time;
 
-namespace Csps.LegacyFitCheck.Mapping;
+namespace Csps.Legacy.Shared.Mapping;
 
 /// <summary>The two ways a stored legacy datetime can be read as a date (provisional, RESEARCH A3).</summary>
 internal static class LegacyDates
