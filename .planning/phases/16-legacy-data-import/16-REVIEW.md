@@ -1,7 +1,7 @@
 ---
 phase: 16-legacy-data-import
 created: 2026-12-15T19:30:00-06:00
-updated: 2026-12-16T08:08:34-06:00
+updated: 2026-12-16T12:23:02-06:00
 reviewed: 2026-12-15T19:45:53-06:00
 depth: standard
 files_reviewed: 62
@@ -70,15 +70,16 @@ files_reviewed_list:
   - tests/Csps.LegacyFitCheck.Tests/ReadOnlyGuardTests.cs
 findings:
   critical: 0
-  warning: 31
-  info: 41
-  total: 72
+  warning: 37
+  info: 51
+  total: 88
   wave1: 9
   wave2: 9
   wave3: 11
   wave4: 8
   wave5: 14
   wave6: 21
+  wave7: 16
 status: issues_found
 ---
 
@@ -1021,3 +1022,168 @@ _Depth: standard_
 | IN7-02 | Owner D-52: refuse and list dates before the earliest legacy year and later than the run start. 16-15 adds it at the plan step. |
 | IN7-03 | Deferred to 16-25: remove the unreachable branch or test it. |
 | IN7-04 | Accepted: no Release coverage lost; the Debug-only convention is pinned by 16-25's guard. |
+
+## Wave 7 review (16-15, 16-16, 16-25)
+
+*Created: 2026-12-16T12:05:01-06:00 · Updated: 2026-12-16T12:05:01-06:00*
+
+**Reviewed:** 2026-12-16
+**Depth:** standard
+**Plans:** 16-15 (import plan step, totals and time checks, resume, hardening), 16-16 (the reconciler), 16-25 (server-side fixes, part 2: tracker clear, "Legacy import" labels, seam and Release guards).
+**Files Reviewed:** the 75 non-planning files of `git diff 55d287d6 629fcc0d`. I read in full: `ImportPlan`, `ImportCommand`, `OrderImporter`, `CompanyExpenseImporter`, `Program`, `RunLog`, `RunProgress`, `FieldPaths`, `TotalsCheck`, `TransferClasses`, `TargetFacts`, `ReferenceChecks`, `GarmentsProductType`, `PlanNote`, all seven `Reconciliation/` files, `LegacyImportMapping`, `LegacyAttribution`, `LegacyTimeWindow`, `TieOffsets`, `StaffDisplayNames`, `CspsUnitOfWork` and the `src/` diff. I read the new tests `ImporterTests`, `ImportPlanTests`, `ReconcilerIndependenceTests`, `ImportSavesOnceTests`, and the `ImportStampSeamTests`, `LayerTests`, `ReleaseBuildTests` and `SeamFixtures` diffs. The other new tests I read by diff or skimmed (`ReconcilerTests`, `RunGuardsTests`, `EndToEndTests`, `LegacyTimeRulesTests`, `CspsUnitOfWorkTests`). I did not build or run anything, and I did not read `_local/`.
+**Findings:** 0 Critical, 6 Warning, 10 Info (wave 7 only). One Info item is a necessity finding.
+
+### Summary
+
+**No blocker.** The plan step does what D-01, D-52, D-53 and D-54 ask. Every order and company expense is mapped and passed through `Order.Import` and `CompanyExpense.Import` before any write. A rejected row stops both verbs with exit 2 and a list. The real run stops before Garments is created. The totals check compares five stored figures by decimal value, so 12.5000 equals 12.50 and one centavo is a difference. The time window uses `>` and `<`, so an instant exactly on an edge passes, and a test pins that. D-54 is covered: `CheckDeletedPaymentTimes` holds both dates of a deleted payment to the window. The tie step shrinks so a group stays below the next stored time, and `datetimeoffset(7)` can hold the smaller step.
+
+**Does the dry run write?** Not today. I traced every call on the dry-run path: people read, `GarmentsProductType.FindAsync`, `ReferenceChecks`, `TargetFacts`, `NumberTakenAsync` and `FindPresentLegacyIdsAsync` are all reads, and `EnsureAsync` and the handlers sit behind `!run.DryRun` or `if (dryRun) continue`. But nothing enforces it (WR8-01).
+
+**Parity of the dry run with the import.** `OrderImportRules.Default` sets `AllowInactivePeople`, so the dry run's "person exists" lookup matches what the handler checks. The category, list entry and creator and updater lookups match too. I found no check the handler makes that the plan skips, except the pending Garments id, which is documented.
+
+**Reconciler.** It is pure and recomputes every expectation from the raw legacy rows. Its figures use `decimal` throughout, with no float and no rounding on the way in. The read-only guard does refuse a save and `ExecuteDelete`: `CspsDbContextOptions.Configure` adds only the audit-log interceptor, so the `InvalidOperationException` in the write-refusal fact can only come from `ReadOnlyCommandGuard`. Its blind spots are in WR8-03 to WR8-06.
+
+**Log lines.** I read every `WriteLineAsync` in the tool and every string that reaches one. The lines hold counts, legacy ids, reason keys, order numbers of staff orders, fixed figure names and plain-character paths. I found no name, amount, note text or exception text. The only free text that can reach the output is the tail of an approved expense sentence (IN8-05).
+
+**`CspsUnitOfWork`.** The last `catch (Exception)` sits after the three specific catches, rethrows with `throw;`, and clears only after `TranslateSaveFailure` has seen the exception. The comment "every failed save empties the tracker" is now true. The two new facts do fail without the catch.
+
+**Guards.** The architecture rules are built over a type set, and each has a fixture that must fail it. I checked that the fixture facts cannot pass for the wrong reason: `TheFixtureTypesAreFoundSoTheFixtureFactsSeeThem` pins that the fixtures resolve, so an empty set would fail that test. The Release guard has a positive control. The weak spots are small (IN8-10).
+
+**Project rules.** I searched the diff for em dash, en dash and U+2212: none. No SQL text was added under `src/` or `tools/`. Tests use `ExecuteTestSqlAsync` (IN8-08). Comments are longer than "minimal" in places, but they match the style of the rest of the tool and are not history notes.
+
+Necessity: I read `necessity-review.md`. One item qualifies (IN8-07).
+
+### Warnings
+
+#### WR8-01: The dry run has no read-only guard, and the test that says it writes nothing cannot see updates
+
+**File:** `tools/Csps.LegacyMigration/Importing/ImportCommand.cs:42`, `tools/Csps.LegacyMigration/Hosting/MigrationHost.cs:30-40`, `tests/Csps.LegacyMigration.Tests/EndToEndTests.cs:27-40` and `:443-461`
+**Issue:** D-53 says the dry run "never writes, not even inside a rolled-back transaction", and D-22 runs it against the live database. The only thing that keeps it read-only is that no dry-run code path calls a save. `MigrationHost.Build` is the same for both verbs: a normal read-write `CspsDbContext`, the always-on import stamp scope, and the writing handlers in the container. The reconciler already shows the stronger design (`ReadOnlyCommandGuard`), so the tool has the means. The proof test (`ADryRunWritesNothing`) compares row counts of ten tables before and after, on an empty target. An update to an existing row (a counter lift, a product type edit) does not change a count, and the target is empty in that test, so there is no row to update. Tables outside the ten (site settings, users) are not looked at.
+**Failure scenario:** Someone adds a "heal the Garments entry" step, or a read helper that touches `IUnitOfWork`, to the shared preparation code. Both verbs run it. The dry run on the live database during D-22 writes a row and every test passes, because the target in the test is empty and the count of the touched table is not compared, or the write is an update.
+**Fix:** Build the dry-run provider with a guard: pass `dryRun` to `MigrationHost.Build` and add `services.ConfigureDbContext<CspsDbContext>(options => options.AddInterceptors(new ReadOnlyCommandGuard()))` for it (`ImportSavesOnceTests` already uses `ConfigureDbContext`). First confirm every read on the dry-run path is a LINQ read, because the guard refuses anything else. Then make the proof test count every table of `context.Model.GetEntityTypes()` and, for the tables with rows, a hash or the max `UpdatedAtUtc`, and run it on a target that already holds a staff order and a Garments entry.
+
+#### WR8-02: The cancel theory passes even when the run ignores the cancel
+
+**File:** `tests/Csps.LegacyMigration.Tests/EndToEndTests.cs:345-372`
+**Issue:** The 16-15 summary says "the cancel theory asserts the cancel happened in every case". It asserts that the clock source was asked for its Nth read (`source.IsCancellationRequested.ShouldBeTrue`). That proves the test cancelled, not that the tool stopped. The message check sits inside `if (exit == Program.Failed)`, and nothing requires `Failed`. If the tool ignored the token completely, the first run would finish with exit 0, no partial order would exist, the rerun would skip everything, and the order count of 3, item count of 4 and expense count of 1 would all hold. Every case would pass.
+**Failure scenario:** A later change swallows `OperationCanceledException` in `OrderImporter` or removes `ThrowIfCancellationRequested`. Ctrl+C then no longer stops a long import until it ends, and the theory stays green.
+**Fix:** Count the clock reads of a full run, R (the next fact already measures it). For each case where the cancel lands before the last cancel check, require `exit.ShouldBe(Program.Failed)` and the cancel message. At least assert that, for the early cases (1 to 3), the first run saved fewer than 3 orders, and that `exit` is `Failed` for them. Drop the `if` around the message check.
+
+#### WR8-03: The reconciler independence guard does not cover the shared mapping code
+
+**File:** `tests/Csps.LegacyMigration.Tests/ReconcilerIndependenceTests.cs:20-33`, `:68-83`
+**Issue:** D-14 says the reconciler uses nothing the import produced, and the 16-16 summary says the scan finds none of "the import namespaces, plan or mapping types". The name list holds `Csps.LegacyMigration.Importing`, `Planning`, `Reading`, `Hosting` and a few type names. It does not hold the namespaces `Csps.Legacy.Shared.Mapping` and `Csps.Legacy.Shared.People`, nor the types `LegacyAttribution`, `LegacyDates`, `LegacyValues`, `LegacyReasons`, `NoteLines`, `TieOffsets`, `LegacyTimeWindow` and `LegacyPeople`. The reflection fact only flags namespaces that start with `Csps.LegacyMigration`, so it cannot see `Csps.Legacy.Shared.*` either. A reconciler that called `LegacyDates.ToManilaDate` or `LegacyValues.Money` would pass both facts. Those are the very functions whose bugs the reconciler exists to catch (the Manila year in the order number, the rounding).
+**Failure scenario:** A maintainer finds the reconciler's own `ExpectedNumber` duplicated and swaps it for `LegacyDates.ToManilaDate`. The import and the check now share one date rule. A wrong year in `LegacyDates` produces a wrong number on both sides, so the reconcile passes on a wrong import.
+**Fix:** Add `Csps.Legacy.Shared.Mapping`, `Csps.Legacy.Shared.People`, `LegacyAttribution`, `LegacyDates`, `LegacyValues`, `LegacyReasons`, `NoteLines`, `TieOffsets`, `LegacyTimeWindow` and `LegacyPeople` to `ImportNames`. In the reflection fact, flag any namespace that starts with `Csps.Legacy.Shared` except `Csps.Legacy.Shared.Source` (the row types). Add scanner cases for `using Csps.Legacy.Shared.Mapping;` and `LegacyDates.ToManilaDate(x)`, and mutation-check once as the plan did for `Importing`.
+
+#### WR8-04: Company expenses are reconciled by count and total only
+
+**File:** `tools/Csps.LegacyMigration/Reconciliation/Reconciler.cs:57`, `:73`, `tools/Csps.LegacyMigration/Reconciliation/CspsSide.cs:62-67`
+**Issue:** Orders get a per-order, per-figure comparison. Company expenses get one count line and one sum line. `CspsCompanyExpense` carries `LegacyId`, `Amount` and `PaidByUserId`, and the legacy rows carry the same id and amount, but nothing compares them row by row. The expense date, category and payer are not compared at all (the payer only feeds the per-person report, which "never makes a run fail"). The migration's core promise is "zero loss" and money on hand per person (D-15).
+**Failure scenario:** An import slip gives expense 12 the amount of expense 13 and the reverse (or maps two legacy rows to wrong dates). Count and total are unchanged, so the reconcile prints "passed" and the owner signs it off under D-13. Staff money on hand is wrong.
+**Fix:** Join `legacy.Expenses.Where(IsCompanyExpenses)` to `csps.CompanyExpenses` by `ExpenseId == LegacyId` and list a row as unexplained when the amount differs, when a legacy id is missing or extra, or when the date differs (compute the Manila date in the reconciler itself, as `ExpectedNumber` does). Add `ExpenseDate` to `CspsCompanyExpense`. Add a fact that swaps two amounts and expects exit 2.
+
+#### WR8-05: The explained classes are counted from the legacy side only, so a lost deleted payment still reads "explained"
+
+**File:** `tools/Csps.LegacyMigration/Reconciliation/Reconciler.cs:45`, `:54`, `tools/Csps.LegacyMigration/Reconciliation/CspsSide.cs:46-60`
+**Issue:** The Payments line subtracts `deletedPayments` (counted in the legacy rows) and expects the target to hold the rest. D-34 says a deleted payment is kept as a dated line in its order's note. The reconciler never reads the target note (`CspsOrder` has no notes field), so it cannot see whether those lines exist. The same is true of discount giver lines. The summary lists "transfers, users, done flags and status categories" as not measured, but not the deleted payments and discounts, which look measured and are not.
+**Failure scenario:** A mapping change drops `removedPayments` from `NoteLines.Compose`. Three deleted payments, with their amounts and dates, vanish from the target. The counts still balance (the three are "explained"), the sums of kept payments match, and the reconcile passes. Information is lost without a trace.
+**Fix:** Read `Notes` into `CspsOrder` and count, per order, the lines that start with `Legacy payment removed:`. Compare that count with the legacy deleted payments of the order, and list a difference as unexplained. The prefix is the one fixed word of the format, so this does not share the import's note builder. Do the same for `Legacy discount "` lines against the legacy discounts. Add facts that blank an order note after the import and expect exit 2. Until it lands, add "deleted payment notes are not measured" to the stated limits in the report.
+
+#### WR8-06: A target order whose number contains "-L" but does not parse is dropped without a word
+
+**File:** `tools/Csps.LegacyMigration/Reconciliation/CspsSide.cs:86-105`
+**Issue:** `ReadAsync` selects orders with `Number.Contains("-L")` and then keeps only those where `OrderNumber.TryParseLegacy` succeeds. A number that has "-L" but fails the strict parse (a wrong digit count or year) is neither in `Orders`, nor in `ExtraTargetOrders`, nor in any count. `Extra orders` is computed from `csps.Orders`, which no longer holds it.
+**Failure scenario:** A mapping bug writes `ORD-2025-L91` or `ORD-25-L0091`. The legacy order shows "Missing in the target" (blocking), which is good, but the stray row itself is invisible, so the report cannot tell the owner that a malformed legacy-style order exists, and a later fix of the mapping would leave the stray order in place with no signal.
+**Fix:** Keep the unparsed numbers: add `IReadOnlyList<string> MalformedLegacyNumbers` to `CspsSide`, fill it in the `else` of the loop, and add each to the `extras` list in `OrderRows` (or its own unexplained line "Malformed legacy-style order number"). Add a fact with a target order numbered `ORD-2025-L91`.
+
+### Info
+
+#### IN8-01: "The used order type" is the lowest id, while the reconciler decides by use
+
+**File:** `tools/Csps.LegacyMigration/Planning/ImportPlan.cs:78-79`, `:220-223`, `tools/Csps.LegacyMigration/Reconciliation/Reconciler.cs:47-48`
+**Issue:** The plan treats the lowest `OrderTypes` id as the used type, rejects every order of another type, and lists every other type as "unused". LEGACY-MAPPING says "the first row is the one every order uses", which is where the rule comes from, but the data does not enforce it. The reconciler counts a type as unused when no order has it. If the used type were not the lowest id, the plan would reject all 91 orders as `order.type-not-garments` and list the real type as unused. It fails closed, so no data is at risk, but the message would point at the wrong thing.
+**Fix:** Derive the used type from the orders: the distinct `OrderTypeId` values of the orders. If there is exactly one, that is the used type and the others are unused. If there is more than one, reject the orders outside the most common one, or stop with a plain line. Use the same definition in the reconciler.
+
+#### IN8-02: Every status is listed as "category dropped", but the reconciler counts only statuses that have a category
+
+**File:** `tools/Csps.LegacyMigration/Planning/ImportPlan.cs:215-218`, `tools/Csps.LegacyMigration/Reconciliation/LegacySide.cs:58`
+**Issue:** `LeftOut` prints `Skipped: Statuses {id} (status.category-dropped, 15 D-18)` for every key of `StatusNames`. The reconciler counts only rows with a non-empty `StatusCategory`. The run log can say three categories were dropped when the data holds fewer, and the two reports disagree.
+**Fix:** Read the category into the import set (a set of status ids that have one) and list only those, or word the line "Statuses: N (category not imported)".
+
+#### IN8-03: The failed-run message still tells the owner to run the dry run again
+
+**File:** `tools/Csps.LegacyMigration/Program.cs:30`
+**Issue:** WR6-05 asked for "Run it again; saved records are skipped" for a failure in the write step. The summary closes WR6-05 with the progress line, but `FailedMessage` is unchanged. The dry run does not help after a write failure, and the progress line that follows says what was saved.
+**Fix:** Change the ending to "A second run skips what is already saved. If it fails the same way, ask for help." and update the one fact that pins "unexpected error".
+
+#### IN8-04: Deleting the empty-error branch leaves a null-forgiving read
+
+**File:** `src/Csps.Application/Expenses/ImportCompanyExpensesHandler.cs:103`
+**Issue:** IN7-03 was closed by deleting the "no field errors" branch, which is right today (`CompanyExpense.Import` always names a field). The loop now reads `error.FieldErrors!`. The plan step's `Describe` in `ImportPlan.cs:171-175` handles a null `FieldErrors`, so the two callers of the same domain call differ. If the domain ever returns a field-less error, the handler throws a `NullReferenceException` inside the transaction, the tool prints "unexpected error", and the owner gets no legacy id.
+**Fix:** Keep the deletion but fail loudly with a message that names the row: `error.FieldErrors ?? throw new InvalidOperationException("CompanyExpense.Import returned an error with no field.")`, or add one fact that pins the domain contract (every `Import` failure has a field).
+
+#### IN8-05: The approved-sentence filter checks a prefix, not the whole sentence
+
+**File:** `tools/Csps.LegacyMigration/Importing/CompanyExpenseImporter.cs:136-137`
+**Issue:** IN6-07 added an allow-list for paths. The row messages use `^Legacy expense \d{1,9}: [^\r\n]{1,200}$`. Anything after the prefix, up to 200 characters, is printed. The messages are fixed sentences today, but nothing pins that. A future message like `$"Description '{value}' is too long"` would pass the filter and print a customer's text.
+**Fix:** Build the allowed set from the handler's own constants (`ExpenseRules.*` messages, `ImportedAttribution.PersonNotFound`, the repeated-id text), and print a message only if the part after the prefix equals one of them. Add the `SENTINEL` fact with a prefixed but unapproved tail.
+
+#### IN8-06: Optional parameters switch two safety checks off by default
+
+**File:** `tools/Csps.Legacy.Shared/Mapping/MappedRows.cs:62-70`, `tools/Csps.Legacy.Shared/Mapping/LegacyImportMapping.cs:57-58`, `:112`, `:182`
+**Issue:** `LegacyMappingContext.Window` and `UsedOrderTypeId` default to null, and null means "open window" and "no type check". The D-52 time rule and the order type rule are D-01 gates, but they fail open if a caller leaves the argument out. `ImportPlan` is the only production caller and sets both, so nothing is wrong now. Plans 16-18 and 16-19 will build more contexts.
+**Fix:** Make both required constructor arguments, and give tests an explicit `LegacyTimeWindow.Open` and a `null` type through a test helper (`Windowed` already exists).
+
+#### IN8-07: `CheckPartsBelong` guards a state the only caller cannot produce
+
+**File:** `tools/Csps.Legacy.Shared/Mapping/LegacyImportMapping.cs:197-219`
+**Category:** necessity
+**Issue:** The check rejects an item, payment, discount or expense whose `OrderId` differs from the order it was handed to. Its only caller is `ImportPlan.Build`, which passes `set.PartsByOrder()`, and that groups each part by its own `OrderId`. So `item.OrderId != id` cannot be true there, and the `part.not-in-order` reason cannot be produced by the tool. The rows with no order at all are caught by `FindUnplacedRows`. The check was added for IN5-05 to protect a public `MapOrder` that has no other caller.
+**Evidence it cannot occur:** `LegacyImportSet.PartsByOrder` (`LegacyImportSource.cs:40-49`) builds each order's parts from `ToLookup(row => row.OrderId)[order.OrderId]`.
+**Fix:** Keep it only if `MapOrder` is meant to be called with hand-built parts elsewhere. Otherwise delete `CheckPartsBelong`, the reason key and the fact `PartsThatNameAnotherOrderAreRefusedByTheirOwnIds`, and note in the `MapOrder` summary that the caller groups the parts.
+
+#### IN8-08: About a dozen raw SQL statements in the 16-15 tests
+
+**File:** `tests/Csps.LegacyMigration.Tests/RunGuardsTests.cs:43`, `:58`, `:75`, `:92`, `:102-112`, `:128`, `:183`; `tests/Csps.LegacyMigration.Tests/ToolHarness.cs:81-82`
+**Issue:** The 16-15 tests change legacy data with `ExecuteTestSqlAsync("UPDATE [Orders] SET ...")` and `$"DELETE FROM [{table}]"`. The helper is allowed by D-64 on throwaway `CSPS_Test_` databases, and its summary names schema drift as the use. The owner rule is "no inline SQL, use the ORM". 16-16 avoided it for the same job and used a test-only EF write context (deviation 6), so the two plans handled the same need in two ways. This is test code, so I do not rate it higher.
+**Fix:** Ask the owner whether D-64 covers data edits. If not, move the edits to one test-only EF write context in `ToolHarness` (the 16-16 way). If yes, record that in D-64.
+
+#### IN8-09: A test reads a planning document
+
+**File:** `tests/Csps.LegacyMigration.Tests/ImportPlanTests.cs:296-304`
+**Issue:** `TheEarliestYearConstantIs...` reads `.planning/LEGACY-SCHEMA.md` and takes the smallest year in any `| YYYY-YYYY |` cell. It is not vacuous (`firstYears.ShouldNotBeEmpty()`), and it is a good way to tie D-52 to the data. But if the document moves when the milestone is archived, a test of unrelated code fails.
+**Fix:** Keep it, and add the file to the list of documents that archive steps must not move, or copy the reviewed years into `docs/` and read that.
+
+#### IN8-10: The Release guard finds the Testing host and the handler only by their own names
+
+**File:** `tests/Csps.ArchitectureTests/ReleaseBuildTests.cs:181-188`, `:190-198`
+**Issue:** A Server test is flagged only when one file names both `CspsApiFactory` and an `Import...Handler` type in Release code. A test that starts the host through a base class or helper (which names `CspsApiFactory`) and a second file that names the handler would each look harmless. The handler names also come from the "Import...Handler" naming of public Application types, so a third handler with another name is not covered. The guard has a real positive control and the scan facts, so it is not vacuous; it is a naming heuristic.
+**Fix:** Accept as built. If it ever misses, flag a file that names the handler and derives from or uses a type that is itself in the Debug-only set. Say in the class summary that the guard is by name.
+
+---
+
+_Wave 7 reviewed: 2026-12-16T12:05:01-06:00_
+_Reviewer: Claude (gsd-code-reviewer)_
+_Depth: standard_
+
+## Wave 7 outcomes (orchestrator, 2026-12-16)
+
+| Finding | Outcome | Note |
+|---|---|---|
+| WR8-01 | Deferred to 16-17 | Put `ReadOnlyCommandGuard` on the dry run's target connection, and make the writes-nothing test catch an update (row versions before and after), not only row counts. |
+| WR8-02 | Deferred to 16-17 | The cancel theory asserts the tool's exit code and the empty target every time, with no conditional branch. |
+| WR8-03 | Deferred to 16-19 | The independence guard also forbids the shared mapping (`Csps.Legacy.Shared.Mapping`, `LegacyDates`, `LegacyValues`), in both the text scan and the reflection check. |
+| WR8-04 | Deferred to 16-19 (owner D-57) | Company expenses compared row by row on amount, date and category. |
+| WR8-05 | Deferred to 16-19 (owner D-57) | Each removed legacy payment must appear as its note line on the target order. |
+| WR8-06 | Deferred to 16-19 | A target order number with "-L" that fails the strict parse counts as an extra target order (fails closed). |
+| IN8-01 | Deferred to 16-19 | Plan and reconciler agree on which order type is the used one. |
+| IN8-02 | Deferred to 16-19 | Plan and reconciler agree on which statuses count as category dropped. |
+| IN8-03 | Deferred to 16-17 (owner D-58) | Failed-run message tells the operator to run the import again. |
+| IN8-04 | Deferred to 16-17 | Remove the leftover null-forgiving `FieldErrors!` in the expense handler. (16-17 may touch src only for this line.) |
+| IN8-05 | Deferred to 16-17 | The approved-sentence filter matches whole approved sentences, not a prefix. |
+| IN8-06 | Deferred to 16-17 | `LegacyMappingContext.Window` and `UsedOrderTypeId` become required, so no caller can turn the checks off by leaving them out. |
+| IN8-07 | Deferred to 16-17 | `CheckPartsBelong`: make it reachable through a test seam, or remove it with the reason in the SUMMARY. |
+| IN8-08 | Accepted (owner D-59) | Raw SQL stays in test-only edits of the fake legacy restore. |
+| IN8-09 | Accepted | The test that reads `.planning/LEGACY-SCHEMA.md` is the intended D-52 pin on the earliest legacy year. |
+| IN8-10 | Accepted | Finding the Testing host and the handlers by name is the stated design. The architecture tests guard the layers separately. |

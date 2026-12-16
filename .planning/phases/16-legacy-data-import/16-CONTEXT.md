@@ -1,6 +1,6 @@
 # Phase 16: Legacy Data Import - Context
 
-*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-16T11:53:51-06:00*
+*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-16T12:23:02-06:00*
 
 **Gathered:** 2026-12-12
 **Status:** Ready for planning
@@ -104,6 +104,9 @@ The data rules are fixed by the approved `.planning/LEGACY-MAPPING.md` (15 D-55)
 - **D-54:** **Removed payment dates are checked too.** A deleted legacy payment kept as a dated line in its order's note is held to the D-52 window (not before the earliest legacy year, not after the run start). An implausible one is refused and listed. (owner, 2026-12-16)
 - **D-55:** **The stop-after-orders option stays as built.** `--stop-after-orders n` (used to test a resumable, interrupted import) stays a real `import` option; 16-19 limits it to local targets. (owner, 2026-12-16)
 - **D-56:** **16-15 import wording approved.** The new reason keys and run-log lines listed under "New wording for the owner" in 16-15-SUMMARY.md are approved as written. They are seen only by the owner and the operator, and the owner reviews them in context at the 16-22 rehearsal. (owner, 2026-12-16)
+- **D-57:** **The reconciler checks company expenses and removed-payment notes row by row.** Each company expense is compared on amount, date and category, not only by count and total (WR8-04). Each removed legacy payment must appear as its note line on the target order (WR8-05). 16-19 builds both. (owner, 2026-12-16)
+- **D-58:** **A failed import says to run the import again.** The failed-run message no longer says to run the dry run again. It tells the operator to run the import again to finish (D-05). 16-17 changes it, and the owner sees the final wording at the 16-22 rehearsal (IN8-03). (owner, 2026-12-16)
+- **D-59:** **Raw SQL is allowed in test-only edits of the fake legacy database.** The no-inline-SQL rule covers application code. Tests may change rows in the fake legacy restore through the kit's existing `ExecuteTestSqlAsync` helper, because the legacy database has no EF write model (IN8-08). Application and tool code stay SQL-free. (owner, 2026-12-16)
 - **Not asked, kept as locked:** `MoneyTransfer.Import` (P4) is built and unit-tested as approved but not called by the tool; any transfer outside the 15 D-36 skip class (LEGACY-MAPPING) is a D-01 rejected row. Note: 16 D-36 above is a different ruling from 15 D-36. Company expense writes go through a small `ImportCompanyExpensesHandler` in Application (Claude's call, research Q8).
 
 ### Claude's Discretion
