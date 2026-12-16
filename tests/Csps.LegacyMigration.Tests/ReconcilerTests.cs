@@ -1,3 +1,4 @@
+using Csps.Domain.Expenses;
 using Csps.Domain.OrderLists;
 using Csps.Legacy.Shared.Source;
 using Csps.Legacy.Testing;
@@ -70,7 +71,8 @@ public sealed class ReconcilerTests
                 var type = ProductType.Create("Refused", CategoryTones.Neutral, DateTimeOffset.UnixEpoch).Value;
                 read.Context.ProductTypes.Add(type);
 
-                await Should.ThrowAsync<InvalidOperationException>(() => read.Context.SaveChangesAsync(token));
+                var save = await Should.ThrowAsync<DbUpdateException>(() => read.Context.SaveChangesAsync(token));
+                save.InnerException.ShouldBeOfType<InvalidOperationException>();
                 await Should.ThrowAsync<InvalidOperationException>(() => read.Context.ProductTypes.ExecuteDeleteAsync(token));
             }
 
