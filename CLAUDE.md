@@ -1,5 +1,5 @@
 # CarmensStitchAndPrintingServices
-*Created: 2026-10-07T17:17:38-05:00 · Updated: 2026-10-17T12:30:00-05:00*
+*Created: 2026-10-07T17:17:38-05:00 · Updated: 2026-12-15T17:47:09-06:00*
 
 ## Shared machine: do not collide with TheBETSLLC (C:\Work\TheBETSLLC)
 
@@ -8,13 +8,13 @@ Another project is developed on this machine at the same time, often by a separa
 - **This project's ports:** Vite 5180 (`strictPort: true`), API 5115 http / 7028 https, HostProbe tool 5116 http / 7029 https, Playwright E2E host 5199 (when Playwright is added; use `reuseExistingServer: false`).
 - **Never use** 5173, 5023 or 5099. Those belong to TheBETSLLC.
 - **Avoid ports 49152-65535** (the Windows dynamic range). Hyper-V/WSL reserve blocks there and other programs grab them.
-- **LocalDB:** use the default instance `(localdb)\MSSQLLocalDB` with separate `CSPS_` databases (owner, 2026-10-14; the dedicated CSPS instance is retired). TheBETSLLC uses the same instance, so database names are the guard. Databases use the `CSPS_` prefix (`CSPS_Dev`, `CSPS_E2E`, `CSPS_Test_<guid>`, `CSPS_Legacy_Restore`). Automated cleanup may drop only `^CSPS_Test_[0-9a-f-]{36}$`. Never create, reset, restore over or drop any `BetsLLC_*` database.
+- **LocalDB:** use the default instance `(localdb)\MSSQLLocalDB` with separate `CSPS_` databases (owner, 2026-10-14; the dedicated CSPS instance is retired). TheBETSLLC uses the same instance, so database names are the guard. Databases use the `CSPS_` prefix (`CSPS_Dev`, `CSPS_E2E`, `CSPS_Test_<guid>`, `CSPS_Legacy_Restore`, `CSPS_Rehearsal`). Automated cleanup may drop only `^CSPS_Test_[0-9a-f-]{36}$`. Never create, reset, restore over or drop any `BetsLLC_*` database.
 - **No Docker or Testcontainers locally.** Tests pick their backend from `CSPS_TEST_SQL=localdb|container`, set per process only. Local runs use LocalDB, and CI (ubuntu) uses the SQL 2025 container. This keeps clear of the 49152-65535 range.
 - **Before starting a dev server, Playwright, or a full test run,** run:
   `powershell -NoProfile -ExecutionPolicy Bypass -File C:\Work\dev-tools\preflight.ps1 -Ports 5180,5115,7028,5199`
   If a port is IN USE by another project, or TheBETSLLC's test processes are listed, wait. Never kill another project's processes.
 - **Never set** `ASPNETCORE_URLS`, `ASPNETCORE_HTTPS_PORT`, `DEV_SERVER_PORT`, `ASPNETCORE_ENVIRONMENT` or any other variable at User/Machine level, and never change system settings. Set them only inside a single terminal or process.
-- **`_local/` holds a production database backup:** never commit, upload or deploy it. Restore it, and only in the legacy-discovery phase, into `(localdb)\MSSQLLocalDB` as `CSPS_Legacy_Restore`. Never restore it over `CSPS_Dev`.
+- **`_local/` holds a production database backup:** never commit, upload or deploy it. Restore it, and only in the legacy discovery and import phases (15 to 17), into `(localdb)\MSSQLLocalDB` as `CSPS_Legacy_Restore`. Never restore it over `CSPS_Dev`.
 - **One session per folder.** Never work in C:\Work\TheBETSLLC from this project's session.
 
 ## Owner decisions (Phase 1 discuss, 2026-10-07; full list in `.planning/phases/01-*/01-CONTEXT.md`)

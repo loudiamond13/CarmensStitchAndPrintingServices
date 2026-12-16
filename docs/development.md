@@ -1,6 +1,6 @@
 # Developer guide: from a fresh clone to a running API
 
-*Created: 2026-10-07T13:02:24-05:00 · Updated: 2026-12-10T12:00:00-06:00*
+*Created: 2026-10-07T13:02:24-05:00 · Updated: 2026-12-15T17:47:09-06:00*
 
 This page takes a new developer from `git clone` to a running, tested CSPS API on a Windows machine. Follow the steps in order. Every command runs from the repository root in a normal terminal (Windows PowerShell 5.1 or PowerShell 7).
 
@@ -220,10 +220,10 @@ Never reach a gate by lowering a threshold, excluding production code from cover
 
 ## Shared-machine rules
 
-- **Databases:** use only the `CSPS_` databases on `(localdb)\MSSQLLocalDB` (`CSPS_Dev`, `CSPS_E2E`, `CSPS_Test_<guid>`, `CSPS_Legacy_Restore`). TheBETSLLC shares that instance, so never create, reset, restore over or drop any `BetsLLC_*` database.
+- **Databases:** use only the `CSPS_` databases on `(localdb)\MSSQLLocalDB` (`CSPS_Dev`, `CSPS_E2E`, `CSPS_Test_<guid>`, `CSPS_Legacy_Restore`, `CSPS_Rehearsal`). TheBETSLLC shares that instance, so never create, reset, restore over or drop any `BetsLLC_*` database.
 - **Ports:** see [Ports](#ports). Run the preflight check before a dev server, Playwright or a full test run, and wait if another project is busy.
 - **Environment variables:** never set `ASPNETCORE_URLS`, `ASPNETCORE_HTTPS_PORT`, `ASPNETCORE_ENVIRONMENT`, `CSPS_TEST_SQL` or any other variable at User or Machine level, and never change system settings. Set them only inside one terminal or process.
-- **`_local/`** holds a production database backup. Never commit, upload or deploy it, and never open it outside the legacy-discovery phase. It is restored only into `(localdb)\MSSQLLocalDB` as `CSPS_Legacy_Restore`, never over `CSPS_Dev`.
+- **`_local/`** holds a production database backup. Never commit, upload or deploy it, and never open it outside the legacy discovery and import phases (15 to 17). It is restored only into `(localdb)\MSSQLLocalDB` as `CSPS_Legacy_Restore`, never over `CSPS_Dev`.
 - **One session per folder.** Never work in `C:\Work\TheBETSLLC` from a CSPS session.
 
 ## How CI/CD works
