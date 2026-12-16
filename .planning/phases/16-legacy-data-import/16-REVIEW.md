@@ -1,7 +1,7 @@
 ---
 phase: 16-legacy-data-import
 created: 2026-12-15T19:30:00-06:00
-updated: 2026-12-15T22:42:09-06:00
+updated: 2026-12-15T23:40:09-06:00
 reviewed: 2026-12-15T19:45:53-06:00
 depth: standard
 files_reviewed: 62
@@ -70,12 +70,13 @@ files_reviewed_list:
   - tests/Csps.LegacyFitCheck.Tests/ReadOnlyGuardTests.cs
 findings:
   critical: 0
-  warning: 11
-  info: 18
-  total: 29
+  warning: 14
+  info: 23
+  total: 37
   wave1: 9
   wave2: 9
   wave3: 11
+  wave4: 8
 status: issues_found
 ---
 
@@ -483,3 +484,127 @@ _Depth: standard_
 | IN3-05 | Deferred to 16-14: refuse a null element in the batch. |
 | IN3-06 | Deferred to 16-14: refresh the `MoneyTransfer` class doc. |
 | IN3-07 | Recorded as a follow-up: `Csps.CiMailbox.Tests` is not run by CI (older than this phase). The forward `InternalsVisibleTo` is expected; 16-13 creates that project. |
+
+## Wave 4 review
+
+*Created: 2026-12-15T23:34:32-06:00 · Updated: 2026-12-15T23:34:32-06:00*
+
+**Reviewed:** 2026-12-15
+**Depth:** standard
+**Plans:** 16-09 (people matcher move, `LegacyPeople`, IN-05). Plan 16-12 was docs only and is skipped.
+**Files Reviewed:** 23 changed files under `src/`, `tools/` and `tests/` in `git diff 91ded287 HEAD -- . ':!.planning'`, plus `StaffMoneyReader`, `IStaffMoneyReader`, `BalancePreview.Route`, `ReviewRunner` and `ReadOnlyCommandGuard` to trace what the new code relies on.
+**Findings:** 0 Critical, 3 Warning, 5 Info (wave 4 only)
+
+### Summary
+
+**The move did not change matching behavior.** I diffed the moved files against `git show 91ded287:<path>` with line endings stripped. `PeopleProposal.cs` and `LegacyDates.cs` differ only in the `namespace` line. `LegacyPersonResolver.Resolve` now calls the new `Find` and returns `.UserId`. I walked both branches (user name held by one, by many, by none; display name held by one, by many, by none) and every answer matches the old method. The `PeopleProposalTests` rename is 97% similar; the only change is the new `using` lines, the namespace and one added fact. The fit-check files that use the moved types differ only in `using` lines. `LiveCopyReader.ReadStaffAsync` keeps its old signature. `StaffReader.ReadStaffAsync` is the old body, line for line.
+
+**`LegacyPeople` against the cases you named** (traced in code, and checked against the 20 new facts):
+- Blank, null, tab or newline only: `person.blank`, holder. Correct.
+- Unknown name: `person.unknown-name`, holder. Correct.
+- Ambiguous: a user name or display name held by two legacy users gives `person.ambiguous` through `Find(...).Shared`. One legacy user that fits two staff accounts, or two legacy users that claim one account, give `person.ambiguous` through `PeoplePair.Ambiguous`. Both go to the holder. Correct.
+- Email-only: text equal to a legacy email and to no user name or display name gives `person.email-only`, holder. This matches `BalancePreview.Route`, which also sends it to the holder, so the preview and the import agree.
+- Deleted account: `PeopleProposal` drops `IsDeleted` staff from both indexes (15 D-58), so the pair has no staff id and `Resolve` returns holder with `person.unmatched`. Correct. A deleted account never reaches `LiveStaff` matching, so `InactiveAccount` is never true for one.
+- Deactivated account: kept, `InactiveAccount == true` (15 D-43). Correct.
+- The plan's behavior list says "deactivated or deleted ... kept and flagged". The SUMMARY records why the code follows D-58 instead and the plan line and T-16-16 are stale on that point. D-58 is later and narrower, so the code is right.
+
+**Test count did not drop.** `Csps.LegacyFitCheck.Tests` 549 to 506 (45 `PeopleProposalTests` cases moved out, 2 new `ConstraintCatalogTests` in). `Csps.Legacy.Shared.Tests` 65 to 131 (45 moved in, 1 new proof fact, 20 `LegacyPeopleTests`). 506 + 131 = 637, and 549 + 65 = 614, so the net is +23. I recounted from the attribute lines at `91ded287` and at HEAD: 357 facts and 192 inline rows give 549 before; 330 facts and 176 rows give 506 after. The shared project's remaining 9 are member-data theories, the same 9 on both sides. I did not run the suite.
+
+**Read-only guard and raw SQL.** `ReadOnlyCommandGuard` is untouched and still refuses anything that is not a LINQ `SELECT`. The only new database reads are LINQ over a new keyless view of `sys.foreign_key_columns` and the `ObjectId` column on `sys.objects`, both through `DiscoveryDbContext`, which carries the guard. No `ExecuteSql`, `FromSql` or `SqlQuery` was added in `src/` or `tools/`. The new test DDL goes through `fake.ExecuteTestSqlAsync`, the same helper the other 14 cases in that file use. No SQL trigger, no JSON column, no `DateTime.Now`.
+
+**Test data is clean.** Added lines hold only `@example.invalid` emails, made-up names (Ada Example, Bea, Zed Zero), fixed GUIDs, and `Sentinel*` table names. No real names, no server names, no local paths, no em or en dashes.
+
+No necessity findings. I read `necessity-review.md`; the `LegacyPeople` branches each guard a case the data can produce.
+
+No Critical findings. The Warnings are about the visibility change, a missing run-time check that the import credits the people the owner confirmed, and a test that cannot fail for half of its inputs.
+
+### Warnings
+
+#### WR4-01: `InternalsVisibleTo Csps.Legacy.Shared` opens every Infrastructure internal, and it is not needed
+
+**File:** `src/Csps.Infrastructure/Csps.Infrastructure.csproj:23-24`, `tools/Csps.Legacy.Shared/People/StaffReader.cs:19`
+**Issue:** The widening exists for one line: `new StaffMoneyReader(context)` in `StaffReader`. But `IStaffMoneyReader` is a public interface in `Csps.Application.Ports`, `CspsDbContext` is public, and the fit-check (which already has its own grant) builds `new StaffMoneyReader(context)` itself at `LiveCopyReader.cs:56`. So the shared library can take the reader as a parameter and needs no grant.
+With the grant, `Csps.Legacy.Shared` (and any code added to it, including the 16-13 and 16-14 import code that will sit next to it) can name every internal type in Infrastructure: `CspsUnitOfWork`, the stores (`OrderStore`, `CompanyExpenseStore`), `RecordStampInterceptor`, `NoImportStampScope` and the other readers. The SEC-08 seam is still enforced at save time, so this is not an open hole. It does remove one layer: nothing now stops a future change to the shared library from reaching a write path that a read-only helper never needed. No test or architecture rule pins the list of assemblies Infrastructure trusts, so the next plan can add another grant with no review trigger. The plan also asked the owner to look at this src change; it is easy to avoid instead.
+**Fix:**
+1. Change `StaffReader.ReadStaffAsync` to take the reader: `ReadStaffAsync(IStaffMoneyReader reader, CspsDbContext context, CancellationToken cancellationToken)`, and call `reader.ListStaffPeopleAsync`.
+2. In `LiveCopyReader.ReadStaffAsync` pass `new StaffMoneyReader(context)`. That file already has the grant through `Csps.LegacyFitCheck`.
+3. Delete the two added lines in `Csps.Infrastructure.csproj`. The `StaffReader` test in `PeopleProposalTests` only checks the assembly name, so it needs no change.
+4. Add one ArchUnitNET or text fact that lists the `InternalsVisibleTo` entries of `Csps.Infrastructure.csproj` (today: `Csps.Infrastructure.IntegrationTests`, `Csps.EmailPreview`, `Csps.LegacyFitCheck`), so a new grant needs a deliberate edit to that test.
+
+#### WR4-02: Nothing checks at run time that `LegacyPeople` credits the people the owner confirmed, and the result drops the role flag and the match rule
+
+**File:** `tools/Csps.Legacy.Shared/People/LegacyPeople.cs:63` and `:100-103`
+**Issue:** `Build` calls `PeopleProposal.Build` with `PeopleOverrides.Empty` and keeps only `proposal.Pairs` in a private dictionary. `Resolve` returns the staff id, one reason key and `InactiveAccount`. It discards `RoleCheck` (the 15 D-08 flag), `MatchedBy` (email, user name or display name) and the proposal counts. The approved matcher pairs by email, then user name, then display name, so a display-name coincidence credits real money to a staff account. 15 D-30 confirmed the pairs for the data as it was on 2026-12-11 (one match by email, four to the holder, none ambiguous, no overrides). The import will run against the live staff list as it is at cutover. If staff changed in between (a new Admin with the same first and last name as a legacy user, an account reactivated, a deleted account restored), the matcher can produce a different pair, and `Resolve` will credit it with `person.matched` and no signal. The threat T-16-16 (high, "crediting the wrong staff member") says "only the approved email pairing credits a staff account", which is not what the code does: user name and display name credit as well. The SUMMARY admits this under "Wider matcher than email". The only mitigation is the owner's one-time pair confirmation, and no code ties the import to it.
+**Fix:** Expose what is needed to compare, and make the import tool compare:
+```csharp
+/// <summary>Gets the proposed pairs, in pseudonym order, for the confirmation check.</summary>
+public IReadOnlyList<PeoplePair> Pairs { get; }
+public PeopleCounts Counts => _proposal.Counts;
+```
+In plan 16-14 (or 16-18), have the tool refuse a real run when `Counts` differ from the confirmed counts in `docs/` or the private pairs file (matched by email N, by user name 0, by display name 0, ambiguous 0, role flags 0), and print only the counts. Add a fact: one display-name-only match and one role-flagged match are both visible in `Counts`. Also fix the T-16-16 wording in the plan, or record it as accepted by the owner.
+
+#### WR4-03: `ThePeopleWhoMatchAreTheSameOnesTheLegacyPersonResolverFinds` asserts nothing for most of its inputs
+
+**File:** `tests/Csps.Legacy.Shared.Tests/LegacyPeopleTests.cs:197-224`
+**Issue:** The loop checks `LegacyPeople.Resolve(text)` only when `LegacyPersonResolver.Resolve` returned null. For `"ada"`, `"Ada Example"` and `"Cy Example"` the resolver finds a user, so nothing is asserted for them. The one real assertion afterwards is `Cy Example` gives `Unmatched`. A change that made `LegacyPeople` ignore the resolver and match by some other rule for found users would pass. The plan's behavior line was "same results as `LegacyPersonResolver`" and this fact is the only test of it. It also does not compare with `BalancePreview.Route`, which is the second half of "the preview and the import never disagree" (15 D-59).
+**Fix:** Assert both directions for each text. For found users, check the result is the staff id of the pair or `Unmatched`, never `Blank`, `UnknownName` or `EmailOnly`. Better, build the expected answer from `PeopleProposal.Build` pairs through the same lookup `BalancePreview.Route` uses and assert equality for every text, including the staff-less and shared cases:
+```csharp
+var expected = found is { } id && staffByLegacyUser.TryGetValue(id, out var staff) ? staff : LegacyHolder.Id;
+people.Resolve(text).UserId.ShouldBe(expected, text);
+```
+
+### Info
+
+#### IN4-01: A deleted staff account and "no staff account" share the key `person.unmatched`
+
+**File:** `tools/Csps.Legacy.Shared/People/LegacyPeople.cs:97-103`, `tests/Csps.Legacy.Shared.Tests/LegacyPeopleTests.cs:183-195`
+**Issue:** The code is right under 15 D-58 (a deleted account goes to the holder). But the report in plan 16-18 will count reason keys, and a legacy user whose only staff match is a deleted account looks the same as a legacy user nobody matches. The owner then cannot see that a person who used to be staff is being sent to the holder. `PeopleProposal` drops the deleted account before matching, so it is not visible in the proposal either.
+**Fix:** Optional, no ruling needed because no data changes: add a count (not a new reason key) of legacy users whose email, user name or display name equals a deleted staff account, or add `person.deleted-account` to `ReasonKeys` and set it when a deleted `LiveStaff` has the same email. If the owner does not want this, say so in the 16-18 report notes. Also update the stale plan line and T-16-16 about "deleted ... kept and flagged".
+
+#### IN4-02: The foreign key pair query reads every schema, and the old `dbo` filter is now applied by constraint name only
+
+**File:** `tools/Csps.LegacyFitCheck/Discovery/ConstraintCatalog.cs:143-153` and `:160`
+**Issue:** The old code read `KEY_COLUMN_USAGE` and `REFERENTIAL_CONSTRAINTS` filtered to schema `dbo`. The new `ForeignKeyColumnsAsync` reads `sys.foreign_key_columns` joined to `sys.objects` for all schemas, and `ForeignKeys` then keeps a pair when `deleteRules` (built from the `dbo`-only references) has the same constraint name. Constraint names are unique per schema, not per database, so a foreign key in another schema with the same name as a `dbo` one would add its column pairs to the `dbo` fact. Table names are also joined without a schema, as before. The legacy restore has one schema today, so this does not bite, but the tool's output is the evidence the owner signs off on.
+**Fix:** Join `sys.tables` with its `schema_id` (or add `SchemaId` to `CatalogTableRow` and a `sys.schemas` view) and keep only rows where the child table schema is `dbo`, or key `deleteRules` by `(schema, name)`. Add a fact with a second schema that reuses a `dbo` foreign key name.
+
+#### IN4-03: The "cannot write" proof for `LegacyPeople` checks only parameter and field types of one class
+
+**File:** `tests/Csps.Legacy.Shared.Tests/LegacyPeopleTests.cs:236-252`
+**Issue:** The reflection test lists the parameter types of `LegacyPeople`'s own methods and constructors and its field types, and fails on `Microsoft.EntityFrameworkCore`, `Microsoft.AspNetCore.Identity` or `Csps.Infrastructure.Persistence` types. It cannot see a local variable, a call to a static helper, or a return type. It also does not cover the rest of `tools/Csps.Legacy.Shared/People/`, where `StaffReader` legitimately takes a `CspsDbContext`. The plan's other proof is a one-time grep. A later edit that adds `UserManager` use inside `Resolve` would pass the test.
+**Fix:** Add a text scan like the one `ToolSourceRulesTests` runs: read `tools/Csps.Legacy.Shared/People/*.cs` and fail on `UserManager`, `CreateAsync`, `AddPasswordAsync`, `SaveChanges`, `ExecuteUpdate` and `ExecuteDelete`. Keep the reflection test as a second layer, or drop it.
+
+#### IN4-04: A one-line wrapper and a stale project header remain after the move
+
+**File:** `tools/Csps.LegacyFitCheck/Discovery/LiveCopyReader.cs:44-46`, `tools/Csps.Legacy.Shared/Csps.Legacy.Shared.csproj:4`
+**Issue:** `LiveCopyReader.ReadStaffAsync` now only calls `StaffReader.ReadStaffAsync`. It was kept so callers and tests did not change. It is harmless, but it is an extra layer with no logic. (If WR4-01 is applied it gains the one job of building the reader, which gives it a reason to stay.) The csproj header still says the library holds "the read-only command guard and the source check", but it now also holds the people matcher, the legacy readers, the date rules and the catalog views.
+**Fix:** After WR4-01, keep the wrapper for the reader construction. Reword the csproj header to list what the library now holds.
+
+#### IN4-05: `LegacyPeopleTests` misses cases that the matcher can produce
+
+**File:** `tests/Csps.Legacy.Shared.Tests/LegacyPeopleTests.cs`
+**Issue:** The 20 facts cover the plan's list. Cases that the code handles but no test pins:
+- A deleted staff account and an active one share an email: the active one must match (D-58 filters before indexing).
+- A legacy user matched by user name equal to a staff email, and one matched by display name: `person.matched` with the right staff id (only the email path is tested through `LegacyPeople`).
+- A deactivated and deleted account together.
+- A legacy user whose `Email` is blank but whose text equals another user's email.
+- A staff account that has no `Email` (null) and one that has blank names.
+**Fix:** Add one fact for each of the first three, and a theory for the display-name and user-name paths. The blank-email case is already close to `TextThatEqualsOnlyALegacyEmailGoesToTheHolder`. Each is a short `Build` plus `Resolve` pair like the existing ones.
+
+---
+
+_Wave 4 reviewed: 2026-12-15T23:34:32-06:00_
+_Reviewer: Claude (gsd-code-reviewer)_
+_Depth: standard_
+
+## Wave 4 outcomes (orchestrator, 2026-12-15)
+
+| Finding | Outcome |
+|---|---|
+| WR4-01 | Deferred to 16-11 (next plan in `tools/Csps.Legacy.Shared`): drop the new `InternalsVisibleTo Csps.Legacy.Shared`, have `StaffReader` take the public reader, and pin the Infrastructure `InternalsVisibleTo` list with a test. This restores the reviewed exposure. |
+| WR4-02 | Owner ruled D-46 (2026-12-15): "Refuse if pairs change". The import tool refuses a run whose people pairs or counts differ from the confirmed 15 D-30 pairs. `LegacyPeople` exposes pairs and counts in 16-11; the refusal is wired in 16-14. |
+| WR4-03 | Deferred to 16-11: make the parity test assert in every case and compare against `BalancePreview.Route`. |
+| IN4-01 | Deferred to 16-11: give a deleted account its own reason key. |
+| IN4-02 | Deferred to 16-11: filter the foreign key query to `dbo` by schema id. |
+| IN4-03 | Accepted: the read-only guard is the real protection; the reflection test is extra. |
+| IN4-04 | Deferred to 16-11: drop the empty wrapper if no caller needs it, refresh the csproj comment. |
+| IN4-05 | Deferred to 16-11: pin the missing matcher cases with tests. |
