@@ -1,8 +1,8 @@
 ---
 phase: 16-legacy-data-import
 created: 2026-12-15T19:30:00-06:00
-updated: 2026-12-15T20:15:00-06:00
-reviewed: 2026-12-15T20:15:00-06:00
+updated: 2026-12-15T19:45:49-06:00
+reviewed: 2026-12-15T19:45:53-06:00
 depth: standard
 files_reviewed: 62
 files_reviewed_list:
@@ -80,7 +80,7 @@ status: issues_found
 
 # Phase 16: Code Review Report (Wave 1, plans 16-01, 16-02, 16-03, 16-06)
 
-*Created: 2026-12-15T19:30:00-06:00 · Updated: 2026-12-15T20:15:00-06:00*
+*Created: 2026-12-15T19:30:00-06:00 · Updated: 2026-12-15T19:45:53-06:00*
 
 **Reviewed:** 2026-12-15
 **Depth:** standard
@@ -198,7 +198,7 @@ Flakes seen in the wave 1 full run (all passed when re-run alone, recorded, not 
 
 ## Wave 2 review
 
-*Created: 2026-12-15T20:15:00-06:00 · Updated: 2026-12-15T20:15:00-06:00*
+*Created: 2026-12-15T19:45:53-06:00 · Updated: 2026-12-15T19:45:53-06:00*
 
 **Reviewed:** 2026-12-15
 **Depth:** standard
@@ -322,7 +322,7 @@ Keep the regex test only if you want the source-text check as a second net, and 
 
 ---
 
-_Wave 2 reviewed: 2026-12-15T20:15:00-06:00_
+_Wave 2 reviewed: 2026-12-15T19:45:53-06:00_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
 
