@@ -1,7 +1,7 @@
 ---
 phase: 16-legacy-data-import
 created: 2026-12-15T19:30:00-06:00
-updated: 2026-12-16T07:05:56-06:00
+updated: 2026-12-16T08:08:34-06:00
 reviewed: 2026-12-15T19:45:53-06:00
 depth: standard
 files_reviewed: 62
@@ -70,15 +70,15 @@ files_reviewed_list:
   - tests/Csps.LegacyFitCheck.Tests/ReadOnlyGuardTests.cs
 findings:
   critical: 0
-  warning: 27
-  info: 37
-  total: 64
+  warning: 31
+  info: 41
+  total: 72
   wave1: 9
   wave2: 9
   wave3: 11
   wave4: 8
   wave5: 14
-  wave6: 13
+  wave6: 21
 status: issues_found
 ---
 
@@ -911,3 +911,113 @@ _Depth: standard_
 | IN6-06 | Deferred to 16-15: handle a second Ctrl+C and remove the dead filter. |
 | IN6-07 | Deferred to 16-15: an allow-list pattern for printed field paths. |
 | IN6-08 | Deferred to 16-15: make the cancel theory assert, add the overrides count to `Describe`, and split `ImportCommand.RunAsync` on that touch. |
+
+## Wave 6 review (16-24)
+
+*Created: 2026-12-16T08:06:22-06:00 · Updated: 2026-12-16T08:06:22-06:00*
+
+**Reviewed:** 2026-12-16
+**Depth:** standard
+**Plan:** 16-24 (tighter `ImportedAttribution.Check`, stamp person checks in `ImportOrderHandler`, up-front category, payer and person checks in `ImportCompanyExpensesHandler` with one 400 and the legacy id on each row, the null row, `CspsUnitOfWork` clearing after a failed save, `ImportOrderEndToEndTests` under `#if DEBUG`).
+**Files Reviewed:** the 12 non-planning files in `git diff 54b86783 08c3b27c -- . ':!.planning'` (4 source files in full, 8 test files by diff), plus the code they call: `OrderImportChecks`, `CompanyExpense.Import` and `CheckFields`, `MoneyTransfer.Import`, `StaffDirectory`, `ExpenseCategoryStore.GetStateAsync`, `ValidationResults.ToError`, `TestingHostRegistration`, `CompanyExpenseImporter`, `RunLog`, `ConflictRetry`, `RunMaintenanceHandler`, `IdempotencyGate`. I did not run the suite. I did not re-raise anything already listed above.
+**Findings:** 0 Critical, 4 Warning, 4 Info (this plan only)
+
+### Summary
+
+**No blocker.** The four tighter stamp rules are correct and in the order the plan gives (creator, created time, updater pairing, all-zero updater, time order). The comparison `UpdatedAtUtc < CreatedAtUtc` is on instants, so offsets cannot fool it, and an equal instant passes. `default` for a `DateTimeOffset` is the same instant as year 0001 in any offset, so that case is covered. The four new messages, the row prefix and the empty-row text match D-49 character for character (the apostrophe in "can't" and "record's" is a plain `'`, as written). A fact pins the four constants and both field names. No SQL text was added, no dash was added, and nothing under `tools/` or `tests/Csps.LegacyMigration.Tests/` changed.
+
+**Id lookups: order and leakage.** Order handler: domain rules first (no lookup if they fail), then the three lists, then payment, refund, expense and history people, then the stamps, all sharing one `known` dictionary, so each distinct person is asked once. Expense handler: present-id lookup, domain rules per row, then categories and people per row in row order, each distinct id once. No lookup short-circuits on the first miss, so the work done does not depend on which id is bad. The messages hold a path or a row index and the legacy id, never the id that was looked up, so the answer reveals only "this id you sent has no row". The caller already holds the ids, and neither handler is reachable over HTTP (`ImportOrderHandler` is registered only inside `AddTestingFeatures`, Debug builds; `ImportCompanyExpensesHandler` is registered nowhere in `src/Csps.Server`). I found no leak. One thing to know: for a payer, a person who left gives the "inactive" message under `Strict` and an unknown id gives "unknown", so those two states can be told apart. That was already true before this plan.
+
+**Query count.** One lookup per distinct id, none per row. For a batch of 50 expenses with 6 people and 8 categories it is at most 1 + 6 + 8 queries. No N+1. Orders ask once per distinct person per order, in a fresh scope each, so the tool repeats the same 6 to 10 people for every order; that is a cost, not a defect, and performance is out of scope.
+
+**Unit of work.** Clearing before the rethrow is correct for the paths it covers, and `TranslateSaveFailure` still runs first, so it sees the exception before the tracker is emptied. I searched `src` for a caller that catches an error from `IUnitOfWork.SaveChangesAsync` and then keeps using the same scope. The only catches that continue are `ConflictRetry` (the conflict path, which already cleared), `RunMaintenanceHandler` (its jobs do not use `IUnitOfWork`), the upload handlers (the file undo runs on its own context) and `IdempotencyGate` (its claim and cleanup use a separate context). So no legitimate pending change is dropped today. The clear is blunt, though: it detaches everything the scope tracks, not only the rows of the failed save. That is acceptable for the "throw on" paths and is the reason WR7-02 matters.
+
+**Refusal paths and tests.** Covered: each of the four stamp rules for the order, five part kinds, `CompanyExpense` and `MoneyTransfer`; the unknown person on the order stamp, item, payment and refund stamps; holder and left person pass under `Strict`; one lookup per id; domain failure means no lookup; null row; unknown category, payer, creator, updater; retired category and left person pass; holder never asked; present rows not looked up; two bad rule rows together; refused then good batch; the untranslated save failure. Not covered: see WR7-04.
+
+### Warnings
+
+#### WR7-01: The legacy id on each bad expense row never reaches the run log, and the stop line names the wrong row
+
+**File:** `tools/Csps.LegacyMigration/Importing/CompanyExpenseImporter.cs:53`, `tools/Csps.LegacyMigration/RunLog.cs:29-35`
+**Issue:** The plan says "These messages reach the import run log" and D-49 approves the "Legacy expense {legacyId}: " prefix so the owner can find the row. The tool does not print messages. `CompanyExpenseImporter` copies only `Error.Code` and `FieldErrors.Keys` into `ImportFailure`, and `RunLog.StoppedAsync` prints `The run stopped on Company expenses {id} (code). Fields: [37].categoryId.` Two problems follow. (1) The prefix is never shown, so the owner sees an index and no legacy id of the bad row. (2) `{id}` is `batch[0].LegacyId`, the first row of the failed batch, not the bad row, and `[37]` is an index inside that batch of 50, not a position in the whole run. The owner is told "expenses 101" and "[37].categoryId" and has to work out that the bad row is the 38th of the batch that starts at 101. This is the case the whole of D-49 was written for, and the 16-24 handler change is wasted until the tool prints it. The tool is read-only in this plan, so this is a handoff, but it must be recorded, because the plan and the SUMMARY both say it works ("reach the tool as paths", "need no tool change"). The 16-14 review (IN6-07) covers printing paths raw, not printing the messages.
+**Fix:** Plan 16-15 (owner of the importers and `RunLog`): add the messages to `ImportFailure` (for example `IReadOnlyList<string> Messages`) and print each one on its own line after the stop line. The expense messages hold only a fixed sentence and a legacy id, and the order messages hold fixed sentences and paths, so they fit the "no names, no amounts" rule; add a source-rule fact and a made-up-name sentinel fact as WR6-03 asks. Print the row's legacy id in the stop line instead of `batch[0].LegacyId`, or print "batch starting at legacy id N". Add one end-to-end fact: a batch with an unknown category on its 3rd row prints "Legacy expense {id}: Choose a category." and not the first row's id. Correct the SUMMARY line "need no tool change" in the 16-15 handoff.
+
+#### WR7-02: The unit of work does not empty the tracker after every failed save, only after database errors
+
+**File:** `src/Csps.Infrastructure/Persistence/CspsUnitOfWork.cs:18-51` (comment at `:32-33`), `tests/Csps.Infrastructure.IntegrationTests/Persistence/CspsUnitOfWorkTests.cs:145`
+**Issue:** The comment now says "Every failed save empties the tracker", the SUMMARY says "empties the change tracker on every failed save" and the test is named for "the next save stores only its own rows". Only three catches clear: `DbUpdateConcurrencyException`, `DbUpdateException` and a deadlock `InvalidOperationException`. A save that ends any other way leaves the rows `Added`: (a) `OperationCanceledException` from a cancelled request or a Ctrl+C in the tool, which EF does not wrap, (b) the `InvalidOperationException` the `RecordStampInterceptor` throws before any SQL when an imported record is saved with the scope off, (c) any other exception from `SavingChanges` interceptors or from the provider (a timeout that is not wrapped). In each case the transaction is rolled back but the context still holds the rows, so a caller that keeps the scope would insert them with its next save. That is the WR3-02 failure the plan set out to close. No caller does this today (the tool opens one scope per order and per batch, and `ConflictRetry` only re-runs after a conflict, which already clears), so this is robustness, not a live bug; the comment and the SUMMARY overclaim.
+**Fix:** Make the claim true with one outer catch that runs last, after the three specific ones, and keep the specific ones as they are:
+```csharp
+catch (Exception)
+{
+    // Whatever stopped the save, the rows of this attempt must not ride into the next one.
+    context.ChangeTracker.Clear();
+    throw;
+}
+```
+Add a fact that a cancelled token, and one that an `IImportStampScope` refusal (`RecordStampInterceptor` with the scope off), each leave `ChangeTracker.Entries()` empty. If the owner would rather not widen the clear, reword the comment and SUMMARY to "after a database save failure" and say so in the handler docs.
+
+#### WR7-03: Necessity: `TryAddScoped<ImportOrderHandler>()` in the rig registers something that is always registered already
+
+**File:** `tests/Csps.Server.IntegrationTests/Orders/ImportOrderEndToEndTests.cs:244`
+**Issue:** The line was added to make the rig independent of the Debug-only registration. The same plan then put the whole file under `#if DEBUG` (line 1 to 291). The only build that compiles the rig is a Debug build, and a Debug build always runs `TestingHostRegistration.AddTestingFeatures` (`Program.cs:79-83`, inside `#if CSPS_TESTING`), which does `AddScoped<ImportOrderHandler>()` (`TestingHostRegistration.cs:30`). So `TryAddScoped` can never add anything. It guards a Release host that this file cannot be compiled for. The `using Microsoft.Extensions.DependencyInjection.Extensions;` and the comment "never depends on a Debug-only host registration" exist only for it. The 16-25 plan (line 221) then treats this line as the proof that the rig "registers the handler itself", so a guard design rests on a line that does nothing.
+**Category:** necessity
+**Fix:** Delete the `TryAddScoped` line, its comment and the extra `using`; keep the `#if DEBUG`. Tell 16-25 that `ImportOrderEndToEndTests` is covered by "resolving inside `#if DEBUG` is not flagged", so its guard fact and positive control need not rely on this file registering the handler. If the owner would rather the rig be self-contained, the alternative is to drop `#if DEBUG` and add a `Compile Remove` entry, but that fails the exact-match `ReleaseBuildTests` guard, so the first option is simpler.
+
+#### WR7-04: Refusal paths with no test
+
+**File:** `tests/Csps.Application.UnitTests/Orders/ImportOrderHandlerTests.cs:216-280`, `tests/Csps.Application.UnitTests/Expenses/ImportCompanyExpensesHandlerTests.cs` (new facts), `src/Csps.Application/Expenses/ImportCompanyExpensesHandler.cs:44`
+**Issue:** The task asked that every refusal path be covered. These are not:
+1. `discountAttributions[i]` and `expenseAttributions[i]` in `SnapshotStamps`. `Valid()` has no discount, so `DiscountAttributions = []` in every fact, and the expense stamp is always `Stamp(ActiveId, null)` (found). A misspelt list name or a dropped list in `SnapshotStamps` passes every test. These two literals duplicate the table in `OrderImportChecks.CheckAttributions` (`OrderImportChecks.cs:164-176`), so they can drift.
+2. The order stamp's own updater (`attribution.updatedById` with an unknown id). The item case proves the loop, but the order branch is separate code (`snapshot.Attribution is { } order`).
+3. A batch with both a null row and a repeated legacy id (the null check wins and hides the repeat), and a null row beside a rule-failing row. The precedence is not pinned either way.
+4. A row that fails a rule and also has an unknown category or payer. The handler reports only the rule (see IN7-01); no fact says so, so a later change cannot tell if it was meant.
+5. A cancelled save or an interceptor refusal leaving the tracker empty (WR7-02).
+6. `ARefusedBatchFollowedByAGoodBatchInTheSameScopeSavesOnlyTheGoodBatch` (`ImportCompanyExpensesTests.cs:171`) now refuses the first batch before anything is added (an unknown payer is caught up front), so it passes with or without the tracker clear. The tracker proof lives only in `CspsUnitOfWorkTests`. That is fine, but the name suggests it pins WR3-02 and it does not.
+**Fix:** (1) Add a discount to a `Valid()` variant and give the expense stamp an unknown creator in one fact, asserting `discountAttributions[0].createdById` and `expenseAttributions[0].createdById`. Better, expose the stamp table once (an internal `OrderImportChecks.Stamps(snapshot)` that yields `(path, stamp)`, with `InternalsVisibleTo` or a public read-only method on the snapshot) and let the handler enumerate it, so the paths cannot drift. (2) Add `Attribution = Stamp(ActiveId, UnknownId)`. (3) and (4) Add two facts that pin the chosen order of refusals. (5) See WR7-02. (6) Rename the fact to `ARefusedBatchLeavesNothingBehindForTheNextBatchInTheSameScope`.
+
+### Info
+
+#### IN7-01: "Every bad row" is staged, so a first fix can need a second run
+
+**File:** `src/Csps.Application/Expenses/ImportCompanyExpensesHandler.cs:44`, `:57-76`, `:121`, `:186-199`
+**Issue:** The 400 lists every bad row only within one stage. Stage 1 refuses null rows; only if there are none does stage 2 run (repeated legacy id, which reports only the first repeat, and with the message "Legacy id 5 appears more than once in the batch." that has no "Legacy expense 5: " prefix); only then do the rules run; only rows that passed the rules get the category, payer and person lookups (`foreach ... in built`). Each row also reports only its first broken rule, because `CheckFields` returns one. So a row with a too-long description and an unknown category shows the description, and the owner fixes it and finds the category on the next run. The SUMMARY records the rule-then-reference order as a decision, but the class doc and the SUMMARY both say "every bad row comes back together". With 189 rows and a mapping slip the owner may do several passes. Nothing is lost, each pass is a full rollback, but this is the pass-per-error loop WR3-01 was meant to end.
+**Fix:** (a) Run the reference lookups over every row that is not already present, not only over `built`, and skip a key that the rule stage already set (`failures.ContainsKey`). The row data is there even when the rule failed. (b) Fold the null-row and repeated-id checks into the same dictionary instead of returning early, and give the repeated-id message the approved prefix. (c) Say in the class doc "each row shows its first broken rule". If the owner prefers the current staging, change the doc to say so.
+
+#### IN7-02: The stamp time checks do not bound the value, only reject the exact default
+
+**File:** `src/Csps.Domain/Common/ImportedAttribution.cs:59`, `:74`
+**Issue:** The plan's purpose line is "never store year 0001". Only `default` (exactly 0001-01-01T00:00:00Z) is refused. A legacy SQL "zero date" (1900-01-01) or a time in the future still passes, and so does an update time far after the import clock. Whether such values occur in the legacy data is not known from this repo, and rejecting them changes behavior, which is the owner's call (D-45 listed four rules and no more). I raise it so the owner knows what the four rules do and do not cover.
+**Fix:** Ask the owner whether to add a plausibility window (for example a created time no earlier than a set floor and no later than the import clock `now`, which `CompanyExpense.Import` and `Order.Import` already receive). Record the answer as a dated ruling. No code change until then. The 16-16 report could list stamps outside the window without refusing them.
+
+#### IN7-03: One branch in the new row-failure code has no test and cannot be reached today
+
+**File:** `src/Csps.Application/Expenses/ImportCompanyExpensesHandler.cs:99-105`
+**Issue:** `AddRuleFailures` has a branch for an error with no field errors (key `[{index}]`). Every failure `CompanyExpense.Import` can return goes through `Reject`, which always sets a field (`CompanyExpense.cs:316-320`, `ImportedAttribution.Reject`), and no fact reaches the branch. It is a guard for a domain change that has not happened. The type allows a null `FieldErrors`, so I rate it Info, not Warning.
+**Category:** necessity
+**Fix:** Either delete the branch and let `Import` always carry a field, or keep it with a one-line comment and a fact that feeds it (a substitute for the domain result is not possible here, so a test seam would be needed). The Application coverage target is 95%, so closing one uncovered branch by deletion is the cheaper way.
+
+#### IN7-04: Cost of the `#if DEBUG` choice: no Release coverage is lost, but three things change
+
+**File:** `tests/Csps.Server.IntegrationTests/Orders/ImportOrderEndToEndTests.cs:1`, `:291`
+**Issue:** I checked what a Release test run lost. Nothing ran before: the Testing host throws at start in a Release build, so all seven facts failed there (the SUMMARY shows 7 of 7, and `OrderLockTests` fails the same way), and CI builds no Release tests (14 D-119). The production Release host does not register `ImportOrderHandler` at all, so no Release-only code path of the handler is exercised by this class either. So the answer to the question is: no Release-only coverage is lost. Three side effects: (1) the plan's WR5-04 criterion ("the Release run reports the same passed count as the Debug run") cannot be met, as the SUMMARY says. (2) `dotnet test -c Release --filter-class "*ImportOrderEndToEndTests"` now exits with code 8 ("zero tests ran"), which a script that expects 0 reads as a failure; any plan command that still carries this filter must be dropped (the 16-24 PLAN verify line still carries it; the 16-25 one does not). (3) The file is the only Server integration class that uses a whole-file `#if DEBUG` instead of the project's `Compile Remove` list (14 D-72), so the next person finds two conventions. The reason (the exact-match `ReleaseBuildTests` guard) is sound but is written nowhere except the class summary.
+**Fix:** Accepted as built. Add one sentence to `docs/development.md` or the `Csps.Server.IntegrationTests.csproj` comment: "A class that only needs the Testing host and names no Testing-only type is wrapped in `#if DEBUG`; a class that names one is in the Release `Compile Remove` list." Keep the 16-25 idea of a fact that every Testing-host test class is Debug only, since the whole host cannot start in Release.
+
+---
+
+_Wave 6 (16-24) reviewed: 2026-12-16T08:06:22-06:00_
+_Reviewer: Claude (gsd-code-reviewer)_
+_Depth: standard_
+
+## Wave 6 outcomes, 16-24 (orchestrator, 2026-12-16)
+
+| Finding | Outcome |
+|---|---|
+| WR7-01 | Deferred to 16-15: the run log prints each refused row's own legacy id and the approved message, not the batch's first id and an index. |
+| WR7-02 | Deferred to 16-25: a final catch that clears the tracker on any failed save, with a test for a cancelled save and an interceptor refusal. |
+| WR7-03 | Deferred to 16-25: remove the dead `TryAddScoped` line and base its guard on the Debug-only file instead. |
+| WR7-04 | Deferred to 16-25: tests for the discount and expense unknown-person paths, the order stamp's own updater, the check order, and a row with both a rule failure and an unknown id; make the refused-then-good batch test fail without the clear. |
+| IN7-01 | Accepted: staged checks are fine for an iterative rehearsal; 16-18's report states that a fixed row may show its next problem on the next run. |
+| IN7-02 | Owner D-52: refuse and list dates before the earliest legacy year and later than the run start. 16-15 adds it at the plan step. |
+| IN7-03 | Deferred to 16-25: remove the unreachable branch or test it. |
+| IN7-04 | Accepted: no Release coverage lost; the Debug-only convention is pinned by 16-25's guard. |
