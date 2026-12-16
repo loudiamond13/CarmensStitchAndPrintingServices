@@ -1,7 +1,7 @@
 ---
 phase: 16-legacy-data-import
 created: 2026-12-15T19:30:00-06:00
-updated: 2026-12-16T05:31:21-06:00
+updated: 2026-12-16T07:05:56-06:00
 reviewed: 2026-12-15T19:45:53-06:00
 depth: standard
 files_reviewed: 62
@@ -70,14 +70,15 @@ files_reviewed_list:
   - tests/Csps.LegacyFitCheck.Tests/ReadOnlyGuardTests.cs
 findings:
   critical: 0
-  warning: 22
-  info: 29
-  total: 51
+  warning: 27
+  info: 37
+  total: 64
   wave1: 9
   wave2: 9
   wave3: 11
   wave4: 8
   wave5: 14
+  wave6: 13
 status: issues_found
 ---
 
@@ -763,3 +764,150 @@ _Depth: standard_
 | IN5-04 | Accepted: 16-14 adds the first verbs and real tests. |
 | IN5-05 | Deferred to 16-15: check part rows belong to the order; split `MapOrder` on the next touch. |
 | IN5-06 | Accepted: wording nits, fixed on the next touch of those docs. |
+
+## Wave 6 review (16-14)
+
+*Created: 2026-12-16T06:59:19-06:00 · Updated: 2026-12-16T06:59:19-06:00*
+
+**Reviewed:** 2026-12-16
+**Depth:** standard
+**Plan:** 16-14 (the first end-to-end import tool tracer: `dry-run` and `import`, the host, the reader, the importers, the run log, the D-46 people gate, the top-level catch, Ctrl+C, the logging rules).
+**Files Reviewed:** the 21 non-planning files in `git diff e14ff1e4 93f24a69 -- . ':!.planning'` (14 tool and test files in full), plus the code they call: `RecordStampInterceptor`, `CspsUnitOfWork`, `ImportOrderHandler`, `ImportCompanyExpensesHandler`, `LegacyPeople`, `PeopleProposal`, `StaffReader`, `TieOffsets`, `OrderListEntry`, `FakeLegacyRestore` and `ToolHarness` disposal. I did not run the suite or the tool.
+**Findings:** 0 Critical, 5 Warning, 8 Info (wave 6 only)
+
+### Summary
+
+**No partial order, and a re-run is safe.** I traced the write path. One order is one `InTransactionAsync` (number check, counter lift, order with all parts, one `SaveChanges`, commit) in its own DI scope, so a cancel or a failure rolls back the one in flight. Garments is one save. A company expense batch is one transaction. A re-run skips an order by its number and an expense by its legacy id, and reuses Garments. The cancel theory proves it at eight different clock reads. The two things the facts do not cover are the stop-on-refusal path and a cancel that lands inside SQL Server (WR6-03, WR6-04).
+
+**D-46 gate.** It runs before any order is mapped and before any write, for both verbs. The tested bypass attempts (a moved pair, a role flag, a display-name match, an extra legacy user, a staff account added to the target) all refuse. Two holes remain: the pin is by shape only (WR6-01), and the one thing that makes the gate real on the owner's PC, the default `OwnerConfirmed` set, is pinned by no test (WR6-02).
+
+**No exception text, server or database name in output.** `RunAsync` has one catch that prints a fixed sentence. The run log prints counts, legacy ids, reason keys, error codes and field paths. I read every `WriteLineAsync` in the tool: nothing else writes. `ClearProviders()` is in the host and a fact proves the built provider has none. The cost is that a real failure now says almost nothing (WR6-05).
+
+**Target database.** The tool has no target check of its own. The target is whatever `MigrationSeams.LocalTargetConnection` holds, and `ForOwnerPc()` fixes it to `CSPS_Rehearsal` on the default LocalDB instance. Nothing on the command line can change it, so no `BetsLLC_*` database can be reached today. The deny list and allow-list are plan 16-19 (`TargetGuard`). Tests create only `CSPS_Test_<guid>` databases through `CspsDatabase` and `FakeLegacyRestore`; the one hard-coded `CSPS_Test_0000...` name in `ProgramTests` is only an address that is never created (IN6-01).
+
+**Money and dates.** 16-14 adds no new rule. It calls the 16-11 mapping unchanged: `TieOffsets.Assign` over orders with a date, the Manila boundary and the money rounding rule all come from reviewed code. The only new mapping input is `StaffNames`, which is empty (known stub, owner question 3). No money or date literal appears in the new tool files.
+
+**Stamp scope.** `ActiveImportStampScope` is declared only in the tool, is not named under `src/`, and keeps factory stamps only for records that carry the import marker. It is a process-wide singleton, so it is on for the dry run too (IN6-02).
+
+**Tracked data.** The added lines hold made-up names, `@example.invalid` emails, fixed `3333...` and `4444...` GUIDs, `SENTINEL` strings and `not-a-real-password`. No real id, local path, em dash or en dash. The pin holds shapes only.
+
+No necessity findings. I read `necessity-review.md`. The late `InvalidOperationException` in `OrderImporter` (IN6-04) and the redundant catch filter (IN6-06) are the only guards that look impossible-state, and I rate them as quality items.
+
+### Warnings
+
+#### WR6-01: The D-46 pin is by shape only, so a different staff account with the same shape passes
+
+**File:** `tools/Csps.LegacyMigration/Importing/ConfirmedPeople.cs:20-25` and `:53-77`
+**Issue:** `ConfirmedPair.Of` keeps the pseudonym, whether matched, the rule, the role check and ambiguity. It drops the matched staff id and `AccountInactive`. D-46 exists so "records go to a different person" is caught. If the staff account matched to Legacy staff 5 is removed and another account takes that email (or the email moves to another account), the pair still reads "Legacy staff 5, matched, by email, role passes" and the gate passes while the money goes to someone else. A removal alone is caught (the pair becomes unmatched), so the hole is the swap. The 16-14 summary lists this as owner question 1 and recommends keeping it, so I raise it because the review brief asks that the gate cannot be bypassed, and it can in exactly the case it was written for. The owner decides.
+**Fix:** Pin who the match is, without putting a real value in git. Options for the owner: (a) add to each matched pair a salted SHA-256 of the lower-cased staff email, with the salt in the file and the legacy email never stored (the staff email is one the owner already knows), and print only "Legacy staff 5 is paired to a different account"; (b) a private `_local/` fingerprint file compared at run time (already named in the summary); (c) accept the gap and record it as an owner ruling in 16-CONTEXT so the gate text says "by shape". Either way, add `AccountInactive` to the shape, or record that an inactive match is accepted on purpose (15 D-43).
+
+#### WR6-02: Nothing pins the production default of the gate
+
+**File:** `tools/Csps.LegacyMigration/Hosting/MigrationSeams.cs:17`, `tests/Csps.LegacyMigration.Tests/ProgramTests.cs:146-155`
+**Issue:** The gate is real on the owner's PC only because `ConfirmedPeople` defaults to `ConfirmedPeople.OwnerConfirmed` in `ForOwnerPc()`. Every end-to-end fact builds its seams with `ToolHarness.FakeConfirmedPeople`. `TheOwnerPcDefaultsPointAt...` checks the two connection strings and the clock but not `ConfirmedPeople`. If the default were changed to an empty set, or a permissive one, every test would still pass and the real run would have no gate. `TheOwnerConfirmedPairsAreTheFiveOfD30` pins the values of `OwnerConfirmed`, not that `ForOwnerPc` uses them.
+**Fix:** Add to `TheOwnerPcDefaultsPointAt...`: `seams.ConfirmedPeople.ShouldBeSameAs(ConfirmedPeople.OwnerConfirmed);`. Also add a fact that `OwnerConfirmed` is not one of the harness sets (it has 5 pairs), so a copy-paste of the fake set cannot pass.
+
+#### WR6-03: The stop-on-refusal path, the Busy retry and the skip-on-number-taken path have no test
+
+**File:** `tools/Csps.LegacyMigration/Importing/OrderImporter.cs:55-70`, `:76-82`; `tools/Csps.LegacyMigration/Importing/CompanyExpenseImporter.cs:51-55`; `tools/Csps.LegacyMigration/Importing/ImportCommand.cs:57-62`, `:66-71`
+**Issue:** I searched the test project for `run stopped`, `StoppedAsync`, `ImportFailure`, `NumberTaken` and `Busy`: no hit. So these paths never run in any test: an order the handler refuses (exit 1, "The run stopped on Orders N (code)"), the order that is skipped because another run took its number between the check and the save, the single Busy retry, and an expense batch the handler refuses. The summary claims "stops on the first refusal with the legacy id, error code and field paths only", and the no-partial guarantee depends on the orders before the refused one staying and the next run finishing the rest. Both the privacy claim (what is printed on a refusal) and the resume claim are untested. A mutation such as printing the error message in `StoppedAsync` would pass every fact.
+**Fix:** Add facts in `EndToEndTests` (or a new `StopPathTests`): (1) make order 2 of 3 fail for a data reason the mapping accepts but the handler refuses (for example a retired payment method id inserted into the fake restore's target seed, or a staff id the directory rejects), assert exit 1, the line "The run stopped on Orders {id} ({code})." with only ids and field paths (run `NoSecretsIn`), order 1 saved, orders 2 and 3 absent, no company expense written, and that after the cause is fixed a second run finishes with "1 skipped"; (2) the same for an expense batch (an unknown category id fails the save: this also pins the current WR3-01 behaviour); (3) a verb-level fact for the Busy retry using a fake `IOrders`/handler is not possible from the tool, so seed a second connection holding the number lock and assert one retry then exit 1 `orders.busy`.
+
+#### WR6-04: A cancel that lands inside SQL Server can be reported as "unexpected error"
+
+**File:** `tools/Csps.LegacyMigration/Program.cs:105-114`
+**Issue:** The cancel catch matches only `OperationCanceledException`. When the token is cancelled while a command is running, SqlClient and EF can surface a `SqlException` ("Operation cancelled by user"), a `DbUpdateException`, or an `AggregateException` instead of an `OperationCanceledException`. Those fall to the second catch, so the owner who pressed Ctrl+C is told "The run failed with an unexpected error ... ask for help" and not the cancel message. Exit code is still 1 and nothing partial is written, so this is not data loss, but the wrong message after Ctrl+C will send the owner looking for a fault that is not there. The cancel theory cannot show it: it cancels from a clock read, which happens before the SQL starts.
+**Fix:** Decide by the token, not by the exception type:
+```csharp
+catch (Exception) when (cancellationToken.IsCancellationRequested)
+{
+    await error.WriteLineAsync(CancelledMessage).ConfigureAwait(false);
+    return Failed;
+}
+catch (Exception)
+{
+    await error.WriteLineAsync(FailedMessage).ConfigureAwait(false);
+    return Failed;
+}
+```
+This also removes the redundant filter on the second catch (IN6-06). Add a fact with a verb that cancels the token and then throws a `SqlException`-like made-up exception (`InvalidOperationException("SENTINEL")`), asserting the cancel message and no "SENTINEL".
+
+#### WR6-05: A failed or cancelled run does not say where it stopped or what it saved
+
+**File:** `tools/Csps.LegacyMigration/Program.cs:25-27`, `:105-114`; `tools/Csps.LegacyMigration/RunLog.cs:20-26`; `tools/Csps.LegacyMigration/Importing/ImportCommand.cs:51-63`
+**Issue:** The run log prints the orders line only after the whole order loop ends, and the expense line only after all batches. There is no per-order progress. So on a cancel, or on any exception (an unchecked category or payer id fails the whole expense batch with a raw `DbUpdateException`, which `CspsUnitOfWork` rethrows untranslated), the owner sees one fixed sentence: no count of orders saved, no legacy id, no step. The first rehearsal (16-22) will hit failures like this, and the tool has deliberately removed every clue. Only the refused-by-handler path (`StoppedAsync`) names a legacy id. The fixed message also tells the owner to "Run the dry run again", which does not help for a failure in the write step.
+**Fix:** Keep the text safe but add structure: a small `RunProgress` object (step name from a fixed list, last legacy id, orders saved, expenses saved) that the importers update and `Program` reads in both catch blocks, printing for example "Stopped during: orders, at legacy id 412. Saved in this run: 411 orders, 0 company expenses. A second run skips what is saved." Legacy ids and counts are already allowed in the log, and the source rule keeps exception text out. Optionally print "Orders: N saved so far" every 100 orders. Change the failed message to say "Run it again; saved records are skipped".
+
+### Info
+
+#### IN6-01: The tool has no target check of its own in this plan (16-19 owns it)
+
+**File:** `tools/Csps.LegacyMigration/Hosting/MigrationSeams.cs:21-33`, `tools/Csps.LegacyMigration/Importing/ImportCommand.cs:34`
+**Issue:** `MigrationHost.Build` and the importers write to whatever connection the seam holds and never read its database name. Today that is safe because `ForOwnerPc()` is the only production source and it names `CSPS_Rehearsal`, and no option takes a connection. `TestDatabaseName.IsDisposable` is the only name check, and it is in tests. Plan 16-19 adds `TargetGuard` (allow `CSPS_Rehearsal`, deny `CSPS_Dev`, `CSPS_E2E`, `CSPS_Legacy_Restore`, `BetsLLC_*`). Until it lands, any new caller of `Program.RunAsync` with other seams writes anywhere. Test cleanup is unchanged by 16-14 and drops only what `CspsDatabase` and `FakeLegacyRestore` created (`CSPS_Test_<guid>`).
+**Fix:** No change needed in 16-14. Keep the 16-19 requirement "checked for every verb before any connection opens". As a cheap interim, assert in `TheOwnerPcDefaultsPointAt...` that the target database name is exactly `MigrationSeams.RehearsalDatabaseName` (parsed with `SqlConnectionStringBuilder`, not `Contains`), so the string cannot drift to `CSPS_Dev` unnoticed.
+
+#### IN6-02: The active stamp scope is on for the whole process, including the dry run
+
+**File:** `tools/Csps.LegacyMigration/Hosting/MigrationHost.cs:30`, `tools/Csps.LegacyMigration/Hosting/ActiveImportStampScope.cs:12`
+**Issue:** The brief asks that the scope be active only inside import writes. It is a singleton returning `true` for the lifetime of the provider, so it is also on while reading people, finding Garments, and in a dry run. The dry run has no write path, so no stamp can be forged today, and Garments (a `ProductType`) does not carry the import marker, so it is stamped by the holder as normal. The risk is later: a new dry-run code path that saves a stamped record would keep its stamps instead of being refused.
+**Fix:** Pass `dryRun` to `MigrationHost.Build` and register a tool-local inactive scope for it (`sealed class InactiveImportStampScope : IImportStampScope { public bool IsActive => false; }` in the tool folder, which the planned interface-based rule from WR5-05 allows). Add one fact: a dry-run host resolves `IsActive == false`, an import host `true`.
+
+#### IN6-03: The dry run does not run the order rules, so it can say "would be imported" for an order the import then refuses
+
+**File:** `tools/Csps.LegacyMigration/Importing/OrderImporter.cs:50-54`
+**Issue:** A dry run only maps and checks the number. It never calls `Order.Import` or the handler's reference checks (unknown payer, retired list entry, note length, total rules). It prints "Orders: N would be imported" and exits 0, and the real run can then stop at order K with exit 1 after K-1 orders were saved. Nothing is lost (the saves are atomic and a re-run finishes), but the preview misleads. Plan 16-15's task 1 (`ImportPlan`, `TotalsCheck` with `Order.Import` over every order before any write) is the planned fix.
+**Fix:** None needed now. When 16-15 lands, make the dry run use the same plan and delete the "would be imported" shortcut. Until then, say so in the usage text or the dry-run line ("not yet checked against the order rules").
+
+#### IN6-04: `OrderImporter` finds a missing snapshot only after it has saved earlier orders
+
+**File:** `tools/Csps.LegacyMigration/Importing/OrderImporter.cs:43-45`
+**Issue:** `snapshot ?? throw` runs inside the loop, so a rejected order that reached the importer would be found after the orders before it were saved. `CompanyExpenseImporter` does it the right way (it materialises every row first). `ImportCommand` returns `Refused` on any rejected note before the importer runs, so today this cannot happen, but the guard is in the wrong place to protect anything.
+**Fix:** `var snapshots = orders.OrderBy(static o => o.LegacyId).Select(static o => (o.LegacyId, Snapshot: o.Snapshot ?? throw new InvalidOperationException("A rejected order reached the import."))).ToList();` before the loop, as the expense importer does.
+
+#### IN6-05: Two of the new source rules can be passed by ordinary code
+
+**File:** `tests/Csps.LegacyMigration.Tests/MigrationToolSourceRulesTests.cs:104-111`, `:278-281`
+**Issue:** (1) `ExceptionTextUse` only matches variables named `ex`, `exception`, `error`, `failure`, `caught` or `inner`, in lower case, with a plain dot. `e.Message`, `err.Message`, `sql.Message`, `exception?.Message`, `Convert.ToString(e)` and `$"{e}"` all pass. (2) `TheHostClearsEveryLoggerProvider` checks that the file contains the text `ClearProviders()`, which a comment satisfies. The runtime fact (`GetServices<ILoggerProvider>()` empty) covers the second, and `RunAsync` is the only catch today, so nothing is exposed now.
+**Fix:** (1) Match any identifier that is the variable of a `catch` clause: collect the names from `catch\s*\(\s*\w[\w.]*\s+(\w+)\s*\)` in each file and ban `<name>.Message|ToString|StackTrace|InnerException|Data` and `{<name>}`, with `?.` allowed in the dot. Add scanner facts for `e`, `?.` and `{e}`. (2) Run the text check through the existing comment-skipping `ScanCode`.
+
+#### IN6-06: Ctrl+C is swallowed every time, and one catch filter is dead
+
+**File:** `tools/Csps.LegacyMigration/Program.cs:53-57`, `:110`
+**Issue:** The handler sets `Cancel = true` on every press, so a second Ctrl+C cannot end a run that is slow to stop (for example a SQL call waiting on a lock until its command timeout). The filter `exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested` is always true after the first catch has taken the cancelled case, so it only adds noise.
+**Fix:** Cancel the run on the first press and let the second one end the process: `eventArgs.Cancel = !cancel.IsCancellationRequested; cancel.Cancel();`. Drop the filter (see WR6-04).
+
+#### IN6-07: Field paths from the application are printed raw
+
+**File:** `tools/Csps.LegacyMigration/RunLog.cs:33`, `tools/Csps.LegacyMigration/Importing/OrderImporter.cs:70`, `tools/Csps.LegacyMigration/Importing/CompanyExpenseImporter.cs:51`
+**Issue:** `Paths` is `Error.FieldErrors.Keys`, joined and printed. Today every key is a fixed path (`items[0].productTypeId`, `[3].legacyId`), so nothing leaks. The rule "no value in the log" rests on every present and future handler keeping values out of dictionary keys, which no test pins.
+**Fix:** Print a path only if it matches `^[A-Za-z0-9_.\[\]]{1,60}$`, otherwise print "(field hidden)". Add a fact with a failure whose key holds a made-up name and assert it is not printed.
+
+#### IN6-08: Small gaps in the new tests and one long method
+
+**File:** `tests/Csps.LegacyMigration.Tests/EndToEndTests.cs:356-360`, `tools/Csps.LegacyMigration/Importing/ConfirmedPeople.cs:83-87`, `tools/Csps.LegacyMigration/Importing/ImportCommand.cs:27-82`
+**Issue:** (1) The cancel theory asserts the cancel message only `if (source.IsCancellationRequested)`, so a case number beyond the real count of clock reads passes as a plain import followed by a plain import; nothing proves each of the eight cases cancelled. (2) `Describe` leaves out `OverridesApplied`, so if only that count differed the two "Counts found/confirmed" lines would read the same (it cannot differ today: the tool passes `PeopleOverrides.Empty`). (3) `ImportCommand.RunAsync` is about 55 lines with six returns, over the usual 50.
+**Fix:** (1) `source.IsCancellationRequested.ShouldBeTrue();` before the conditional block, and add a case that cancels on the 12th read, or compute the read count from a first full run and assert it is at least 8. (2) Add `, overrides {counts.OverridesApplied}` to `Describe`. (3) Move the "gate, Garments, map, reject" part into a `Prepare` method that returns the mapped set or an exit code.
+
+---
+
+_Wave 6 reviewed: 2026-12-16T06:59:19-06:00_
+_Reviewer: Claude (gsd-code-reviewer)_
+_Depth: standard_
+
+## Wave 6 outcomes, 16-14 (orchestrator, 2026-12-16)
+
+| Finding | Outcome |
+|---|---|
+| WR6-01 | Owner D-51: 16-17 adds a private fingerprint of the matched staff account ids in `_local/` (git-ignored) at dry-run time; a real run refuses if it differs. No real id in tracked files. |
+| WR6-02 | Deferred to 16-17 (owns MigrationSeams.cs): a test pins that `ForOwnerPc()` uses `ConfirmedPeople.OwnerConfirmed`. |
+| WR6-03 | Deferred to 16-15 (owns ImportCommand.cs, OrderImporter.cs): tests for the refused-order and refused-batch stop, the Busy retry and the number-taken skip, asserting the stop line holds only ids and codes. |
+| WR6-04 | Deferred to 16-15 (owns Program.cs): treat any exception as a cancel when cancellation was requested. |
+| WR6-05 | Deferred to 16-15: a progress object so a failed or cancelled run prints a fixed step name, the last legacy id and the saved counts. |
+| IN6-01 | Deferred to 16-19 (TargetGuard): pin the default target database name exactly. |
+| IN6-02 | Deferred to 16-17: an inactive stamp scope for a dry run. |
+| IN6-03 | Deferred to 16-15 (plan step): the dry run runs `Order.Import` and the reference checks. |
+| IN6-04 | Deferred to 16-15: check for a missing snapshot up front. |
+| IN6-05 | Deferred to 16-19 (owns ProgramTests.cs): widen the exception-text rule and make the `ClearProviders()` rule ignore comments. |
+| IN6-06 | Deferred to 16-15: handle a second Ctrl+C and remove the dead filter. |
+| IN6-07 | Deferred to 16-15: an allow-list pattern for printed field paths. |
+| IN6-08 | Deferred to 16-15: make the cancel theory assert, add the overrides count to `Describe`, and split `ImportCommand.RunAsync` on that touch. |
