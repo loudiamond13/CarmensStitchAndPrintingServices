@@ -35,17 +35,34 @@ internal sealed partial class LegacyPeople
     /// <summary>The legacy user is known but no staff account is paired to them.</summary>
     public const string Unmatched = "person.unmatched";
 
+    /// <summary>The legacy user would pair to a staff account that is deleted (15 D-58), so the Legacy holder stands in.</summary>
+    public const string DeletedAccount = "person.deleted-account";
+
     private readonly IReadOnlyList<FullAspNetUsersRow> _users;
     private readonly Dictionary<string, PeoplePair> _pairs;
+    private readonly HashSet<string> _deletedAccountUsers;
+    private readonly PeopleProposalResult _proposal;
 
-    private LegacyPeople(IReadOnlyList<FullAspNetUsersRow> users, Dictionary<string, PeoplePair> pairs)
+    private LegacyPeople(IReadOnlyList<FullAspNetUsersRow> users, PeopleProposalResult proposal, HashSet<string> deletedAccountUsers)
     {
         _users = users;
-        _pairs = pairs;
+        _proposal = proposal;
+        _deletedAccountUsers = deletedAccountUsers;
+        _pairs = new Dictionary<string, PeoplePair>(StringComparer.Ordinal);
+        foreach (var pair in proposal.Pairs)
+        {
+            _pairs.TryAdd(pair.LegacyUserId, pair);
+        }
     }
 
     /// <summary>Gets every reason key a result can carry, in one place, so reports can count them.</summary>
-    public static IReadOnlyList<string> ReasonKeys { get; } = [Matched, Blank, UnknownName, EmailOnly, Ambiguous, Unmatched];
+    public static IReadOnlyList<string> ReasonKeys { get; } = [Matched, Blank, UnknownName, EmailOnly, Ambiguous, Unmatched, DeletedAccount];
+
+    /// <summary>Gets the pair of every legacy user, in pseudonym order: the staff account (or none), which rule found it and the role check (15 D-46).</summary>
+    public IReadOnlyList<PeoplePair> Pairs => _proposal.Pairs;
+
+    /// <summary>Gets the counts of the pairs: by email, user name and display name, unmatched, ambiguous and role flags (15 D-46).</summary>
+    public PeopleCounts Counts => _proposal.Counts;
 
     /// <summary>Builds the resolver from the legacy users, roles and role links and the staff of the target database.</summary>
     public static LegacyPeople Build(
@@ -60,14 +77,10 @@ internal sealed partial class LegacyPeople
         ArgumentNullException.ThrowIfNull(staff);
 
         var users = legacyUsers.ToList();
-        var proposal = PeopleProposal.Build(users, legacyRoles, legacyUserRoles, staff, PeopleOverrides.Empty);
-        var pairs = new Dictionary<string, PeoplePair>(StringComparer.Ordinal);
-        foreach (var pair in proposal.Pairs)
-        {
-            pairs.TryAdd(pair.LegacyUserId, pair);
-        }
-
-        return new LegacyPeople(users, pairs);
+        var roles = legacyRoles.ToList();
+        var userRoles = legacyUserRoles.ToList();
+        var proposal = PeopleProposal.Build(users, roles, userRoles, staff, PeopleOverrides.Empty);
+        return new LegacyPeople(users, proposal, UsersOfDeletedAccounts(users, roles, userRoles, staff, proposal));
     }
 
     /// <summary>Resolves a legacy receiver or payer text to a staff account, or to the Legacy holder with a reason key.</summary>
@@ -102,7 +115,35 @@ internal sealed partial class LegacyPeople
             return new LegacyPersonResult(staffId, Matched, pair.AccountInactive);
         }
 
-        return Holder(pair.Ambiguous ? Ambiguous : Unmatched);
+        if (pair.Ambiguous)
+        {
+            return Holder(Ambiguous);
+        }
+
+        return Holder(_deletedAccountUsers.Contains(found.UserId) ? DeletedAccount : Unmatched);
+    }
+
+    // Matches again with the deleted accounts allowed, to name the unpaired legacy users whose only fit is a deleted account.
+    private static HashSet<string> UsersOfDeletedAccounts(
+        List<FullAspNetUsersRow> users,
+        List<FullAspNetRolesRow> roles,
+        List<FullAspNetUserRolesRow> userRoles,
+        IReadOnlyList<LiveStaff> staff,
+        PeopleProposalResult proposal)
+    {
+        var deleted = staff.Where(static account => account.IsDeleted).Select(static account => account.Id).ToHashSet();
+        if (deleted.Count == 0)
+        {
+            return [];
+        }
+
+        var open = staff.Select(static account => account with { IsDeleted = false }).ToList();
+        var withDeleted = PeopleProposal.Build(users, roles, userRoles, open, PeopleOverrides.Empty);
+        var unpaired = proposal.Pairs.Where(static pair => pair.MatchedStaffId is null && !pair.Ambiguous).Select(static pair => pair.LegacyUserId).ToHashSet(StringComparer.Ordinal);
+        return withDeleted.Pairs
+            .Where(pair => unpaired.Contains(pair.LegacyUserId) && ((pair.MatchedStaffId is { } id && deleted.Contains(id)) || pair.CandidateStaffIds.Any(deleted.Contains)))
+            .Select(static pair => pair.LegacyUserId)
+            .ToHashSet(StringComparer.Ordinal);
     }
 
     private static LegacyPersonResult Holder(string reasonKey) => new(LegacyHolder.Id, reasonKey, false);
