@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Csps.Application.Ports;
 using Csps.Domain.Common;
 using Csps.Domain.Expenses;
@@ -213,7 +214,7 @@ public sealed class RecordStampInterceptorTests(CspsDatabase database) : IClassF
     {
         var attribution = new ImportedAttribution(LegacyHolder.Id, LegacyCreated, LegacyHolder.Id, LegacyUpdated);
         var imported = CompanyExpense.Import(
-            Random.Shared.Next(1, int.MaxValue), new DateOnly(2019, 3, 14), ExpenseCategorySeed.OthersId, "Imported expense", 250.50m, LegacyHolder.Id, null, attribution, Now);
+            RandomNumberGenerator.GetInt32(1, int.MaxValue), new DateOnly(2019, 3, 14), ExpenseCategorySeed.OthersId, "Imported expense", 250.50m, LegacyHolder.Id, null, attribution, Now);
         imported.IsSuccess.ShouldBeTrue();
         return imported.Value;
     }
