@@ -17,7 +17,7 @@ namespace Csps.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -1008,6 +1008,9 @@ namespace Csps.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("ExpenseDate")
                         .HasColumnType("date");
 
+                    b.Property<int?>("LegacyId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(1000)
                         .IsUnicode(true)
@@ -1040,6 +1043,11 @@ namespace Csps.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("DeletedById")
                         .HasDatabaseName("IX_CompanyExpenses_DeletedById");
+
+                    b.HasIndex("LegacyId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_CompanyExpenses_LegacyId")
+                        .HasFilter("[LegacyId] IS NOT NULL");
 
                     b.HasIndex("PaidByUserId")
                         .HasDatabaseName("IX_CompanyExpenses_PaidByUserId");
