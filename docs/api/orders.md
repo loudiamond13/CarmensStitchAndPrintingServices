@@ -1,6 +1,6 @@
 ---
 created: 2026-10-28T10:45:00-05:00
-updated: 2026-11-23T18:37:05-06:00
+updated: 2026-12-16T00:16:00-06:00
 ---
 
 # The orders API
@@ -696,7 +696,7 @@ No entry ever holds the customer name, team, contact number, email, address or n
 ## Importing legacy orders (ORD-21, ORD-14)
 
 There is **no HTTP route** for this. It is a use case, `ImportOrderHandler`, that migration tooling calls: the Phase 7.1 fit check
-and the Phase 16 import. It is separate on purpose, so nobody can reach the lenient rules from a browser or a phone. The same code
+and the Phase 16 import. It is separate on purpose, so nobody can reach the lenient rules from a browser or a phone. The production server does not register the handler at all: only the Debug build used for tests does, for its test-only seeding route, and an architecture test keeps every other server type from naming it. The same code
 (`Order.Import`) builds the order whether the tool then saves it or only checks it.
 
 What it does, in order:

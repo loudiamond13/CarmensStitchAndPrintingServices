@@ -4,8 +4,11 @@ using ArchUnitNET.Domain;
 using ArchUnitNET.Fluent;
 using ArchUnitNET.Loader;
 using ArchUnitNET.xUnitV3;
+using Csps.Application.Expenses;
+using Csps.Application.Orders;
 using Csps.Application.Ports;
 using Csps.Domain.Common;
+using Csps.Domain.Orders;
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
 using ArchAssembly = System.Reflection.Assembly;
 
@@ -19,7 +22,7 @@ public sealed class LayerTests
     private static readonly ArchAssembly InfrastructureAssembly = typeof(Csps.Infrastructure.AssemblyMarker).Assembly;
     private static readonly ArchAssembly ServerAssembly = typeof(Program).Assembly;
 
-    private static readonly Architecture Architecture = new ArchLoader()
+    internal static readonly Architecture Architecture = new ArchLoader()
         .LoadAssemblies(DomainAssembly, ApplicationAssembly, InfrastructureAssembly, ServerAssembly)
         .Build();
 
@@ -34,6 +37,13 @@ public sealed class LayerTests
 
     private static readonly IObjectProvider<IType> ServerLayer =
         Types().That().ResideInAssembly(ServerAssembly).As("Server");
+
+    // 16 P2-03, P2-04 (owner D-45): production Server code never takes the import snapshot or either import handler, so no route or service can
+    // start an import. The only Server code that may is Debug-only: the Testing orders controller and the Testing host registration that wires it.
+    private const string TestingOrdersController = @"^Csps\.Server\.Controllers\.TestingOrdersController(\+.*)?$";
+    private const string TestingHostRegistration = @"^Csps\.Server\.Testing\.TestingHostRegistration(\+.*)?$";
+    private const string TestingOrdersControllerItself = @"^Csps\.Server\.Controllers\.TestingOrdersController$";
+    private const string TestingHostRegistrationItself = @"^Csps\.Server\.Testing\.TestingHostRegistration$";
 
     [Fact]
     public void DomainDoesNotDependOnOuterLayers()
@@ -68,6 +78,32 @@ public sealed class LayerTests
 
         rule.Check(Architecture);
     }
+
+    [Fact]
+    public void ServerNeverNamesTheImportSnapshotOrTheImportHandlers()
+    {
+        IArchRule rule = Types().That().Are(ServerLayer)
+            .And().DoNotHaveFullNameMatching(TestingOrdersController)
+            .And().DoNotHaveFullNameMatching(TestingHostRegistration)
+            .Should().NotDependOnAny(typeof(OrderImportSnapshot), typeof(ImportOrderHandler), typeof(ImportCompanyExpensesHandler));
+
+        rule.Check(Architecture);
+    }
+
+#if DEBUG
+    // The named Debug exceptions really do name the types, so the rule above can see constructor injection and a generic registration.
+    [Fact]
+    public void TheDebugOnlyTestingTypesDoNameTheImportTypes()
+    {
+        IArchRule controller = Types().That().HaveFullNameMatching(TestingOrdersControllerItself)
+            .Should().DependOnAny(typeof(OrderImportSnapshot), typeof(ImportOrderHandler));
+        IArchRule registration = Types().That().HaveFullNameMatching(TestingHostRegistrationItself)
+            .Should().DependOnAny(typeof(ImportOrderHandler));
+
+        controller.Check(Architecture);
+        registration.Check(Architecture);
+    }
+#endif
 
     [Fact]
     public void ServerNeverImplementsTheImportStampScope()
