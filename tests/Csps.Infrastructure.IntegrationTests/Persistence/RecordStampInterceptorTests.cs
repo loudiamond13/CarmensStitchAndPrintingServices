@@ -1,4 +1,8 @@
+using System.Security.Cryptography;
 using Csps.Application.Ports;
+using Csps.Domain.Common;
+using Csps.Domain.Expenses;
+using Csps.Domain.Identity;
 using Csps.Infrastructure.Identity;
 using Csps.Infrastructure.Persistence;
 using Csps.Testing;
@@ -11,6 +15,8 @@ namespace Csps.Infrastructure.IntegrationTests.Persistence;
 public sealed class RecordStampInterceptorTests(CspsDatabase database) : IClassFixture<CspsDatabase>
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 17, 14, 30, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset LegacyCreated = new(2019, 3, 14, 9, 26, 53, 589, TimeSpan.Zero);
+    private static readonly DateTimeOffset LegacyUpdated = new(2019, 5, 2, 16, 4, 11, 120, TimeSpan.Zero);
 
     [Fact]
     public async Task AddingAUserSetsCreatedAndLeavesUpdatedNull()
@@ -141,6 +147,78 @@ public sealed class RecordStampInterceptorTests(CspsDatabase database) : IClassF
         row.CreatedAtUtc.ShouldBe(Now);
     }
 
+    [Fact]
+    public async Task AnImportStampedRecordWithTheScopeOffIsRefused()
+    {
+        var actor = await NewUserAsync();
+        var clock = new FakeTimeProvider(Now);
+        var imported = NewImportedExpense();
+        await using var context = CreateContext(actor, clock, new NoImportStampScope());
+        context.CompanyExpenses.Add(imported);
+
+        var thrown = await Should.ThrowAsync<InvalidOperationException>(() => context.SaveChangesAsync(TestContext.Current.CancellationToken));
+
+        thrown.Message.ShouldBe("An imported record was saved outside an import.");
+        await using var reading = database.CreateContext();
+        (await reading.CompanyExpenses.AnyAsync(expense => expense.Id == imported.Id, TestContext.Current.CancellationToken)).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task AnImportStampedRecordWithTheScopeOnKeepsItsValues()
+    {
+        var actor = await NewUserAsync();
+        var clock = new FakeTimeProvider(Now);
+        var imported = NewImportedExpense();
+        await using (var context = CreateContext(actor, clock, new ActiveScope()))
+        {
+            context.CompanyExpenses.Add(imported);
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using var reading = database.CreateContext();
+        var saved = await reading.CompanyExpenses.AsNoTracking().SingleAsync(expense => expense.Id == imported.Id, TestContext.Current.CancellationToken);
+        saved.CreatedById.ShouldBe(LegacyHolder.Id);
+        saved.CreatedAtUtc.ShouldBe(LegacyCreated);
+        saved.UpdatedById.ShouldBe(LegacyHolder.Id);
+        saved.UpdatedAtUtc.ShouldBe(LegacyUpdated);
+        saved.CreatedById.ShouldNotBe(actor);
+        saved.CreatedAtUtc.ShouldNotBe(Now);
+    }
+
+    [Fact]
+    public async Task AnUnstampedRecordWithTheScopeOnIsStillStampedByTheClock()
+    {
+        var actor = await NewUserAsync();
+        var clock = new FakeTimeProvider(Now);
+        var created = CompanyExpense.Create(
+            new DateOnly(2026, 10, 17), ExpenseCategorySeed.OthersId, "Staff expense", 100m, LegacyHolder.Id, null, new DateOnly(2026, 10, 17), Now);
+        created.IsSuccess.ShouldBeTrue();
+        Guid newUser;
+        await using (var context = CreateContext(actor, clock, new ActiveScope()))
+        {
+            var user = NewUser();
+            newUser = user.Id;
+            context.Users.Add(user);
+            context.CompanyExpenses.Add(created.Value);
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using var reading = database.CreateContext();
+        var saved = await reading.CompanyExpenses.AsNoTracking().SingleAsync(expense => expense.Id == created.Value.Id, TestContext.Current.CancellationToken);
+        saved.CreatedById.ShouldBe(actor);
+        saved.CreatedAtUtc.ShouldBe(Now);
+        (await ReadAsync(newUser)).CreatedById.ShouldBe(actor);
+    }
+
+    private static CompanyExpense NewImportedExpense()
+    {
+        var attribution = new ImportedAttribution(LegacyHolder.Id, LegacyCreated, LegacyHolder.Id, LegacyUpdated);
+        var imported = CompanyExpense.Import(
+            RandomNumberGenerator.GetInt32(1, int.MaxValue), new DateOnly(2019, 3, 14), ExpenseCategorySeed.OthersId, "Imported expense", 250.50m, LegacyHolder.Id, null, attribution, Now);
+        imported.IsSuccess.ShouldBeTrue();
+        return imported.Value;
+    }
+
     private async Task<Guid> NewUserAsync() => await AddUserAsync(actor: null, new FakeTimeProvider(Now));
 
     private async Task<Guid> AddUserAsync(Guid? actor, TimeProvider clock)
@@ -167,11 +245,11 @@ public sealed class RecordStampInterceptorTests(CspsDatabase database) : IClassF
         };
     }
 
-    private CspsDbContext CreateContext(Guid? actor, TimeProvider clock)
+    private CspsDbContext CreateContext(Guid? actor, TimeProvider clock, IImportStampScope? scope = null)
     {
         var builder = new DbContextOptionsBuilder<CspsDbContext>();
         CspsDbContextOptions.Configure(builder, database.ConnectionString)
-            .AddInterceptors(new RecordStampInterceptor(actor is { } id ? new FixedActor(id) : new NoCurrentActor(), clock));
+            .AddInterceptors(new RecordStampInterceptor(actor is { } id ? new FixedActor(id) : new NoCurrentActor(), clock, scope ?? new NoImportStampScope()));
         return new CspsDbContext(builder.Options);
     }
 
@@ -185,6 +263,11 @@ public sealed class RecordStampInterceptorTests(CspsDatabase database) : IClassF
     }
 
     private sealed record Row(Guid? CreatedById, DateTimeOffset CreatedAtUtc, Guid? UpdatedById, DateTimeOffset? UpdatedAtUtc);
+
+    private sealed class ActiveScope : IImportStampScope
+    {
+        public bool IsActive => true;
+    }
 
     private sealed class FixedActor(Guid id) : ICurrentActor
     {

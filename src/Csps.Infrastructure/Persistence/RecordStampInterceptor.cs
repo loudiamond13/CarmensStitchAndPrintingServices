@@ -10,11 +10,14 @@ namespace Csps.Infrastructure.Persistence;
 /// The one place that sets who and when for every <see cref="IAttributedRecord"/> (SEC-08), from the signed-in user and
 /// the clock. A new record gets Created*; a changed one gets Updated*. A record that is also <see cref="IEditVersioned"/>
 /// is stamped only when its edit version changed, so Identity bookkeeping (failed-password count, rehash, security stamp)
-/// never counts as a staff edit. Stateless apart from its two singleton services, so one instance serves every context.
+/// never counts as a staff edit. A new record that carries the import marker keeps the stamps its factory set, but only while
+/// the import scope is active; otherwise the save is refused before anything is written. Stateless apart from its three
+/// singleton services, so one instance serves every context.
 /// </summary>
 /// <param name="actor">The signed-in user, read on every save.</param>
 /// <param name="time">The clock.</param>
-internal sealed class RecordStampInterceptor(ICurrentActor actor, TimeProvider time) : SaveChangesInterceptor
+/// <param name="importScope">Whether an import is running; inactive in every host except the import tool.</param>
+internal sealed class RecordStampInterceptor(ICurrentActor actor, TimeProvider time, IImportStampScope importScope) : SaveChangesInterceptor
 {
     /// <inheritdoc />
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
@@ -43,12 +46,20 @@ internal sealed class RecordStampInterceptor(ICurrentActor actor, TimeProvider t
             return;
         }
 
+        var importing = importScope.IsActive;
+        if (!importing && context.ChangeTracker.Entries<IImportStamped>().Any(CarriesAddedImportStamp))
+        {
+            throw new InvalidOperationException("An imported record was saved outside an import.");
+        }
+
         var actorId = actor.UserId;
         var now = time.GetUtcNow().ToUniversalTime();
         foreach (var entry in context.ChangeTracker.Entries<IAttributedRecord>())
         {
             switch (entry.State)
             {
+                case EntityState.Added when importing && CarriesAddedImportStamp(entry):
+                    break;
                 case EntityState.Added:
                     entry.Property(nameof(IAttributedRecord.CreatedById)).CurrentValue = actorId;
                     entry.Property(nameof(IAttributedRecord.CreatedAtUtc)).CurrentValue = now;
@@ -61,6 +72,9 @@ internal sealed class RecordStampInterceptor(ICurrentActor actor, TimeProvider t
             }
         }
     }
+
+    private static bool CarriesAddedImportStamp(EntityEntry entry) =>
+        entry.State == EntityState.Added && entry.Entity is IImportStamped { CarriesImportStamp: true };
 
     // Compare values, never IsModified: UserStore.UpdateAsync calls Context.Update, which marks every property modified.
     private static bool IsStaffEdit(EntityEntry entry)
