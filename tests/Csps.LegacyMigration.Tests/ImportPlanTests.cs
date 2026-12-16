@@ -307,6 +307,29 @@ public sealed partial class ImportPlanTests
     public void TheFigureNamesAreThePlainWordsTheReportUses() =>
         TotalsCheck.FigureNames.ShouldBe(["total", "discount", "paid", "balance", "expenses"]);
 
+    // IN8-07: the map no longer re-checks that a part belongs to its order, because the one caller groups each part by its own order id.
+    [Fact]
+    public void EveryPartIsGroupedUnderItsOwnOrderId()
+    {
+        var set = Set(
+            orders: [Order(1), Order(2)],
+            items: [Item(10, 1), Item(11, 2), Item(12, 2), Item(13, 99)],
+            payments: [Payment(20, 2)],
+            discounts: [Discount(30, 1)],
+            expenses: [Expense(40, 2, company: false), Expense(41, 1, company: true), Expense(42, null, company: true)]);
+
+        var parts = set.PartsByOrder();
+
+        parts.Keys.ShouldBe([1, 2], ignoreOrder: true);
+        parts[1].Items.Select(static row => row.OrderItemId).ShouldBe([10]);
+        parts[2].Items.Select(static row => row.OrderItemId).ShouldBe([11, 12]);
+        parts[2].Payments.Select(static row => row.PaymentId).ShouldBe([20]);
+        parts[1].Discounts.Select(static row => row.OrderDiscountId).ShouldBe([30]);
+        parts[2].Expenses.Select(static row => row.ExpenseId).ShouldBe([40]);
+        parts[1].Expenses.ShouldBeEmpty();
+        parts.Values.SelectMany(static group => group.Items).ShouldNotContain(static row => row.OrderItemId == 13);
+    }
+
     private static ImportPlan Plan(LegacyImportSet set) => ImportPlan.Build(set, People(), new Dictionary<Guid, string>(), Garments, Now, Today);
 
     private static LegacyPeople People() => LegacyPeople.Build(

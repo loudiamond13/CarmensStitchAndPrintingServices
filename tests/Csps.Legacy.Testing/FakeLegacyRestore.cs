@@ -165,6 +165,41 @@ internal sealed class FakeLegacyRestore : IAsyncDisposable
         }
     }
 
+    /// <summary>Marks this fake restore read-only, as <c>Restore-LegacyReceipt.ps1 -MakeReadOnly</c> does for the real one (P10). Test-only; the name is the throwaway database's own.</summary>
+    public async Task MakeReadOnlyAsync(CancellationToken cancellationToken)
+    {
+        if (!TestDatabaseName.IsDisposable(_database.DatabaseName))
+        {
+            throw new InvalidOperationException("Only a throwaway CSPS_Test database may be marked read-only.");
+        }
+
+        await ExecuteOnMasterAsync($"ALTER DATABASE [{_database.DatabaseName}] SET READ_ONLY WITH ROLLBACK IMMEDIATE", cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Makes this fake restore writable again, so a test can change it after it was marked read-only.</summary>
+    public async Task MakeWritableAsync(CancellationToken cancellationToken)
+    {
+        if (!TestDatabaseName.IsDisposable(_database.DatabaseName))
+        {
+            throw new InvalidOperationException("Only a throwaway CSPS_Test database may be changed this way.");
+        }
+
+        await ExecuteOnMasterAsync($"ALTER DATABASE [{_database.DatabaseName}] SET READ_WRITE WITH ROLLBACK IMMEDIATE", cancellationToken).ConfigureAwait(false);
+    }
+
+    // The database's own connections are closed by ROLLBACK IMMEDIATE, so the switch runs from the master database on a connection that is not pooled.
+    private async Task ExecuteOnMasterAsync(string statement, CancellationToken cancellationToken)
+    {
+        var master = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(ConnectionString) { InitialCatalog = "master", Pooling = false }.ConnectionString;
+        var context = new DbContext(new DbContextOptionsBuilder<DbContext>().UseSqlServer(master).Options);
+        await using (context.ConfigureAwait(false))
+        {
+#pragma warning disable EF1002 // Test-only statement built from a validated throwaway database name.
+            await context.Database.ExecuteSqlRawAsync(statement, cancellationToken).ConfigureAwait(false);
+#pragma warning restore EF1002
+        }
+    }
+
     public ValueTask DisposeAsync() => _database.DisposeAsync();
 
     private static void Seed(WriteContext context)

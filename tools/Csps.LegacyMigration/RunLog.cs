@@ -147,6 +147,16 @@ internal sealed class RunLog(TextWriter output, TextWriter error, bool dryRun)
             $"The run was in the step \"{RunProgress.NameOf(progress.Step)}\". Last legacy record reached: {reached}. Saved so far: {progress.OrdersSaved} orders, {progress.CompanyExpensesSaved} company expenses."));
     }
 
+    /// <summary>Says why a guard stopped the run before anything was written: one of the fixed refusal sentences of <c>RunGuard</c>.</summary>
+    /// <param name="line">The refusal sentence.</param>
+    /// <returns>A task that completes when the line is written.</returns>
+    public Task RefusedAsync(string line) => error.WriteLineAsync(line);
+
+    /// <summary>Warns, and the run goes on: one of the fixed sentences of <c>RunGuard</c>.</summary>
+    /// <param name="line">The sentence.</param>
+    /// <returns>A task that completes when the line is written.</returns>
+    public Task WarnedAsync(string line) => output.WriteLineAsync("Warning: " + line);
+
     /// <summary>Says that the people pairs changed, so the run stopped before anything was written (16 D-46).</summary>
     /// <param name="differences">The differences, pseudonyms and counts only.</param>
     /// <returns>A task that completes when the lines are written.</returns>

@@ -100,7 +100,7 @@ public sealed class ImportCompanyExpensesHandler(
     // Every rule failure of CompanyExpense.Import names its field.
     private static void AddRuleFailures(Dictionary<string, string[]> failures, int index, int legacyId, Error error)
     {
-        foreach (var (field, messages) in error.FieldErrors!)
+        foreach (var (field, messages) in error.FieldErrors ?? throw new InvalidOperationException("CompanyExpense.Import returned an error with no field."))
         {
             failures[$"[{index}].{field}"] = [.. messages.Select(message => Describe(legacyId, message))];
         }

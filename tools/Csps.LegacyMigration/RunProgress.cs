@@ -6,6 +6,9 @@ internal enum RunStep
     /// <summary>Before anything is read.</summary>
     Starting,
 
+    /// <summary>Checking the backup file and the restore against the receipt.</summary>
+    CheckingBackup,
+
     /// <summary>Reading the legacy restore.</summary>
     ReadingLegacy,
 
@@ -55,6 +58,7 @@ internal sealed class RunProgress
     public static string NameOf(RunStep step) => step switch
     {
         RunStep.Starting => "starting",
+        RunStep.CheckingBackup => "checking the backup and the restore",
         RunStep.ReadingLegacy => "reading the legacy restore",
         RunStep.ReadingPeople => "reading the people of the target",
         RunStep.CheckingRows => "checking every row",

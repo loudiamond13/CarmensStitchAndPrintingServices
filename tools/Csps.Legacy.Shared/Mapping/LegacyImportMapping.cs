@@ -19,7 +19,7 @@ internal static class LegacyImportMapping
 
     /// <summary>Maps one legacy order with its items, payments, discounts and order expenses to an import snapshot.</summary>
     /// <param name="order">The legacy order row.</param>
-    /// <param name="parts">The legacy rows of the order.</param>
+    /// <param name="parts">The legacy rows of the order; the caller groups each part by its own order id, as <c>LegacyImportSet.PartsByOrder</c> does.</param>
     /// <param name="context">The people, status names and list ids.</param>
     /// <returns>The mapped order; the snapshot is null when any row of it is rejected.</returns>
     public static MappedOrder MapOrder(FullOrdersRow order, LegacyOrderParts parts, LegacyMappingContext context)
@@ -31,7 +31,6 @@ internal static class LegacyImportMapping
         var notes = new RowNotes();
         var id = order.OrderId;
         var status = CheckOrderRow(order, context, notes);
-        CheckPartsBelong(order, parts, notes);
 
         var customerName = notes.RequiredText(LegacyReasons.Orders, id, order.OrderName, OrderRules.CustomerNameMaxLength);
         var originalNote = notes.Text(LegacyReasons.Orders, id, order.Note, OrderRules.NotesMaxLength);
@@ -54,8 +53,8 @@ internal static class LegacyImportMapping
 
         var createdAt = context.OrderCreatedAt.TryGetValue(id, out var tied) ? tied : LegacyAttribution.AsUtc(stored);
         var stamps = BuildStamps(order, parts, keptExpenses, context, createdAt);
-        CheckStamps(stamps, context.Window ?? LegacyTimeWindow.Open, notes);
-        CheckDeletedPaymentTimes(parts, context.Window ?? LegacyTimeWindow.Open, notes);
+        CheckStamps(stamps, context.Window, notes);
+        CheckDeletedPaymentTimes(parts, context.Window, notes);
         if (notes.Rejected.Count > 0)
         {
             return Rejected(id, notes);
@@ -109,7 +108,7 @@ internal static class LegacyImportMapping
         var amount = notes.Money(LegacyReasons.Expenses, id, expense.Amount);
         if (expense.SpentDate is { } spentOn)
         {
-            CheckStamp(notes, LegacyReasons.Expenses, id, LegacyAttribution.ForExpense(expense, spentOn, context.People), context.Window ?? LegacyTimeWindow.Open);
+            CheckStamp(notes, LegacyReasons.Expenses, id, LegacyAttribution.ForExpense(expense, spentOn, context.People), context.Window);
         }
 
         if (notes.Rejected.Count > 0 || expense.SpentDate is not { } spent)
@@ -191,31 +190,6 @@ internal static class LegacyImportMapping
         }
 
         return status;
-    }
-
-    // A part row must name the order it was handed to; the map never moves a row to another order.
-    private static void CheckPartsBelong(FullOrdersRow order, LegacyOrderParts parts, RowNotes notes)
-    {
-        var id = order.OrderId;
-        foreach (var item in parts.Items.Where(item => item.OrderId != id))
-        {
-            notes.Reject(LegacyReasons.OrderItems, item.OrderItemId, LegacyReasons.PartNotInOrder);
-        }
-
-        foreach (var payment in parts.Payments.Where(payment => payment.OrderId != id))
-        {
-            notes.Reject(LegacyReasons.Payments, payment.PaymentId, LegacyReasons.PartNotInOrder);
-        }
-
-        foreach (var discount in parts.Discounts.Where(discount => discount.OrderId != id))
-        {
-            notes.Reject(LegacyReasons.Discounts, discount.OrderDiscountId, LegacyReasons.PartNotInOrder);
-        }
-
-        foreach (var expense in parts.Expenses.Where(expense => !expense.IsCompanyExpenses && expense.OrderId != id))
-        {
-            notes.Reject(LegacyReasons.Expenses, expense.ExpenseId, LegacyReasons.PartNotInOrder);
-        }
     }
 
     private static OrderStamps BuildStamps(FullOrdersRow order, LegacyOrderParts parts, List<FullExpensesRow> keptExpenses, LegacyMappingContext context, DateTimeOffset createdAt)

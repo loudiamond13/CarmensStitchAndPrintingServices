@@ -207,7 +207,7 @@ public sealed class EndToEndTests
         var harness = await ToolHarness.CreateAsync();
         await using (harness)
         {
-            var provider = MigrationHost.Build(harness.Seams.LocalTargetConnection, TimeProvider.System, "run-1");
+            var provider = MigrationHost.Build(harness.Seams.LocalTargetConnection, TimeProvider.System, "run-1", dryRun: false);
             await using (provider)
             {
                 var scope = provider.CreateAsyncScope();
@@ -342,11 +342,15 @@ public sealed class EndToEndTests
     [InlineData(6)]
     [InlineData(7)]
     [InlineData(8)]
+    [InlineData(9)]
+    [InlineData(10)]
+    [InlineData(11)]
     public async Task ACancelledRunLeavesNoPartialOrderAndTheNextRunFinishesTheJob(int cancelAtClockRead)
     {
         var harness = await ToolHarness.CreateAsync();
         await using (harness)
         {
+            await harness.PrepareRealRunAsync();
             using var source = new CancellationTokenSource();
             var seams = harness.Seams with { Time = new CancelOnNthRead(cancelAtClockRead, source) };
             using var output = new StringWriter();
@@ -355,13 +359,12 @@ public sealed class EndToEndTests
             var exit = await Program.RunAsync(["import"], seams, output, error, source.Token);
 
             source.IsCancellationRequested.ShouldBeTrue("The case number is beyond the clock reads of a run, so nothing was cancelled.");
-            if (exit == Program.Failed)
-            {
-                error.ToString().ShouldContain("cancelled");
-                error.ToString().ShouldContain("The run was in the step");
-            }
+            exit.ShouldBe(Program.Failed, "A run that is cancelled before its last check must stop, not finish.");
+            error.ToString().ShouldContain("cancelled");
+            error.ToString().ShouldContain("The run was in the step");
 
             await AssertNoPartialOrderAsync(harness);
+            (await CountsAsync(harness)).Orders.ShouldBeLessThan(3, "The cancelled run must not have saved everything.");
 
             var rerun = await harness.ImportAsync();
 
@@ -379,12 +382,13 @@ public sealed class EndToEndTests
         var harness = await ToolHarness.CreateAsync();
         await using (harness)
         {
+            await harness.PrepareRealRunAsync();
             var counter = new CountingClock();
 
             var run = await Program.RunAsync(["import"], harness.Seams with { Time = counter }, TextWriter.Null, TextWriter.Null, TestContext.Current.CancellationToken);
 
             run.ShouldBe(Program.Succeeded);
-            counter.Reads.ShouldBeGreaterThanOrEqualTo(8);
+            counter.Reads.ShouldBeGreaterThanOrEqualTo(11);
         }
     }
 

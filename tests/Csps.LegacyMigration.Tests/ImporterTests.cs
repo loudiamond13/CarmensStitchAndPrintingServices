@@ -176,8 +176,8 @@ public sealed class ImporterTests
             ExpenseErrors.ValidationMessage,
             new Dictionary<string, string[]>
             {
-                ["[2].categoryId"] = ["Legacy expense 103: Choose a category."],
-                ["[3].description"] = ["Legacy expense 104: " + "Describe it.", SentinelName + " is not an approved sentence"],
+                ["[2].categoryId"] = ["Legacy expense 103: " + ExpenseRules.CategoryRequired],
+                ["[3].description"] = ["Legacy expense 104: " + ExpenseRules.DescriptionRequired, "Legacy expense 104: " + SentinelName + " is not an approved sentence", "Legacy expense 104: " + ExpenseRules.DescriptionRequired + " " + SentinelName, SentinelName + " has no prefix"],
             });
 
         var counts = await CompanyExpenseImporter.RunAsync(
@@ -197,8 +197,8 @@ public sealed class ImporterTests
 
         var text = error.ToString();
         text.ShouldContain("The run stopped on Expenses 103 (");
-        text.ShouldContain("Legacy expense 103: Choose a category.");
-        text.ShouldContain("Legacy expense 104: Describe it.");
+        text.ShouldContain("Legacy expense 103: " + ExpenseRules.CategoryRequired);
+        text.ShouldContain("Legacy expense 104: " + ExpenseRules.DescriptionRequired);
         text.ShouldNotContain("SENTINEL");
         text.ShouldNotContain("[2]");
         text.ShouldNotContain("101");
@@ -349,7 +349,7 @@ public sealed class ImporterTests
         public static async Task<Provider> CreateAsync()
         {
             var harness = await ToolHarness.CreateAsync();
-            return new Provider(harness, MigrationHost.Build(harness.Seams.LocalTargetConnection, TimeProvider.System, "importer-test"));
+            return new Provider(harness, MigrationHost.Build(harness.Seams.LocalTargetConnection, TimeProvider.System, "importer-test", dryRun: false));
         }
 
         public async ValueTask DisposeAsync()
