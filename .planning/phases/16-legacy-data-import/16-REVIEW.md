@@ -1,7 +1,7 @@
 ---
 phase: 16-legacy-data-import
 created: 2026-12-15T19:30:00-06:00
-updated: 2026-12-15T19:30:00-06:00
+updated: 2026-12-15T19:15:00-06:00
 reviewed: 2026-12-15T19:30:00-06:00
 depth: standard
 files_reviewed: 33
@@ -146,3 +146,21 @@ Add the matching cases to `CompanyExpenseImportTests`.
 _Reviewed: 2026-12-15T19:30:00-06:00_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
+
+## Outcomes (orchestrator, 2026-12-15)
+
+| Finding | Outcome |
+|---|---|
+| WR-01 | Deferred to the owner: joins the open "Legacy import" display question (list views, money transfers). Raised at the next checkpoint. |
+| WR-02 | Deferred to 16-08: its executor is told to close these checks in `ImportedAttribution.Check` (test first) before `Order.Import` uses it. |
+| WR-03 | Fixed in abba697c. |
+| IN-01 | Deferred to 16-07: its executor is told to prove the stamp seam through the real `RecordStampInterceptor`. |
+| IN-02 | Deferred to the owner, with WR-01. |
+| IN-03 | Deferred to the owner, with WR-01. |
+| IN-04 | Deferred to the plan that builds the migration tool's connection: it should set its own application name. |
+| IN-05 | Accepted as is: a test-only duplicate constant, no behavior change. Can be tidied in a later touch of that file. |
+| IN-06 | Recorded as a flake risk; not seen failing. Revisit if it fails. |
+
+Also fixed during the wave 1 gate (abba697c): `CompanyExpensesMigrationTests` did not expect the new `UX_CompanyExpenses_LegacyId` index.
+
+Flakes seen in the wave 1 full run (all passed when re-run alone, recorded, not hidden): LegacyFitCheck.Tests 8 failures, Server.IntegrationTests 39 failures (3261 of 3261 passed alone), under full-suite load.
