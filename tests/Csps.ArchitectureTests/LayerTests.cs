@@ -4,6 +4,8 @@ using ArchUnitNET.Domain;
 using ArchUnitNET.Fluent;
 using ArchUnitNET.Loader;
 using ArchUnitNET.xUnitV3;
+using Csps.Application.Ports;
+using Csps.Domain.Common;
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
 using ArchAssembly = System.Reflection.Assembly;
 
@@ -55,6 +57,22 @@ public sealed class LayerTests
     public void InfrastructureDoesNotDependOnServer()
     {
         IArchRule rule = Types().That().Are(InfrastructureLayer).Should().NotDependOnAny(ServerLayer);
+
+        rule.Check(Architecture);
+    }
+
+    [Fact]
+    public void ServerNeverNamesTheImportAttribution()
+    {
+        IArchRule rule = Types().That().Are(ServerLayer).Should().NotDependOnAny(typeof(ImportedAttribution));
+
+        rule.Check(Architecture);
+    }
+
+    [Fact]
+    public void ServerNeverImplementsTheImportStampScope()
+    {
+        IArchRule rule = Classes().That().ResideInAssembly(ServerAssembly).Should().NotImplementInterface(typeof(IImportStampScope));
 
         rule.Check(Architecture);
     }
