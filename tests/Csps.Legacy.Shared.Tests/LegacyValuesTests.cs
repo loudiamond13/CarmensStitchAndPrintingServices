@@ -28,7 +28,7 @@ public sealed class LegacyValuesTests
         result.State.ShouldBe(ValueState.Transformed);
         result.ReasonKey.ShouldBe(LegacyReasons.MoneyTwoDecimals);
         result.Value.ShouldBe(decimal.Parse(expected, CultureInfo.InvariantCulture));
-        result.Value.Scale.ShouldBe(2);
+        result.Value.Scale.ShouldBe((byte)2);
     }
 
     [Theory]
