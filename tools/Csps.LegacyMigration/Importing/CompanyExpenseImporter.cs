@@ -1,16 +1,26 @@
+using System.Text.RegularExpressions;
 using Csps.Application.Expenses;
 using Csps.Application.Ports;
+using Csps.Domain.Common;
 using Csps.Legacy.Shared.Mapping;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Csps.LegacyMigration.Importing;
 
+/// <summary>Writes one batch of company expenses in its own scope and transaction. A test passes its own to prove the stop line.</summary>
+/// <param name="provider">The tool's service provider.</param>
+/// <param name="batch">The batch to write.</param>
+/// <param name="cancellationToken">Cancels the write.</param>
+/// <returns>How many were saved and skipped, or the application's refusal.</returns>
+internal delegate Task<Result<CompanyExpenseImportResult>> ExpenseWriter(IServiceProvider provider, IReadOnlyList<CompanyExpenseImport> batch, CancellationToken cancellationToken);
+
 /// <summary>
 /// Imports the mapped company expenses in batches of 50 (16 D-04), in legacy id order. Each batch has its own scope, so a failed save cannot
 /// leave tracked rows for the next batch. A legacy id already in the target is skipped by the handler, so a second run changes nothing.
-/// A dry run only counts.
+/// A dry run only counts. When the handler refuses a batch, the failure names the first bad row by its own legacy id and carries the approved
+/// "Legacy expense {id}: " messages (WR7-01).
 /// </summary>
-internal static class CompanyExpenseImporter
+internal static partial class CompanyExpenseImporter
 {
     /// <summary>How many expenses one handler call carries.</summary>
     public const int BatchSize = 50;
@@ -19,43 +29,50 @@ internal static class CompanyExpenseImporter
     /// <param name="provider">The tool's service provider.</param>
     /// <param name="expenses">The mapped company expenses; each must carry an import.</param>
     /// <param name="dryRun">True to write nothing.</param>
+    /// <param name="progress">Where the run notes the batch it reached.</param>
     /// <param name="cancellationToken">Cancels the run between and during batches.</param>
+    /// <param name="writer">How one batch is written; the handler call when null.</param>
     /// <returns>The counts, and the failure when the run stopped.</returns>
-    public static async Task<ImportCounts> RunAsync(IServiceProvider provider, IEnumerable<MappedCompanyExpense> expenses, bool dryRun, CancellationToken cancellationToken)
+    public static async Task<ImportCounts> RunAsync(
+        IServiceProvider provider,
+        IEnumerable<MappedCompanyExpense> expenses,
+        bool dryRun,
+        RunProgress progress,
+        CancellationToken cancellationToken,
+        ExpenseWriter? writer = null)
     {
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(expenses);
+        ArgumentNullException.ThrowIfNull(progress);
 
         var rows = expenses
             .OrderBy(static expense => expense.LegacyId)
             .Select(static expense => expense.Import ?? throw new InvalidOperationException("A rejected company expense reached the import."))
             .ToList();
+        var write = writer ?? WriteAsync;
         var imported = 0;
         var skipped = 0;
         foreach (var batch in Batches(rows))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var scope = provider.CreateAsyncScope();
-            await using (scope.ConfigureAwait(false))
+            progress.Reach(LegacyReasons.Expenses, batch[0].LegacyId);
+            if (dryRun)
             {
-                if (dryRun)
-                {
-                    var present = await scope.ServiceProvider.GetRequiredService<ICompanyExpenses>()
-                        .FindPresentLegacyIdsAsync([.. batch.Select(static row => row.LegacyId)], cancellationToken).ConfigureAwait(false);
-                    imported += batch.Count - present.Count;
-                    skipped += present.Count;
-                    continue;
-                }
-
-                var result = await scope.ServiceProvider.GetRequiredService<ImportCompanyExpensesHandler>().HandleAsync(batch, cancellationToken).ConfigureAwait(false);
-                if (result.IsFailure)
-                {
-                    return new ImportCounts(imported, skipped, new ImportFailure(LegacyReasons.Expenses, batch[0].LegacyId, result.Error.Code, [.. result.Error.FieldErrors?.Keys ?? []]));
-                }
-
-                imported += result.Value.Saved;
-                skipped += result.Value.Skipped;
+                var present = await CountPresentAsync(provider, batch, cancellationToken).ConfigureAwait(false);
+                imported += batch.Count - present;
+                skipped += present;
+                continue;
             }
+
+            var result = await write(provider, batch, cancellationToken).ConfigureAwait(false);
+            if (result.IsFailure)
+            {
+                return new ImportCounts(imported, skipped, Describe(batch, result.Error));
+            }
+
+            imported += result.Value.Saved;
+            skipped += result.Value.Skipped;
+            progress.CompanyExpensesWereSaved(result.Value.Saved);
         }
 
         return new ImportCounts(imported, skipped);
@@ -71,4 +88,51 @@ internal static class CompanyExpenseImporter
 
         return [.. rows.Chunk(BatchSize).Select(static chunk => (IReadOnlyList<T>)chunk)];
     }
+
+    private static async Task<int> CountPresentAsync(IServiceProvider provider, IReadOnlyList<CompanyExpenseImport> batch, CancellationToken cancellationToken)
+    {
+        var scope = provider.CreateAsyncScope();
+        await using (scope.ConfigureAwait(false))
+        {
+            var present = await scope.ServiceProvider.GetRequiredService<ICompanyExpenses>()
+                .FindPresentLegacyIdsAsync([.. batch.Select(static row => row.LegacyId)], cancellationToken).ConfigureAwait(false);
+            return present.Count;
+        }
+    }
+
+    private static async Task<Result<CompanyExpenseImportResult>> WriteAsync(IServiceProvider provider, IReadOnlyList<CompanyExpenseImport> batch, CancellationToken cancellationToken)
+    {
+        var scope = provider.CreateAsyncScope();
+        await using (scope.ConfigureAwait(false))
+        {
+            return await scope.ServiceProvider.GetRequiredService<ImportCompanyExpensesHandler>().HandleAsync(batch, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    // The handler keys each failure "[index].field" and puts the approved "Legacy expense {id}: " sentence in each message. The stop line names the
+    // first bad row by its own legacy id, the fields without the batch index, and prints only messages that carry that approved prefix.
+    private static ImportFailure Describe(IReadOnlyList<CompanyExpenseImport> batch, Error error)
+    {
+        var keys = error.FieldErrors?.Keys.ToList() ?? [];
+        var firstIndex = keys.Select(RowIndex).OfType<int>().DefaultIfEmpty(-1).Min();
+        var legacyId = firstIndex >= 0 && firstIndex < batch.Count ? batch[firstIndex].LegacyId : batch[0].LegacyId;
+        var fields = keys.Select(static key => key.Contains('.', StringComparison.Ordinal) ? key[(key.IndexOf('.', StringComparison.Ordinal) + 1)..] : key).Distinct(StringComparer.Ordinal).ToList();
+        var messages = (error.FieldErrors?.OrderBy(static pair => RowIndex(pair.Key) ?? int.MaxValue).SelectMany(static pair => pair.Value) ?? [])
+            .Where(static message => ApprovedMessage().IsMatch(message))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        return new ImportFailure(LegacyReasons.Expenses, legacyId, error.Code, fields, messages);
+    }
+
+    private static int? RowIndex(string key)
+    {
+        var match = KeyIndex().Match(key);
+        return match.Success ? int.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : null;
+    }
+
+    [GeneratedRegex(@"^\[(\d{1,6})\]", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
+    private static partial Regex KeyIndex();
+
+    [GeneratedRegex(@"^Legacy expense \d{1,9}: [^\r\n]{1,200}$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
+    private static partial Regex ApprovedMessage();
 }

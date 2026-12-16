@@ -16,8 +16,11 @@ internal static class Program
     public const int Refused = 2;
     public const int UsageError = 64;
 
-    /// <summary>The one option the import verbs take.</summary>
+    /// <summary>The flag the import verbs take.</summary>
     public const string DryRunOption = "--dry-run";
+
+    /// <summary>The option that stops a real import cleanly after a number of orders; it takes a whole number above zero.</summary>
+    public const string StopAfterOrdersOption = "--stop-after-orders";
 
     /// <summary>The runbook warning shown with the usage line (16 D-45, P2-06).</summary>
     public const string RunbookLine = "Never run the import against a database staff have started using.";
@@ -29,8 +32,8 @@ internal static class Program
     // Verb name to its handler and the options it accepts. Later plans add their verbs here.
     private static readonly IReadOnlyDictionary<string, Verb> Verbs = new Dictionary<string, Verb>(StringComparer.Ordinal)
     {
-        ["dry-run"] = new([DryRunOption], static (_, seams, output, error, token) => ImportCommand.RunAsync(seams, dryRun: true, output, error, token)),
-        ["import"] = new([DryRunOption], static (options, seams, output, error, token) => ImportCommand.RunAsync(seams, options.Contains(DryRunOption), output, error, token)),
+        ["dry-run"] = new([DryRunOption], static (_, seams, output, error, progress, token) => ImportCommand.RunAsync(seams, dryRun: true, progress, output, error, token)),
+        ["import"] = new([DryRunOption, StopAfterOrdersOption], static (options, seams, output, error, progress, token) => ImportCommand.RunAsync(seams, options.Contains(DryRunOption), progress, output, error, token)),
     };
 
     /// <summary>What a verb does with the options it was given.</summary>
@@ -38,9 +41,10 @@ internal static class Program
     /// <param name="seams">The databases and the clock.</param>
     /// <param name="output">Where the progress lines go.</param>
     /// <param name="error">Where the problem lines go.</param>
+    /// <param name="progress">Where the verb notes its step and the last record it reached.</param>
     /// <param name="cancellationToken">Cancels the run.</param>
     /// <returns>The exit code.</returns>
-    internal delegate Task<int> VerbHandler(IReadOnlySet<string> options, MigrationSeams seams, TextWriter output, TextWriter error, CancellationToken cancellationToken);
+    internal delegate Task<int> VerbHandler(IReadOnlySet<string> options, MigrationSeams seams, TextWriter output, TextWriter error, RunProgress progress, CancellationToken cancellationToken);
 
     /// <summary>One entry of the verb table.</summary>
     /// <param name="AllowedOptions">The options the verb accepts.</param>
@@ -50,11 +54,7 @@ internal static class Program
     public static async Task<int> Main(string[] args)
     {
         using var cancel = new CancellationTokenSource();
-        ConsoleCancelEventHandler onCancel = (_, eventArgs) =>
-        {
-            eventArgs.Cancel = true;
-            cancel.Cancel();
-        };
+        ConsoleCancelEventHandler onCancel = (_, eventArgs) => eventArgs.Cancel = KeepRunning(cancel);
         Console.CancelKeyPress += onCancel;
         try
         {
@@ -64,6 +64,21 @@ internal static class Program
         {
             Console.CancelKeyPress -= onCancel;
         }
+    }
+
+    /// <summary>
+    /// Handles one Ctrl+C. The first press asks the run to stop and keeps the process alive so it can finish cleanly; a second press lets the
+    /// process end, for a run that is slow to stop.
+    /// </summary>
+    /// <param name="cancel">The source that cancels the run.</param>
+    /// <returns>True to keep the process alive (the first press), false to let it end.</returns>
+    internal static bool KeepRunning(CancellationTokenSource cancel)
+    {
+        ArgumentNullException.ThrowIfNull(cancel);
+
+        var first = !cancel.IsCancellationRequested;
+        cancel.Cancel();
+        return first;
     }
 
     public static Task<int> RunAsync(string[] args, MigrationSeams seams, TextWriter output, TextWriter error, CancellationToken cancellationToken) =>
@@ -98,24 +113,29 @@ internal static class Program
             return UsageError;
         }
 
+        var progress = new RunProgress();
+        var run = found.StopAfterOrders is { } limit ? seams with { StopAfterOrders = limit } : seams;
         try
         {
-            return await found.Verb.Handler(found.Options, seams, output, error, cancellationToken).ConfigureAwait(false);
+            return await found.Verb.Handler(found.Options, run, output, error, progress, cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (Exception) when (cancellationToken.IsCancellationRequested)
         {
+            // Whatever the failure was (a cancelled SQL call can surface as another exception type), a requested cancel is reported as a cancel.
             await error.WriteLineAsync(CancelledMessage).ConfigureAwait(false);
+            await new RunLog(output, error, dryRun: false).InterruptedAsync(progress).ConfigureAwait(false);
             return Failed;
         }
-        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        catch (Exception)
         {
             await error.WriteLineAsync(FailedMessage).ConfigureAwait(false);
+            await new RunLog(output, error, dryRun: false).InterruptedAsync(progress).ConfigureAwait(false);
             return Failed;
         }
     }
 
-    // "--dry-run" alone means the dry-run verb. Any option the verb does not accept is a usage error.
-    private static (Verb Verb, HashSet<string> Options)? ChooseVerb(string[] args, IReadOnlyDictionary<string, Verb> verbs)
+    // "--dry-run" alone means the dry-run verb. Any option the verb does not accept is a usage error. "--stop-after-orders" takes one whole number above zero.
+    private static (Verb Verb, HashSet<string> Options, int? StopAfterOrders)? ChooseVerb(string[] args, IReadOnlyDictionary<string, Verb> verbs)
     {
         if (args.Length == 0)
         {
@@ -128,15 +148,32 @@ internal static class Program
             return null;
         }
 
-        var options = args[1..].ToHashSet(StringComparer.Ordinal);
-        if (args.Length - 1 != options.Count || options.Any(option => !verb.AllowedOptions.Contains(option)))
+        var options = new HashSet<string>(StringComparer.Ordinal);
+        int? stopAfter = null;
+        for (var index = 1; index < args.Length; index++)
         {
-            return null;
+            var option = args[index];
+            if (!verb.AllowedOptions.Contains(option) || options.Contains(option))
+            {
+                return null;
+            }
+
+            options.Add(option);
+            if (option == StopAfterOrdersOption)
+            {
+                if (index + 1 >= args.Length || !int.TryParse(args[index + 1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var count) || count < 1)
+                {
+                    return null;
+                }
+
+                stopAfter = count;
+                index++;
+            }
         }
 
-        return (verb, options);
+        return (verb, options, stopAfter);
     }
 
     private static string UsageText(IReadOnlyDictionary<string, Verb> verbs) =>
-        $"Usage: dotnet run --project tools/Csps.LegacyMigration -- <{string.Join('|', verbs.Keys.Order(StringComparer.Ordinal))}> [{DryRunOption}]." + Environment.NewLine + RunbookLine;
+        $"Usage: dotnet run --project tools/Csps.LegacyMigration -- <{string.Join('|', verbs.Keys.Order(StringComparer.Ordinal))}> [{DryRunOption}] [{StopAfterOrdersOption} <n>]." + Environment.NewLine + RunbookLine;
 }

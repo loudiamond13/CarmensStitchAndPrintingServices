@@ -80,8 +80,15 @@ internal sealed record ConfirmedPeople(IReadOnlyList<ConfirmedPair> Pairs, Peopl
     private static ConfirmedPair Unmatched(int number) =>
         new(string.Create(CultureInfo.InvariantCulture, $"Legacy staff {number}"), false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false);
 
-    private static string Describe(PeopleCounts counts) =>
-        string.Create(
+    /// <summary>Words the counts of the pairs, every one of them, so two sets that differ always read differently.</summary>
+    /// <param name="counts">The counts.</param>
+    /// <returns>The counts as one phrase.</returns>
+    internal static string Describe(PeopleCounts counts)
+    {
+        ArgumentNullException.ThrowIfNull(counts);
+
+        return string.Create(
             CultureInfo.InvariantCulture,
-            $"by email {counts.ByEmail}, by user name {counts.ByUserName}, by display name {counts.ByDisplayName}, unmatched {counts.Unmatched}, ambiguous {counts.Ambiguous}, role flags {counts.RoleFlags}");
+            $"by email {counts.ByEmail}, by user name {counts.ByUserName}, by display name {counts.ByDisplayName}, unmatched {counts.Unmatched}, ambiguous {counts.Ambiguous}, role flags {counts.RoleFlags}, overrides {counts.OverridesApplied}");
+    }
 }

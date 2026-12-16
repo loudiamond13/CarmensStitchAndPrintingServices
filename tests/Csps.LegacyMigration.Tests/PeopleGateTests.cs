@@ -37,6 +37,17 @@ public sealed class PeopleGateTests
     }
 
     [Fact]
+    public void TheCountsPhraseHoldsEveryCountSoSetsThatDifferOnlyInOverridesReadDifferently()
+    {
+        var none = ConfirmedPeople.Describe(new PeopleCounts(1, 0, 0, 4, 0, 0, 0));
+        var one = ConfirmedPeople.Describe(new PeopleCounts(1, 0, 0, 4, 0, 0, 1));
+
+        none.ShouldNotBe(one);
+        none.ShouldEndWith("overrides 0");
+        one.ShouldEndWith("overrides 1");
+    }
+
+    [Fact]
     public void PairsThatMatchTheConfirmedSetHaveNoDifferences() =>
         Confirmed(Unmatched(1), Unmatched(2), MatchedByEmail(3), counts: new PeopleCounts(1, 0, 0, 2, 0, 0, 0))
             .Differences(Build(Staff(StaffGuid, "c@example.invalid", Roles.Manager)))
