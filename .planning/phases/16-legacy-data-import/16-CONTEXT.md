@@ -1,6 +1,6 @@
 # Phase 16: Legacy Data Import - Context
 
-*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-16T15:47:45-06:00*
+*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-16T17:00:37-06:00*
 
 **Gathered:** 2026-12-12
 **Status:** Ready for planning
@@ -109,6 +109,9 @@ The data rules are fixed by the approved `.planning/LEGACY-MAPPING.md` (15 D-55)
 - **D-59:** **Raw SQL is allowed in test-only edits of the fake legacy database.** The no-inline-SQL rule covers application code. Tests may change rows in the fake legacy restore through the kit's existing `ExecuteTestSqlAsync` helper, because the legacy database has no EF write model (IN8-08). Application and tool code stay SQL-free. (owner, 2026-12-16)
 - **D-60:** **The summary privacy check allows only its own template words.** Before the counts-only committed summary is written, a value read from the old data is skipped only when it exactly equals one of the summary's own fixed words (for example an item described as "Names"). Names, emails, ids, order numbers and backup, server or database names are never allowed. Planted-value tests prove the refusals. (owner, 2026-12-16)
 - **D-61:** **16-18 report wording approved.** The headings and sentences listed under "New wording for the owner" in 16-18-SUMMARY.md are approved as written, including the staged-checks sentence (IN7-01). The owner reviews them in context at the 16-22 rehearsal. (owner, 2026-12-16)
+- **D-62:** **Finishing an interrupted import needs a fresh dry run.** The dry-run receipt's plan hash covers only the rows still to import, so it also catches rows that changed between runs. The failed-run message tells the operator to run the dry run first when asked. (owner, 2026-12-16)
+- **D-63:** **An inactive matched staff account is still accepted.** The D-51 fingerprint holds account ids only. Legacy records are attributed to the matched person even if their account is now turned off, as before. (owner, 2026-12-16)
+- **D-64:** **16-17 operator wording approved.** The refusal, warning and failed-run lines listed under "New wording for the owner" in 16-17-SUMMARY.md are approved as written. The owner reviews them in context at the 16-22 rehearsal. (owner, 2026-12-16)
 - **Not asked, kept as locked:** `MoneyTransfer.Import` (P4) is built and unit-tested as approved but not called by the tool; any transfer outside the 15 D-36 skip class (LEGACY-MAPPING) is a D-01 rejected row. Note: 16 D-36 above is a different ruling from 15 D-36. Company expense writes go through a small `ImportCompanyExpensesHandler` in Application (Claude's call, research Q8).
 
 ### Claude's Discretion
