@@ -134,6 +134,18 @@ public sealed class OrderImportAttributionTests
     }
 
     [Fact]
+    public void AnOrderNeverUpdatedKeepsNoUpdaterAndNoUpdateTime()
+    {
+        var snapshot = Full() with { Attribution = OrderStamp with { UpdatedById = null, UpdatedAtUtc = null } };
+
+        var order = Order.Import(snapshot, OrderImportRules.Default, Now, Today).Value;
+
+        order.CarriesImportStamp.ShouldBeTrue();
+        order.UpdatedById.ShouldBeNull();
+        order.UpdatedAtUtc.ShouldBeNull();
+    }
+
+    [Fact]
     public void AnOrderWithNoChildrenOfAKindNeedsNoStampsForThatKind()
     {
         var snapshot = Valid() with { Items = [], Payments = [], Attribution = OrderStamp };

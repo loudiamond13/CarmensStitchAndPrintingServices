@@ -43,4 +43,13 @@ public sealed record OrderImportSnapshot(string Number, OrderDetails Details, Or
 
     /// <summary>Gets the stamps of the payments, one per payment in the same order; empty when nothing is stamped.</summary>
     public IReadOnlyList<ImportedAttribution> PaymentAttributions { get; init; } = [];
+
+    /// <summary>Gets the stamps of the discounts, one per discount in the same order; empty when nothing is stamped.</summary>
+    public IReadOnlyList<ImportedAttribution> DiscountAttributions { get; init; } = [];
+
+    /// <summary>Gets the stamps of the refunds, one per refund in the same order; empty when nothing is stamped.</summary>
+    public IReadOnlyList<ImportedAttribution> RefundAttributions { get; init; } = [];
+
+    /// <summary>Gets the stamps of the order expenses, one per expense in the same order; empty when nothing is stamped.</summary>
+    public IReadOnlyList<ImportedAttribution> ExpenseAttributions { get; init; } = [];
 }

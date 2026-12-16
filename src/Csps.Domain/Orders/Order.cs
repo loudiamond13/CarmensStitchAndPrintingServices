@@ -1605,9 +1605,24 @@ public sealed class Order : IAttributedRecord, IEditVersioned, IImportStamped
             _items[position].ApplyImportStamp(snapshot.ItemAttributions[position]);
         }
 
+        for (var position = 0; position < _discounts.Count; position++)
+        {
+            _discounts[position].ApplyImportStamp(snapshot.DiscountAttributions[position]);
+        }
+
         for (var position = 0; position < _payments.Count; position++)
         {
             _payments[position].ApplyImportStamp(snapshot.PaymentAttributions[position]);
+        }
+
+        for (var position = 0; position < _refunds.Count; position++)
+        {
+            _refunds[position].ApplyImportStamp(snapshot.RefundAttributions[position]);
+        }
+
+        for (var position = 0; position < _expenses.Count; position++)
+        {
+            _expenses[position].ApplyImportStamp(snapshot.ExpenseAttributions[position]);
         }
     }
 
