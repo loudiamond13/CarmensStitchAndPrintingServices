@@ -28,6 +28,7 @@ public sealed class SolutionLayoutTests
         "tests/Csps.LegacyFitCheck.Tests/Csps.LegacyFitCheck.Tests.csproj",
         "tests/Csps.Legacy.Testing/Csps.Legacy.Testing.csproj",
         "tests/Csps.Legacy.Shared.Tests/Csps.Legacy.Shared.Tests.csproj",
+        "tests/Csps.LegacyMigration.Tests/Csps.LegacyMigration.Tests.csproj",
         "tools/Csps.BootstrapManager/Csps.BootstrapManager.csproj",
         "tools/Csps.CiMailbox/Csps.CiMailbox.csproj",
         "tools/Csps.DevSeed/Csps.DevSeed.csproj",
@@ -35,6 +36,7 @@ public sealed class SolutionLayoutTests
         "tools/Csps.HostProbe/Csps.HostProbe.csproj",
         "tools/Csps.LegacyFitCheck/Csps.LegacyFitCheck.csproj",
         "tools/Csps.Legacy.Shared/Csps.Legacy.Shared.csproj",
+        "tools/Csps.LegacyMigration/Csps.LegacyMigration.csproj",
         "tools/Csps.CloudinarySetup/Csps.CloudinarySetup.csproj",
     ];
 

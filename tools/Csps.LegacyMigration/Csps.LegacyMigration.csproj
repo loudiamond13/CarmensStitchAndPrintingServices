@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The legacy import tool (Phase 16, D-33): reads the legacy restore through the shared library and writes to a CSPS target only through the
+    app's own handlers. It lives under tools/, outside src/, so no host code can reach it and it is never deployed.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Csps.Infrastructure\Csps.Infrastructure.csproj" />
+    <ProjectReference Include="..\Csps.Legacy.Shared\Csps.Legacy.Shared.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Csps.LegacyMigration.Tests" />
+  </ItemGroup>
+
+</Project>

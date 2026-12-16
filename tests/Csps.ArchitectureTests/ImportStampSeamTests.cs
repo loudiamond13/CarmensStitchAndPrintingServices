@@ -1,58 +1,53 @@
-using System.Text.RegularExpressions;
+using ArchUnitNET.Fluent;
+using ArchUnitNET.xUnitV3;
+using Csps.Application.Expenses;
+using Csps.Application.Orders;
+using Csps.Application.Ports;
+using Csps.Server.Composition;
+using Microsoft.Extensions.DependencyInjection;
+using static ArchUnitNET.Fluent.ArchRuleDefinition;
 
 namespace Csps.ArchitectureTests;
 
 /// <summary>
 /// 16 D-40, T-16-12: under <c>src/</c> only <c>NoImportStampScope</c> may implement <c>IImportStampScope</c>, so no host code can
-/// switch the import stamp seam on. The import tool brings its own active scope from outside <c>src/</c>.
+/// switch the import stamp seam on. The rule runs over the compiled types of all four layers, so no syntax can hide an implementer
+/// (owner D-45, P2-03). The import tool brings its own active scope from outside <c>src/</c>; its own source rules guard that.
 /// </summary>
-public sealed partial class ImportStampSeamTests
+public sealed class ImportStampSeamTests
 {
-    private const string AllowedFile = "Csps.Infrastructure/Persistence/NoImportStampScope.cs";
+    private const string AllowedType = "Csps.Infrastructure.Persistence.NoImportStampScope";
 
     [Fact]
-    public void OnlyTheInactiveScopeImplementsThePortUnderSrc()
+    public void OnlyTheInactiveScopeImplementsThePortInAnyLayer()
     {
-        var sourceRoot = RepoRoot.PathOf("src");
-        var implementers = Directory.EnumerateFiles(sourceRoot, "*.cs", SearchOption.AllDirectories)
-            .Select(file => Path.GetRelativePath(sourceRoot, file).Replace('\\', '/'))
-            .Where(IsScanned)
-            .Where(relative => DeclaresAnImplementer(File.ReadAllText(Path.Combine(sourceRoot, relative))))
+        IArchRule rule = Types().That().ImplementInterface(typeof(IImportStampScope))
+            .Should().HaveFullName(AllowedType);
+
+        rule.Check(LayerTests.Architecture);
+    }
+
+    [Fact]
+    public void ThePortIsImplementedByExactlyOneType()
+    {
+        var implementers = LayerTests.Architecture.Types
+            .Where(static type => type.ImplementedInterfaces.Any(static contract => contract.FullName == typeof(IImportStampScope).FullName))
+            .Select(static type => type.FullName)
             .ToList();
 
-        implementers.ShouldBe([AllowedFile]);
+        implementers.ShouldBe([AllowedType]);
     }
 
-    [Theory]
-    [InlineData("internal sealed class Always : IImportStampScope { }")]
-    [InlineData("public class Always(Foo foo) : Base, IImportStampScope\n{\n}")]
-    [InlineData("public sealed record Always : Csps.Application.Ports.IImportStampScope;")]
-    [InlineData("public struct Always : IDisposable, IImportStampScope { }")]
-    [InlineData("public interface IMore : IImportStampScope { }")]
-    public void TheScannerFlagsEachWayToImplementThePort(string source) => DeclaresAnImplementer(source).ShouldBeTrue();
-
-    [Theory]
-    [InlineData("public interface IImportStampScope\n{\n    bool IsActive { get; }\n}")]
-    [InlineData("// internal sealed class Always : IImportStampScope { }")]
-    [InlineData("/// <see cref=\"IImportStampScope\"/> is read here.\ninternal sealed class Reader(IImportStampScope scope) : Base { }")]
-    public void TheScannerAllowsTheDeclarationCommentsAndReaders(string source) => DeclaresAnImplementer(source).ShouldBeFalse();
-
-    private static bool IsScanned(string relativePath)
+    // 16 P2-04 (owner D-45): the production registration holds neither import handler. The Debug-only Testing registration adds one for its own controller.
+    [Fact]
+    public void TheApplicationRegistrationHoldsNeitherImportHandler()
     {
-        var segments = relativePath.Split('/');
-        return !segments.Contains("bin", StringComparer.OrdinalIgnoreCase) && !segments.Contains("obj", StringComparer.OrdinalIgnoreCase);
+        var services = new ServiceCollection();
+
+        services.AddCspsApplication();
+
+        services.Select(static descriptor => descriptor.ServiceType).ShouldNotContain(typeof(ImportOrderHandler));
+        services.Select(static descriptor => descriptor.ServiceType).ShouldNotContain(typeof(ImportCompanyExpensesHandler));
+        services.Select(static descriptor => descriptor.ServiceType).ShouldContain(typeof(CreateOrderHandler), "the check can see a registered order handler");
     }
-
-    // A type declaration whose base list, up to the opening brace or semicolon, names the port. Comment lines are dropped first.
-    private static bool DeclaresAnImplementer(string source)
-    {
-        var code = CommentLine().Replace(source, string.Empty);
-        return Implementer().IsMatch(code);
-    }
-
-    [GeneratedRegex(@"^\s*//.*$", RegexOptions.Multiline)]
-    private static partial Regex CommentLine();
-
-    [GeneratedRegex(@"\b(class|record|struct|interface)\s+\w+[^{;=]*?:[^{;=]*\bIImportStampScope\b")]
-    private static partial Regex Implementer();
 }
