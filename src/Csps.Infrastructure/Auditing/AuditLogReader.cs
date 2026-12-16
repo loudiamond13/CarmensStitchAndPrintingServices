@@ -6,6 +6,7 @@ using Csps.Domain.Auditing;
 using Csps.Domain.Identity;
 using Csps.Domain.OrderLists;
 using Csps.Infrastructure.Common;
+using Csps.Infrastructure.Identity;
 using Csps.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -134,6 +135,12 @@ internal sealed class AuditLogReader(CspsDbContext context) : IAuditLogReader
                 ? new ActorRef(person.Id, $"{person.FirstName} {person.LastName}", person.Former)
                 : null;
 
+        // The actor of an entry reads "Legacy import" for the hidden holder; the people an entry names keep their own names.
+        ActorRef? ActorOf(Guid? id) =>
+            id is { } known && people.TryGetValue(known, out var person)
+                ? ActorRefs.Named(known, person.FirstName, person.LastName, person.Former)
+                : null;
+
         IReadOnlyList<AuditLogEntryView> items =
         [
             .. rows.Select((row, index) =>
@@ -145,7 +152,7 @@ internal sealed class AuditLogReader(CspsDbContext context) : IAuditLogReader
                 return new AuditLogEntryView(
                     row.Id,
                     row.OccurredAtUtc,
-                    PersonOf(row.ActorUserId),
+                    ActorOf(row.ActorUserId),
                     row.Action,
                     row.TargetType,
                     PersonOf(TargetUser(row.TargetType, row.TargetId) ?? parsed[index].PayerId),
