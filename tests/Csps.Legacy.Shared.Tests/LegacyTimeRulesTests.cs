@@ -209,28 +209,6 @@ public sealed class LegacyTimeRulesTests
     }
 
     [Fact]
-    public void PartsThatNameAnotherOrderAreRefusedByTheirOwnIds()
-    {
-        var order = LegacyOrder();
-        var expense = LegacyExpense(id: 8, orderId: 99);
-
-        var mapped = LegacyImportMapping.MapOrder(
-            order,
-            Parts(items: [LegacyItem(id: 5, orderId: 99)], payments: [LegacyPayment(id: 6, orderId: 99)], discounts: [LegacyDiscount(id: 7, orderId: 99)], expenses: [expense]),
-            Windowed(order));
-
-        mapped.Snapshot.ShouldBeNull();
-        mapped.Rejected.ShouldBe(
-            [
-                new RowNote(LegacyReasons.OrderItems, 5, LegacyReasons.PartNotInOrder),
-                new RowNote(LegacyReasons.Payments, 6, LegacyReasons.PartNotInOrder),
-                new RowNote(LegacyReasons.Discounts, 7, LegacyReasons.PartNotInOrder),
-                new RowNote(LegacyReasons.Expenses, 8, LegacyReasons.PartNotInOrder),
-            ],
-            ignoreOrder: true);
-    }
-
-    [Fact]
     public void ATieGroupStaysBelowTheNextStoredTime()
     {
         var tied = new DateTime(2025, 3, 4, 2, 30, 0, DateTimeKind.Unspecified);

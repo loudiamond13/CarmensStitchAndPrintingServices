@@ -27,7 +27,7 @@ internal static class Program
 
     private const string CancelledMessage = "The run was cancelled. Nothing partial was written: an order or batch being saved was rolled back, and a second run skips what is already saved.";
 
-    private const string FailedMessage = "The run failed with an unexpected error. No details are printed, because they can hold names or amounts. Run the dry run again, and if it fails the same way, ask for help.";
+    private const string FailedMessage = "The run failed with an unexpected error. No details are printed, because they can hold names or amounts. Run the import again to finish: what is already saved is skipped. If it asks for a dry run first, do that and then run the import. If it fails the same way, ask for help.";
 
     // Verb name to its handler and the options it accepts. Later plans add their verbs here.
     private static readonly IReadOnlyDictionary<string, Verb> Verbs = new Dictionary<string, Verb>(StringComparer.Ordinal)

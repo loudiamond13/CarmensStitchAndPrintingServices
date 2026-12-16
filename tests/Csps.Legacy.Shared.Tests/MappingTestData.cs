@@ -44,7 +44,9 @@ internal static class MappingTestData
         StatusNames,
         Garments,
         StaffNames,
-        TieOffsets.Assign(ties.Where(static order => order.OrderDate is not null).Select(static order => (order.OrderId, order.OrderDate!.Value))));
+        TieOffsets.Assign(ties.Where(static order => order.OrderDate is not null).Select(static order => (order.OrderId, order.OrderDate!.Value))),
+        LegacyTimeWindow.Open,
+        null);
 
     public static FullOrdersRow LegacyOrder(int id = 42, DateTime? date = null, int status = 2, string name = "Test Team", string? createdBy = "ada", string? updatedBy = "bea") => new()
     {
