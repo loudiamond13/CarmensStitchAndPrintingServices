@@ -1,5 +1,4 @@
-using Csps.Application.Money;
-using Csps.Infrastructure.Money;
+using Csps.Application.Ports;
 using Csps.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,14 +8,15 @@ namespace Csps.Legacy.Shared.People;
 internal static class StaffReader
 {
     /// <summary>
-    /// Reads the Admin and Manager accounts the way the ledger page does, through the same staff reader, then adds each account's address and
-    /// names. The Legacy holder is never read.
+    /// Reads the Admin and Manager accounts the way the ledger page does, through the staff reader the caller gives, then adds each account's
+    /// address and names. The Legacy holder is never read.
     /// </summary>
-    public static async Task<IReadOnlyList<LiveStaff>> ReadStaffAsync(CspsDbContext context, CancellationToken cancellationToken)
+    public static async Task<IReadOnlyList<LiveStaff>> ReadStaffAsync(IStaffMoneyReader reader, CspsDbContext context, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(reader);
         ArgumentNullException.ThrowIfNull(context);
 
-        var people = await new StaffMoneyReader(context).ListStaffPeopleAsync(cancellationToken).ConfigureAwait(false);
+        var people = await reader.ListStaffPeopleAsync(cancellationToken).ConfigureAwait(false);
         if (people.Count == 0)
         {
             return [];

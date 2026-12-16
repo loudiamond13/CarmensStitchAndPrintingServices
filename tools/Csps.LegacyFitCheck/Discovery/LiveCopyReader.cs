@@ -41,9 +41,13 @@ internal static class LiveCopyReader
         return new CspsDbContext(builder.Options);
     }
 
-    /// <summary>Reads the Admin and Manager accounts through the shared staff reader.</summary>
-    public static Task<IReadOnlyList<LiveStaff>> ReadStaffAsync(CspsDbContext context, CancellationToken cancellationToken) =>
-        StaffReader.ReadStaffAsync(context, cancellationToken);
+    /// <summary>Reads the Admin and Manager accounts through the ledger's own staff reader, which this tool builds because it has the Infrastructure grant.</summary>
+    public static Task<IReadOnlyList<LiveStaff>> ReadStaffAsync(CspsDbContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        return StaffReader.ReadStaffAsync(new StaffMoneyReader(context), context, cancellationToken);
+    }
 
     /// <summary>Reads each account's money sums through the ledger's own reader, so money on hand is worked out the way the ledger page does.</summary>
     public static async Task<IReadOnlyList<StaffMoneySums>> ReadSumsAsync(CspsDbContext context, IReadOnlyCollection<Guid> staffIds, CancellationToken cancellationToken)
