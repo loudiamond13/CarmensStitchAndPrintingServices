@@ -2,6 +2,7 @@ using System.Data;
 using System.Globalization;
 using Csps.Application.Security;
 using Csps.Domain.Time;
+using Csps.Legacy.Shared.People;
 using Csps.Legacy.Shared.Source;
 using Csps.LegacyFitCheck.Findings;
 using Csps.LegacyFitCheck.Mapping;

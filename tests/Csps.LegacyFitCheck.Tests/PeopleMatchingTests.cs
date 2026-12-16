@@ -1,4 +1,5 @@
 using Csps.Domain.Identity;
+using Csps.Legacy.Shared.People;
 using Csps.Legacy.Shared.Source;
 using Csps.LegacyFitCheck.Mapping;
 

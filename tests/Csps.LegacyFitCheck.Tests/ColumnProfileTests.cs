@@ -1,3 +1,4 @@
+using Csps.Legacy.Shared.Mapping;
 using Csps.Legacy.Shared.Source;
 using Csps.Legacy.Testing;
 using Csps.LegacyFitCheck.Discovery;

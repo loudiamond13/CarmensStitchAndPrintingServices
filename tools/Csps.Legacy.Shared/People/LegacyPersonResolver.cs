@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
 using Csps.Legacy.Shared.Source;
 
-namespace Csps.LegacyFitCheck.Mapping;
+namespace Csps.Legacy.Shared.People;
 
 /// <summary>
 /// Finds the legacy user a person value in a money row means. The balance preview and the trial mapping both call it, so they agree (D-59, D-60).
