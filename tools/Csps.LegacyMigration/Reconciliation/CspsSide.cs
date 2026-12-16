@@ -1,0 +1,135 @@
+using Csps.Domain.OrderLists;
+using Csps.Domain.Orders;
+using Microsoft.EntityFrameworkCore;
+
+namespace Csps.LegacyMigration.Reconciliation;
+
+/// <summary>One item of a legacy-numbered order in the target.</summary>
+/// <param name="Quantity">The quantity.</param>
+/// <param name="UnitPrice">The unit price.</param>
+/// <param name="CreatedById">Who created it, or null.</param>
+internal sealed record CspsItem(int Quantity, decimal UnitPrice, Guid? CreatedById);
+
+/// <summary>One payment of a legacy-numbered order in the target.</summary>
+/// <param name="Amount">The amount.</param>
+/// <param name="ReceivedByUserId">Who received it.</param>
+/// <param name="CreatedById">Who created it, or null.</param>
+internal sealed record CspsPayment(decimal Amount, Guid ReceivedByUserId, Guid? CreatedById);
+
+/// <summary>One discount of a legacy-numbered order in the target.</summary>
+/// <param name="IsFixed">True for a fixed amount, which is the only kind a legacy discount becomes.</param>
+/// <param name="Value">The value.</param>
+/// <param name="CreatedById">Who created it, or null.</param>
+internal sealed record CspsDiscount(bool IsFixed, decimal Value, Guid? CreatedById);
+
+/// <summary>One order expense of a legacy-numbered order in the target.</summary>
+/// <param name="Amount">The amount.</param>
+/// <param name="PaidByUserId">Who paid it.</param>
+/// <param name="CreatedById">Who created it, or null.</param>
+internal sealed record CspsOrderExpense(decimal Amount, Guid PaidByUserId, Guid? CreatedById);
+
+/// <summary>One order of the target whose number is in the legacy form, with its stored figures and child rows.</summary>
+/// <param name="Number">The order number.</param>
+/// <param name="LegacyId">The legacy order id read back out of the number.</param>
+/// <param name="Deleted">True when the order is soft-deleted.</param>
+/// <param name="Total">The stored total.</param>
+/// <param name="PaidTotal">The stored paid total.</param>
+/// <param name="Balance">The stored balance.</param>
+/// <param name="DiscountTotal">The stored discount total.</param>
+/// <param name="ExpensesTotal">The stored expenses total.</param>
+/// <param name="CreatedById">Who created it, or null.</param>
+/// <param name="Items">Its items.</param>
+/// <param name="Payments">Its payments.</param>
+/// <param name="Discounts">Its discounts.</param>
+/// <param name="Expenses">Its order expenses.</param>
+/// <param name="ImageCount">How many images it holds.</param>
+internal sealed record CspsOrder(
+    string Number,
+    int LegacyId,
+    bool Deleted,
+    decimal Total,
+    decimal PaidTotal,
+    decimal Balance,
+    decimal DiscountTotal,
+    decimal ExpensesTotal,
+    Guid? CreatedById,
+    IReadOnlyList<CspsItem> Items,
+    IReadOnlyList<CspsPayment> Payments,
+    IReadOnlyList<CspsDiscount> Discounts,
+    IReadOnlyList<CspsOrderExpense> Expenses,
+    int ImageCount);
+
+/// <summary>One company expense of the target that carries a legacy id.</summary>
+/// <param name="LegacyId">The legacy expense id.</param>
+/// <param name="Amount">The amount.</param>
+/// <param name="PaidByUserId">Who paid it.</param>
+/// <param name="CreatedById">Who created it, or null.</param>
+internal sealed record CspsCompanyExpense(int LegacyId, decimal Amount, Guid PaidByUserId, Guid? CreatedById);
+
+/// <summary>The target as the reconciler sees it: what the import is expected to have written, read fresh.</summary>
+/// <param name="Orders">The orders whose number is in the legacy form, soft-deleted ones included.</param>
+/// <param name="CompanyExpenses">The company expenses that carry a legacy id, soft-deleted ones included.</param>
+/// <param name="GarmentsCount">How many "Garments" product types there are.</param>
+internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<CspsCompanyExpense> CompanyExpenses, int GarmentsCount)
+{
+    /// <summary>Gets a target with nothing imported.</summary>
+    public static CspsSide Empty { get; } = new([], [], 0);
+
+    /// <summary>Reads the target through the read-only context.</summary>
+    /// <param name="target">The open read context.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The orders, company expenses and Garments count.</returns>
+    public static async Task<CspsSide> ReadAsync(TargetReadContext target, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+
+        var rows = await target.Orders
+            .Where(static order => order.Number.Contains("-L"))
+            .Include(static order => order.Items)
+            .Include(static order => order.Payments)
+            .Include(static order => order.Discounts)
+            .Include(static order => order.Expenses)
+            .Include(static order => order.Images)
+            .AsSplitQuery()
+            .OrderBy(static order => order.Number)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var orders = new List<CspsOrder>();
+        foreach (var row in rows)
+        {
+            if (OrderNumber.TryParseLegacy(row.Number, out _, out var legacyId))
+            {
+                orders.Add(Map(row, legacyId));
+            }
+        }
+
+        var expenses = await target.CompanyExpenses
+            .Where(static expense => expense.LegacyId != null)
+            .OrderBy(static expense => expense.LegacyId)
+            .Select(static expense => new CspsCompanyExpense(expense.LegacyId.GetValueOrDefault(), expense.Amount, expense.PaidByUserId, expense.CreatedById))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var garments = OrderListEntry.Normalize("Garments");
+        var garmentsCount = await target.ProductTypes.CountAsync(entry => entry.NormalizedName == garments, cancellationToken).ConfigureAwait(false);
+        return new CspsSide(orders, expenses, garmentsCount);
+    }
+
+    private static CspsOrder Map(Order row, int legacyId) =>
+        new(
+            row.Number,
+            legacyId,
+            row.IsDeleted,
+            row.Total,
+            row.PaidTotal,
+            row.Balance,
+            row.DiscountTotal,
+            row.ExpensesTotal,
+            row.CreatedById,
+            [.. row.Items.Select(static item => new CspsItem(item.Quantity, item.UnitPrice, item.CreatedById))],
+            [.. row.Payments.Select(static payment => new CspsPayment(payment.Amount, payment.ReceivedByUserId, payment.CreatedById))],
+            [.. row.Discounts.Select(static discount => new CspsDiscount(discount.Kind == DiscountKind.Fixed, discount.Value, discount.CreatedById))],
+            [.. row.Expenses.Select(static expense => new CspsOrderExpense(expense.Amount, expense.PaidByUserId, expense.CreatedById))],
+            row.Images.Count);
+}
