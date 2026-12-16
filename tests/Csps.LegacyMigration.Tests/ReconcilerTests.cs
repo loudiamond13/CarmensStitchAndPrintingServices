@@ -500,7 +500,8 @@ public sealed partial class ReconcilerTests
         var result = snapshot.Compare();
 
         var items = result.Rounding.Single(static line => line.Entity == ReconcileEntity.OrderItems);
-        (items.Normalized, items.Changed, items.ChangedLegacyIds).ShouldBe((1, 1, (IReadOnlyList<int>)[2]));
+        (items.Normalized, items.Changed).ShouldBe((1, 1));
+        items.ChangedLegacyIds.ShouldBe([2]);
         var payments = result.Rounding.Single(static line => line.Entity == ReconcileEntity.Payments);
         (payments.Normalized, payments.Changed, payments.ChangedLegacyIds.Count).ShouldBe((1, 0, 0));
         result.Rounding.Select(static line => line.Entity).ShouldBe([ReconcileEntity.OrderItems, ReconcileEntity.Payments, ReconcileEntity.Discounts, ReconcileEntity.OrderExpenses, ReconcileEntity.CompanyExpenses]);
