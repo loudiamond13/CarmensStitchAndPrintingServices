@@ -13,6 +13,10 @@ public sealed class ReadOnlyGuardTests
         [.. Enum.GetValues<CommandSource>().Where(source => source != CommandSource.LinqQuery)];
 
     [Theory]
+    [InlineData(typeof(LegacyDbContext))]
+    public void TheContextsShareTheReadOnlyBase(Type context) => context.BaseType.ShouldBe(typeof(ReadOnlyLegacyContext));
+
+    [Theory]
     [InlineData("SELECT [o].[OrderId] FROM [Orders] AS [o]")]
     [InlineData("select 1")]
     [InlineData("  \r\n\t SELECT 1")]
