@@ -10,7 +10,7 @@ internal sealed record TotalsResult(IReadOnlyList<string> Differing, bool TotalN
 
 /// <summary>
 /// The stored-versus-computed check of 15 D-06. The legacy figures are read only to compare with the ones CSPS works out from the mapped parts;
-/// they are never copied. Any difference, even one centavo, is a rejected row.
+/// they are never copied. Any difference, even one centavo, is a rejected row with the reason key <c>totals.differ</c>.
 /// </summary>
 internal static class TotalsCheck
 {

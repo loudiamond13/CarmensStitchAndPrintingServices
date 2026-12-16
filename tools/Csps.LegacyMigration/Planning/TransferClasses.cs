@@ -11,7 +11,7 @@ internal sealed record TransferClass(bool Skipped, string ReasonKey);
 
 /// <summary>
 /// The transfer classes of 15 D-36: a transfer whose two sides both go to the Legacy holder is skipped and listed, because CSPS refuses a
-/// transfer from an account to itself. Any other transfer is outside the skip class and stops the run (16 D-01).
+/// transfer from an account to itself (reason key <c>transfer.both-holder</c>). Any other transfer is outside the skip class and stops the run (16 D-01).
 /// </summary>
 internal static class TransferClasses
 {
