@@ -49,6 +49,12 @@ internal sealed class CspsUnitOfWork(CspsDbContext context) : IUnitOfWork
             context.ChangeTracker.Clear();
             throw new ConcurrencyConflictException(exception);
         }
+        catch (Exception)
+        {
+            // A cancelled save or an interceptor refusal ends here. The rows of this attempt must not ride into the next save.
+            context.ChangeTracker.Clear();
+            throw;
+        }
     }
 
     /// <inheritdoc />
