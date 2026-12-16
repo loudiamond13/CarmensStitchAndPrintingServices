@@ -11,6 +11,7 @@
   <!-- The Testing image types exist only in Debug builds (CSPS_TESTING), so these tests are left out of Release builds (14 D-72). -->
   <ItemGroup Condition="'$(Configuration)' == 'Release'">
     <Compile Remove="Dashboard\DashboardReaderTests.cs" />
+    <Compile Remove="Identity\LegacyImportLabelTests.cs" />
     <Compile Remove="Images\ImagesRegistrationTests.cs" />
     <Compile Remove="Money\StaffLedgerConnectionResetOrderListTests.cs" />
     <Compile Remove="Orders\OrderReaderDeletedListTests.cs" />
