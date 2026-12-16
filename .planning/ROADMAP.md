@@ -1675,7 +1675,7 @@ Plans:
 
 **Research flag:** Needs research. The import route into the live database (the host's one database has been CSPS's since Phase 3) is LOW confidence, and whether the image mapping can resume depends on how legacy images turn out to be stored.
 
-**Plans**: 11/23 plans executed in 12 waves (planned 2026-12-12, revised the same day to keep each plan small; code plans lead with an end-to-end tracer task; TDD; no UI contract (16 D-42); owner gates in 16-12, 16-22 and 16-23)
+**Plans**: 13/23 plans executed in 12 waves (planned 2026-12-12, revised the same day to keep each plan small; code plans lead with an end-to-end tracer task; TDD; no UI contract (16 D-42); owner gates in 16-12, 16-22 and 16-23)
 **Wave 1**
 - [x] 16-01-PLAN.md (wave 1): company expense import factory and the `LegacyId` column with its filtered unique index (MIG-03)
 - [x] 16-02-PLAN.md (wave 1): audit lines keep `L` order numbers (P1) and one attribution helper shows "Legacy import" (P5)
@@ -1696,8 +1696,8 @@ Plans:
 - [x] 16-12-PLAN.md (wave 4): focused security review of the P2 seam; owner gate before any import code runs (16 D-31)
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 16-11-PLAN.md (wave 5): the pure approved mapping: values, note lines, attribution, ties and every reject class
-- [ ] 16-13-PLAN.md (wave 5): import tool skeleton: projects, seams, test harness, bad usage exits 64, the tool's source rules
+- [x] 16-11-PLAN.md (wave 5): the pure approved mapping: values, note lines, attribution, ties and every reject class
+- [x] 16-13-PLAN.md (wave 5): import tool skeleton: projects, seams, test harness, bad usage exits 64, the tool's source rules
 
 **Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 16-14-PLAN.md (wave 6): import tool tracer: dry run, one order and one company expense end to end, second run changes nothing
@@ -1829,7 +1829,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 17. Decimal insertion
 | 13. Quote Inquiries | 27/27 | Complete    | 2026-11-26 |
 | 14. Hardening & Release Readiness | 43/43 | Complete    | 2026-12-09 |
 | 15. Legacy Discovery & Mapping | 19/19 | Complete    | 2026-12-11 |
-| 16. Legacy Data Import | 11/23 | In Progress | - |
+| 16. Legacy Data Import | 13/23 | In Progress | - |
 | 17. Legacy Data Cutover | 0/TBD | Not started | - |
 
 ## Backlog
