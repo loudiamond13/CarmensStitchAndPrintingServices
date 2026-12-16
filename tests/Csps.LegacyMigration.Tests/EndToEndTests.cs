@@ -1,10 +1,15 @@
 using Csps.Application.Expenses;
 using Csps.Application.Orders;
 using Csps.Application.Ports;
+using Csps.Domain.Expenses;
 using Csps.Domain.Identity;
+using Csps.Domain.OrderLists;
+using Csps.Domain.Orders;
 using Csps.Infrastructure.Persistence;
+using Csps.Legacy.Shared.Source;
 using Csps.Legacy.Testing;
 using Csps.LegacyMigration.Hosting;
+using Csps.LegacyMigration.Importing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -70,6 +75,131 @@ public sealed class EndToEndTests
             }
         }
     }
+
+    [Fact]
+    public async Task AnImportLandsTheCompanyExpenseWithItsLegacyIdPayerAndStamps()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            var run = await harness.ImportAsync();
+
+            run.ExitCode.ShouldBe(Program.Succeeded, run.Error);
+            var context = harness.Target.CreateContext();
+            await using (context.ConfigureAwait(false))
+            {
+                var expense = await context.CompanyExpenses.AsNoTracking().SingleAsync(TestContext.Current.CancellationToken);
+
+                expense.LegacyId.ShouldBe(FakeLegacyRestore.CompanyExpenseId);
+                expense.CategoryId.ShouldBe(ExpenseCategorySeed.OthersId);
+                expense.Amount.ShouldBe(120m);
+                expense.PaidByUserId.ShouldBe(LegacyHolder.Id);
+                expense.CreatedById.ShouldBe(LegacyHolder.Id);
+                expense.CreatedAtUtc.ShouldBe(new DateTimeOffset(2025, 3, 15, 4, 0, 0, TimeSpan.Zero));
+                expense.UpdatedById.ShouldBeNull();
+            }
+        }
+    }
+
+    [Fact]
+    public async Task GarmentsIsCreatedRetiredByTheHolderAndWritesNoAuditRow()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            var before = await CountsAsync(harness);
+
+            (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
+
+            var context = harness.Target.CreateContext();
+            await using (context.ConfigureAwait(false))
+            {
+                var token = TestContext.Current.CancellationToken;
+                var garments = await context.ProductTypes.AsNoTracking().SingleAsync(static entry => entry.Name == "Garments", token);
+                garments.IsRetired.ShouldBeTrue();
+                garments.CreatedById.ShouldBe(LegacyHolder.Id);
+                (await CountsAsync(harness)).ProductTypes.ShouldBe(before.ProductTypes + 1);
+                (await CountsAsync(harness)).AuditEntries.ShouldBe(before.AuditEntries);
+                var itemTypes = await context.Set<OrderItem>().AsNoTracking().Select(static item => item.ProductTypeId).Distinct().ToListAsync(token);
+                itemTypes.ShouldBe([garments.Id]);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnExistingGarmentsIsReusedAndLeftAsItIs(bool retired)
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            var now = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
+            var existing = ProductType.Create(" garments ", CategoryTones.Info, now).Value;
+            if (retired)
+            {
+                existing.Retire(now).IsSuccess.ShouldBeTrue();
+            }
+
+            var seed = harness.Target.CreateContext();
+            await using (seed.ConfigureAwait(false))
+            {
+                seed.ProductTypes.Add(existing);
+                await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
+            }
+
+            var before = await CountsAsync(harness);
+
+            (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
+
+            (await CountsAsync(harness)).ProductTypes.ShouldBe(before.ProductTypes);
+            var context = harness.Target.CreateContext();
+            await using (context.ConfigureAwait(false))
+            {
+                var token = TestContext.Current.CancellationToken;
+                var stored = await context.ProductTypes.AsNoTracking().SingleAsync(entry => entry.Id == existing.Id, token);
+                stored.IsRetired.ShouldBe(retired);
+                stored.Tone.ShouldBe(CategoryTones.Info);
+                var itemTypes = await context.Set<OrderItem>().AsNoTracking().Select(static item => item.ProductTypeId).Distinct().ToListAsync(token);
+                itemTypes.ShouldBe([existing.Id]);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ManyCompanyExpensesAllLandAcrossBatches()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            const int Extra = 60;
+            for (var id = 100; id < 100 + Extra; id++)
+            {
+                await harness.Restore.AddRowAsync(
+                    new FullExpensesRow { ExpenseId = id, Description = "Sample item " + id, SpentDate = new DateTime(2025, 6, 1, 4, 0, 0, DateTimeKind.Unspecified), IsCompanyExpenses = true, Amount = 10m, PaidBy = FakeLegacyRestore.AdminUserName },
+                    TestContext.Current.CancellationToken);
+            }
+
+            var run = await harness.ImportAsync();
+
+            run.ExitCode.ShouldBe(Program.Succeeded, run.Error);
+            run.Output.ShouldContain($"Company expenses: {Extra + 1} imported, 0 skipped.");
+            var context = harness.Target.CreateContext();
+            await using (context.ConfigureAwait(false))
+            {
+                (await context.CompanyExpenses.AsNoTracking().CountAsync(TestContext.Current.CancellationToken)).ShouldBe(Extra + 1);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(0, new int[0])]
+    [InlineData(1, new[] { 1 })]
+    [InlineData(50, new[] { 50 })]
+    [InlineData(51, new[] { 50, 1 })]
+    [InlineData(120, new[] { 50, 50, 20 })]
+    public void CompanyExpensesAreSentInBatchesOfFifty(int total, int[] sizes) =>
+        CompanyExpenseImporter.Batches(Enumerable.Range(1, total).ToList()).Select(static batch => batch.Count).ShouldBe(sizes);
 
     [Fact]
     public async Task TheBuiltHostResolvesEveryServiceTheToolUsesAndLogsNowhere()
