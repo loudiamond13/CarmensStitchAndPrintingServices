@@ -31,6 +31,12 @@ internal sealed class ToolHarness : IAsyncDisposable
     /// <summary>The seams the tool runs with in this harness.</summary>
     public MigrationSeams Seams { get; }
 
+    /// <summary>The migrated target database, for tests that read or seed it.</summary>
+    public CspsDatabase Target => _target;
+
+    /// <summary>The fake legacy restore, for tests that read or change it.</summary>
+    internal FakeLegacyRestore Restore => _restore;
+
     /// <summary>The name of the fake legacy restore database.</summary>
     public string RestoreDatabaseName => new SqlConnectionStringBuilder(_restore.ConnectionString).InitialCatalog;
 
