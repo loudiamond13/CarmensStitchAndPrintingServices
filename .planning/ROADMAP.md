@@ -1,6 +1,6 @@
 # Roadmap: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-16T07:08:51-06:00*
+*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-16T17:31:36-06:00*
 
 ## Overview
 
@@ -1675,7 +1675,7 @@ Plans:
 
 **Research flag:** Needs research. The import route into the live database (the host's one database has been CSPS's since Phase 3) is LOW confidence, and whether the image mapping can resume depends on how legacy images turn out to be stored.
 
-**Plans**: 20/25 plans executed in 12 waves (planned 2026-12-12, revised the same day to keep each plan small; code plans lead with an end-to-end tracer task; TDD; no UI contract (16 D-42); owner gates in 16-12, 16-22 and 16-23)
+**Plans**: 20/26 plans executed in 12 waves (planned 2026-12-12, revised the same day to keep each plan small; code plans lead with an end-to-end tracer task; TDD; no UI contract (16 D-42); owner gates in 16-12, 16-22 and 16-23)
 **Wave 1**
 - [x] 16-01-PLAN.md (wave 1): company expense import factory and the `LegacyId` column with its filtered unique index (MIG-03)
 - [x] 16-02-PLAN.md (wave 1): audit lines keep `L` order numbers (P1) and one attribution helper shows "Legacy import" (P5)
@@ -1715,6 +1715,7 @@ Plans:
 **Wave 9** *(blocked on Wave 8 completion)*
 - [ ] 16-19-PLAN.md (wave 9): target guard, encrypted live route with the hidden prompt, `reconcile` verb
 - [ ] 16-20-PLAN.md (wave 9): one summary audit entry per real run; audit log label "Legacy data imported" (16 D-44)
+- [ ] 16-26-PLAN.md (wave 9): reconciler and report fixes (16 D-57, D-65, D-66, D-68): company expenses and note lines checked row by row, changed text blocks, guard and folder fixes
 
 **Wave 10** *(blocked on Wave 9 completion)*
 - [ ] 16-21-PLAN.md (wave 10): timed rehearsal script into `CSPS_Rehearsal` from the production script, and the owner's steps
@@ -1831,7 +1832,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 17. Decimal insertion
 | 13. Quote Inquiries | 27/27 | Complete    | 2026-11-26 |
 | 14. Hardening & Release Readiness | 43/43 | Complete    | 2026-12-09 |
 | 15. Legacy Discovery & Mapping | 19/19 | Complete    | 2026-12-11 |
-| 16. Legacy Data Import | 20/25 | In Progress | - |
+| 16. Legacy Data Import | 20/26 | In Progress | - |
 | 17. Legacy Data Cutover | 0/TBD | Not started | - |
 
 ## Backlog
