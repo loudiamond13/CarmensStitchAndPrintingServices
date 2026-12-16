@@ -1,5 +1,6 @@
 using System.Data;
 using Csps.Legacy.Shared.Source;
+using Csps.LegacyFitCheck.Source;
 using Csps.LegacyFitCheck.Tests.Fakes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -13,6 +14,7 @@ public sealed class ReadOnlyGuardTests
 
     [Theory]
     [InlineData(typeof(LegacyDbContext))]
+    [InlineData(typeof(DiscoveryDbContext))]
     public void TheContextsShareTheReadOnlyBase(Type context) => context.BaseType.ShouldBe(typeof(ReadOnlyLegacyContext));
 
     [Theory]
