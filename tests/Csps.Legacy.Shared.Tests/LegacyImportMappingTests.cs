@@ -390,9 +390,9 @@ public sealed class LegacyImportMappingTests
         var noStatus = LegacyOrder(id: 3);
         noStatus.StatusId = null;
 
-        var a = LegacyImportMapping.MapOrder(undated, Parts(items: [LegacyItem()]), Context());
-        var b = LegacyImportMapping.MapOrder(unknown, Parts(items: [LegacyItem()]), Context());
-        var c = LegacyImportMapping.MapOrder(noStatus, Parts(items: [LegacyItem()]), Context());
+        var a = LegacyImportMapping.MapOrder(undated, Parts(items: [LegacyItem(orderId: 1)]), Context());
+        var b = LegacyImportMapping.MapOrder(unknown, Parts(items: [LegacyItem(orderId: 2)]), Context());
+        var c = LegacyImportMapping.MapOrder(noStatus, Parts(items: [LegacyItem(orderId: 3)]), Context());
 
         a.Snapshot.ShouldBeNull();
         a.Rejected.ShouldBe([new RowNote(LegacyReasons.Orders, 1, LegacyReasons.OrderNoDate)]);

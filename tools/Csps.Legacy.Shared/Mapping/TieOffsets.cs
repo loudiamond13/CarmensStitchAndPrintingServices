@@ -8,7 +8,8 @@ internal static class TieOffsets
 
     /// <summary>
     /// Gives each order its created instant: the stored value read as UTC, plus one millisecond for each earlier order (by legacy id) that
-    /// has exactly the same stored value. Orders with a date of their own get no offset.
+    /// has exactly the same stored value. Orders with a date of their own get no offset. A group never reaches the next stored time: when
+    /// one millisecond per order would, the step shrinks so the whole group stays below it.
     /// </summary>
     /// <param name="orders">The legacy order ids with their stored order dates.</param>
     /// <returns>The created instant of each legacy order id.</returns>
@@ -17,13 +18,16 @@ internal static class TieOffsets
         ArgumentNullException.ThrowIfNull(orders);
 
         var created = new Dictionary<int, DateTimeOffset>();
-        foreach (var tied in orders.GroupBy(static order => order.Stored))
+        var groups = orders.GroupBy(static order => order.Stored).OrderBy(static group => group.Key).ToList();
+        for (var index = 0; index < groups.Count; index++)
         {
-            var step = 0;
-            foreach (var order in tied.OrderBy(static order => order.LegacyId))
+            var tied = groups[index].OrderBy(static order => order.LegacyId).ToList();
+            var step = tied.Count > 1 && index + 1 < groups.Count
+                ? TimeSpan.FromTicks(Math.Min(Step.Ticks, (groups[index + 1].Key - groups[index].Key).Ticks / tied.Count))
+                : Step;
+            for (var position = 0; position < tied.Count; position++)
             {
-                created[order.LegacyId] = LegacyAttribution.AsUtc(order.Stored) + (Step * step);
-                step++;
+                created[tied[position].LegacyId] = LegacyAttribution.AsUtc(tied[position].Stored) + (step * position);
             }
         }
 
