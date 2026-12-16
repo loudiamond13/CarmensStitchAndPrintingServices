@@ -1,6 +1,6 @@
 # Phase 16: Legacy Data Import - Context
 
-*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-16T10:33:40-06:00*
+*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-16T11:53:51-06:00*
 
 **Gathered:** 2026-12-12
 **Status:** Ready for planning
@@ -101,6 +101,9 @@ The data rules are fixed by the approved `.planning/LEGACY-MAPPING.md` (15 D-55)
 - **D-51:** **The staff-match check also catches a swapped account.** On top of the D-50 shape pin, a dry run saves a fingerprint of the matched staff account ids in the git-ignored `_local/` folder, and a real run refuses when it differs. No real id goes in any tracked file. Plan 16-17 builds it with the dry-run receipt. (owner, 2026-12-16)
 - **D-52:** **Implausible dates are refused and listed.** The plan step refuses any record whose created or updated time is before the earliest year in the legacy data (a reviewed constant measured from the fit-check results, so the 1900-01-01 placeholder is caught) or later than the run start. Each one is listed in the report with the reason, and nothing is re-dated (D-02). 16-15 builds it. (owner, 2026-12-16)
 - **D-53:** **The dry run checks without writing.** To say "would be imported" only for rows the import would accept (IN6-03), the dry run runs the same pure domain checks (`Order.Import`, `CompanyExpense.Import`) and the same read-only reference lookups as the import. It never writes, not even inside a rolled-back transaction, so D-22 holds. (owner, 2026-12-16)
+- **D-54:** **Removed payment dates are checked too.** A deleted legacy payment kept as a dated line in its order's note is held to the D-52 window (not before the earliest legacy year, not after the run start). An implausible one is refused and listed. (owner, 2026-12-16)
+- **D-55:** **The stop-after-orders option stays as built.** `--stop-after-orders n` (used to test a resumable, interrupted import) stays a real `import` option; 16-19 limits it to local targets. (owner, 2026-12-16)
+- **D-56:** **16-15 import wording approved.** The new reason keys and run-log lines listed under "New wording for the owner" in 16-15-SUMMARY.md are approved as written. They are seen only by the owner and the operator, and the owner reviews them in context at the 16-22 rehearsal. (owner, 2026-12-16)
 - **Not asked, kept as locked:** `MoneyTransfer.Import` (P4) is built and unit-tested as approved but not called by the tool; any transfer outside the 15 D-36 skip class (LEGACY-MAPPING) is a D-01 rejected row. Note: 16 D-36 above is a different ruling from 15 D-36. Company expense writes go through a small `ImportCompanyExpensesHandler` in Application (Claude's call, research Q8).
 
 ### Claude's Discretion
