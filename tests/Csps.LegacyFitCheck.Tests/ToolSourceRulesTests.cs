@@ -21,13 +21,10 @@ public sealed partial class ToolSourceRulesTests
     private static readonly string[] AllowedRawSqlTestFiles =
     [
         // D-64: the one raw SQL helper in the fakes, used only on throwaway CSPS_Test databases.
-        "Csps.LegacyFitCheck.Tests/Fakes/FakeLegacyRestore.cs",
+        "Csps.Legacy.Testing/FakeLegacyRestore.cs",
 
         // 07.1 D-86: proves the read-only guard refuses raw SQL.
-        "Csps.LegacyFitCheck.Tests/ReadOnlyGuardTests.cs",
-
-        // D-68: same purpose as the D-86 proof, against the discovery context.
-        "Csps.LegacyFitCheck.Tests/DiscoveryModelTests.cs",
+        "Csps.Legacy.Shared.Tests/ReadOnlyGuardTests.cs",
 
         // D-68: SET DEADLOCK_PRIORITY LOW has no EF call.
         "Csps.Server.IntegrationTests/Users/CreateUserDeadlockTests.cs",

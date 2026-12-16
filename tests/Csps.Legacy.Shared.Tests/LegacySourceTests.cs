@@ -1,7 +1,7 @@
 using Csps.Legacy.Shared.Source;
 using Microsoft.Data.SqlClient;
 
-namespace Csps.LegacyFitCheck.Tests;
+namespace Csps.Legacy.SharedTests;
 
 public sealed class LegacySourceTests
 {

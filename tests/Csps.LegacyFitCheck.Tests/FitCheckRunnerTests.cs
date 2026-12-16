@@ -3,7 +3,7 @@ using Csps.Domain.Identity;
 using Csps.Infrastructure.Persistence;
 using Csps.Legacy.Shared.Guards;
 using Csps.Legacy.Shared.Source;
-using Csps.LegacyFitCheck.Tests.Fakes;
+using Csps.Legacy.Testing;
 using Csps.LegacyFitCheck.Trial;
 using Csps.Testing;
 using Microsoft.EntityFrameworkCore;

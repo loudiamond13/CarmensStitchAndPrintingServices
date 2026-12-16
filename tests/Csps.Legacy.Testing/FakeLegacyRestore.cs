@@ -2,7 +2,7 @@ using Csps.Legacy.Shared.Source;
 using Csps.Testing;
 using Microsoft.EntityFrameworkCore;
 
-namespace Csps.LegacyFitCheck.Tests.Fakes;
+namespace Csps.Legacy.Testing;
 
 /// <summary>
 /// A throwaway database built from the full discovery model and filled with one standard made-up dataset: three orders (completed with a stored

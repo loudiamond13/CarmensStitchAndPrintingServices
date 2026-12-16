@@ -1,9 +1,9 @@
 using Csps.Legacy.Shared.Source;
-using Csps.LegacyFitCheck.Tests.Fakes;
+using Csps.Legacy.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 
-namespace Csps.LegacyFitCheck.Tests;
+namespace Csps.Legacy.SharedTests;
 
 /// <summary>The discovery model covers every legacy table and marks its secrets and person columns, and the context refuses every write. Made-up rows in a throwaway database only.</summary>
 public sealed class DiscoveryModelTests
@@ -231,26 +231,6 @@ public sealed class DiscoveryModelTests
 
             (await fake.CountAsync<FullOrdersRow>(token)).ShouldBe(3);
             (await fake.OrderNameAsync(1, token)).ShouldBe(FakeLegacyRestore.SentinelName + " Club");
-        }
-    }
-
-    [Fact]
-    public async Task RawSqlCommandsAreRefusedAndChangeNothing()
-    {
-        var token = TestContext.Current.CancellationToken;
-        var fake = await CreateWithOneOrderAsync(token);
-        await using (fake.ConfigureAwait(true))
-        {
-            var context = DiscoveryDbContext.Open(fake.ConnectionString);
-            await using (context.ConfigureAwait(true))
-            {
-                // Raw SQL appears here only to prove the guard refuses it; the tool itself holds none.
-                await Should.ThrowAsync<InvalidOperationException>(() => context.Database.ExecuteSqlRawAsync("DELETE FROM [Orders]", token));
-                await Should.ThrowAsync<InvalidOperationException>(async () => await context.Set<FullOrdersRow>().FromSqlRaw("SELECT * FROM [Orders]").ToListAsync(token));
-                await Should.ThrowAsync<InvalidOperationException>(async () => await context.Database.SqlQueryRaw<int>("SELECT 1 AS [Value]").ToListAsync(token));
-            }
-
-            (await fake.CountAsync<FullOrdersRow>(token)).ShouldBe(3);
         }
     }
 

@@ -1070,6 +1070,13 @@
           "Csps.Infrastructure": "[1.0.0, )"
         }
       },
+      "csps.legacy.testing": {
+        "type": "Project",
+        "dependencies": {
+          "Csps.Legacy.Shared": "[1.0.0, )",
+          "Csps.Testing": "[1.0.0, )"
+        }
+      },
       "csps.legacyfitcheck": {
         "type": "Project",
         "dependencies": {
