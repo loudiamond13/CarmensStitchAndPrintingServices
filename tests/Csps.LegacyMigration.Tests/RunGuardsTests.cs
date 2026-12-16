@@ -294,7 +294,7 @@ public sealed class RunGuardsTests
     [InlineData("--stop-after-orders", "two")]
     public async Task TheStopAfterOptionNeedsAWholeNumberAboveZero(params string[] extra)
     {
-        var run = await Program.RunAsync(["import", .. extra], new Csps.LegacyMigration.Hosting.MigrationSeams("dummy-source", "dummy-target", TimeProvider.System), TextWriter.Null, new StringWriter(), TestContext.Current.CancellationToken);
+        var run = await Program.RunAsync(["import", .. extra], new Csps.LegacyMigration.Hosting.MigrationSeams("dummy-source", "dummy-target", TimeProvider.System, new Csps.LegacyMigration.Guards.RunFiles("dummy.bak", "dummy-receipt.md", "0000000000000000", "dummy-dry-run.txt")), TextWriter.Null, new StringWriter(), TestContext.Current.CancellationToken);
 
         run.ShouldBe(Program.UsageError);
     }
@@ -304,7 +304,7 @@ public sealed class RunGuardsTests
     {
         using var error = new StringWriter();
 
-        var run = await Program.RunAsync(["dry-run", "--stop-after-orders", "1"], new Csps.LegacyMigration.Hosting.MigrationSeams("dummy-source", "dummy-target", TimeProvider.System), TextWriter.Null, error, TestContext.Current.CancellationToken);
+        var run = await Program.RunAsync(["dry-run", "--stop-after-orders", "1"], new Csps.LegacyMigration.Hosting.MigrationSeams("dummy-source", "dummy-target", TimeProvider.System, new Csps.LegacyMigration.Guards.RunFiles("dummy.bak", "dummy-receipt.md", "0000000000000000", "dummy-dry-run.txt")), TextWriter.Null, error, TestContext.Current.CancellationToken);
 
         run.ShouldBe(Program.UsageError);
         error.ToString().ShouldStartWith("Usage:");

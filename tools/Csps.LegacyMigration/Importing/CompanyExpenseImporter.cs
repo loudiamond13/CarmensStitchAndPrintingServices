@@ -1,7 +1,9 @@
+using System.Reflection;
 using System.Text.RegularExpressions;
 using Csps.Application.Expenses;
 using Csps.Application.Ports;
 using Csps.Domain.Common;
+using Csps.Domain.Expenses;
 using Csps.Legacy.Shared.Mapping;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -24,6 +26,15 @@ internal static partial class CompanyExpenseImporter
 {
     /// <summary>How many expenses one handler call carries.</summary>
     public const int BatchSize = 50;
+
+    // The fixed sentences of the expense rules and the import attribution: every public constant text that ends in a full stop.
+    private static readonly HashSet<string> ApprovedSentences = new(
+        new[] { typeof(ExpenseRules), typeof(ImportedAttribution) }
+            .SelectMany(static type => type.GetFields(BindingFlags.Public | BindingFlags.Static))
+            .Where(static field => field is { IsLiteral: true } && field.FieldType == typeof(string))
+            .Select(static field => (string)field.GetRawConstantValue()!)
+            .Where(static text => text.EndsWith('.')),
+        StringComparer.Ordinal);
 
     /// <summary>Imports the company expenses, or counts them in a dry run. Stops on the first batch the handler refuses.</summary>
     /// <param name="provider">The tool's service provider.</param>
@@ -118,10 +129,17 @@ internal static partial class CompanyExpenseImporter
         var legacyId = firstIndex >= 0 && firstIndex < batch.Count ? batch[firstIndex].LegacyId : batch[0].LegacyId;
         var fields = keys.Select(static key => key.Contains('.', StringComparison.Ordinal) ? key[(key.IndexOf('.', StringComparison.Ordinal) + 1)..] : key).Distinct(StringComparer.Ordinal).ToList();
         var messages = (error.FieldErrors?.OrderBy(static pair => RowIndex(pair.Key) ?? int.MaxValue).SelectMany(static pair => pair.Value) ?? [])
-            .Where(static message => ApprovedMessage().IsMatch(message))
+            .Where(static message => IsApproved(message))
             .Distinct(StringComparer.Ordinal)
             .ToList();
         return new ImportFailure(LegacyReasons.Expenses, legacyId, error.Code, fields, messages);
+    }
+
+    // A message is printed only when it is "Legacy expense {id}: " followed by exactly one of the fixed sentences the domain and the handler use.
+    private static bool IsApproved(string message)
+    {
+        var match = ApprovedMessage().Match(message);
+        return match.Success && ApprovedSentences.Contains(match.Groups["sentence"].Value);
     }
 
     private static int? RowIndex(string key)
@@ -133,6 +151,6 @@ internal static partial class CompanyExpenseImporter
     [GeneratedRegex(@"^\[(\d{1,6})\]", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
     private static partial Regex KeyIndex();
 
-    [GeneratedRegex(@"^Legacy expense \d{1,9}: [^\r\n]{1,200}$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
+    [GeneratedRegex(@"^Legacy expense \d{1,9}: (?<sentence>[^\r\n]{1,200})$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
     private static partial Regex ApprovedMessage();
 }

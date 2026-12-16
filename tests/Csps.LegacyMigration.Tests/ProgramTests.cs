@@ -1,4 +1,5 @@
 using Csps.LegacyMigration.Hosting;
+using Csps.LegacyMigration.Importing;
 using Csps.Testing;
 
 namespace Csps.LegacyMigration.Tests;
@@ -6,7 +7,7 @@ namespace Csps.LegacyMigration.Tests;
 public sealed class ProgramTests
 {
     // Dummy strings: a usage error is answered before any database is opened.
-    private static readonly MigrationSeams DummySeams = new("dummy-source", "dummy-target", TimeProvider.System);
+    private static readonly MigrationSeams DummySeams = new("dummy-source", "dummy-target", TimeProvider.System, new Csps.LegacyMigration.Guards.RunFiles("dummy.bak", "dummy-receipt.md", "0000000000000000", "dummy-dry-run.txt"));
 
     [Theory]
     [InlineData]
@@ -129,6 +130,7 @@ public sealed class ProgramTests
         var harness = await ToolHarness.CreateAsync();
         await using (harness)
         {
+            await harness.PrepareRealRunAsync();
             var missing = harness.Seams with { LocalTargetConnection = harness.Seams.LocalTargetConnection.Replace(harness.TargetDatabaseName, "CSPS_Test_00000000-0000-0000-0000-000000000000", StringComparison.Ordinal) };
             using var output = new StringWriter();
             using var error = new StringWriter();
@@ -153,6 +155,16 @@ public sealed class ProgramTests
         seams.SourceConnection.ShouldContain(@"(localdb)\MSSQLLocalDB");
         seams.LocalTargetConnection.ShouldContain(@"(localdb)\MSSQLLocalDB");
         seams.Time.ShouldBeSameAs(TimeProvider.System);
+        seams.ConfirmedPeople.ShouldBeSameAs(ConfirmedPeople.OwnerConfirmed);
+        new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(seams.LocalTargetConnection).InitialCatalog.ShouldBe(MigrationSeams.RehearsalDatabaseName);
+    }
+
+    [Fact]
+    public void TheOwnerConfirmedPeopleAreNotOneOfTheHarnessSets()
+    {
+        ConfirmedPeople.OwnerConfirmed.ShouldNotBeSameAs(ToolHarness.FakeConfirmedPeople);
+        ConfirmedPeople.OwnerConfirmed.Pairs.Count.ShouldBe(5);
+        ToolHarness.FakeConfirmedPeople.Pairs.Count.ShouldBe(3);
     }
 
     [Fact]
@@ -233,6 +245,8 @@ public sealed class ProgramTests
 
         exit.ShouldBe(Program.Failed);
         error.ToString().ShouldContain("unexpected error");
+        error.ToString().ShouldContain("Run the import again to finish");
+        error.ToString().ShouldNotContain("Run the dry run again");
         error.ToString().ShouldContain("The run was in the step \"saving orders\". Last legacy record reached: Orders 12. Saved so far: 5 orders, 0 company expenses.");
         error.ToString().ShouldNotContain("SENTINEL");
     }
