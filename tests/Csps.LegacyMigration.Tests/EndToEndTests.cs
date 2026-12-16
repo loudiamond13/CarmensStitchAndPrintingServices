@@ -1,7 +1,13 @@
+using Csps.Application.Expenses;
+using Csps.Application.Orders;
+using Csps.Application.Ports;
 using Csps.Domain.Identity;
 using Csps.Infrastructure.Persistence;
 using Csps.Legacy.Testing;
+using Csps.LegacyMigration.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Csps.LegacyMigration.Tests;
 
@@ -61,6 +67,37 @@ public sealed class EndToEndTests
 
                 (await context.Orders.AsNoTracking().CountAsync(token)).ShouldBe(3);
                 (await context.OrderNumberCounters.AsNoTracking().CountAsync(token)).ShouldBe(0);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task TheBuiltHostResolvesEveryServiceTheToolUsesAndLogsNowhere()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            var provider = MigrationHost.Build(harness.Seams.LocalTargetConnection, TimeProvider.System, "run-1");
+            await using (provider)
+            {
+                var scope = provider.CreateAsyncScope();
+                await using (scope)
+                {
+                    var services = scope.ServiceProvider;
+                    services.GetRequiredService<ImportOrderHandler>().ShouldNotBeNull();
+                    services.GetRequiredService<ImportCompanyExpensesHandler>().ShouldNotBeNull();
+                    services.GetRequiredService<CspsDbContext>().ShouldNotBeNull();
+                    services.GetRequiredService<IStaffMoneyReader>().ShouldNotBeNull();
+                    services.GetRequiredService<IUnitOfWork>().ShouldNotBeNull();
+                    services.GetRequiredService<IBusinessCalendar>().ShouldNotBeNull();
+                    services.GetRequiredService<IImportStampScope>().IsActive.ShouldBeTrue();
+                    services.GetRequiredService<ICurrentActor>().UserId.ShouldBe(LegacyHolder.Id);
+                    var context = services.GetRequiredService<IRequestContext>();
+                    context.UserId.ShouldBe(LegacyHolder.Id);
+                    context.CorrelationId.ShouldBe("run-1");
+                    services.GetRequiredService<ILoggerFactory>().ShouldNotBeNull();
+                    services.GetServices<ILoggerProvider>().ShouldBeEmpty();
+                }
             }
         }
     }
