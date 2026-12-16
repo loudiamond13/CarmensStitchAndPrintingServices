@@ -5,6 +5,7 @@ using Csps.Application.Security;
 using Csps.Application.Users;
 using Csps.Domain.Orders;
 using Csps.Infrastructure.Common;
+using Csps.Infrastructure.Identity;
 using Csps.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -573,13 +574,9 @@ internal sealed class OrderReader(CspsDbContext context, IBusinessCalendar calen
                     row.Item.Quantity,
                     row.Item.UnitPrice,
                     row.Item.LineTotal,
-                    row.Item.CreatedById is { } recordedBy && row.RecorderFirst is not null
-                        ? new ActorRef(recordedBy, $"{row.RecorderFirst} {row.RecorderLast}", row.RecorderFormer)
-                        : null,
+                    ActorRefs.Named(row.Item.CreatedById, row.RecorderFirst, row.RecorderLast, row.RecorderFormer),
                     row.Item.CreatedAtUtc,
-                    row.ChangerId is { } changedBy && row.ChangerFirst is not null
-                        ? new ActorRef(changedBy, $"{row.ChangerFirst} {row.ChangerLast}", row.ChangerFormer)
-                        : null,
+                    ActorRefs.Named(row.ChangerId, row.ChangerFirst, row.ChangerLast, row.ChangerFormer),
                     row.Item.UpdatedAtUtc)),
             ],
             [
@@ -589,13 +586,9 @@ internal sealed class OrderReader(CspsDbContext context, IBusinessCalendar calen
                     row.Discount.Value,
                     OrderMath.DiscountAmount(new OrderMathDiscount(row.Discount.Kind, row.Discount.Value), order.Subtotal),
                     row.Discount.Reason,
-                    row.Discount.CreatedById is { } recordedBy && row.RecorderFirst is not null
-                        ? new ActorRef(recordedBy, $"{row.RecorderFirst} {row.RecorderLast}", row.RecorderFormer)
-                        : null,
+                    ActorRefs.Named(row.Discount.CreatedById, row.RecorderFirst, row.RecorderLast, row.RecorderFormer),
                     row.Discount.CreatedAtUtc,
-                    row.ChangerId is { } changedBy && row.ChangerFirst is not null
-                        ? new ActorRef(changedBy, $"{row.ChangerFirst} {row.ChangerLast}", row.ChangerFormer)
-                        : null,
+                    ActorRefs.Named(row.ChangerId, row.ChangerFirst, row.ChangerLast, row.ChangerFormer),
                     row.Discount.UpdatedAtUtc)),
             ],
             [
@@ -608,13 +601,9 @@ internal sealed class OrderReader(CspsDbContext context, IBusinessCalendar calen
                     row.Payment.Notes,
                     new ActorRef(row.Payment.ReceivedByUserId, $"{row.ReceiverFirst} {row.ReceiverLast}", row.ReceiverFormer),
                     row.ReceiverActive,
-                    row.Payment.CreatedById is { } recordedBy && row.RecorderFirst is not null
-                        ? new ActorRef(recordedBy, $"{row.RecorderFirst} {row.RecorderLast}", row.RecorderFormer)
-                        : null,
+                    ActorRefs.Named(row.Payment.CreatedById, row.RecorderFirst, row.RecorderLast, row.RecorderFormer),
                     row.Payment.CreatedAtUtc,
-                    row.ChangerId is { } changedBy && row.ChangerFirst is not null
-                        ? new ActorRef(changedBy, $"{row.ChangerFirst} {row.ChangerLast}", row.ChangerFormer)
-                        : null,
+                    ActorRefs.Named(row.ChangerId, row.ChangerFirst, row.ChangerLast, row.ChangerFormer),
                     row.Payment.UpdatedAtUtc)),
             ],
             [
@@ -625,13 +614,9 @@ internal sealed class OrderReader(CspsDbContext context, IBusinessCalendar calen
                     row.Refund.Reason,
                     new ActorRef(row.Refund.RefundedByUserId, $"{row.RefunderFirst} {row.RefunderLast}", row.RefunderFormer),
                     row.RefunderActive,
-                    row.Refund.CreatedById is { } recordedBy && row.RecorderFirst is not null
-                        ? new ActorRef(recordedBy, $"{row.RecorderFirst} {row.RecorderLast}", row.RecorderFormer)
-                        : null,
+                    ActorRefs.Named(row.Refund.CreatedById, row.RecorderFirst, row.RecorderLast, row.RecorderFormer),
                     row.Refund.CreatedAtUtc,
-                    row.ChangerId is { } changedBy && row.ChangerFirst is not null
-                        ? new ActorRef(changedBy, $"{row.ChangerFirst} {row.ChangerLast}", row.ChangerFormer)
-                        : null,
+                    ActorRefs.Named(row.ChangerId, row.ChangerFirst, row.ChangerLast, row.ChangerFormer),
                     row.Refund.UpdatedAtUtc)),
             ],
             [
@@ -643,22 +628,16 @@ internal sealed class OrderReader(CspsDbContext context, IBusinessCalendar calen
                     row.Expense.Amount,
                     new ActorRef(row.Expense.PaidByUserId, $"{row.PayerFirst} {row.PayerLast}", row.PayerFormer),
                     row.PayerActive,
-                    row.Expense.CreatedById is { } recordedBy && row.RecorderFirst is not null
-                        ? new ActorRef(recordedBy, $"{row.RecorderFirst} {row.RecorderLast}", row.RecorderFormer)
-                        : null,
+                    ActorRefs.Named(row.Expense.CreatedById, row.RecorderFirst, row.RecorderLast, row.RecorderFormer),
                     row.Expense.CreatedAtUtc,
-                    row.ChangerId is { } changedBy && row.ChangerFirst is not null
-                        ? new ActorRef(changedBy, $"{row.ChangerFirst} {row.ChangerLast}", row.ChangerFormer)
-                        : null,
+                    ActorRefs.Named(row.ChangerId, row.ChangerFirst, row.ChangerLast, row.ChangerFormer),
                     row.Expense.UpdatedAtUtc)),
             ],
             [
                 .. changes.Select(change => new OrderStatusChangeResponse(
                     change.FromStatus is { } from ? OrderStatusNames.ToKey(from) : null,
                     OrderStatusNames.ToKey(change.ToStatus),
-                    change.ActorId is { } actorId && change.ActorFirst is not null
-                        ? new ActorRef(actorId, $"{change.ActorFirst} {change.ActorLast}", change.ActorFormer)
-                        : null,
+                    ActorRefs.Named(change.ActorId, change.ActorFirst, change.ActorLast, change.ActorFormer),
                     change.ChangedAtUtc)),
             ],
             [.. imageRows.Select(ToResponse)],
@@ -674,13 +653,9 @@ internal sealed class OrderReader(CspsDbContext context, IBusinessCalendar calen
                 order.Profit,
                 order.FullyPaid),
             publicWebsite,
-            order.CreatedById is { } creator && header.RecorderFirst is not null
-                ? new ActorRef(creator, $"{header.RecorderFirst} {header.RecorderLast}", header.RecorderFormer)
-                : null,
+            ActorRefs.Named(order.CreatedById, header.RecorderFirst, header.RecorderLast, header.RecorderFormer),
             order.CreatedAtUtc,
-            header.ChangerId is { } changed && header.ChangerFirst is not null
-                ? new ActorRef(changed, $"{header.ChangerFirst} {header.ChangerLast}", header.ChangerFormer)
-                : null,
+            ActorRefs.Named(header.ChangerId, header.ChangerFirst, header.ChangerLast, header.ChangerFormer),
             order.UpdatedAtUtc,
             RowVersions.ToText(order.RowVersion),
             default,

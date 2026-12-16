@@ -4,6 +4,7 @@ using Csps.Application.Security;
 using Csps.Application.Users;
 using Csps.Domain.Expenses;
 using Csps.Infrastructure.Common;
+using Csps.Infrastructure.Identity;
 using Csps.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -121,13 +122,9 @@ internal sealed class CompanyExpenseReader(CspsDbContext context) : ICompanyExpe
             row.Notes,
             new ActorRef(row.PaidByUserId, $"{row.PayerFirst} {row.PayerLast}", row.PayerFormer),
             row.PayerActive,
-            row.CreatedById is { } creator && row.RecorderFirst is not null
-                ? new ActorRef(creator, $"{row.RecorderFirst} {row.RecorderLast}", row.RecorderFormer)
-                : null,
+            ActorRefs.Named(row.CreatedById, row.RecorderFirst, row.RecorderLast, row.RecorderFormer),
             row.CreatedAtUtc,
-            row.ChangerId is { } changed && row.ChangerFirst is not null
-                ? new ActorRef(changed, $"{row.ChangerFirst} {row.ChangerLast}", row.ChangerFormer)
-                : null,
+            ActorRefs.Named(row.ChangerId, row.ChangerFirst, row.ChangerLast, row.ChangerFormer),
             row.UpdatedAtUtc,
             row.RowVersion,
             row.CreatedById,
@@ -196,9 +193,7 @@ internal sealed class CompanyExpenseReader(CspsDbContext context) : ICompanyExpe
                 row.Description,
                 row.Amount,
                 new ActorRef(row.PaidByUserId, $"{row.PayerFirst} {row.PayerLast}", row.PayerFormer),
-                row.CreatedById is { } creator && row.RecorderFirst is not null
-                    ? new ActorRef(creator, $"{row.RecorderFirst} {row.RecorderLast}", row.RecorderFormer)
-                    : null,
+                ActorRefs.Named(row.CreatedById, row.RecorderFirst, row.RecorderLast, row.RecorderFormer),
                 row.CreatedById,
                 row.PaidByUserId)),
         ];
