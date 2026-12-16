@@ -2,7 +2,7 @@ using Csps.Legacy.Shared.Source;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Csps.LegacyFitCheck.Source;
+namespace Csps.Legacy.Shared.Source;
 
 /// <summary>One row of the legacy Orders table with every column, including who and when.</summary>
 internal sealed class FullOrdersRow

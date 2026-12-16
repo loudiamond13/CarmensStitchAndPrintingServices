@@ -1,4 +1,4 @@
-using Csps.LegacyFitCheck.Source;
+using Csps.Legacy.Shared.Source;
 using Csps.LegacyFitCheck.Tests.Fakes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -8,8 +8,8 @@ namespace Csps.LegacyFitCheck.Tests;
 /// <summary>The discovery model covers every legacy table and marks its secrets and person columns, and the context refuses every write. Made-up rows in a throwaway database only.</summary>
 public sealed class DiscoveryModelTests
 {
-    private const string ToolFolder = "tools/Csps.LegacyFitCheck";
-    private const string ModelFile = "Source/LegacyFullModel.cs";
+    private static readonly string[] ToolFolders = ["tools/Csps.LegacyFitCheck", "tools/Csps.Legacy.Shared"];
+    private const string ModelFile = "tools/Csps.Legacy.Shared/Source/LegacyFullModel.cs";
 
     private static readonly string[] LegacyTables =
     [
@@ -87,14 +87,15 @@ public sealed class DiscoveryModelTests
         credential.ShouldAllBe(static column => column.IsShadow, "A credential column has no property on the row type, so no code can read its value off a row.");
         credential.ShouldAllBe(static column => !column.IsPerson);
 
-        var toolRoot = Path.Combine(FindRepoRoot(), ToolFolder);
-        var offenders = Directory.EnumerateFiles(toolRoot, "*.cs", SearchOption.AllDirectories)
-            .Select(file => Path.GetRelativePath(toolRoot, file).Replace(Path.DirectorySeparatorChar, '/'))
+        var repoRoot = FindRepoRoot();
+        var offenders = ToolFolders
+            .SelectMany(folder => Directory.EnumerateFiles(Path.Combine(repoRoot, folder), "*.cs", SearchOption.AllDirectories))
+            .Select(file => Path.GetRelativePath(repoRoot, file).Replace(Path.DirectorySeparatorChar, '/'))
             .Where(static relative => IsScanned(relative) && relative != ModelFile)
-            .Where(relative => NamesACredentialColumn(File.ReadAllText(Path.Combine(toolRoot, relative))))
+            .Where(relative => NamesACredentialColumn(File.ReadAllText(Path.Combine(repoRoot, relative))))
             .ToList();
 
-        offenders.ShouldBeEmpty("Only Source/LegacyFullModel.cs names a credential column; every other file uses the annotation.");
+        offenders.ShouldBeEmpty("Only tools/Csps.Legacy.Shared/Source/LegacyFullModel.cs names a credential column; every other file uses the annotation.");
     }
 
     [Theory]
