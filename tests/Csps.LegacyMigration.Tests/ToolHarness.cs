@@ -1,5 +1,7 @@
+using Csps.Legacy.Shared.People;
 using Csps.Legacy.Testing;
 using Csps.LegacyMigration.Hosting;
+using Csps.LegacyMigration.Importing;
 using Csps.Testing;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -21,12 +23,21 @@ internal sealed class ToolHarness : IAsyncDisposable
     private readonly FakeLegacyRestore _restore;
     private readonly CspsDatabase _target;
 
-    private ToolHarness(FakeLegacyRestore restore, CspsDatabase target)
+    private ToolHarness(FakeLegacyRestore restore, CspsDatabase target, ConfirmedPeople confirmed)
     {
         _restore = restore;
         _target = target;
-        Seams = new MigrationSeams(restore.ConnectionString, target.ConnectionString, TimeProvider.System);
+        Seams = new MigrationSeams(restore.ConnectionString, target.ConnectionString, TimeProvider.System) { ConfirmedPeople = confirmed };
     }
+
+    /// <summary>The people pairs of the fake restore as the "owner" confirmed them: three legacy users, none matched to staff.</summary>
+    public static ConfirmedPeople FakeConfirmedPeople { get; } = new(
+        [
+            new ConfirmedPair("Legacy staff 1", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false),
+            new ConfirmedPair("Legacy staff 2", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false),
+            new ConfirmedPair("Legacy staff 3", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false),
+        ],
+        new PeopleCounts(0, 0, 0, 3, 0, 0, 0));
 
     /// <summary>The seams the tool runs with in this harness.</summary>
     public MigrationSeams Seams { get; }
@@ -44,15 +55,16 @@ internal sealed class ToolHarness : IAsyncDisposable
     public string TargetDatabaseName => _target.DatabaseName;
 
     /// <summary>Builds the fake restore and a migrated target. Both are dropped on disposal.</summary>
+    /// <param name="confirmed">The people pairs the run treats as confirmed; the fake restore's own pairs when null.</param>
     /// <returns>The ready harness.</returns>
-    public static async Task<ToolHarness> CreateAsync()
+    public static async Task<ToolHarness> CreateAsync(ConfirmedPeople? confirmed = null)
     {
         var token = TestContext.Current.CancellationToken;
         var restore = await FakeLegacyRestore.CreateAsync(token);
         try
         {
             var target = await CspsDatabase.CreateAsync();
-            return new ToolHarness(restore, target);
+            return new ToolHarness(restore, target, confirmed ?? FakeConfirmedPeople);
         }
         catch
         {
