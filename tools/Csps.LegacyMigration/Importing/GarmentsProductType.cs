@@ -15,6 +15,12 @@ internal static class GarmentsProductType
     /// <summary>The name of the product type.</summary>
     public const string Name = "Garments";
 
+    /// <summary>
+    /// The stand-in id the plan uses for the pure checks while Garments does not exist yet. It never reaches a write: a real run creates
+    /// Garments and rebuilds the plan with its real id before the first order is saved, and the reference lookups skip this id.
+    /// </summary>
+    public static readonly Guid PendingId = new("00000000-0000-0000-0000-00000000a001");
+
     /// <summary>Finds the product type by its name, whether it is active or retired.</summary>
     /// <param name="provider">The tool's service provider.</param>
     /// <param name="cancellationToken">Cancels the read.</param>

@@ -17,6 +17,7 @@ namespace Csps.LegacyMigration.Reading;
 /// <param name="Roles">Every legacy role.</param>
 /// <param name="UserRoles">Every legacy user-to-role link.</param>
 /// <param name="StatusNames">The legacy status names by id.</param>
+/// <param name="OrderTypeIds">The ids of the legacy order types; the lowest is the one type every order uses (15 D-41).</param>
 internal sealed record LegacyImportSet(
     IReadOnlyList<FullOrdersRow> Orders,
     IReadOnlyList<FullOrderItemsRow> Items,
@@ -28,7 +29,8 @@ internal sealed record LegacyImportSet(
     IReadOnlyList<FullAspNetUsersRow> Users,
     IReadOnlyList<FullAspNetRolesRow> Roles,
     IReadOnlyList<FullAspNetUserRolesRow> UserRoles,
-    IReadOnlyDictionary<int, string?> StatusNames)
+    IReadOnlyDictionary<int, string?> StatusNames,
+    IReadOnlyList<int>? OrderTypeIds = null)
 {
     /// <summary>Gets the company expenses (15 D-16), in legacy id order.</summary>
     public IReadOnlyList<FullExpensesRow> CompanyExpenses => [.. Expenses.Where(static expense => expense.IsCompanyExpenses)];
@@ -73,7 +75,8 @@ internal static class LegacyImportSource
                 await source.AspNetUsers.OrderBy(static row => row.Id).ToListAsync(cancellationToken).ConfigureAwait(false),
                 await source.AspNetRoles.OrderBy(static row => row.Id).ToListAsync(cancellationToken).ConfigureAwait(false),
                 await source.AspNetUserRoles.OrderBy(static row => row.UserId).ThenBy(static row => row.RoleId).ToListAsync(cancellationToken).ConfigureAwait(false),
-                statuses);
+                statuses,
+                await source.OrderTypes.Select(static row => row.OrderTypeId).OrderBy(static id => id).ToListAsync(cancellationToken).ConfigureAwait(false));
         }
     }
 }
