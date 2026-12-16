@@ -12,6 +12,7 @@ using Csps.Infrastructure.Expenses;
 using Csps.Infrastructure.Identity;
 using Csps.Infrastructure.Images;
 using Csps.Infrastructure.IntegrationTests.Auditing;
+using Csps.Infrastructure.Money;
 using Csps.Infrastructure.Orders;
 using Csps.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -131,6 +132,90 @@ public sealed class LegacyImportLabelTests(CspsDatabase database) : IClassFixtur
         entry.Actor.ShouldNotBeNull().Name.ShouldBe("Legacy import");
         entry.OrderNumber.ShouldBe(LegacyOrderNumber);
         entry.OrderSnapshot.ShouldNotBeNull().Number.ShouldBe(LegacyOrderNumber);
+    }
+
+    [Fact]
+    public async Task ATransferTheHolderRecordedReadsLegacyImportInTheTransferListAndTheLedgerWhileItsPartiesKeepTheirNames()
+    {
+        await database.ResetAsync();
+        var sender = await OrderSeeding.AddStaffAsync(database, "Mina", Now);
+        var receiver = await OrderSeeding.AddStaffAsync(database, "Liza", Now, "Dizon");
+        var imported = await MoneySeeding.AddTransferAsync(database, new SeedTransfer(sender, receiver, 100.00m, Today) { CreatedById = LegacyHolder.Id }, Now);
+        var byStaff = await MoneySeeding.AddTransferAsync(database, new SeedTransfer(sender, receiver, 200.00m, Today), Now);
+        await using var context = database.CreateContext();
+        var reader = new StaffMoneyReader(context);
+
+        var list = await reader.ListTransfersAsync(null, false, 1, 10, TestContext.Current.CancellationToken);
+        var ledger = await reader.GetLedgerPageAsync(sender, 1, 10, false, TestContext.Current.CancellationToken);
+
+        var listed = list.Items.Single(item => item.Id == imported);
+        listed.RecordedBy.ShouldBe(new ActorRef(LegacyHolder.Id, "Legacy import", false));
+        listed.From.Name.ShouldBe("Mina Mercado");
+        listed.To.Name.ShouldBe("Liza Dizon");
+        list.Items.Single(item => item.Id == byStaff).RecordedBy.ShouldNotBeNull().Name.ShouldBe("Mina Mercado");
+        var row = ledger.Rows.Single(entry => entry.SourceId == imported);
+        row.RecordedBy.ShouldBe(new ActorRef(LegacyHolder.Id, "Legacy import", false));
+        row.Counterpart.ShouldNotBeNull().Name.ShouldBe("Liza Dizon");
+        ledger.Rows.Single(entry => entry.SourceId == byStaff).RecordedBy.ShouldNotBeNull().Name.ShouldBe("Mina Mercado");
+    }
+
+    [Theory]
+    [InlineData("Legacy import")]
+    [InlineData("legacy IMPORT")]
+    [InlineData("  Legacy import  ")]
+    [InlineData("import")]
+    [InlineData("Legacy")]
+    public async Task SearchingExpensesForTheImportNameFindsWhatTheHolderRecordedInTheLiveAndTheDeletedList(string search)
+    {
+        var (holderExpense, deletedHolderExpense, staffExpense) = await SeedSearchExpensesAsync();
+        await using var context = database.CreateContext();
+        var reader = new CompanyExpenseReader(context);
+
+        var live = await reader.ListAsync(new CompanyExpenseListQuery(Today.AddDays(-1), Today.AddDays(1), null, search, 1, 10), TestContext.Current.CancellationToken);
+        var deleted = await reader.ListDeletedAsync(new DeletedExpenseListQuery(null, search, 1, 10), TestContext.Current.CancellationToken);
+
+        live.Items.Select(item => item.Id).ShouldBe([holderExpense]);
+        deleted.Items.Select(item => item.Id).ShouldBe([deletedHolderExpense]);
+        live.Items.Select(item => item.Id).ShouldNotContain(staffExpense);
+    }
+
+    [Fact]
+    public async Task AStaffRecordedExpenseIsNotFoundByTheImportNameAndAnOrdinarySearchStillWorks()
+    {
+        var (_, _, staffExpense) = await SeedSearchExpensesAsync();
+        await using var context = database.CreateContext();
+        var reader = new CompanyExpenseReader(context);
+
+        var byName = await reader.ListAsync(new CompanyExpenseListQuery(Today.AddDays(-1), Today.AddDays(1), null, "Mina", 1, 10), TestContext.Current.CancellationToken);
+        var byWord = await reader.ListAsync(new CompanyExpenseListQuery(Today.AddDays(-1), Today.AddDays(1), null, "Staff thread", 1, 10), TestContext.Current.CancellationToken);
+        var none = await reader.ListAsync(new CompanyExpenseListQuery(Today.AddDays(-1), Today.AddDays(1), null, "Legacy imported", 1, 10), TestContext.Current.CancellationToken);
+
+        byName.Items.Select(item => item.Id).ShouldBe([staffExpense]);
+        byWord.Items.Select(item => item.Id).ShouldBe([staffExpense]);
+        none.Items.ShouldBeEmpty();
+    }
+
+    // One expense the holder recorded and paid, one of its own that staff deleted, and one a staff member recorded and paid.
+    private async Task<(Guid Holder, Guid DeletedHolder, Guid Staff)> SeedSearchExpensesAsync()
+    {
+        await database.ResetAsync();
+        var staff = await OrderSeeding.AddStaffAsync(database, "Mina", Now);
+        var categoryId = ExpenseCategorySeed.Rows.Single(row => row.Name == "Supplies").Id;
+        var holder = CompanyExpense.Create(Today, categoryId, "Holder thread", 250m, LegacyHolder.Id, null, Today, Now).Value;
+        var deletedHolder = CompanyExpense.Create(Today, categoryId, "Old holder thread", 150m, LegacyHolder.Id, null, Today, Now).Value;
+        deletedHolder.SoftDelete(staff, Now).ShouldBeTrue();
+        var byStaff = CompanyExpense.Create(Today, categoryId, "Staff thread", 90m, staff, null, Today, Now).Value;
+        await using var context = database.CreateContext();
+        foreach (var (expense, recorder) in new[] { (holder, LegacyHolder.Id), (deletedHolder, LegacyHolder.Id), (byStaff, staff) })
+        {
+            context.CompanyExpenses.Add(expense);
+            var entry = context.Entry(expense);
+            entry.Property(row => row.CreatedById).CurrentValue = recorder;
+            entry.Property(row => row.CreatedAtUtc).CurrentValue = Now;
+        }
+
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return (holder.Id, deletedHolder.Id, byStaff.Id);
     }
 
     private async Task<OrderDetailResponse?> ReadOrderAsync(Guid id)

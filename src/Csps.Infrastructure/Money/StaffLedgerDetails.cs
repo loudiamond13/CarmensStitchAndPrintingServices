@@ -3,6 +3,7 @@ using Csps.Application.Money;
 using Csps.Application.Users;
 using Csps.Domain.Money;
 using Csps.Domain.Orders;
+using Csps.Infrastructure.Identity;
 using Csps.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -189,9 +190,7 @@ internal static class StaffLedgerDetails
                    Note = detail.Note,
                    Version = RowVersions.ToText(detail.RowVersion),
                    IsHandover = detail.IsHandover,
-                   RecordedBy = detail.CreatedById is { } recordedBy && detail.RecorderFirst is not null
-                       ? new ActorRef(recordedBy, $"{detail.RecorderFirst} {detail.RecorderLast}", detail.RecorderFormer)
-                       : null,
+                   RecordedBy = ActorRefs.Named(detail.CreatedById, detail.RecorderFirst, detail.RecorderLast, detail.RecorderFormer),
                    DeletedBy = detail.DeletedById is { } deletedBy && detail.DeleterFirst is not null
                        ? new ActorRef(deletedBy, $"{detail.DeleterFirst} {detail.DeleterLast}", detail.DeleterFormer)
                        : null,

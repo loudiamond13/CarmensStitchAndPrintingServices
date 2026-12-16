@@ -1,6 +1,6 @@
 ---
 created: 2026-11-07T05:20:00-06:00
-updated: 2026-11-09T23:12:00-06:00
+updated: 2026-12-16T10:50:00-06:00
 ---
 
 # The staff money API
@@ -341,7 +341,8 @@ A page outside those limits answers `400` with the shared list words under the f
 - The order is transfer date (newest first), then the time recorded (newest first), then id.
 - A **Manager** sees every transfer. An **Admin** sees only the transfers they sent or received, a hand-over to them included.
 - Each item has `id`, `from` and `to` (`{ id, name, formerStaff }`), `amount`, `transferDate`, `note`, `isHandover`, `recordedBy`,
-  `recordedAtUtc`, `isDeleted`, `deletedBy`, `deletedAtUtc` and `version`. **It never carries a balance.**
+  `recordedAtUtc`, `isDeleted`, `deletedBy`, `deletedAtUtc` and `version`. **It never carries a balance.** A transfer the legacy
+  import recorded reads `recordedBy` as "Legacy import", here and in the ledger entry; money fields keep "Legacy / unassigned" (16 D-45).
 - Deleted transfers are left out unless a Manager sends `deleted=true`. Then each shows `isDeleted: true` with who deleted it and when.
   An Admin who sends `deleted=true` gets `403` `Only Managers can see deleted transfers.` before anything is read, and an Admin's
   list never holds a deleted transfer (D-31).

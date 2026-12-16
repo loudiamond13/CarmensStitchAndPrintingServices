@@ -7,6 +7,7 @@ using Csps.Application.Users;
 using Csps.Domain.Identity;
 using Csps.Domain.Money;
 using Csps.Domain.Orders;
+using Csps.Infrastructure.Identity;
 using Csps.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -227,9 +228,7 @@ internal sealed class StaffMoneyReader(CspsDbContext context) : IStaffMoneyReade
                 row.TransferDate,
                 row.Note,
                 row.IsHandover,
-                row.CreatedById is { } recordedBy && row.RecorderFirst is not null
-                    ? new ActorRef(recordedBy, $"{row.RecorderFirst} {row.RecorderLast}", row.RecorderFormer)
-                    : null,
+                ActorRefs.Named(row.CreatedById, row.RecorderFirst, row.RecorderLast, row.RecorderFormer),
                 row.CreatedAtUtc,
                 row.DeletedAtUtc is not null,
                 row.DeletedById is { } deletedBy && row.DeleterFirst is not null

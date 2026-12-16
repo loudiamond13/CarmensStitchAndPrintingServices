@@ -3,6 +3,7 @@ using Csps.Application.Ports;
 using Csps.Application.Security;
 using Csps.Application.Users;
 using Csps.Domain.Expenses;
+using Csps.Domain.Identity;
 using Csps.Infrastructure.Common;
 using Csps.Infrastructure.Identity;
 using Csps.Infrastructure.Persistence;
@@ -280,7 +281,7 @@ internal sealed class CompanyExpenseReader(CspsDbContext context) : ICompanyExpe
     }
 
     // The window, then the optional category and search. The search looks at the description and at the names of the payer and the
-    // recorder, never at the notes (D-19). A typed wildcard stays literal (CWE-943).
+    // recorder (the Legacy holder as the recorder reads "Legacy import"), never at the notes (D-19). A typed wildcard stays literal (CWE-943).
     private IQueryable<CompanyExpense> Filter(IQueryable<CompanyExpense> expenses, CompanyExpenseListQuery query)
     {
         return Narrow(expenses.Where(expense => expense.ExpenseDate >= query.From && expense.ExpenseDate <= query.To), query.CategoryId, query.Search);
@@ -297,8 +298,12 @@ internal sealed class CompanyExpenseReader(CspsDbContext context) : ICompanyExpe
         if (searchText is { } search)
         {
             var pattern = LikePattern.Contains(search);
+
+            // The import's records show the Legacy holder as "Legacy import", so a search for that text also finds what the holder recorded.
+            var matchesImportName = LegacyHolder.ImportDisplayName.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase);
             expenses = expenses.Where(expense =>
                 EF.Functions.Like(expense.Description, pattern, LikePattern.EscapeCharacter)
+                || (matchesImportName && expense.CreatedById == LegacyHolder.Id)
                 || context.Users.Any(person =>
                     (person.Id == expense.PaidByUserId || person.Id == expense.CreatedById)
                     && (EF.Functions.Like(person.FirstName, pattern, LikePattern.EscapeCharacter)
