@@ -26,9 +26,6 @@ public sealed partial class ToolSourceRulesTests
         // 07.1 D-86: proves the read-only guard refuses raw SQL.
         "Csps.Legacy.Shared.Tests/ReadOnlyGuardTests.cs",
 
-        // D-68: same purpose as the D-86 proof, against the discovery context.
-        "Csps.Legacy.Shared.Tests/DiscoveryModelTests.cs",
-
         // D-68: SET DEADLOCK_PRIORITY LOW has no EF call.
         "Csps.Server.IntegrationTests/Users/CreateUserDeadlockTests.cs",
     ];

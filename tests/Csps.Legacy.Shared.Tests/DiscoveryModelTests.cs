@@ -234,26 +234,6 @@ public sealed class DiscoveryModelTests
         }
     }
 
-    [Fact]
-    public async Task RawSqlCommandsAreRefusedAndChangeNothing()
-    {
-        var token = TestContext.Current.CancellationToken;
-        var fake = await CreateWithOneOrderAsync(token);
-        await using (fake.ConfigureAwait(true))
-        {
-            var context = DiscoveryDbContext.Open(fake.ConnectionString);
-            await using (context.ConfigureAwait(true))
-            {
-                // Raw SQL appears here only to prove the guard refuses it; the tool itself holds none.
-                await Should.ThrowAsync<InvalidOperationException>(() => context.Database.ExecuteSqlRawAsync("DELETE FROM [Orders]", token));
-                await Should.ThrowAsync<InvalidOperationException>(async () => await context.Set<FullOrdersRow>().FromSqlRaw("SELECT * FROM [Orders]").ToListAsync(token));
-                await Should.ThrowAsync<InvalidOperationException>(async () => await context.Database.SqlQueryRaw<int>("SELECT 1 AS [Value]").ToListAsync(token));
-            }
-
-            (await fake.CountAsync<FullOrdersRow>(token)).ShouldBe(3);
-        }
-    }
-
     private static Task<FakeLegacyRestore> CreateWithOneOrderAsync(CancellationToken token) => FakeLegacyRestore.CreateAsync(token);
 
     private static DiscoveryDbContext OpenModelOnly() => DiscoveryDbContext.Open("Server=model-only.invalid;Database=ModelOnly;Integrated Security=true");
