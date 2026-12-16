@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using Csps.Domain.Common;
 
 namespace Csps.Domain.Orders;
@@ -24,6 +26,11 @@ internal static class OrderImportChecks
 
     /// <summary>The message for a part stamp given when the order has no stamp.</summary>
     internal const string AttributionNeedsOrder = "Give the order a stamp before stamping its parts.";
+
+    /// <summary>The message for a kind of part whose stamp count differs from its part count; <c>{0}</c> is the part's name.</summary>
+    internal const string StampPerPartFormat = "Give one stamp for each {0}.";
+
+    private static readonly CompositeFormat StampPerPart = CompositeFormat.Parse(StampPerPartFormat);
 
     /// <summary>The message for an empty order number.</summary>
     internal const string NumberRequired = "Enter the order number.";
@@ -190,7 +197,7 @@ internal static class OrderImportChecks
         {
             if (stamps.Count != count)
             {
-                return OrderRules.Reject<bool>(field, $"Give one stamp for each {noun}.");
+                return OrderRules.Reject<bool>(field, string.Format(CultureInfo.InvariantCulture, StampPerPart, noun));
             }
 
             for (var index = 0; index < stamps.Count; index++)

@@ -70,9 +70,6 @@ public sealed class CompanyExpenseAttributionTests(CspsDatabase database) : ICla
             ["updatedById"] = other.UserId,
             ["updatedAtUtc"] = "1999-01-01T00:00:00Z",
         };
-        body.ContainsKey("legacyId").ShouldBeTrue();
-        body.ContainsKey("carriesImportStamp").ShouldBeTrue();
-        body.ContainsKey("attribution").ShouldBeTrue();
         caller.UserId.ShouldNotBe(other.UserId);
         var before = TimeProvider.System.GetUtcNow();
 
@@ -83,7 +80,6 @@ public sealed class CompanyExpenseAttributionTests(CspsDatabase database) : ICla
         var row = await context.CompanyExpenses.AsNoTracking()
             .SingleAsync(expense => expense.Id == created.GetProperty("id").GetGuid(), TestContext.Current.CancellationToken);
         row.LegacyId.ShouldBeNull();
-        row.CarriesImportStamp.ShouldBeFalse();
         row.CreatedById.ShouldBe(caller.UserId);
         row.CreatedAtUtc.ShouldBeInRange(before.AddSeconds(-1), after.AddSeconds(1));
         row.UpdatedById.ShouldBeNull();

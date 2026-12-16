@@ -18,7 +18,8 @@ namespace Csps.Application.Orders;
 /// Legacy holder always passes.
 /// All failures come back together in one 400 on their own paths. Only after every check passed is the order number lock taken: the
 /// number must not be taken, the year's counter is lifted past the legacy number (ORD-14), and the order, its history and the
-/// counter save in one transaction. An import is tooling, not a staff change, so it writes no audit entry.
+/// counter save in one transaction. The order and each part are added once and saved in that one save, because a record saved
+/// again would read as a staff edit. An import is tooling, not a staff change, so it writes no audit entry.
 /// </summary>
 public sealed class ImportOrderHandler(
     IOrders orders,

@@ -11,8 +11,9 @@ namespace Csps.Infrastructure.Persistence;
 /// the clock. A new record gets Created*; a changed one gets Updated*. A record that is also <see cref="IEditVersioned"/>
 /// is stamped only when its edit version changed, so Identity bookkeeping (failed-password count, rehash, security stamp)
 /// never counts as a staff edit. A new record that carries the import marker keeps the stamps its factory set, but only while
-/// the import scope is active; otherwise the save is refused before anything is written. Stateless apart from its three
-/// singleton services, so one instance serves every context.
+/// the import scope is active; otherwise the save is refused before anything is written. An import saves each record once: a
+/// marked record saved again is a staff edit, so its legacy updater is replaced by the actor and the clock. Stateless apart from
+/// its three singleton services, so one instance serves every context.
 /// </summary>
 /// <param name="actor">The signed-in user, read on every save.</param>
 /// <param name="time">The clock.</param>

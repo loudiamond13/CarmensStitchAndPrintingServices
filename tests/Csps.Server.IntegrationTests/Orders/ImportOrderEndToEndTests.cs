@@ -13,14 +13,14 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Csps.Server.IntegrationTests.Orders;
 
 /// <summary>
 /// ORD-21, ORD-14: a legacy order comes in as it was, with exact figures, and the numbers after it never collide. The Testing host
-/// cannot start in a Release build (no email sink), so the whole class is Debug only, as the other Testing host classes are.
+/// cannot start in a Release build (no email sink), so the whole class is Debug only. It resolves the order import handler, which
+/// only the Debug-only Testing host registers, so the Debug-only rule also keeps it from asking a Release host for a service it lacks.
 /// </summary>
 public sealed class ImportOrderEndToEndTests(CspsDatabase database) : IClassFixture<CspsDatabase>
 {
@@ -240,8 +240,6 @@ public sealed class ImportOrderEndToEndTests(CspsDatabase database) : IClassFixt
                 factory = AuthClient.WithClock(baseFactory, clock).WithWebHostBuilder(builder => builder.ConfigureTestServices(
                     services =>
                     {
-                        // The rig registers the handler itself, so it never depends on a Debug-only host registration.
-                        services.TryAddScoped<ImportOrderHandler>();
                         services.PostConfigureAll<JwtBearerOptions>(options =>
                             options.TokenValidationParameters.LifetimeValidator = (notBefore, expires, _, parameters) =>
                             {

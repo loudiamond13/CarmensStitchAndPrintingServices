@@ -1,6 +1,6 @@
 ---
 created: 2026-10-28T10:45:00-05:00
-updated: 2026-12-16T00:16:00-06:00
+updated: 2026-12-16T10:41:00-06:00
 ---
 
 # The orders API
@@ -707,8 +707,9 @@ What it does, in order:
    was already overpaid keeps every payment and shows the matching `customerCredit` (D-14). Text is trimmed like on any order, and text
    that is too long for its column is refused, never cut short.
 2. The handler checks that every product type, payment method and order expense category exists, and that every receiver, refunder,
-   payer and status history person is a known account. All failures come back together in one `400` on their own paths, such as
-   `items[1].productTypeId` or `payments[0].receivedByUserId`.
+   payer and status history person is a known account, and so is the creator and updater of every stamp. All failures come back
+   together in one `400` on their own paths, such as `items[1].productTypeId`, `payments[0].receivedByUserId` or
+   `itemAttributions[0].createdById`.
 3. Only then is the order number lock taken. The number must not be used by any order, deleted ones included (`422 orders.number-taken`,
    "This order number is already used."), the year's counter is lifted (below), and the order, its history and the counter save in one
    transaction. A lock that times out, or a save that was a deadlock victim, is the same `409 orders.busy` as on create.
@@ -752,6 +753,10 @@ stops the second one and the answer is the same `422 orders.number-taken`.
 
 **No audit entry.** An import is tooling, not a staff change, so it writes no audit entry and no `recordedBy` person (it reads
 **System**). The Phase 16 reconciliation report is the record of what came in.
+
+**Stamps and saving once.** The order and each part keep the legacy creator and times only with the import tool's scope (16 D-40);
+any other host refuses the save and writes nothing. An import saves each record once (16 D-45): a marked record saved a second
+time is a staff edit, so its legacy updater would be replaced by the actor and the clock. Every stamp person must have an account.
 
 **Open question (MIG-09, Phase 15).** Who the receiver of a legacy payment, the refunder of a legacy refund and the payer of a legacy
 expense should be when the old data does not say is the owner's final ruling in Phase 15. Until then the import accepts the hidden

@@ -4,8 +4,8 @@ namespace Csps.Domain.Orders;
 
 /// <summary>
 /// One refund on an order (ORD-18, D-07): money handed back to the customer on a day, for a short reason, by one staff member.
-/// The refunder is who gave the money back, not who typed the refund in; who recorded it and when are set only by the database
-/// layer (SEC-08).
+/// The refunder is who gave the money back, not who typed the refund in; who recorded it and when are set by the database
+/// layer, or by the import factory (SEC-08, 16 D-40).
 /// </summary>
 public sealed class OrderRefund : IAttributedRecord, IImportStamped
 {

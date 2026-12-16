@@ -3,6 +3,7 @@ using Csps.Application.Ports;
 using Csps.Domain.Common;
 using Csps.Domain.Expenses;
 using Csps.Domain.Identity;
+using Csps.Domain.Money;
 using Csps.Infrastructure.Identity;
 using Csps.Infrastructure.Persistence;
 using Csps.Testing;
@@ -208,6 +209,72 @@ public sealed class RecordStampInterceptorTests(CspsDatabase database) : IClassF
         saved.CreatedById.ShouldBe(actor);
         saved.CreatedAtUtc.ShouldBe(Now);
         (await ReadAsync(newUser)).CreatedById.ShouldBe(actor);
+    }
+
+    [Fact]
+    public async Task AnImportedTransferWithTheScopeOffIsRefusedAndNothingIsWritten()
+    {
+        var actor = await NewUserAsync();
+        var imported = NewImportedTransfer(await NewUserAsync());
+        await using var context = CreateContext(actor, new FakeTimeProvider(Now), new NoImportStampScope());
+        context.MoneyTransfers.Add(imported);
+
+        var thrown = await Should.ThrowAsync<InvalidOperationException>(() => context.SaveChangesAsync(TestContext.Current.CancellationToken));
+
+        thrown.Message.ShouldBe("An imported record was saved outside an import.");
+        await using var reading = database.CreateContext();
+        (await reading.MoneyTransfers.AnyAsync(row => row.Id == imported.Id, TestContext.Current.CancellationToken)).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task AnImportedTransferWithTheScopeOnKeepsItsFourStamps()
+    {
+        var actor = await NewUserAsync();
+        var imported = NewImportedTransfer(await NewUserAsync());
+        await using (var context = CreateContext(actor, new FakeTimeProvider(Now), new ActiveScope()))
+        {
+            context.MoneyTransfers.Add(imported);
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using var reading = database.CreateContext();
+        var saved = await reading.MoneyTransfers.AsNoTracking().SingleAsync(row => row.Id == imported.Id, TestContext.Current.CancellationToken);
+        saved.CreatedById.ShouldBe(LegacyHolder.Id);
+        saved.CreatedAtUtc.ShouldBe(LegacyCreated);
+        saved.UpdatedById.ShouldBe(LegacyHolder.Id);
+        saved.UpdatedAtUtc.ShouldBe(LegacyUpdated);
+    }
+
+    // Why an import saves each record once: a marked record saved again is a staff edit, and the legacy updater is replaced.
+    [Fact]
+    public async Task AMarkedRecordSavedAgainAsAnEditReadsTheActorAndTheClockAsUpdater()
+    {
+        var actor = await NewUserAsync();
+        var imported = NewImportedExpense();
+        await using (var context = CreateContext(actor, new FakeTimeProvider(Now), new ActiveScope()))
+        {
+            context.CompanyExpenses.Add(imported);
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            imported.Update(new DateOnly(2019, 3, 14), ExpenseCategorySeed.OthersId, "Edited after the import", 300m, LegacyHolder.Id, null, new DateOnly(2026, 10, 17))
+                .IsSuccess.ShouldBeTrue();
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using var reading = database.CreateContext();
+        var saved = await reading.CompanyExpenses.AsNoTracking().SingleAsync(expense => expense.Id == imported.Id, TestContext.Current.CancellationToken);
+        saved.CreatedById.ShouldBe(LegacyHolder.Id);
+        saved.CreatedAtUtc.ShouldBe(LegacyCreated);
+        saved.UpdatedById.ShouldBe(actor);
+        saved.UpdatedAtUtc.ShouldBe(Now);
+    }
+
+    private static MoneyTransfer NewImportedTransfer(Guid receiver)
+    {
+        var attribution = new ImportedAttribution(LegacyHolder.Id, LegacyCreated, LegacyHolder.Id, LegacyUpdated);
+        var imported = MoneyTransfer.Import(LegacyHolder.Id, receiver, 125.00m, new DateOnly(2019, 3, 14), "Imported transfer", attribution, Now);
+        imported.IsSuccess.ShouldBeTrue();
+        return imported.Value;
     }
 
     private static CompanyExpense NewImportedExpense()

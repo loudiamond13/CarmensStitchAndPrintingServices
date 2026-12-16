@@ -63,6 +63,58 @@ public sealed class ImportCompanyExpensesHandlerTests
         harness.Expenses.ReceivedCalls().ShouldBeEmpty();
     }
 
+    // The refusal order is fixed: an empty row, then a repeated legacy id, then the rules, then the id lookups.
+    [Fact]
+    public async Task AnEmptyRowIsReportedBeforeARepeatedLegacyId()
+    {
+        var harness = new Harness();
+
+        var result = await harness.Handler.HandleAsync([Row(1), null!, Row(1)], TestContext.Current.CancellationToken);
+
+        result.Error.FieldErrors.ShouldNotBeNull().Keys.ShouldBe(["[1]"]);
+        harness.Expenses.ReceivedCalls().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task AnEmptyRowIsReportedBeforeARuleFailureAndTheRuleIsNotChecked()
+    {
+        var harness = new Harness();
+        var tooLong = Row(2) with { Description = new string('x', ExpenseRules.DescriptionMaxLength + 1) };
+
+        var result = await harness.Handler.HandleAsync([Row(1), null!, tooLong], TestContext.Current.CancellationToken);
+
+        result.Error.FieldErrors.ShouldNotBeNull().Keys.ShouldBe(["[1]"]);
+        harness.Expenses.ReceivedCalls().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ARepeatedLegacyIdIsReportedBeforeARuleFailure()
+    {
+        var harness = new Harness();
+        var tooLong = Row(1) with { Description = new string('x', ExpenseRules.DescriptionMaxLength + 1) };
+
+        var result = await harness.Handler.HandleAsync([Row(1), tooLong], TestContext.Current.CancellationToken);
+
+        result.Error.FieldErrors.ShouldNotBeNull().Keys.ShouldBe(["[1].legacyId"]);
+        harness.Expenses.ReceivedCalls().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ARowWithARuleFailureAndAnUnknownCategoryReportsOnlyTheRuleAndAsksNothingAboutIt()
+    {
+        var harness = new Harness();
+        var both = Row(2) with { Description = new string('x', ExpenseRules.DescriptionMaxLength + 1), CategoryId = UnknownId, PaidByUserId = UnknownId };
+
+        var result = await harness.Handler.HandleAsync([both, Row(3) with { PaidByUserId = UnknownId }], TestContext.Current.CancellationToken);
+
+        var fields = result.Error.FieldErrors.ShouldNotBeNull();
+        fields.Keys.Order(StringComparer.Ordinal).ShouldBe(["[0].description", "[1].paidByUserId"]);
+        fields["[0].description"].ShouldBe([$"Legacy expense 2: {ExpenseRules.DescriptionTooLong}"]);
+        await harness.Categories.DidNotReceive().GetStateAsync(UnknownId, Arg.Any<CancellationToken>());
+        harness.Added.ShouldBeEmpty();
+        harness.Unit.Saves.ShouldBe(0);
+    }
+
     [Fact]
     public async Task ARowThatBreaksARuleSavesNothingOfTheBatch()
     {

@@ -4,7 +4,7 @@ namespace Csps.Domain.Orders;
 
 /// <summary>
 /// One line of an order (ORD-13): a product type, a description, an optional size or variant, a quantity and a unit price.
-/// The line total is stored with the line. Who added it and when are set only by the database layer (SEC-08).
+/// The line total is stored with the line. Who added it and when are set by the database layer, or by the import factory (SEC-08, 16 D-40).
 /// </summary>
 public sealed class OrderItem : IAttributedRecord, IImportStamped
 {

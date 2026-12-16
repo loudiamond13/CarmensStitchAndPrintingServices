@@ -4,7 +4,7 @@ namespace Csps.Domain.Orders;
 
 /// <summary>
 /// One payment on an order (ORD-05, ORD-22): money received on a day, by one method, held by one staff member. The receiver is
-/// who has the money, not who typed the payment in; who recorded it and when are set only by the database layer (SEC-08).
+/// who has the money, not who typed the payment in; who recorded it and when are set by the database layer, or by the import factory (SEC-08, 16 D-40).
 /// </summary>
 public sealed class OrderPayment : IAttributedRecord, IImportStamped
 {
