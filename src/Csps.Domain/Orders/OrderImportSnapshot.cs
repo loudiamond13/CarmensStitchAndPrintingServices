@@ -1,3 +1,5 @@
+using Csps.Domain.Common;
+
 namespace Csps.Domain.Orders;
 
 /// <summary>One row of an imported order's status history (ORD-16, D-06).</summary>
@@ -32,4 +34,13 @@ public sealed record OrderImportSnapshot(string Number, OrderDetails Details, Or
 
     /// <summary>Gets the status history, oldest first; when empty, one row is written (no earlier status, no person, at the import time).</summary>
     public IReadOnlyList<ImportedStatusChange> StatusHistory { get; init; } = [];
+
+    /// <summary>Gets the legacy creator and times of the order; null when the order is not stamped (the default).</summary>
+    public ImportedAttribution? Attribution { get; init; }
+
+    /// <summary>Gets the stamps of the items, one per item in the same order; empty when nothing is stamped.</summary>
+    public IReadOnlyList<ImportedAttribution> ItemAttributions { get; init; } = [];
+
+    /// <summary>Gets the stamps of the payments, one per payment in the same order; empty when nothing is stamped.</summary>
+    public IReadOnlyList<ImportedAttribution> PaymentAttributions { get; init; } = [];
 }

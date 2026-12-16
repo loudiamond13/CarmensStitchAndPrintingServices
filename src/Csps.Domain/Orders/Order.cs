@@ -11,8 +11,11 @@ namespace Csps.Domain.Orders;
 /// order's details or children starts with <c>EnsureEditable</c>, so a Completed or Cancelled order is locked until it is reopened (D-05).
 /// The one exception is a refund on a Cancelled order, which may be recorded, edited and removed without a reopen (D-05, D-35).
 /// </summary>
-public sealed class Order : IAttributedRecord, IEditVersioned
+public sealed class Order : IAttributedRecord, IEditVersioned, IImportStamped
 {
+    // Set only by Import; never stored.
+    private bool _carriesImportStamp;
+
     private readonly List<OrderItem> _items = [];
     private readonly List<OrderImage> _images = [];
     private readonly List<OrderDiscount> _discounts = [];
@@ -151,6 +154,19 @@ public sealed class Order : IAttributedRecord, IEditVersioned
 
     /// <inheritdoc />
     public DateTimeOffset? UpdatedAtUtc { get; private set; }
+
+    /// <inheritdoc />
+    public bool CarriesImportStamp => _carriesImportStamp;
+
+    // Sets the legacy stamps and the marker; only Order.Import calls it.
+    internal void ApplyImportStamp(ImportedAttribution attribution)
+    {
+        CreatedById = attribution.CreatedById;
+        CreatedAtUtc = attribution.CreatedAtUtc.ToUniversalTime();
+        UpdatedById = attribution.UpdatedById;
+        UpdatedAtUtc = attribution.UpdatedAtUtc?.ToUniversalTime();
+        _carriesImportStamp = true;
+    }
 
     /// <summary>Gets when the order was soft-deleted; null while it counts (D-26).</summary>
     public DateTimeOffset? DeletedAtUtc { get; private set; }
@@ -418,6 +434,7 @@ public sealed class Order : IAttributedRecord, IEditVersioned
             order._statusChanges.Add(new OrderStatusChange(Guid.CreateVersion7(now), order.Id, row.FromStatus, row.ToStatus, row.ChangedById, row.ChangedAtUtc) { Order = order });
         }
 
+        order.ApplyImportStamps(snapshot);
         try
         {
             order.Recalculate();
@@ -1571,6 +1588,26 @@ public sealed class Order : IAttributedRecord, IEditVersioned
         if (!string.Equals(stored, edited, StringComparison.Ordinal))
         {
             fields.Add(name);
+        }
+    }
+
+    // Puts the legacy stamps on the order and on each child, by position. The checks have already matched the list lengths.
+    private void ApplyImportStamps(OrderImportSnapshot snapshot)
+    {
+        if (snapshot.Attribution is not { } stamp)
+        {
+            return;
+        }
+
+        ApplyImportStamp(stamp);
+        for (var position = 0; position < _items.Count; position++)
+        {
+            _items[position].ApplyImportStamp(snapshot.ItemAttributions[position]);
+        }
+
+        for (var position = 0; position < _payments.Count; position++)
+        {
+            _payments[position].ApplyImportStamp(snapshot.PaymentAttributions[position]);
         }
     }
 

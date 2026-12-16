@@ -67,7 +67,7 @@ public sealed class OrderImportAttributionTests
     {
         var first = new ImportedAttribution(Admin, new DateTimeOffset(2025, 3, 4, 2, 30, 0, 500, TimeSpan.Zero), null, null);
         var second = first with { CreatedAtUtc = first.CreatedAtUtc.AddMilliseconds(1) };
-        var snapshot = Valid() with { Items = [Item(), Item()], Attribution = OrderStamp, ItemAttributions = [first, second], PaymentAttributions = [] };
+        var snapshot = Valid() with { Items = [Item(), Item()], Payments = [], Attribution = OrderStamp, ItemAttributions = [first, second] };
 
         var order = Order.Import(snapshot, OrderImportRules.Default, Now, Today).Value;
 
