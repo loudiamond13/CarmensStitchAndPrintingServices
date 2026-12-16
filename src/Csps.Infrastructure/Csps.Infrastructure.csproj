@@ -20,7 +20,7 @@
     <InternalsVisibleTo Include="Csps.EmailPreview" />
     <!-- The legacy fit check registers the internal unit of work for its trial import (07.1 D-07). -->
     <InternalsVisibleTo Include="Csps.LegacyFitCheck" />
-    <!-- The legacy import tool composes the internal audit trail for its host (16 D-33, plan 16-14). -->
+    <!-- The legacy import tool registers the internal unit of work for its per-order transactions (16 D-33, plan 16-14, WR5-07). Its source rules allow no other internal type. -->
     <InternalsVisibleTo Include="Csps.LegacyMigration" />
   </ItemGroup>
 

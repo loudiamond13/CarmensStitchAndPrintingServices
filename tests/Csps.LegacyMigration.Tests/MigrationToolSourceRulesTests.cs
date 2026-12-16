@@ -36,6 +36,7 @@ public sealed partial class MigrationToolSourceRulesTests
         "Host.CreateApplicationBuilder",
     ];
 
+    private const string AllowedInternal = "CspsUnitOfWork";
     private const string ProgramFile = "tools/Csps.LegacyMigration/Program.cs";
     private const string LogFile = "tools/Csps.LegacyMigration/RunLog.cs";
     private const string HostFile = "tools/Csps.LegacyMigration/Hosting/MigrationHost.cs";
@@ -77,6 +78,29 @@ public sealed partial class MigrationToolSourceRulesTests
 
         offenders.ShouldBeEmpty("No exception message, stack trace or inner exception reaches the output: it can hold server names, database names or row values.");
     }
+
+    [Fact]
+    public void TheToolNamesNoInfrastructureInternalExceptTheUnitOfWork()
+    {
+        var root = FindRepoRoot();
+        var internals = InfrastructureInternalNames();
+        internals.ShouldContain(AllowedInternal);
+
+        var offenders = ToolFiles()
+            .SelectMany(relative => NamedInternals(File.ReadLines(Path.Combine(root, relative)), internals).Select(name => $"{relative}: {name}"))
+            .ToList();
+
+        offenders.ShouldBeEmpty($"The Infrastructure grant is for {AllowedInternal} only: the tool names no other internal Infrastructure type.");
+    }
+
+    [Theory]
+    [InlineData("services.AddScoped<IAuditTrail, AuditTrail>();", true)]
+    [InlineData("var store = new OrderStore(context);", true)]
+    [InlineData("services.AddScoped<IUnitOfWork, CspsUnitOfWork>();", false)]
+    [InlineData("// AuditTrail is not used here", false)]
+    [InlineData("var auditTrailCount = 1;", false)]
+    public void TheInternalNameScannerFlagsAWholeWordOnly(string line, bool flagged) =>
+        NamedInternals([line], ["AuditTrail", "OrderStore", AllowedInternal]).Count.ShouldBe(flagged ? 1 : 0);
 
     [Fact]
     public void TheHostClearsEveryLoggerProvider()
@@ -261,6 +285,20 @@ public sealed partial class MigrationToolSourceRulesTests
     private static List<string> LineWrites(IEnumerable<string> lines) => ScanCode(lines, static code => WriterCall().IsMatch(code) ? ["Write"] : []);
 
     private static List<string> ExceptionText(IEnumerable<string> lines) => ScanCode(lines, static code => ExceptionTextUse().IsMatch(code) ? ["exception text"] : []);
+
+    // The internal types of Csps.Infrastructure that a tool granted its internals could name, less the one allowed.
+    private static HashSet<string> InfrastructureInternalNames() =>
+        [
+            .. typeof(Csps.Infrastructure.AssemblyMarker).Assembly.GetTypes()
+                .Where(static type => !type.IsPublic && !type.IsNestedPublic && !type.Name.Contains('<', StringComparison.Ordinal) && !type.IsNested)
+                .Select(static type => type.Name),
+        ];
+
+    private static List<string> NamedInternals(IEnumerable<string> lines, IReadOnlyCollection<string> internals) =>
+        ScanCode(lines, code => [.. internals.Where(name => name != AllowedInternal && WholeWord(code, name))]);
+
+    private static bool WholeWord(string code, string name) =>
+        Regex.IsMatch(code, $@"\b{Regex.Escape(name)}\b", RegexOptions.CultureInvariant);
 
     private static bool NamesTheActiveScope(string text) => text.Contains(ActiveScope, StringComparison.Ordinal);
 
