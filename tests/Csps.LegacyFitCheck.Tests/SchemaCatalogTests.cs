@@ -1,6 +1,6 @@
 using Csps.Legacy.Shared.Source;
+using Csps.Legacy.Testing;
 using Csps.LegacyFitCheck.Discovery;
-using Csps.LegacyFitCheck.Tests.Fakes;
 using Microsoft.Data.SqlClient;
 
 namespace Csps.LegacyFitCheck.Tests;

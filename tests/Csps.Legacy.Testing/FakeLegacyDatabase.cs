@@ -2,7 +2,7 @@ using Csps.Legacy.Shared.Source;
 using Csps.Testing;
 using Microsoft.EntityFrameworkCore;
 
-namespace Csps.LegacyFitCheck.Tests.Fakes;
+namespace Csps.Legacy.Testing;
 
 /// <summary>A throwaway database shaped like the legacy restore and filled with made-up rows only.</summary>
 internal sealed class FakeLegacyDatabase : IAsyncDisposable

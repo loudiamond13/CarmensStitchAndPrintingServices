@@ -1,10 +1,10 @@
 using System.Data;
 using Csps.Legacy.Shared.Source;
-using Csps.LegacyFitCheck.Tests.Fakes;
+using Csps.Legacy.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
-namespace Csps.LegacyFitCheck.Tests;
+namespace Csps.Legacy.SharedTests;
 
 public sealed class ReadOnlyGuardTests
 {

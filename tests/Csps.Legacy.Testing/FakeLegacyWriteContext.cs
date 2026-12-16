@@ -2,7 +2,7 @@ using Csps.Legacy.Shared.Source;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 
-namespace Csps.LegacyFitCheck.Tests.Fakes;
+namespace Csps.Legacy.Testing;
 
 /// <summary>An extra text column on a fake legacy table, added through EF model config as a shadow property.</summary>
 /// <param name="Table">The table name.</param>

@@ -1,9 +1,9 @@
 using Csps.Legacy.Shared.Source;
-using Csps.LegacyFitCheck.Tests.Fakes;
+using Csps.Legacy.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 
-namespace Csps.LegacyFitCheck.Tests;
+namespace Csps.Legacy.SharedTests;
 
 /// <summary>The discovery model covers every legacy table and marks its secrets and person columns, and the context refuses every write. Made-up rows in a throwaway database only.</summary>
 public sealed class DiscoveryModelTests
