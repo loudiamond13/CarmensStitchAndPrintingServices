@@ -7,8 +7,11 @@ namespace Csps.Domain.Money;
 /// recorded nothing about it changes; a wrong transfer is deleted and recorded again (D-22). The attribution members are set only
 /// by the database layer from the token and the clock (SEC-08).
 /// </summary>
-public sealed class MoneyTransfer : IAttributedRecord
+public sealed class MoneyTransfer : IAttributedRecord, IImportStamped
 {
+    // Set only by Import; never stored.
+    private bool _carriesImportStamp;
+
     // Used by EF Core (constructor binding) and by the factories.
     private MoneyTransfer(Guid id, Guid fromUserId, Guid toUserId, decimal amount, DateOnly transferDate, string? note, bool isHandover)
     {
@@ -60,6 +63,9 @@ public sealed class MoneyTransfer : IAttributedRecord
 
     /// <summary>When the transfer was soft-deleted; null while it counts.</summary>
     public DateTimeOffset? DeletedAtUtc { get; private set; }
+
+    /// <inheritdoc />
+    public bool CarriesImportStamp => _carriesImportStamp;
 
     /// <summary>The row version a save must match (409 on a conflict).</summary>
     public byte[] RowVersion { get; private set; }
@@ -188,6 +194,66 @@ public sealed class MoneyTransfer : IAttributedRecord
         return Result.Success(new MoneyTransfer(Guid.CreateVersion7(now), leaver.Id, recipient.Id, amount, transferDate, checkedNote.Value, isHandover: true));
     }
 
+    /// <summary>
+    /// Records a transfer from the old system (P4). The two sides must differ and the amount and note rules of <see cref="Record"/>
+    /// apply, but the balance, active-status and future-date checks do not, because old money moved under other rules. The four legacy
+    /// stamp values are carried and the row is marked so the stamp seam keeps them. Nothing in this phase calls it.
+    /// </summary>
+    /// <param name="fromUserId">The sender.</param>
+    /// <param name="toUserId">The recipient.</param>
+    /// <param name="amount">The amount; at least 0.01, at most two decimals.</param>
+    /// <param name="transferDate">The day the money changed hands.</param>
+    /// <param name="note">Optional note; at most 200 characters after trimming.</param>
+    /// <param name="attribution">The legacy creator, updater and times.</param>
+    /// <param name="now">The current instant, which makes the key.</param>
+    /// <returns>The new, unsaved transfer, or a validation error naming the broken field.</returns>
+    public static Result<MoneyTransfer> Import(
+        Guid fromUserId,
+        Guid toUserId,
+        decimal amount,
+        DateOnly transferDate,
+        string? note,
+        ImportedAttribution attribution,
+        DateTimeOffset now)
+    {
+        if (fromUserId == Guid.Empty)
+        {
+            return MoneyRules.Reject<MoneyTransfer>(MoneyRules.FromUserIdField, MoneyRules.FromRequired);
+        }
+
+        if (toUserId == Guid.Empty)
+        {
+            return MoneyRules.Reject<MoneyTransfer>(MoneyRules.ToUserIdField, MoneyRules.ToRequired);
+        }
+
+        if (toUserId == fromUserId)
+        {
+            return MoneyRules.Reject<MoneyTransfer>(MoneyRules.ToUserIdField, MoneyRules.ToSelf);
+        }
+
+        var stamps = ImportedAttribution.Check(attribution);
+        if (stamps.IsFailure)
+        {
+            return Result.Failure<MoneyTransfer>(stamps.Error);
+        }
+
+        var checkedNote = CheckFields(amount, transferDate, note, today: null);
+        if (checkedNote.IsFailure)
+        {
+            return Result.Failure<MoneyTransfer>(checkedNote.Error);
+        }
+
+        var transfer = new MoneyTransfer(Guid.CreateVersion7(now), fromUserId, toUserId, amount, transferDate, checkedNote.Value, isHandover: false)
+        {
+            CreatedById = attribution.CreatedById,
+            CreatedAtUtc = attribution.CreatedAtUtc.ToUniversalTime(),
+            UpdatedById = attribution.UpdatedById,
+            UpdatedAtUtc = attribution.UpdatedAtUtc?.ToUniversalTime(),
+            _carriesImportStamp = true,
+        };
+        return Result.Success(transfer);
+    }
+
     /// <summary>Soft-deletes the transfer so it stops counting in any balance (D-23). A second call changes nothing.</summary>
     /// <param name="by">The Manager who deleted it.</param>
     /// <param name="now">The current instant.</param>
@@ -209,8 +275,8 @@ public sealed class MoneyTransfer : IAttributedRecord
     public Result EnsureRemovable() =>
         IsDeleted ? Result.Success() : Result.Failure(Error.BusinessRule(MoneyRules.NotDeletedCode, MoneyRules.DeleteFirst));
 
-    // Checks the amount, date and note in that order; returns the trimmed note, or null when it is blank.
-    private static Result<string?> CheckFields(decimal amount, DateOnly transferDate, string? note, DateOnly today)
+    // Checks the amount, date and note in that order; returns the trimmed note, or null when it is blank. A null today skips the future-date check.
+    private static Result<string?> CheckFields(decimal amount, DateOnly transferDate, string? note, DateOnly? today)
     {
         if (amount <= 0m)
         {
@@ -222,7 +288,7 @@ public sealed class MoneyTransfer : IAttributedRecord
             return MoneyRules.Reject<string?>(MoneyRules.AmountField, MoneyRules.AmountDecimals);
         }
 
-        if (transferDate > today)
+        if (today is { } limit && transferDate > limit)
         {
             return MoneyRules.Reject<string?>(MoneyRules.TransferDateField, MoneyRules.DateInFuture);
         }

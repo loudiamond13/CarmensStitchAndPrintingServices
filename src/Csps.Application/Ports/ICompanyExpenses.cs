@@ -19,4 +19,10 @@ public interface ICompanyExpenses
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The expense, or null when none matches.</returns>
     Task<CompanyExpense?> FindAsync(Guid id, bool includeDeleted, CancellationToken cancellationToken);
+
+    /// <summary>Finds which of the given legacy ids are already stored, soft-deleted rows included (16 D-05).</summary>
+    /// <param name="legacyIds">The legacy ids to look up.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The subset of <paramref name="legacyIds"/> that a stored expense carries.</returns>
+    Task<IReadOnlySet<int>> FindPresentLegacyIdsAsync(IReadOnlyCollection<int> legacyIds, CancellationToken cancellationToken);
 }
