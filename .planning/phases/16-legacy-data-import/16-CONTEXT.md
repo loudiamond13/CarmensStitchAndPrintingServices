@@ -1,6 +1,6 @@
 # Phase 16: Legacy Data Import - Context
 
-*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-16T18:39:40-06:00*
+*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-16T22:13:41-06:00*
 
 **Gathered:** 2026-12-12
 **Status:** Ready for planning
@@ -118,6 +118,14 @@ The data rules are fixed by the approved `.planning/LEGACY-MAPPING.md` (15 D-55)
 - **D-68:** **New plan 16-26 owns the reconciler and report fixes.** It owns D-57, D-65 and D-66, plus the review items WR8-03 to WR8-06, IN8-01, IN8-02, IN9-03 to IN9-07 and the IN9-10 tidy-up in its files. It runs in wave 9 alongside 16-19 and 16-20, depends on 16-18, and keeps to the Reconciliation and Reports folders and their tests. 16-19 keeps its own plan plus WR9-01 to WR9-03, IN9-02, IN9-08 and the IN9-10 tidy-up in Guards. (owner, 2026-12-16)
 - **D-69:** **The import side changes to the truer rule (IN8-01, IN8-02).** The import treats as "the used order type" the type that legacy orders actually use, not the lowest id. It lists as "category dropped" only statuses that had a category. The reconciler keeps its own independent rule, and the two must agree. 16-26 does it and may edit `Planning/ImportPlan.cs` and the import reader for this. (owner, 2026-12-16)
 - **D-70:** **The D-66 digit-only skip applies only to the import's committed summary.** The shared `PrivacySelfCheck` and the Phase 15 fit-check behave as before. The skip is applied where the reconcile writes its committed summary. (owner, 2026-12-16)
+- **D-71:** **Wave 9 fixes go in a new plan 16-27 (wave 10, before 16-21), so the runbook documents the finished tool.** 16-27 owns WR10-01 to WR10-05, IN10-01 to IN10-09, D-72, D-74 and D-77. (owner, 2026-12-16)
+- **D-72:** **The import audit entry is saved in the same save as the last batch of records (WR10-05).** Either both are saved or neither is, so there is no dead end where the target is full but the entry is missing. A run that fails partway writes no entry, and the run that finishes it writes its own. (owner, 2026-12-16)
+- **D-73:** **If legacy orders use more than one order type, keep the 16-26 rule.** The import takes the type most orders carry (a tie goes to the lowest id) and rejects the other orders, which the dry run shows before any real import. (owner, 2026-12-16)
+- **D-74:** **Remove the tool's InternalsVisibleTo access to Infrastructure in 16-27.** Add a small public setup step for the unit of work, as `AddCspsAuditTrail` did for the audit service, and remove the grant. This settles D-50 point 3. (owner, 2026-12-16)
+- **D-75:** **`--live` with a connection that points at this PC follows the local rules** (`CSPS_Rehearsal` only, no typed-back name). (owner, 2026-12-16)
+- **D-76:** **The typed-back database name must match exactly, letter case included.** (owner, 2026-12-16)
+- **D-77:** **The reconciler compares the staff names inside note lines** ("received by", "removed by", "given by") with the legacy data, as D-65 intends (WR10-03). 16-27 builds it. (owner, 2026-12-16)
+- **D-78:** **Two 16-26 points are approved.** The D-66 and D-70 digit-only skip also covers a legacy user id made only of digits. The private report drops the words "by the owner's choice", because the reconciler's own staff matching has no owner override. (owner, 2026-12-16)
 - **Not asked, kept as locked:** `MoneyTransfer.Import` (P4) is built and unit-tested as approved but not called by the tool; any transfer outside the 15 D-36 skip class (LEGACY-MAPPING) is a D-01 rejected row. Note: 16 D-36 above is a different ruling from 15 D-36. Company expense writes go through a small `ImportCompanyExpensesHandler` in Application (Claude's call, research Q8).
 
 ### Claude's Discretion

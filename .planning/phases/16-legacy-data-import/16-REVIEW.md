@@ -1,7 +1,7 @@
 ---
 phase: 16-legacy-data-import
 created: 2026-12-15T19:30:00-06:00
-updated: 2026-12-16T17:14:04-06:00
+updated: 2026-12-16T22:13:41-06:00
 reviewed: 2026-12-15T19:45:53-06:00
 depth: standard
 files_reviewed: 62
@@ -70,9 +70,9 @@ files_reviewed_list:
   - tests/Csps.LegacyFitCheck.Tests/ReadOnlyGuardTests.cs
 findings:
   critical: 0
-  warning: 41
-  info: 61
-  total: 102
+  warning: 46
+  info: 70
+  total: 116
   wave1: 9
   wave2: 9
   wave3: 11
@@ -81,6 +81,7 @@ findings:
   wave6: 21
   wave7: 16
   wave8: 14
+  wave9: 14
 status: issues_found
 ---
 
@@ -1333,3 +1334,207 @@ _Depth: standard_
 | IN9-09 | Accepted (owner D-67) | The test-only read-only switch is covered by D-59. |
 | IN9-10 | Deferred to 16-19 and 16-26 | Each plan removes review ids and history from comments in its own files. |
 | WR8-03 to WR8-06, IN8-01, IN8-02 | Moved from 16-19 to 16-26 (owner D-68) | Same fixes as in the Wave 7 outcomes. |
+
+## Wave 9 review (16-19, 16-20, 16-26)
+
+*Created: 2026-12-16T22:10:00-06:00 · Updated: 2026-12-16T22:10:00-06:00*
+
+**Reviewed:** 2026-12-16
+**Depth:** standard, with extra depth on security (target guard, hidden prompt, receipt, reconciler privacy and report path)
+**Plans:** 16-19 (target guard, live route, reconcile verb, first-write re-read, receipt create date, harness flake handling), 16-20 (one summary audit entry, `AddCspsAuditTrail`, audit label) and 16-26 (reconciler and report fixes, own people matcher, private folder anchor).
+**Files Reviewed:** the 56 non-planning files of `git diff --name-only 0288a552 HEAD`. I read in full: `TargetGuard`, `HiddenPrompt`, `Program`, `MigrationSeams`, `RunGuard`, `RunFingerprints`, `DryRunReceipt`, `ImportCommand`, `RunLog.Targets`, `RunAuditEntry`, `AuditRegistration`, `Reconciler`, `CompanyExpenseRows`, `TextComparison`, `StaffMatching`, `BusinessDates`, `CspsSide`, `LegacySide`, `TargetReadContext`, `RowComparison`, `ReconcileCommand`, `ReportWriteResult`, `LocalFolder`, `CommittedSummary`, `PrivateReport`, and the diffs of `ImportPlan`, `LegacyImportSource`, `RunLog`, `RunProgress`, `RunFiles`, `MigrationHost`, `CatalogViews`, `DependencyInjection`, `AuditActions`, `auditCopy.ts`, `ToolHarness` and `MigrationToolSourceRulesTests`. I also read `OrderImporter`, `NoteLines` and the note mapping in `LegacyImportMapping`, `LegacySourceGuard`, `DiscoveryDbContext`, `AuditTrail`, the test files `FirstWriteGuardTests`, `ReconcilerIndependenceTests`, the names of the tests in `TargetGuardTests` and `RunAuditEntryTests`, and the debug note on the read-only flake. I did not build or run anything, and I did not read `_local/`.
+**Findings:** 0 Critical, 5 Warning, 9 Info (wave 9 only). No necessity finding: the guards sit on trust boundaries (a typed connection string, a restore file, a report folder), so the rubric does not apply.
+
+### Summary
+
+**No blocker.** I found no path that prints or logs a connection string, a password or exception text, and no path that lets a run reach a denied database. The deny list is checked before the local or remote rules, for every verb, before any connection opens. The audit entry is counts only and is written only after a real run that saved records. The reconciler uses none of the import's mapping, date, value or people code.
+
+The five warnings are:
+
+1. The WR9-02 wiring in `ImportCommand.WriteAsync` is still missing (confirmed below, with the exact fix).
+2. The target guard checks the `Initial Catalog` text but does not refuse `AttachDBFilename` or `Failover Partner`, which its sibling guard refuses.
+3. The reconciler's note check lets the person names inside the note lines be anything, so D-65 ("all imported text") is not fully met.
+4. The harness retry for the read-only flag still hides an intermittent failure, and the counter resets itself.
+5. A failed audit save, or a run cut short after saving records, leaves the audit trail without an entry and the failure message points the operator to a step that will refuse.
+
+**Answers to the focus questions.**
+
+- **Hidden prompt and secrets.** `HiddenPrompt.Read` reads with `intercept: true`, writes only its label (to the error stream) and one line break, ignores control keys and returns null for redirected input. The typed text goes into a `StringBuilder`, then into `TargetResolution.Connection` and the `with` copy of the seams. Both `MigrationSeams` and `TargetResolution` override `ToString` to print only the type name, so the record printer cannot leak. `Program` has two catch blocks, both with no variable, both printing fixed sentences. Every refusal line is a constant of `TargetGuard` or `RunGuard`. The only data the tool prints about the live target is the server and database name (D-21 asks for exactly that). The run log has no providers (`ClearProviders`), so SQL text and exception text cannot reach a console. I found no leak. The one wording gap is that `FailedBeforeWritesMessage` is also shown for a failed reconcile (IN10-07).
+- **Encryption rule and typed-back name.** A remote string must have `Encrypt` of Mandatory or Strict. An unset value reads as Mandatory in the pinned driver, `Encrypt=False` and `Optional` are refused, and `TrustServerCertificate=True` prints the warning. The typed name must equal `InitialCatalog` exactly (ordinal, trimmed), and a null, empty or redirected read refuses. It is asked only for a real import on a remote target: `realImport` is `WritesWithoutDryRun && !isDryRun`, and both `dry-run` and `import --dry-run` end in `dryRun: true`, so I found no way to a write without the question. The default of that flag fails open for a new verb (IN10-04).
+- **Target guard and the deny list.** `Check` parses first, then tests the deny list on the catalog name (trimmed, case-insensitive, `BetsLLC_` prefix), then applies the local rules (data source equals `LocalDataSource`, name equals `AllowedLocalTarget`, and that allowed name must itself not be denied) or the remote rules. A name that is empty on a local data source is refused, and on a remote one is refused as nameless. `Program` calls `Resolve` before the verb handler and replaces `LocalTargetConnection` with the resolved string, so every handler, including reconcile, uses the resolved target. `--stop-after-orders` with `--live` exits 64 before the prompt. The one way around it that I can name is a string that changes what is reached without changing the checked name: `AttachDBFilename` or `Failover Partner` (WR10-02).
+- **WR9-01.** Closed. `APrefixThatMatchesIsNotEnoughWhenTheFileHashDiffersFromTheReceiptHash` sets the committed prefix to the real file hash and the receipt to an unrelated hash, so only the receipt clause can refuse, and it checks `dry-run` and `import`.
+- **WR9-02.** Only half done (WR10-01). The guard now re-hashes the backup, re-reads the restore counts and read-only flag and the target identity on both calls, which is real work. It does not recompute the plan hash or the staff fingerprint, because `ImportCommand.WriteAsync` still calls the two-argument overload. That call cannot fail on those two values, and no test fails if the call is deleted.
+- **Audit entry.** `RunAuditEntry.Detail` is a fixed template of `started=` and eight counts, at most about 170 characters against the 400 limit. It has no target type, id, name or amount. It is written once, by `RecordRunAsync`, only when `!run.DryRun` and `Orders + CompanyExpenses > 0`, on the two success paths (finished, and stopped early). A dry run, a refused run, a run that saved nothing and a run that stopped on an error write none. `AddCspsAuditTrail` registers the same scoped `AuditTrail` as the line it replaced in `AddInfrastructure`, so the Server's container is unchanged. The Server integration tests were not run by 16-20, but I read nothing that can differ. The gap is the failed and cut-short cases (WR10-05).
+- **Reconciler checks.** D-65 (changed text): customer name, order notes, item, discount and order expense text (as a multiset per order) and company expense text are compared, and only trimmed edge spaces and the approved note lines are explained, with the exception that the names in the note lines are not checked (WR10-03). D-57: company expenses are compared row by row on amount, date and category, joined by legacy id, with a missing row and a row with no legacy twin reported. Removed payments are compared as note lines by Manila date and amount, and a missing, extra or altered line is unexplained. D-69: `Reconciler.UsedOrderType` and `ImportPlan.UsedOrderType` are two separate copies of the same rule (most carried listed type, lowest id on a tie), and `ReconcileAgreementTests` pins them on the fake restore. D-70: the digit-only skip is in `CommittedSummary.Save` only, before `PrivacySelfCheck.Examine`. The shared check is untouched.
+- **Independence (D-14).** `Reconciliation/` names no import, mapping, people, date or value type (the scan covers comments and the member signatures by reflection), has its own `UserMatcher` and `BusinessDates`, and rebuilds the expected note text from the raw rows. It does share two small facts with the import by design: the `Csps.Domain` constants (`ExpenseCategory.OthersId`, `LegacyHolder.Id`, `TimeZoneResolver`) and the raw row types.
+- **Private report path.** `LocalFolder.IsInside` resolves each existing segment through links (up to 32 deep), keeps missing trailing segments as written, and requires the result to equal or lie under the resolved `<root>/_local` and to hold a `_local` segment. A `..` segment, a sibling such as `_locals`, an ancestor named `_local` outside the root and a link pointing outside all fail. It fails closed when no root is found. The one over-strict case is a `_local` that is itself a link to another drive (IN10-08).
+- **Exit order.** `Finish` gives 2 when the result did not pass, else 1 when a report was refused, else 0. `ReportsRefused` is a computed property, so the verb still prints the refusal beside exit 2. Correct.
+- **Harness flake handling.** The master query and the restore's own read are both required before a run, which is a real improvement. The retry counter does not do what its note says (WR10-04).
+- **Owner rules.** I found no SQL text in `tools/` or `src/`: the only raw SQL is `ExecuteTestSqlAsync` and `ALTER DATABASE` in the test kit (D-59, D-67). No em or en dash in any changed file (I searched the bytes), including `web/src`. No real name, host, id or secret: the tests use `example.invalid`, `made_up_user` and `not-a-real-password`. Two comments still carry review ids (IN10-01), and the known `ImportPlanTests.cs:310` is now at line 363.
+
+### Warnings
+
+#### WR10-01: The second "before the first write" check still passes the same hashes, so it cannot see a changed plan or a swapped staff account (WR9-02 carried)
+
+**File:** `tools/Csps.LegacyMigration/Importing/ImportCommand.cs:123`, `:100`; `tools/Csps.LegacyMigration/Guards/RunGuard.cs:93-94`, `:120`
+**Issue:** I confirm the known gap. `WriteAsync` calls `run.Guard.BeforeFirstWriteAsync(prepared.Facts, cancellationToken)`. That is the two-argument overload, which passes `recompute: null`, so line 120 of `RunGuard` sets `current = facts`. `prepared.Facts` is the very object `PrepareAsync` built at line 99 and already compared at line 100. So at line 123 the plan hash and staff fingerprint comparisons are always true, and only the clock, the backup hash, the restore counts and flag and the target identity can fail. Deleting the call at line 123 would leave every test green: `FirstWriteGuardTests` tests `RunGuard` directly, and no test drives `ImportCommand` through a change between the two calls. The plan that is written is also built at line 131 from `run.Set`, which was read at line 58, before both checks. So the rows that are saved are not the rows that were last verified.
+**Failure scenario:** Between the read of the restore (line 58) and the first write, someone edits the legacy restore while keeping the table counts (delete one order and add another, or the restore is switched writable and read-only again), or a staff account is swapped. The guard passes, the tool writes from the earlier read, and the dry-run receipt that was meant to bind exactly these rows does not.
+**Fix:** Make the check read again, build the written plan from that same read, and make stale facts impossible to pass. In `ImportCommand.cs`:
+
+```csharp
+// WriteAsync, replacing the block at lines 121-132
+if (!run.DryRun)
+{
+    var fresh = await ReadFreshAsync(run, cancellationToken).ConfigureAwait(false);
+    if (run.Seams.ConfirmedPeople.Differences(fresh.People).Count > 0)
+    {
+        await run.Log.PeopleChangedAsync(run.Seams.ConfirmedPeople.Differences(fresh.People)).ConfigureAwait(false);
+        return Program.Refused;
+    }
+
+    if (await run.Guard.BeforeFirstWriteAsync(fresh.Facts, cancellationToken).ConfigureAwait(false) is { } notReady)
+    {
+        await run.Log.RefusedAsync(notReady).ConfigureAwait(false);
+        return Program.Refused;
+    }
+
+    run.Progress.Enter(RunStep.PreparingGarments);
+    var garments = await GarmentsProductType.EnsureAsync(run.Provider, run.Seams.Time, cancellationToken).ConfigureAwait(false);
+    plan = ImportPlan.Build(fresh.Set, fresh.People, fresh.StaffNames, garments, run.Clock.UtcNow, run.Clock.Today);
+}
+
+// A new read of the source and the target, with the two hashes worked out the way PrepareAsync does.
+private static async Task<Fresh> ReadFreshAsync(RunContext run, CancellationToken cancellationToken)
+{
+    var set = await ReadSourceAsync(run.Seams.SourceConnection, cancellationToken).ConfigureAwait(false);
+    var (people, staff) = await ReadPeopleAsync(run.Provider, set, cancellationToken).ConfigureAwait(false);
+    var names = StaffDisplayNames.Build(staff);
+    var garments = await GarmentsProductType.FindAsync(run.Provider, cancellationToken).ConfigureAwait(false) ?? GarmentsProductType.PendingId;
+    var plan = ImportPlan.Build(set, people, names, garments, run.Clock.UtcNow, run.Clock.Today);
+    var facts = await ReadFactsAsync(run.Provider, cancellationToken).ConfigureAwait(false);
+    return new Fresh(set, people, names, new RunFacts(RunFingerprints.PlanHash(plan, facts), RunFingerprints.StaffFingerprint(people)));
+}
+
+private sealed record Fresh(LegacyImportSet Set, LegacyPeople People, IReadOnlyDictionary<Guid, string> StaffNames, RunFacts Facts);
+```
+
+In `RunGuard.cs`, delete the two-argument overload at lines 89-94 and have the call at line 100 say `BeforeFirstWriteAsync(runFacts, null, cancellationToken)`, so the one caller that may pass facts it already holds says so and the write-side caller cannot do it by habit. Add two facts at the `Program.RunAsync` level that change the restore between the dry run and the import in a way that keeps the table counts, so `RestoreDiffers` cannot be the reason: one that deletes an order and inserts another (expect exit 2 with `RunGuard.NoFreshDryRun` and zero orders saved), and one that swaps the matched staff account (expect `StaffChanged`). They need a test-only seam such as `MigrationSeams.AfterPrepare` (a `Func<Task>`), which only the harness sets, called between `PrepareAsync` and the check. Mutation-check by reverting line 123.
+
+#### WR10-02: The target guard checks only the `Initial Catalog` text; `AttachDBFilename` and `Failover Partner` are not refused
+
+**File:** `tools/Csps.LegacyMigration/Guards/TargetGuard.cs:176-219` (`Check`), `:226-240` (`Parse`); compare `tools/Csps.Legacy.Shared/Guards/LegacySourceGuard.cs:43-51`
+**Issue:** The deny list and the allow-list test the catalog name the string carries. A string can also carry `AttachDBFilename=<path>` or `Failover Partner=<server>`. The sibling guard that protects the legacy restore (`LegacySourceGuard`) refuses both for exactly this reason: the name that was checked is then not the only thing that decides where the connection lands. `TargetGuard` refuses neither, and no test in `TargetGuardTests` or `ProgramTests` mentions either key. With `AttachDBFilename` the driver attaches a file under the catalog name, and with `Failover Partner` it can connect to a second server that the guard never displays or compares. I did not prove what SQL Server does if the file is already attached under another name (for example the file of `CSPS_Dev` given as the file for `CSPS_Rehearsal`), so I cannot show a denied database being reached. But the property "the deny list wins over every seam" depends on the guard owning the full target description, and it does not. `Parse` also catches fewer exception types than the sibling (`ArgumentException`, `FormatException`, and not `KeyNotFoundException` or `InvalidOperationException`), so an odd string ends as exit 1 with the generic failure sentence instead of the exit 2 refusal. Nothing leaks either way.
+**Failure scenario:** The owner pastes a string copied from an old note that carries `AttachDBFilename=...` for a local file. The guard sees `Initial Catalog=CSPS_Rehearsal`, allows it, and the real import is pointed at a file the guard never named. Or a host's string carries a `Failover Partner` and a failover sends the write to a server that was never shown or typed back.
+**Fix:** Copy the two checks from `LegacySourceGuard` into `Check`, right after `Parse` and before the deny list, as new constants (`Refusing: AttachDBFilename is not allowed.` and `Refusing: Failover Partner is not allowed.`), and widen `Parse` to catch the same four exception types. Add facts on the local route and the live route, and put both sentences on the 16-22 wording list. Do it before the first live dry run.
+
+#### WR10-03: The reconciler does not compare the person names inside the removed-payment and discount note lines
+
+**File:** `tools/Csps.LegacyMigration/Reconciliation/TextComparison.cs:20`, `:115-116`, `:241`
+**Issue:** D-65 says all imported text is compared and only the approved clean-ups are explained. The expected note is built from the raw rows, but the two name parts of each line are the wildcard `[^\r\n]+` (`NamePattern`): "received by {name}, removed by {name}" for a removed payment and "given by {name}" for a discount. `StoredKey` and `RemovedLine` also accept any names and compare only the date and amount. D-57 asks only for date and amount for the removed-payment lines, so that part is within the ruling. But the names are imported, customer-facing text, and they come straight from the people matching (the matched staff name, or "Legacy import"). The reconciler has its own matcher (`UserMatcher`) and the raw `PaidTo`, `DeletedBy` and `DiscountedBy` ids, so it can compute the expected name and does not.
+**Failure scenario:** A people-matching bug, or a swapped staff account that slipped past the pinned pairs, writes the wrong person into 3 removed-payment lines and a few discount lines. Every line has the right date, amount and reason, so the reconcile passes. The shop's staff then read "removed by" the wrong person on the order notes.
+**Fix:** Build the expected name from the raw row and the reconciler's own matcher: the display name of the matched staff account (`FirstName LastName`, trimmed, as `ReadUserNamesAsync` builds it) for a matched user, and the fixed text "Legacy import" for an unmatched user, the Legacy holder or a missing id. Put those names into the pattern with `Regex.Escape` in place of `NamePattern`, and carry the names in `PaymentKey`. Add facts for a wrong receiver, a wrong remover and a wrong discount giver (each unexplained). If the owner decides that names in note lines are out of scope for D-65, record that as a ruling and list it under the stated limits of the report.
+
+#### WR10-04: The harness retry for the read-only flag still hides an intermittent failure, and its counter resets itself
+
+**File:** `tests/Csps.LegacyMigration.Tests/ToolHarness.cs:22-42`, `:176-206`, `:213-226`; `tests/Csps.LegacyMigration.Tests/FirstWriteGuardTests.cs:158-184`
+**Issue:** The fix for WR9-03 was to make every retry visible. It is not yet.
+1. `RetryCounter.StartRun()` is called by `OnReadOnlyRestoreAsync` (line 179) and again by `RunOnReadOnlyRestoreAsync` (line 197) inside it. The second call sets the count back to zero, so a retry made while setting the flag and a retry made by the run are never added up. `ImportAsync` runs two commands (the dry run and the import), each of which starts a new count.
+2. The failure threshold is therefore "more than one retry in one command", and it can only throw inside `MakeRestoreReadOnlyAsync` (third attempt). One retry per command passes silently, and the second result replaces the first.
+3. `Total` is read in one place, `TheReadOnlyFlagIsConfirmedThroughASeparateMasterQuery`, on that test's own harness, which has no reason to retry. No suite-level check, no log line and no test warning shows when any other test retried. The debug note says the harness "now makes any occurrence visible", and nothing does.
+4. The master query uses the same `CatalogDatabaseRow` mapping as `RestoreFacts`, so it is a second query but not independent code.
+**Failure scenario:** The flake rate climbs from 2 in 473 to 40 in 473, or `RestoreFacts` gains a read that really returns the wrong flag now and then. Every affected test retries once, passes, and nothing says so. The same refusal reaches the owner at the 16-22 rehearsal. This is the original WR9-03 scenario.
+**Fix:** Count in one static (`Interlocked`) instead of per harness, never reset it inside a run, and make it visible: either let the first retry fail the test and record the flake, as the owner's rule says ("re-run it alone, record the flake, do not hide it"), or at least write a line through `TestContext.Current.SendDiagnosticMessage` and add an assembly-level check (a fixture that fails the run when the total is above a small number). Drop the second `StartRun()`. Name the cause in the failure text (the `state_desc` and `is_read_only` of both views). Keep the master query, and compare it with `sys.databases` read through a plain `SqlConnection` helper in the test kit so it shares no mapping with the tool.
+
+#### WR10-05: An audit save that fails, or a run cut short after saving records, leaves no entry, and the failure message sends the operator to a step that refuses
+
+**File:** `tools/Csps.LegacyMigration/Importing/ImportCommand.cs:137-141`, `:153-157`, `:165-186`; `tools/Csps.LegacyMigration/Program.cs:183`
+**Issue:** D-29 says one summary entry per real run. The code writes it only after a clean finish or a clean stop. Two cases leave records in the target and no entry:
+1. The audit save itself fails after every record is saved (for example a lock timeout, or the holder row missing). `progress.Step` is `WritingAuditEntry`, which is after `SavingOrders`, so `Program` prints `FailedMessage`: "Run the import again to finish: what is already saved is skipped." The next real run finds the target holding every legacy order and company expense and refuses with the D-34 "already full" line before it gets near the audit write (`PrepareAsync` line 93). The entry can never be written, and the sentence told the operator to do the one thing that cannot work.
+2. An order or expense error after some records were saved returns `Program.Failed` at lines 140 and 156 with no entry. The resumed run writes an entry with only its own counts (`RunCounts.Of` counts what this run saved), so the audit log never states how many records the import wrote in total.
+
+16-20 raised both as owner question Q2 and recommends leaving them. I agree that case 2 is a ruling. Case 1 is a wrong message and a dead end that needs no ruling. No test covers either case: `RunAuditEntryTests` has no test for a failure after the save of the records.
+**Failure scenario:** On the live run the audit insert fails once. All 91 orders are saved, the operator is told to run the import again, the run is refused as "already full", the operator tries the dry run, and the entry that D-29 promises (and that the admin screen would show as "Legacy data imported") never appears.
+**Fix:** For `RunStep.WritingAuditEntry`, print a fixed sentence of its own, for example "The records are saved, but the summary audit entry was not. Do not run the import again. Ask for help.", and add a fact that forces the save to fail (a seam on `RunAuditEntry` or a throwing `IAuditTrail`) and checks the sentence and exit 1. Better: let a real run that finds the target already full write a missing `legacy.import-completed` entry (check by action code and the legacy marker) before it refuses. Ask the owner about case 2 and record the answer as a D-number.
+
+### Info
+
+#### IN10-01: Two comments still carry review ids
+
+**File:** `tests/Csps.LegacyMigration.Tests/ImportPlanTests.cs:363`, `tools/Csps.LegacyMigration/RunProgress.cs:38`
+**Issue:** `ImportPlanTests.cs:363` says "IN8-07: the map no longer re-checks ..." (the known item; it is at line 363, not 310, so the 16-19 and 16-26 notes point at the wrong line). `RunProgress.cs:38` says "(WR6-05)". Both break the rule of no review ids and no history wording. `RunProgress.cs` was edited by 16-20, which added a step beside it.
+**Fix:** Say what the code does now and drop the id: "The map does not re-check that a part belongs to its order, because the one caller groups each part by its order id." and "Where a run is, so a failed or cancelled run can say so."
+
+#### IN10-02: Two doc comments are wrong after this wave
+
+**File:** `tools/Csps.LegacyMigration/Guards/DryRunReceipt.cs:13` (not in the diff), `src/Csps.Infrastructure/Auditing/AuditRegistration.cs:9-11`
+**Issue:** The `Target` parameter of `DryRunReceipt` still says "The target as `server|database`", but 16-19 changed the value to `server|database|create date`. The `AddCspsAuditTrail` summary says the host registers the request context, persistence services and the clock "first". Registration order does not matter in the container, so the sentence suggests a rule that does not exist.
+**Fix:** Change the first to "`server|database|create date`" and the second to "Needs `IRequestContext`, the persistence services and a `TimeProvider` to be registered by the host."
+
+#### IN10-03: A receipt that cannot be deleted is left in place, so a failed dry run can leave an earlier receipt valid
+
+**File:** `tools/Csps.LegacyMigration/Guards/RunGuard.cs:165-177`
+**Issue:** `RemoveEarlierReceipt` swallows `IOException` and `UnauthorizedAccessException` and goes on. On Windows a file held open by an indexer or a virus scanner gives exactly those. The comment says the save after a passing dry run replaces the file, but a dry run that then fails leaves the old receipt, which is the IN9-02 case. It is harmless today because the real run repeats every check, and the receipt is bound to the same backup, target, plan and people.
+**Fix:** Fail closed: if the file exists and cannot be deleted, return a refusal for the dry run (a new fixed sentence), or overwrite it with an empty file that `TryParse` rejects. Add a fact with a locked receipt file.
+
+#### IN10-04: The verb table fails open for a new verb
+
+**File:** `tools/Csps.LegacyMigration/Program.cs:46`, `:64`
+**Issue:** `WritesWithoutDryRun` defaults to `false`, so a verb added later that writes to the target gets no typed-back name on a live target unless its author remembers the flag. The comment on the table says later plans add verbs there.
+**Fix:** Make the flag a required parameter (no default), or invert it to `ReadOnly: true` that each read-only verb must set. A table-driven fact over `Verbs` that lists the three verbs and their flags is enough to make a new one show up in review.
+
+#### IN10-05: Ctrl+C at the hidden prompt is swallowed once
+
+**File:** `tools/Csps.LegacyMigration/Guards/HiddenPrompt.cs:43-62`, `tools/Csps.LegacyMigration/Program.cs:69`, `:87-94`
+**Issue:** The first Ctrl+C sets `eventArgs.Cancel = true` (`KeepRunning`) and cancels the token. The prompt loop never looks at the token, so it keeps waiting for keys, and nothing says that the key was seen. The typed-back read is the same. The run then goes on with a cancelled token, which ends as "The run was cancelled" after Enter.
+**Fix:** Let `Read` take the token and stop with null when it is cancelled, and print a short fixed line ("Cancelled.") so the owner can see the key worked. Add a fact with a fake key reader that cancels.
+
+#### IN10-06: The schema check is one-directional and its connection has no read-only guard
+
+**File:** `tools/Csps.LegacyMigration/Guards/TargetGuard.cs:157-173`
+**Issue:** `PendingMigrationsAsync` counts migrations the tool knows and the target has not applied. A live database with extra migrations the tool does not know (it was moved to a newer build) passes, and the tool then writes through an older model. D-22 says the look-only dry run proves "the live schema matches". Also `PendingMigrationsAsync` and `IdentityAsync` open the live target without `ReadOnlyCommandGuard`, so the one claim "the dry run writes nothing" rests on the EF calls being read-only. I believe they are (`GetPendingMigrationsAsync` and `CanConnectAsync` do not create anything).
+**Fix:** Also compare `GetAppliedMigrationsAsync` with `Database.GetMigrations()` and refuse a target that has migrations the tool does not carry. Open both contexts with `ReadOnlyCommandGuard` for a dry run.
+
+#### IN10-07: A failed reconcile prints the dry-run advice and the step "starting"
+
+**File:** `tools/Csps.LegacyMigration/Program.cs:181-185`, `tools/Csps.LegacyMigration/RunProgress.cs`
+**Issue:** `reconcile` never sets a step, so a read failure prints `FailedBeforeWritesMessage` ("... run the dry run again") and "The run was in the step 'starting'". The advice does not fit a reconcile, and exit 1 also means a refused report, so a script cannot tell the two apart (the refused report is listed on the error stream, the failure is not).
+**Fix:** Give the verb its own step (`RunStep.Reconciling`, "reconciling the two databases") and a sentence: "The reconcile failed with an unexpected error. No details are printed. Check that both databases can be reached and run it again." Add the line to the 16-22 wording list.
+
+#### IN10-08: A `_local` folder that is itself a link is refused
+
+**File:** `tools/Csps.LegacyMigration/Reports/LocalFolder.cs:33`
+**Issue:** After resolving, the folder must lie under the resolved `<root>/_local` and still hold a segment named `_local`. If the owner points `_local` (a large backup folder) at another drive with a junction, the resolved path has no `_local` segment, so the private report is always refused and the reconcile always exits 1 beside the report. Fail-closed, so not a security problem. The `StartsWith` test already proves the folder is under the real `_local`.
+**Fix:** Drop the segment test, or apply it to the unresolved path. Add a fact with `_local` as a link to a second folder.
+
+#### IN10-09: A test starts `cmd.exe` with no time limit and with inherited input
+
+**File:** `tests/Csps.LegacyMigration.Tests/ReportFolderTests.cs:113-121`
+**Issue:** The junction helper starts `cmd.exe /c mklink /J` with `UseShellExecute = false` and no redirects, then calls `WaitForExit()` with no limit. `mklink` does not read input, but the owner's rule after the ten-hour hang is to forbid anything that can wait on stdin and to leave no shell behind.
+**Fix:** Set `RedirectStandardInput = true` and close it at once, redirect and drain the output, and call `WaitForExit(10_000)`, killing the process on a timeout and failing the fact.
+
+---
+
+_Wave 9 reviewed: 2026-12-16T22:10:00-06:00_
+_Reviewer: Claude (gsd-code-reviewer)_
+_Depth: standard (extra depth on security)_
+
+## Wave 9 outcomes (orchestrator, 2026-12-16)
+
+| Finding | Outcome |
+|---|---|
+| WR10-01 | Deferred to 16-27: wire the plan and staff hash recompute into `ImportCommand` from one fresh read, delete the two-argument overload, and add the two count-preserving tests (D-71). |
+| WR10-02 | Deferred to 16-27: `TargetGuard` refuses `AttachDBFilename` and `Failover Partner` and catches the same parse errors as `LegacySourceGuard` (D-71). |
+| WR10-03 | Deferred to 16-27: compare the names in note lines (D-77). |
+| WR10-04 | Deferred to 16-27: stop the retry count resetting, make any retry visible, and assert it on a harness that does retry (D-71). |
+| WR10-05 | Deferred to 16-27: save the audit entry together with the last batch (D-72). |
+| IN10-01 | Deferred to 16-27: remove the review ids at `ImportPlanTests.cs:363` and `RunProgress.cs:38`. |
+| IN10-02 | Deferred to 16-27: fix the stale doc comments. |
+| IN10-03 | Deferred to 16-27: report a failure to delete the earlier receipt instead of swallowing it. |
+| IN10-04 | Deferred to 16-27: make the `WritesWithoutDryRun` flag fail closed for a new verb. |
+| IN10-05 | Deferred to 16-27: Ctrl+C at the hidden prompt cancels on the first press. |
+| IN10-06 | Deferred to 16-27: check pending migrations in both directions, under the read-only guard. |
+| IN10-07 | Deferred to 16-27: a failed reconcile gives reconcile advice, not dry-run advice. |
+| IN10-08 | Deferred to 16-27: keep refusing a `_local` that is a link (fail closed), with a clear message and a test. |
+| IN10-09 | Deferred to 16-27: give the junction test a time limit and no inherited input. |
+
+Owner rulings from this review: D-71 to D-78. Note: the 16-19 executor merged the phase branch into its own agent branch to build against the final 16-26 contract. No conflicts and nothing pushed; kept.
