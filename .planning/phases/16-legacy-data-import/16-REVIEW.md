@@ -1,10 +1,10 @@
 ---
 phase: 16-legacy-data-import
 created: 2026-12-15T19:30:00-06:00
-updated: 2026-12-17T07:07:59-06:00
+updated: 2026-12-17T11:53:19-06:00
 reviewed: 2026-12-15T19:45:53-06:00
 depth: standard
-files_reviewed: 62
+files_reviewed: 82
 files_reviewed_list:
   - src/Csps.Application/Audit/AuditChangeLines.cs
   - src/Csps.Domain/Common/IImportStamped.cs
@@ -68,11 +68,31 @@ files_reviewed_list:
   - tests/Csps.Server.IntegrationTests/Money/MoneyTransferAttributionTests.cs
   - tests/Csps.LegacyFitCheck.Tests/DiscoveryModelTests.cs
   - tests/Csps.LegacyFitCheck.Tests/ReadOnlyGuardTests.cs
+  - src/Csps.Infrastructure/Persistence/UnitOfWorkRegistration.cs
+  - tests/Csps.ArchitectureTests/InfrastructureInternalsTests.cs
+  - tests/Csps.ArchitectureTests/ReleaseBuildTests.cs
+  - tests/Csps.ArchitectureTests/SeamFixtures.cs
+  - tests/Csps.Infrastructure.IntegrationTests/Persistence/OrderImportStampTests.cs
+  - tests/Csps.Legacy.Shared.Tests/LegacyTimeRulesTests.cs
+  - tests/Csps.LegacyMigration.Tests/BackupGuardTests.cs
+  - tests/Csps.LegacyMigration.Tests/DryRunReceiptTests.cs
+  - tests/Csps.LegacyMigration.Tests/EndToEndTests.cs
+  - tests/Csps.LegacyMigration.Tests/FirstWriteGuardTests.cs
+  - tests/Csps.LegacyMigration.Tests/FreshReadTests.cs
+  - tests/Csps.LegacyMigration.Tests/ImporterTests.cs
+  - tests/Csps.LegacyMigration.Tests/ProgramTests.cs
+  - tests/Csps.LegacyMigration.Tests/ReadOnlyFlagTests.cs
+  - tests/Csps.LegacyMigration.Tests/RunAuditEntryTests.cs
+  - tests/Csps.LegacyMigration.Tests/ToolHarness.cs
+  - tools/Csps.LegacyMigration/Hosting/MigrationSeams.cs
+  - tools/Csps.LegacyMigration/Importing/ImportCommand.cs
+  - tools/Csps.LegacyMigration/Importing/RunAuditEntry.cs
+  - tools/Csps.LegacyMigration/RunLog.cs
 findings:
   critical: 0
-  warning: 52
-  info: 84
-  total: 136
+  warning: 54
+  info: 91
+  total: 145
   wave1: 9
   wave2: 9
   wave3: 11
@@ -84,6 +104,7 @@ findings:
   wave9: 14
   wave10: 8
   wave11: 12
+  wave11_16_28: 9
 status: issues_found
 ---
 
@@ -1823,3 +1844,132 @@ _Depth: standard (extra depth on the focus points)_
 | IN12-09 | Deferred to 16-29: `Invoke-Native` resets the exit code and fails when a program cannot start, and the sqlcmd line uses the same error setting as the other native calls. |
 
 The 16-21 executor's whole-project run had 3 read-only flag failures. Each group passed when re-run alone. 16-28 owns the fix (D-85). Owner rulings: D-89 to D-93.
+
+## Wave 11 review (16-28)
+
+*Created: 2026-12-17T11:52:00-06:00 · Updated: 2026-12-17T11:52:00-06:00*
+
+**Reviewed:** 2026-12-17
+**Depth:** standard, with extra depth on the focus points (the fresh read inside the first-write check, the D-86 path and `Recorded`, the read-only harness fix, `RunDirectAsync`, the receipt amount check, the source rules)
+**Plans:** 16-28 (the Wave 10 review fixes and the read-only flag flake: WR11-01 to WR11-03, IN11-01 to IN11-05, D-83 to D-88).
+**Files Reviewed:** the 22 files of `git diff --name-only b70843b5 ee44b57b -- src tools tests docs`: `UnitOfWorkRegistration`, `ImportStampSeamTests`, `InfrastructureInternalsTests`, `LegacyDocsTests`, `ReleaseBuildTests`, `SeamFixtures`, `OrderImportStampTests`, `LegacyTimeRulesTests`, `BackupGuardTests`, `DryRunReceiptTests`, `EndToEndTests`, `FirstWriteGuardTests`, `FreshReadTests`, `ImporterTests`, `ProgramTests`, `ReadOnlyFlagTests` (new), `RunAuditEntryTests`, `ToolHarness`, `MigrationSeams`, `ImportCommand`, `RunAuditEntry` and `RunLog`. To trace behavior I also read `RunGuard`, `OrderImporter`, `CspsUnitOfWork.InTransactionAsync`, `FakeLegacyRestore`, the plan, the summary, the flake debug note and D-59, D-67, D-80, D-83 to D-97. I did not build or run anything, and I did not read `_local/`.
+**Findings:** 0 Critical, 2 Warning, 7 Info (16-28 only). No necessity finding: the new checks guard a restore, a target and a shared LocalDB instance, which are trust boundaries, and the harness's extra views are a deliberate second check (D-96), so the rubric does not apply.
+
+### Summary
+
+**No blocker.** The fresh read is in the right place and hashes what is written. `Recorded` is now set only after the commit, and a run that saved records without its entry ends with exit 1 and the exact D-86 sentence. The harness can no longer pass a lost flag without a sign: every refusal for a writable restore after a confirmed switch throws with its line. The two warnings are test gaps on paths the plan added: the D-86 check on the stop-limit path has no fact (and it prints two sentences that contradict each other), and the repeated switch that D-96 accepts ("all shown and none failing") is never run by a fact.
+
+**Each focus point.**
+
+| Focus point | Verdict |
+|---|---|
+| Fresh read: order | Holds. `BeforeFirstWriteAsync` runs `CheckSourceAsync` (backup hash, restore counts against the receipt, read-only flag) first, then the `recompute` callback (the `AfterPrepare` seam, then `ReadAllAsync` on a new source reader), then the receipt compare on the hashes that read returns (`ImportCommand.cs:107-127`). |
+| Fresh read: what it hashes | Holds. The plan hash and staff fingerprint come from the same `Reading` that is then planned and written (`fresh.Existing`, `ImportPlan.Build(fresh...)`). A read with people differences returns empty hashes, so the receipt compare refuses. `FreshReadTests` adds a row after the source checks and gets exactly `NoFreshDryRun`, not `RestoreDiffers`. |
+| Fresh read: a change between the read and the write | Holds. The flag is checked before the read, so the restore cannot change after it. A change to the target is caught by the target identity in the receipt compare, which runs after the read. The flag is not read again after the rows; that is documented and accepted. |
+| D-86 path and exit code | Holds on the end path: `Program.Failed` (1), the sentence from `RunLog.EntryNotSaved` on the error stream only, pinned word for word by `ImporterTests` and by `LegacyDocsTests`. The stop-limit path has no fact: WR13-01. |
+| `Recorded` only after the commit | Holds. `Recorded = true` sits after `InTransactionAsync` returns in `SaveWithEntryAsync`; a `RefusedUnitException` rolls back and never sets it; `AnEntryIsMarkedRecordedOnlyAfterTheCommit` throws in the commit and checks the flag stays false. A deadlock in the audit save throws with no retry (D-87). |
+| Harness: can a lost flag pass unseen? | Holds. `FailOnLostFlagAsync` throws on every `NotReadOnly` refusal after a confirmed switch, armed or not, with the views in the line. The armed and unarmed counts can be mislabeled, which changes only the counts. |
+| Harness: is the repeated switch always shown and counted? | **Not shown by a fact.** The code calls `NoteRepeat` and the closing line names the repeats, but no fact reaches the branch, the failure line leaves the repeats out, and the run summary is hidden in a passing default run: WR13-02. |
+| Harness: can the held-open connection leak or block a drop? | Holds. The pin is unpooled, closed before every switch, closed in `DisposeAsync` before the restore is dropped, and `ROLLBACK IMMEDIATE` in the kit ends it anyway. If the switch fails on the limit, the pin stays open only until dispose. |
+| Harness: is the 10 s limit safe? | Holds. A switch that never settles fails with its line; nothing is hidden. Under heavy load it can fail a good switch, and it does not bound one hanging read (the token does). |
+| Harness: does the source rule catch other switch callers? | **Partly.** It finds direct `.MakeReadOnlyAsync(` and `.MakeWritableAsync(` calls in the top folder. It cannot see the two files it skips, subfolders, method groups, or a raw `ALTER DATABASE` sent through the kit: IN13-01. Today the only callers are in `ToolHarness`, which I checked by hand. |
+| `RunDirectAsync` coverage | Holds for the three direct paths that moved to it (`EndToEndTests`, `ProgramTests`), with their assertions kept. Its own loss check has no fact, and its confirm is a single read: IN13-06. |
+| The "1700" receipt fix does not weaken the test | Holds. Words are still checked on the whole text. Amounts are checked only after runs of 32 or more hex characters are removed, with `(?<![0-9.])` and `(?![0-9])` around the number, so a hash or a timestamp fraction no longer matches by chance while `amount=1700`, `amount=1700.50` and `amount=55.25` still fail (`DryRunReceiptTests.cs:255-262`). The amounts listed are kit values the harness overwrites, so the check never looked for the real amounts of a harness run: IN13-04. |
+| No raw SQL reads added in tests, no inline SQL in tools or src | Holds. The diff adds no `ExecuteTestSqlAsync`, `SELECT`, `FromSql`, `SqlQuery`, `ExecuteSql`, `SqlCommand`, `CommandText` or `ALTER`. The fresh view is LINQ over `DiscoveryDbContext.CatalogDatabases`. |
+| No review ids in comments | Holds for `WR`, `IN` and `CR` ids (0 left). Security-review ids `P2-03` and `P2-04` remain, two of them in a file this plan edited: IN13-05. |
+| No em or en dash, no private data | Holds. 0 of either dash in the added lines; no user path, machine name, email or server name. |
+
+### Warnings
+
+#### WR13-01: The D-86 check on the stop-limit path has no fact, and that path prints "as asked. Run import again" before "Ask for help before running it again"
+
+**File:** `tools/Csps.LegacyMigration/Importing/ImportCommand.cs:149-152`; `tests/Csps.LegacyMigration.Tests/RunAuditEntryTests.cs:271`
+**Issue:** The plan added the D-86 check in two places: the end of the run (line 170) and the `StoppedEarly` branch (line 152). The only command-level fact, `AClosingUnitThatIsSkippedEndsTheRunWithTheEntryNotSavedSentence`, runs `--stop-after-orders 3` on a restore with three orders. With the closing order taken, the run saves only two orders, never reaches the limit, and ends through the end path. So the stop-limit branch is never run with a lost entry; the predicate fact tests `EntryWasLost`, not the branch. The branch is reachable: with a stop limit, `RunAuditEntry.Choose` picks the limit-th order left as the closing one (`RunAuditEntry.cs:121-123`); if that number is taken when the importer reaches it, `OrderImporter` skips it (`OrderImporter.cs:72-76`) and goes on to save the next order, which reaches the limit and returns `StoppedEarly`. The branch then prints `StoppedAfterAsync` ("The run stopped after N orders, as asked. Run import again to finish the rest.") on the output stream and then the D-86 sentence ("... Ask for help before running it again.") on the error stream. The owner sees two opposite instructions, and the first one is the normal success line of a stopped run.
+**Failure scenario:** During the timed rehearsal (`-StopAfterOrders 3`, D-27), order 3's number is taken in the target. The script's log shows "The run stopped after 3 orders, as asked. Run import again to finish the rest." and the exit code is 1. The owner follows the first line and runs the import again, which D-86 says not to do. A later edit that drops the check from line 152 would also pass the whole suite.
+**Fix:** In the `StoppedEarly` branch, check the entry first and print only the D-86 sentence when it was lost:
+```csharp
+if (orders.StoppedEarly)
+{
+    if (await EntryWasLostAsync(run, closing, orders, new ImportCounts(0, 0)).ConfigureAwait(false))
+    {
+        return Program.Failed;
+    }
+
+    await run.Log.StoppedAfterAsync(orders.Imported).ConfigureAwait(false);
+    return Program.Succeeded;
+}
+```
+Add a fact with a fourth order on the restore (the kit's `AddRowAsync`, through the harness switches) and `--stop-after-orders 3`, planting order 3 in `BeforeFirstSave`: exit 1, the error is exactly the D-86 sentence, the output does not hold "as asked", and three orders are saved with no audit row.
+
+#### WR13-02: The repeated switch that D-96 accepts is never run by a fact, its failure line leaves the repeats out, and the run summary is hidden in a passing run
+
+**File:** `tests/Csps.LegacyMigration.Tests/ToolHarness.cs:203-206`, `:331-346`, `:352`; `tests/Csps.LegacyMigration.Tests/ReadOnlyFlagTests.cs:126`, `:143-144`
+**Issue:** D-96 accepts the 28 to 38 repeated switches per run on the condition that they are "all shown and none failing". The repeat branch (`clock.Elapsed > RepeatAfter * (repeats + 1)`, which calls `ReadOnlyFlagLog.NoteRepeat` and `MakeReadOnlyAndPinAsync`) has no fact: `ASwitchWaitsForTwoAgreeingReadsAndShowsTheWait` arms 3 lagging reads (about 300 ms), and `ALagThatNeverSettlesFailsTheSwitchWithItsLine` sets the limit to 300 ms. Both stay below `RepeatAfter` (1.5 s), so a repeat that is not counted, not shown, or that breaks the pin would pass the suite. When the limit is reached, the failure line (line 334) gives `waits=` but not how many repeats were made, so a failed switch does not say whether the repeat ran at all. The summary's deviation 4 also says the end-of-run line is not shown in a passing default run, which D-83 required; open question 3 about this has no ruling in 16-CONTEXT. So in the normal `dotnet test` the owner runs, the repeats are counted but not shown.
+**Failure scenario:** A later change moves the repeat after the wait or drops `NoteRepeat`. Every fact still passes, the suite stays green, and the count that D-96 relies on reads 0 while the slow switches go on.
+**Fix:** Add a fact that sets `RepeatAfter` to about 200 ms and arms a lag longer than that but shorter than the limit. Assert that `ReadOnlyFlagLog.Repeats` went up by at least one, that the shown line names the repeat, and that the pin is open after the switch. Add `repeats=` to the failure line. Ask the owner, in plain words, about open question 3: accept that the summary shows only with detailed output, or print it in a default run (for example as a skipped fact or a test output that is always shown). Record the answer as a ruling.
+
+### Info
+
+#### IN13-01: The source rule against direct switches has blind spots
+
+**File:** `tests/Csps.LegacyMigration.Tests/ReadOnlyFlagTests.cs:34`, `:206-207`
+**Issue:** `NoTestOutsideTheHarnessSwitchesTheRestore` reads only the top folder (`SearchOption.TopDirectoryOnly`), skips the whole of `ToolHarness.cs` and `ReadOnlyFlagTests.cs`, and matches only `.MakeReadOnlyAsync(` or `.MakeWritableAsync(`. A method group (`Func<Task> f = restore.MakeWritableAsync;`), a file in a new subfolder, a new switch in a fact of `ReadOnlyFlagTests.cs`, or `ALTER DATABASE ... SET READ_WRITE` sent through the kit's test SQL would all go unseen. The self-check proves the pattern, not that the scan reads the real files (there is no positive control). All callers today are inside `ToolHarness`, which I checked by hand.
+**Fix:** Scan with `SearchOption.AllDirectories`, skip only the switch methods of `ToolHarness` (or the file, but not `ReadOnlyFlagTests.cs`), match the method names with or without `(`, and also look for `READ_WRITE` and `READ_ONLY` in test text. Add a positive control: the scan finds the known calls inside `ToolHarness.cs` when that file is not skipped.
+
+#### IN13-02: The two agreeing reads run back to back, so the second adds little
+
+**File:** `tests/Csps.LegacyMigration.Tests/ToolHarness.cs:320-327`
+**Issue:** When a read shows all views read-only, the loop does `agreeing++; continue;` with no delay, so the second read comes a few milliseconds after the first. Class F (an idle database that starts up again writable) shows over hundreds of milliseconds, so two reads that close together mostly see the same state. The rule still helps against a single odd read, but it does not show the flag held over time.
+**Fix:** Wait a short time (for example 100 ms, the same as the wait between failed reads) before the second read, or say in the doc comment that the second read is only a recheck of the same moment.
+
+#### IN13-03: Two harness errors can lose the diagnostic line
+
+**File:** `tests/Csps.LegacyMigration.Tests/ToolHarness.cs:281-293`, `ReadViewsAsync` and `MakeReadOnlyAndPinAsync`
+**Issue:** `OnReadOnlyRestoreAsync` switches the restore back in a `finally`. If a test's run throws (a loss, or the test's own error) and the switch back then throws too, the second error replaces the first, and the loss line is gone (the rest of IN11-03). Also, a `SqlException` from a view read or from opening the pin leaves the loop with the raw SQL error, without the views, waits and repeats line the plan made the harness show.
+**Fix:** In the `finally`, catch an error from the switch back when the run already threw, show it with `_log.Show`, and rethrow the first error. Wrap the reads and the pin open so a SQL error is shown with the last views before it is rethrown.
+
+#### IN13-04: The receipt amount check looks only for kit amounts the harness has replaced
+
+**File:** `tests/Csps.LegacyMigration.Tests/DryRunReceiptTests.cs:23`; `tests/Csps.LegacyMigration.Tests/EndToEndTests.cs:395-407`
+**Issue:** The amount list is `1700` and `55.25`. `MakeTheFakeRestoreImportableAsync` sets order 1's total to 1600 and order 2's to 550, so 1700 no longer appears in a harness run's data. The fix of the "1700" false match is sound and does not weaken the test, but the check never looked for the amounts a harness run really holds, so a receipt that leaked an order total would still pass. `NoSecretsIn` in `EndToEndTests` has the same list.
+**Fix:** Add the amounts the harness writes (`1600`, `550`, `250`, `55.25`) to both lists, or read them from the harness so they follow any later change.
+
+#### IN13-05: Security-review ids remain in comments
+
+**File:** `tests/Csps.ArchitectureTests/ImportStampSeamTests.cs:20`, `:84`; also `LayerTests.cs:41`, `ImportSavesOnceTests.cs:21`, `TestingHostRegistration.cs:14`, `tools/Csps.LegacyMigration/Program.cs:34`
+**Issue:** The plan removed every `WR`, `IN` and `CR` id from code comments, but `P2-03` and `P2-04` (security-review ids) remain. Two are in `ImportStampSeamTests.cs`, which this plan edited, and one is in the same doc comment it changed. The search used `(WR|IN|CR)`, so it could not find them.
+**Fix:** Keep the ruling ids (`D-45`) and the threat ids, and remove `P2-xx`. Widen the source rule or the plan's search to `\b(WR|IN|CR|P\d)\d*-\d+\b`.
+
+#### IN13-06: `RunDirectAsync` has no fact for its own loss check, and its confirm is a single read
+
+**File:** `tests/Csps.LegacyMigration.Tests/ToolHarness.cs:524-544`
+**Issue:** The summary's deviation 5 says no fact shows that a direct run which ends refused as not read-only fails the test. The paths through `RunDirectAsync` all end in success or in another refusal, so `FailOnLostFlagAsync` is never reached from there. `ConfirmStillReadOnlyAsync` makes one read and fails at once if any view lags, which goes against the two-read rule of the switch. After `PrepareRealRunAsync` the restore is pinned, so a lag is unlikely, but if one happens it shows as a "lost" flag that was not lost.
+**Fix:** Add a fact that arms a loss before a direct run and expects the loss line. Let the confirm use the same wait loop as the switch (with no repeat), or say in its comment why one read is enough there.
+
+#### IN13-07: A stop-limit run can record its entry and then save one more order that the entry does not count
+
+**File:** `tools/Csps.LegacyMigration/Importing/OrderImporter.cs:72-93`; `tools/Csps.LegacyMigration/Importing/RunAuditEntry.cs:121-123`
+**Issue:** This was there before 16-28, but the D-86 check is the plan's answer to a lost entry, and it does not see this case. With `--stop-after-orders 3`, the closing order is the third order left. If the first order's number is taken when the importer reaches it, the importer skips it, saves the second, saves the third with the run's entry (2 saved), then saves the fourth and stops at 3. `Recorded` is true, so D-86 stays silent, but the audit entry counts one order fewer than the run saved, and that order is saved after the entry.
+**Fix:** Count only the orders saved up to and including the closing one against the stop limit, or stop right after the closing unit when a limit is set. Add a fact that plants order 1 and checks the entry's count against the saved orders.
+
+---
+
+_Wave 11 (16-28) reviewed: 2026-12-17T11:52:00-06:00_
+_Reviewer: Claude (gsd-code-reviewer)_
+_Depth: standard_
+
+## Wave 11 outcomes (16-28, orchestrator, 2026-12-17)
+
+| Finding | Outcome |
+|---|---|
+| WR13-01 | Deferred to 16-30 (D-98): check the entry before the stop line, and add a fact that plants the closing order's number on a stop-limit run. |
+| WR13-02 | Partly accepted by the owner (D-99): the summary stays hidden in a passing run. Deferred to 16-30: a fact runs the repeated switch, and the failure line carries the repeat count. |
+| IN13-01 | Deferred to 16-30: close the blind spots in the direct-switch source rule and add a positive control. |
+| IN13-02 | Deferred to 16-30: a short gap between the two agreeing reads. |
+| IN13-03 | Deferred to 16-30: the diagnostic line survives a switch-back error and a SqlException in a view read. |
+| IN13-04 | Deferred to 16-30: the amount lists check the harness's real amounts. |
+| IN13-05 | Deferred to 16-30: remove the P2-xx security-review ids from comments, outside the protected folders. |
+| IN13-06 | Deferred to 16-30: a fact for the `RunDirectAsync` loss check, and a two-read confirm. |
+| IN13-07 | Deferred to 16-30 (D-98): a stop-limit run's entry must count every order saved. Bug that was already there before 16-28. |
+
+Owner rulings: D-98 and D-99.
