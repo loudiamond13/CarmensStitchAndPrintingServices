@@ -1,6 +1,6 @@
 # Phase 16: Legacy Data Import - Context
 
-*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-16T23:00:13-06:00*
+*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-17T06:05:04-06:00*
 
 **Gathered:** 2026-12-12
 **Status:** Ready for planning
@@ -130,6 +130,9 @@ The data rules are fixed by the approved `.planning/LEGACY-MAPPING.md` (15 D-55)
 - **D-80:** **D-67 is not widened.** Tests get no extra raw SQL reads to confirm the read-only flag. 16-27 shows and caps the retries instead. Revisit only if the flake keeps appearing. (owner, 2026-12-16)
 - **D-81:** **A staff member renamed after the import shows as a note difference, and that is accepted.** The reconcile runs straight after the import, before staff use the site, and the runbook rule about not importing into a database staff have started using covers it. (owner, 2026-12-16)
 - **D-82:** **Ctrl+C at the hidden prompt reuses the existing cancelled sentence.** No new line is added. (owner, 2026-12-16)
+- **D-83:** **Wave 10 fixes go in a new plan 16-28, run alongside the runbook plan 16-21 (wave 11).** The two plans share no files. 16-28 owns WR11-01 to WR11-03, IN11-01 to IN11-05, the read-only flag flake root cause, the "1700" receipt-test flake and the direct `Program.RunAsync` test paths. 16-22 depends on 16-28. (owner, 2026-12-17)
+- **D-84:** **If the final audit-entry check fails, the message says nothing was saved.** The wording is: "The import was undone and nothing was saved. Run the dry run again, then the import." This matches the rollback and D-62. (owner, 2026-12-17)
+- **D-85:** **The import tool's test suite must be fully green, with no read-only flake, before the 16-22 rehearsal.** A failure that passes when re-run alone is not enough. (owner, 2026-12-17)
 - **Not asked, kept as locked:** `MoneyTransfer.Import` (P4) is built and unit-tested as approved but not called by the tool; any transfer outside the 15 D-36 skip class (LEGACY-MAPPING) is a D-01 rejected row. Note: 16 D-36 above is a different ruling from 15 D-36. Company expense writes go through a small `ImportCompanyExpensesHandler` in Application (Claude's call, research Q8).
 
 ### Claude's Discretion

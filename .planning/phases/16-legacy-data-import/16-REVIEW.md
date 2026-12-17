@@ -1,7 +1,7 @@
 ---
 phase: 16-legacy-data-import
 created: 2026-12-15T19:30:00-06:00
-updated: 2026-12-16T22:13:41-06:00
+updated: 2026-12-17T06:05:04-06:00
 reviewed: 2026-12-15T19:45:53-06:00
 depth: standard
 files_reviewed: 62
@@ -70,9 +70,9 @@ files_reviewed_list:
   - tests/Csps.LegacyFitCheck.Tests/ReadOnlyGuardTests.cs
 findings:
   critical: 0
-  warning: 46
-  info: 70
-  total: 116
+  warning: 49
+  info: 75
+  total: 124
   wave1: 9
   wave2: 9
   wave3: 11
@@ -82,6 +82,7 @@ findings:
   wave7: 16
   wave8: 14
   wave9: 14
+  wave10: 8
 status: issues_found
 ---
 
@@ -1538,3 +1539,152 @@ _Depth: standard (extra depth on security)_
 | IN10-09 | Deferred to 16-27: give the junction test a time limit and no inherited input. |
 
 Owner rulings from this review: D-71 to D-78. Note: the 16-19 executor merged the phase branch into its own agent branch to build against the final 16-26 contract. No conflicts and nothing pushed; kept.
+
+## Wave 10 review (16-27)
+
+*Created: 2026-12-17T04:30:50-06:00 · Updated: 2026-12-17T04:30:50-06:00*
+
+**Reviewed:** 2026-12-17
+**Depth:** standard, with extra depth on security and transactions (audit entry, unit of work nesting, first-write re-read, target guard, prompts, harness retries)
+**Plans:** 16-27 (the Wave 9 review fixes: D-71, D-72, D-74, D-77, D-79 to D-82).
+**Files Reviewed:** the 37 non-planning files of `git diff --name-only 9769159f HEAD`. I read in full: `RunAuditEntry`, `ImportCommand`, `OrderImporter`, `CompanyExpenseImporter`, `RunGuard`, `TargetGuard`, `MigrationHistory`, `HiddenPrompt`, `Program`, `NoteNames`, `TextComparison`, `ToolHarness`, `FreshReadTests`, `UnitOfWorkRegistration`, and the diffs of `MigrationHost`, `MigrationSeams`, `RunProgress`, `RunLog.Targets`, `LocalFolder`, `PrivateReport`, `ReportWriteResult`, `DryRunReceipt`, `AuditRegistration`, `DependencyInjection`, `Csps.Infrastructure.csproj`, `InfrastructureInternalsTests`, `MigrationToolSourceRulesTests`, `ProgramTests`, `ReportFolderTests` and the new facts of `RunAuditEntryTests`, `FirstWriteGuardTests`, `ImporterTests`, `ReconcileStaffMatchTests`. I also read `CspsUnitOfWork`, `ImportOrderHandler`, `ImportCompanyExpensesHandler`, `AuditTrail`, `TargetFacts`, `LegacySourceGuard`, `ReadOnlyCommandGuard`, `FakeLegacyRestore`, `CspsDatabase.DisposeAsync`, `NoteLines`, the people resolver, plus the plan, the summary, D-65 and D-71 to D-82 and the flake note. I did not build or run anything, and I did not read `_local/`.
+**Findings:** 0 Critical, 3 Warning, 5 Info (wave 10 only). No necessity finding: the guards sit on trust boundaries (a typed connection string, a restore, a report folder, an audit trail), so the rubric does not apply.
+
+### Summary
+
+**No blocker.** I found no path that prints or logs a connection string, a password, exception text, a name, an amount or a hash. The audit entry is now atomic with the last unit and the tool holds no Infrastructure grant. The three warnings are: the fresh read happens before the guard's own slow checks and its "recompute" is a pass-through (a real time-of-check gap); the fail-closed net that backs the audit entry has no test and gives advice that cannot work; and the harness retry fix (WR10-04) is only partly done.
+
+**Each Wave 9 item, closed or not.**
+
+| Item | Verdict |
+|---|---|
+| WR10-01 | Closed in substance (plan and staff hash from one fresh read, the plan written is that read, two-argument overload gone, three facts, mutation checks). One weakness: WR11-01. |
+| WR10-02 | Closed. No remaining keyword gap that I can name (see below). |
+| WR10-03 | Closed. Whole-note exact compare, own matcher, cross-check against the shared people code. |
+| WR10-04 | **Only partly done.** Counter, limit and armed facts are in. Three gaps: direct `Program.RunAsync` paths still have no cover, the lines are visible only on opt-in, and the limit trips innocent tests. WR11-03, IN11-02, IN11-03. |
+| WR10-05 | Closed for the real cases (atomic with the last unit, nothing kept on failure, the finishing run writes its own). The fail-closed net behind it is untested and its advice is wrong. WR11-02. |
+| IN10-01 | Closed inside the tool and its tests (grep finds 0). Other test files outside the plan's search still carry ids: IN11-05. |
+| IN10-02 | Closed for `AuditRegistration` and `DryRunReceipt`. The new `UnitOfWorkRegistration` summary repeats the same ordering claim: IN11-01. |
+| IN10-03 | Closed. The fact is Windows-only and skipped elsewhere, as planned. |
+| IN10-04 | Closed. The flag is required and a table fact lists the three verbs. |
+| IN10-05 | Closed (first Ctrl+C, both prompts, existing sentence per D-82). |
+| IN10-06 | Closed (both directions, under the read-only guard, a missing history table means none applied). |
+| IN10-07 | Closed. |
+| IN10-08 | Closed. |
+| IN10-09 | Closed. |
+
+**D-72 and D-79, the audit entry.**
+
+- **Atomic with the last batch: yes.** `SaveWithEntryAsync` opens the one top-level `InTransactionAsync` on the scoped unit of work. The handler's own `InTransactionAsync` then sees `CurrentTransaction`, so it runs in a savepoint (`CspsUnitOfWork.cs:66-68`, `80-105`) and never commits. The audit entry is added through the `IAuditTrail` of the same scope (same `CspsDbContext`) and saved before the outer commit. Handler failures that come back as a `Result` are turned into `RefusedUnitException`, so the outer transaction is disposed without a commit (rollback). Handler exceptions, the test seam, the audit save and a cancel all propagate out of the outer lambda and roll back the same way. A deadlock victim inside the savepoint comes back as `Busy`, which the order importer retries once with a new scope. The `BeforeAuditSave` seam throws before the entry is added, which is equivalent to a failed audit save because `CspsUnitOfWork.SaveChangesAsync` clears the tracker on any failure.
+- **Tracker cleanup when it fails:** each attempt has its own scope (`AttemptAsync`, `WriteAsync` in the expense importer), so a failed unit leaves no tracked rows for the next one.
+- **Exactly once, and never for a dry run, a refused run or a run that saved nothing:** `ClosingEntry.For` gives null for a dry run (`closing` is null in `WriteAsync`) and when no order or expense is left. A refused unit never reaches `RecordAsync`. A run that fails partway never reaches its closing unit, so it writes none. Nothing in the code can write a second entry in one run: only one unit matches `ClosesOrder` or `ClosesBatch`, and `Recorded` is not checked before a retry, but a retry only follows a refusal that rolled the first attempt back.
+- **What the operator sees:** a failed audit save is exit 1 with the existing failed-run sentence, the step name `saving orders` or `saving company expenses` and the last record reached. That advice is now right: the last unit was rolled back, so the rerun (after a new dry run) finishes it.
+- **Resume (D-62):** the run that finishes writes its own entry with only its own counts (orders 0, the expenses of the finished batch), by design (D-72). The records saved by a run that failed partway have no entry at all. This is the owner's ruling, not a defect.
+- **The one hole** is the fail-closed throw in `EnsureEntryWasSaved`: WR11-02.
+
+**D-74.** `AddCspsUnitOfWork` registers `AddScoped<IUnitOfWork, CspsUnitOfWork>()`, which is the line it replaced, at the same place in `AddInfrastructure` (after `AddCspsAuditTrail` and the audit reader). The lifetime, the service type and the implementation are the same, so the Server's container does not change. The host calls the same step. The csproj diff removes only the tool's grant and its comment, the three other grants stay, and the architecture fact lists the three left. The new fact checks the lifetime and that the implementation is not public. The tool names no Infrastructure internal type (the scanner rule now flags `CspsUnitOfWork` too). `Csps.LegacyFitCheck` still registers the type by hand through its own grant, as the plan wanted.
+
+**WR10-01, the fresh read.** The plan that is written is the plan of the fresh read: `ReadAllAsync` runs again over a new `ReadSourceAsync`, `RefuseAsync` checks people, rejected rows and a full target, the guard compares the fresh hashes with the receipt, and `ImportPlan.Build(fresh.Set, ...)` with the real Garments id is what `OrderImporter` gets. The closing entry also takes its facts from the fresh read. There is still a window between the read and the first write, and it is longer than it looks: WR11-01.
+
+**WR10-02, the target guard.** Attach file and failover partner are refused before the deny list on both routes, and `Parse` catches the same four types as the source guard. I looked for other keywords that can change where a connection lands: the synonyms of `AttachDBFilename`, `Failover Partner` and `Initial Catalog` are normalised by `SqlConnectionStringBuilder` (the same parser the driver uses), a duplicate key gives the last value in both, and `Failover Partner SPN`, `User Instance`, `Application Intent`, `MultiSubnetFailover` and the retry keys do not redirect. I found none. Not tested and not filed: whether SQL Server treats a full-width spelling of a denied name as the same database under the default collation (width-insensitive). The local route is not affected (it needs an exact allowed name); only a `--live` string could try it.
+
+**Hidden prompt and typed-back name.** The hidden read never echoes (`intercept: true`, `echo: null`), writes only its label to the error stream plus one line break, and returns null for redirected input. The typed-back name is echoed by the tool itself, as `Console.ReadLine` did with the terminal echo: the exposure is the same as before and it is the database name the owner is asked to type. Nothing is logged or written. Ctrl+C: the first press sets `Cancel` and cancels the token, the loop waits on the token's wait handle and returns null, `Program` throws the cancellation after `Resolve` on the live route and after the typed read, and the existing cancelled sentence prints. A second press ends the process, which rolls back any open transaction on the server. One thing worth knowing: `ForOwnerPc()` readers use `CancellationToken.None`, and only `Main` swaps in the real token (`WithPromptsStoppedBy`); a future caller that forgets it gets the old no-cancel behavior.
+
+**Harness retry handling.**
+
+- **Still hiding real failures?** Little. A tool that wrongly says "not read-only" once per command is retried and passes, which is the cost D-80 accepted. The new masking risk is `DisposeAsync` throwing the limit failure: inside `await using`, it replaces the exception of a test that already failed (IN11-03).
+- **Is 25 reasonable?** It is a number picked from the first full run (17 seen), not a principled one. Full runs saw 10 to 18, so it has about 40 percent headroom, and the rate rose with the number of database tests. When it is crossed, the failing test is whichever one retries next, and the two armed facts fail every time after that (IN11-03).
+- **Direct `Program.RunAsync` paths with no retry cover** (they call the tool on a restore left read-only by `PrepareRealRunAsync`): `EndToEndTests.cs:361` (10 cases of `ACancelledRunLeavesNoPartialOrder...`), `EndToEndTests.cs:390` (`AFullRunReadsTheClockAtLeastAsOftenAsTheCancelCasesAssume`) and `ProgramTests.cs:147` (`ARunThatCannotReachItsDatabasesFailsWithoutNamingThem`, which expects exit 1 and gets 2 when the flag is lost). The other direct calls use dummy seams, a pre-cancelled token or a writable restore on purpose.
+- **Root-cause hypothesis for the read-only flake.** The tool's read is not the faulty part: the harness reads both views right after the switch (`MakeRestoreReadOnlyAsync`, both must say read-only) and the tool, milliseconds later, reads writable, so the flag is really lost or the catalog view really lags. The only code in the repo that sets READ_WRITE is `FakeLegacyRestore.MakeWritableAsync`, called one command at a time by each harness on its own `CSPS_Test_<guid>` database, so the harness itself is not the likely actor. The 16-19 probe saw both views go writable with no call from the run, only while a sibling run shared the instance, and never when alone. Every `CspsDatabase.DisposeAsync` runs `SqlConnection.ClearAllPools()` (process wide) and `SINGLE_USER` plus `DROP` on the shared instance, and about 700 tests each create two databases, so the instance is under constant DDL. My pick: `ALTER DATABASE ... SET READ_ONLY WITH ROLLBACK IMMEDIATE` reopens the database, and under that DDL load the option is lost or reported late, or something else on the shared instance (a sibling session, or an instance restart) resets it. The two views disagreeing in two thirds of the retries fits a flag that flips back between two reads. **The decisive probe needs no raw SQL read (so D-80 holds):** read the LocalDB error log file for the lines "Setting database option READ_WRITE to ON for database" and "READ_ONLY" naming the test database of a retry, with their times and the session id. A READ_WRITE line the harness did not issue means an outside actor. No such line means no flip happened and the catalog view lags, and then the harness should poll until both views agree for a short settle time. To make that comparison possible, each retry line needs a time and the test name (IN11-02).
+
+**Owner rules.** No SQL text in `tools/` or `src/` (`MigrationHistory` uses a keyless entity and EF's `DefaultTableName`). No trigger, schema change, migration or package. The only raw SQL is test-only: the test kit's `ExecuteTestSqlAsync` calls in `FreshReadTests` and `RunAuditEntryTests` stay within D-59 and D-67 (edits and the read-only switch on the fake restore), and no extra raw read was added (D-80 kept). No em or en dash in any changed file (I searched the bytes). No real name, id, server, path or secret: the new facts use `example.invalid` and made-up values. The wording table matches the plan exactly and no existing line changed (the old "outside" reason text is kept for the old kind). Comments carry no review id inside the tool or its tests; see IN11-05 for the rest.
+
+### Warnings
+
+#### WR11-01: The fresh read is made before the guard's slow checks, and its "recompute" is a pass-through, so the check-to-write window includes hashing the whole backup (WR10-01 carried)
+
+**File:** `tools/Csps.LegacyMigration/Importing/ImportCommand.cs:105-122`; `tools/Csps.LegacyMigration/Guards/RunGuard.cs:110-138`, `:211`
+**Issue:** `WriteAsync` reads fresh (line 106) and only then calls `BeforeFirstWriteAsync(reading.Hashes, _ => Task.FromResult(fresh.Hashes), ...)` (line 112). Inside the guard, `CheckSourceAsync` hashes the whole backup file again (`HashFileAsync`, line 211), re-reads the restore counts and the read-only flag, and only then calls `recompute` (line 125), which here returns hashes computed before all of that. The `facts` argument is never used on this call, and the `recompute` delegate does no recomputing. Three consequences: (1) the window between the read and the first write now includes a full pass over the backup (the .bak is hashed three times in a real run: `BeforeImportAsync`, the first check in `PrepareAsync`, and this one), so staff or the target can change during it unseen; (2) the read-only flag is confirmed after the rows were read, not before, so a restore that was writable during the read and read-only again at the check passes; (3) the delegate name and the `<param>` text promise a second read from the source and target that does not happen there. The three facts pass because they change the restore before the read, which is the narrow case the fix was written for.
+**Failure scenario:** A real run on the live-sized backup spends a minute or more hashing between the fresh read and the Garments write. A staff account is renamed or swapped in that time (or the restore flag was lifted and restored by hand). The run compares the old fresh read with the receipt, passes, and writes with a staff list that is already out of date.
+**Fix:** Do the read inside the guard, after its source checks, and keep the result for the write. In `WriteAsync`:
+
+```csharp
+Reading? fresh = null;
+var notReady = await run.Guard.BeforeFirstWriteAsync(
+    reading.Hashes,
+    async token =>
+    {
+        fresh = await ReadAllAsync(run, await ReadSourceAsync(run.Seams.SourceConnection, token).ConfigureAwait(false), token).ConfigureAwait(false);
+        return fresh.Hashes ?? reading.Hashes with { StaffFingerprint = string.Empty };
+    },
+    cancellationToken).ConfigureAwait(false);
+```
+
+Then run `RefuseAsync(run, fresh)` first (people changed, rejected row, full target) and only then print `notReady`. Give `Reading.PeopleChanged` a hash value or handle the null so the guard gets a mismatching staff fingerprint. Keep the people check (not only the hash) just before `GarmentsProductType.EnsureAsync`. The three facts stay valid and one more should delete the delegate (mutation check).
+
+#### WR11-02: The fail-closed audit net has no test, and its advice sends the operator to a refusal
+
+**File:** `tools/Csps.LegacyMigration/Importing/ImportCommand.cs:137`, `:156`, `:161-169`; `tools/Csps.LegacyMigration/Program.cs:40`, `:190-194`
+**Issue:** `EnsureEntryWasSaved` throws `InvalidOperationException` when a run saved records and its closing entry was never recorded (the chosen closing unit was skipped because its row appeared in the meantime, or an earlier skip shifted the n-th order under `--stop-after-orders`). No test reaches it: I searched `tests/` and the sentence and the method name appear only in the tool. Delete the method and every test stays green. When it does fire, the target holds the records, the run exits 1 with `FailedMessage` ("Run the import again to finish: what is already saved is skipped"), and the next real run is refused as "already holds the full legacy import" before it can write anything. That is the exact dead end D-72 was written to remove, left in the one path that is meant to be the safety net. The trigger needs a second writer, which the runbook forbids but nothing prevents.
+**Failure scenario:** Someone runs the import while a second import (or a manual insert of the same legacy number) is writing. The closing order is skipped as "number taken", the run saves the other records, throws, and prints advice that cannot work. The audit log never gets its entry and the operator cannot tell why.
+**Fix:** Add a fact over `ImportCommand` that makes the closing unit skip (a test seam or a writer that takes the number first) and asserts exit 1. Give that case its own fixed sentence, for example "The records are saved, but the summary audit entry was not. Do not run the import again. Ask for help.", by throwing a dedicated exception type that `Program` maps (the wording needs the owner, per the plan's own rule, so ask in plain words with two options and a recommendation first). The better fix is to let a real run that finds the target full write the missing `legacy.import-completed` entry (checked by action code) before it refuses.
+
+#### WR11-03: WR10-04 is only partly done: uncovered direct paths, retry lines visible only on opt-in, and no end-of-run total
+
+**File:** `tests/Csps.LegacyMigration.Tests/EndToEndTests.cs:361`, `:390`; `tests/Csps.LegacyMigration.Tests/ProgramTests.cs:147`; `tests/Csps.LegacyMigration.Tests/ToolHarness.cs:61-75`
+**Issue:** (1) Three tests call `Program.RunAsync` straight after `PrepareRealRunAsync` leaves the restore read-only, with no retry: the 10-case cancel theory, the clock-read fact and `ARunThatCannotReachItsDatabasesFailsWithoutNamingThem`. These were the failures in the last full runs (the summary's open question 3). (2) Every retry line goes through `TestContext.Current.SendDiagnosticMessage` and `TestOutputHelper.WriteLine`. The repo has no `xunit.runner.json` or other setting that turns diagnostic messages on, so by default the lines are not shown, and the summary says they need `--output Detailed`. The totals in the summary ("run 1: 17, run 2: 10 ...") were counted by hand from the lines. There is no line at the end of a run that says how many retries happened, which is the number the owner asked to record at the 16-22 rehearsal. (3) The first two are what "shown in the test output" and "every retry is shown" were meant to settle.
+**Failure scenario:** The rate rises, nobody runs with the detailed switch, and the gate stays green or red for reasons nobody can see. Or the three uncovered tests keep failing one or two runs in three and get re-run until they pass, which is what the owner's rule says not to normalise.
+**Fix:** Give the harness one method for a direct call with the same retry rule, for example `RunDirectAsync(Func<MigrationSeams> seams, string[] args, CancellationToken token)` (a factory, because the cancel theory builds a fresh `CancelOnNthRead` clock per attempt), and use it at the three places. Add an assembly fixture that prints one line at the end (`Read-only retries: N not armed, M armed`) to the console, and move the limit check there too (see IN11-03). Keep the per-retry lines.
+
+### Info
+
+#### IN11-01: The new `AddCspsUnitOfWork` summary repeats the ordering claim IN10-02 removed
+
+**File:** `src/Csps.Infrastructure/Persistence/UnitOfWorkRegistration.cs:9-11`
+**Issue:** "The host registers the persistence services first." Registration order does not matter in the container; the same sentence was just corrected in `AuditRegistration`.
+**Fix:** "Needs the persistence services (`CspsDbContext`) to be registered by the host."
+
+#### IN11-02: A retry line cannot be matched with anything outside the test run, and "not read-only" hides "no row"
+
+**File:** `tests/Csps.LegacyMigration.Tests/ToolHarness.cs:67`, `:276-277`; `tools/Csps.LegacyMigration/Guards/RestoreFacts.cs:42`
+**Issue:** The line has the two flag values and the counts, but no time and no test name, so it cannot be compared with the LocalDB error log or a sibling session (the probe that would settle the cause). `ReadFlagsAsync` takes the own view from `RestoreFacts.IsReadOnly`, which is `flags.Count == 1 && flags[0]`: zero rows, two rows and "writable" all read as `false`.
+**Fix:** Add `DateTimeOffset.UtcNow` (round-trip) and `TestContext.Current.Test?.TestDisplayName` to the line. For the own view, read the row count through the same LINQ catalog read in the harness (no raw SQL) and print it beside the flag.
+
+#### IN11-03: The suite limit is arbitrary, trips unrelated tests, and its failure can hide a test's own failure
+
+**File:** `tests/Csps.LegacyMigration.Tests/ToolHarness.cs:30`, `:62-66`, `:490-499`
+**Issue:** (a) 25 came from one full run (17 seen), with 10 to 18 seen since. When the total is crossed, `CrossedTheLimit` is set on whichever harness retries next, so an innocent test fails. (b) For an armed retry the code sets `CrossedTheLimit |= environment > SuiteLimit` too, so once the environment total passes 25 the two armed facts fail every time, though they added nothing. (c) The limit failure is thrown from `DisposeAsync`; in `await using (harness)`, an exception from `DisposeAsync` replaces the exception of a body that already failed, so a real failure can be reported only as "retries passed the limit".
+**Fix:** Make the check one assembly-level fixture that fails once at the end of the run with the totals (see WR11-03). If it stays per harness, skip armed retries in the comparison and set the flag only from non-armed ones.
+
+#### IN11-04: The closing entry marks itself recorded before the commit, and the audit insert has no retry for a deadlock victim
+
+**File:** `tools/Csps.LegacyMigration/Importing/RunAuditEntry.cs:219-226`, `:198-211`
+**Issue:** `Recorded = true` is set inside the outer transaction, before it commits. If the commit throws, the flag says recorded for a unit that was not. The run ends by exception anyway, so nothing misreads it today, but `EnsureEntryWasSaved` is built on that flag. Also, a deadlock victim on the handler's save is retried once as `Busy`; the same on the audit insert (`CspsUnitOfWork` turns it into `ConcurrencyConflictException`) is not caught, so the whole last unit is rolled back and the run fails at its last step. The result is consistent, only costlier than a retry.
+**Fix:** Set `Recorded` after `InTransactionAsync` returns, in `SaveWithEntryAsync`. Treat a `ConcurrencyConflictException` from the audit save like `Busy` and let the importer's one retry run the unit again.
+
+#### IN11-05: Review ids still sit in comments of files this plan edited or its search did not cover
+
+**File:** `tests/Csps.ArchitectureTests/InfrastructureInternalsTests.cs:11`; also `ImportStampSeamTests.cs:23`, `:71`, `:97`, `:144`, `SeamFixtures.cs:9`, `ReleaseBuildTests.cs:13`
+**Issue:** The plan's search covers only `tools/Csps.LegacyMigration` and its tests (it prints 0). `InfrastructureInternalsTests.cs` was edited by the plan and its class summary still says "(16 review WR4-01, T-16-62)". The others are older and outside this plan's file list. Decision ids such as "16 D-48" are allowed; WR, IN and CR numbers are not.
+**Fix:** Drop the WR4-01, WR3-03, WR5-05, IN5-03 and WR7-03 ids and say what the rule does now. Do it in the next plan that touches these files.
+
+---
+
+_Wave 10 reviewed: 2026-12-17T04:30:50-06:00_
+_Reviewer: Claude (gsd-code-reviewer)_
+_Depth: standard (extra depth on security and transactions)_
+
+## Wave 10 outcomes (orchestrator, 2026-12-17)
+
+| Finding | Outcome |
+|---|---|
+| WR11-01 | Deferred to 16-28: do the fresh read inside the guard, after its source checks (D-83). |
+| WR11-02 | Deferred to 16-28: test `EnsureEntryWasSaved` and use the D-84 sentence. |
+| WR11-03 | Deferred to 16-28: give the direct `Program.RunAsync` test paths retry cover, and make retry lines and an end-of-run total visible without opt-in (D-83). |
+| IN11-01 | Deferred to 16-28: remove the registration-order claim from the `UnitOfWorkRegistration` summary. |
+| IN11-02 | Deferred to 16-28: give retry lines a time and the test name, and stop the own-view flag reading a missing row as writable. |
+| IN11-03 | Deferred to 16-28: make the limit failure not mask a test's own exception, and stop it tripping unrelated tests. D-85 requires a fully green suite. |
+| IN11-04 | Deferred to 16-28: set `Recorded` only after commit, and decide the deadlock handling. |
+| IN11-05 | Deferred to 16-28: remove the remaining review ids in comments. |
+
+Wave 10 gate: build 0 warnings. Every project passed except LegacyMigration, where 1 of 683 failed: `RunAuditEntryTests.ARunRefusedAsAlreadyFullLeavesNoSecondEntry`, with the read-only flag needing a second retry (master read-only=True, restore read-only=False). Re-run alone, the class passed 23 of 23 twice. Owner rulings: D-83 to D-85.
