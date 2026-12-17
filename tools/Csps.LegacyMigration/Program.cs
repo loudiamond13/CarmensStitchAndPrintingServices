@@ -2,6 +2,7 @@ using Csps.LegacyMigration.Guards;
 using Csps.LegacyMigration.Hosting;
 using Csps.LegacyMigration.Importing;
 using Csps.LegacyMigration.Reconciliation;
+using Csps.LegacyMigration.Rehearsal;
 
 namespace Csps.LegacyMigration;
 
@@ -41,12 +42,19 @@ internal static class Program
 
     private const string FailedReconcileMessage = "The reconcile failed with an unexpected error. No details are printed. Check that both databases can be reached and run it again.";
 
+    private const string RehearsalReadyMessage = "Rehearsal database ready.";
+
+    private const string RehearsalLevelMessage = "The rehearsal database's compatibility level is not 170.";
+
+    private const string RehearsalResetFailedMessage = "The rehearsal database could not be reset. No details are printed. Check that LocalDB is running and that nothing else is using the rehearsal database, then run it again.";
+
     // Verb name to its handler and the options it accepts. Each verb says whether it writes without --dry-run.
     internal static readonly IReadOnlyDictionary<string, Verb> Verbs = new Dictionary<string, Verb>(StringComparer.Ordinal)
     {
         ["dry-run"] = new([DryRunOption, LiveOption], static (_, seams, output, error, progress, token) => ImportCommand.RunAsync(seams, dryRun: true, progress, output, error, token), WritesWithoutDryRun: false),
         ["import"] = new([DryRunOption, StopAfterOrdersOption, LiveOption], static (options, seams, output, error, progress, token) => ImportCommand.RunAsync(seams, options.Contains(DryRunOption), progress, output, error, token), WritesWithoutDryRun: true),
         ["reconcile"] = new([LiveOption], static (_, seams, output, error, progress, token) => ReconcileAsync(seams, output, error, progress, token), WritesWithoutDryRun: false),
+        ["rehearsal-reset"] = new([], static (_, seams, output, error, _, token) => RehearsalResetAsync(seams, RehearsalDatabase.ReadLevelAsync, output, error, token), WritesWithoutDryRun: true),
     };
 
     /// <summary>What a verb does with the options it was given.</summary>
@@ -202,6 +210,36 @@ internal static class Program
         var outcome = await ReconcileCommand.RunAsync(new ReconcileRequest(seams.SourceConnection, seams.LocalTargetConnection, seams.PrivateReportFolder, seams.SummaryPath, seams.Time, seams.RepositoryRoot), cancellationToken).ConfigureAwait(false);
         await new RunLog(output, error, dryRun: false).ReconciledAsync(outcome).ConfigureAwait(false);
         return outcome.ExitCode;
+    }
+
+    /// <summary>Drops the rehearsal database and creates it empty, then checks its level. The target guard has already limited the run to the one allowed database.</summary>
+    /// <param name="seams">The seams that hold the target.</param>
+    /// <param name="readLevel">Reads the level of the new database.</param>
+    /// <param name="output">Where the progress line goes.</param>
+    /// <param name="error">Where the problem line goes.</param>
+    /// <param name="cancellationToken">Cancels the run.</param>
+    /// <returns>The exit code.</returns>
+    internal static async Task<int> RehearsalResetAsync(MigrationSeams seams, Func<string, CancellationToken, Task<int?>> readLevel, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    {
+        bool levelOk;
+        try
+        {
+            levelOk = await RehearsalDatabase.ResetAsync(seams.LocalTargetConnection, readLevel, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            await error.WriteLineAsync(RehearsalResetFailedMessage).ConfigureAwait(false);
+            return Failed;
+        }
+
+        if (!levelOk)
+        {
+            await error.WriteLineAsync(RehearsalLevelMessage).ConfigureAwait(false);
+            return Failed;
+        }
+
+        await output.WriteLineAsync(RehearsalReadyMessage).ConfigureAwait(false);
+        return Succeeded;
     }
 
     // The advice after an unexpected error depends on where the run was: a reconcile, a dry run or a failure before any write, or a failure after writes began.
