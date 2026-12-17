@@ -53,6 +53,73 @@ public sealed class FreshReadTests
     }
 
     [Fact]
+    public async Task ARowAddedAfterTheGuardsSourceChecksIsCaughtByTheFreshReadHash()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            await harness.PrepareRealRunAsync();
+            var added = false;
+            var seams = harness.Seams with
+            {
+                AfterPrepare = async () =>
+                {
+                    if (added)
+                    {
+                        return;
+                    }
+
+                    added = true;
+                    await AddAnOrderAsync(harness);
+                },
+            };
+
+            var run = await harness.RunWithSeamsOnReadOnlyRestoreAsync(seams, "import");
+
+            added.ShouldBeTrue();
+            run.ExitCode.ShouldBe(Program.Refused, run.Error);
+            run.Error.Trim().ShouldBe(RunGuard.NoFreshDryRun);
+            run.Error.ShouldNotContain(RunGuard.RestoreDiffers);
+            (await harness.OrderCountAsync()).ShouldBe(0);
+            (await AuditCountAsync(harness)).ShouldBe(0);
+        }
+    }
+
+    // Adds a new order 4 with one item, so the table counts change, and leaves the restore read-only.
+    private static async Task AddAnOrderAsync(ToolHarness harness)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await harness.SwitchRestoreWritableAsync(token);
+        await harness.Restore.AddRowAsync(
+            new FullOrdersRow
+            {
+                OrderId = 4,
+                OrderName = "Sample added team",
+                OrderDate = new DateTime(2025, 4, 11, 9, 15, 0, DateTimeKind.Unspecified),
+                TotalAmount = 250m,
+                IsDeleted = false,
+                CreatedBy = FakeLegacyRestore.EmployeeUserName,
+                TotalBalance = 250m,
+                OrderTypeId = FakeLegacyRestore.FirstOrderTypeId,
+                StatusId = FakeLegacyRestore.OpenStatusId,
+            },
+            token);
+        await harness.Restore.AddRowAsync(
+            new FullOrderItemsRow
+            {
+                OrderItemId = 5,
+                OrderId = 4,
+                Description = "Sample added vest",
+                Quantity = 1,
+                Price = 250m,
+                CreatedBy = FakeLegacyRestore.EmployeeUserName,
+                CreatedDate = new DateTime(2025, 3, 5, 1, 0, 0, DateTimeKind.Unspecified),
+            },
+            token);
+        await harness.SwitchRestoreReadOnlyAsync(token);
+    }
+
+    [Fact]
     public async Task ASwappedStaffAccountAfterTheFirstCheckIsRefusedAtTheFirstWrite()
     {
         var harness = await ToolHarness.CreateAsync(new ConfirmedPeople([Unmatched(1), Unmatched(2), Matched(3)], new PeopleCounts(0, 1, 0, 2, 0, 0, 0)));

@@ -14,6 +14,9 @@ namespace Csps.LegacyMigration;
 /// <param name="dryRun">True when nothing is written, so the sentences say "would be".</param>
 internal sealed partial class RunLog(TextWriter output, TextWriter error, bool dryRun)
 {
+    /// <summary>The sentence a real run prints when it saved records and its closing audit entry was not recorded (16 D-86).</summary>
+    public const string EntryNotSaved = "The import stopped before its summary entry was saved. Records saved before this stay saved. Ask for help before running it again.";
+
     /// <summary>Says how many orders were saved (or would be) and how many were already there.</summary>
     /// <param name="counts">The counts of the orders.</param>
     /// <returns>A task that completes when the line is written.</returns>
@@ -133,6 +136,10 @@ internal sealed partial class RunLog(TextWriter output, TextWriter error, bool d
     /// <returns>A task that completes when the line is written.</returns>
     public Task StoppedAfterAsync(int orders) =>
         output.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"The run stopped after {orders} orders, as asked. Run import again to finish the rest."));
+
+    /// <summary>Says that a real run saved records but not its closing audit entry: one fixed sentence, no step name.</summary>
+    /// <returns>A task that completes when the line is written.</returns>
+    public Task EntryNotSavedAsync() => error.WriteLineAsync(EntryNotSaved);
 
     /// <summary>Says where a failed or cancelled run was: a fixed step name, the last legacy record it reached and what it saved.</summary>
     /// <param name="progress">The progress of the run.</param>

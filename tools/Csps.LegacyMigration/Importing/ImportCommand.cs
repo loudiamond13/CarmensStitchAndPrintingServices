@@ -102,19 +102,29 @@ internal static class ImportCommand
         var existing = reading.Existing;
         if (!run.DryRun)
         {
-            await run.Seams.AfterPrepare().ConfigureAwait(false);
-            var fresh = await ReadAllAsync(run, await ReadSourceAsync(run.Seams.SourceConnection, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
-            if (await RefuseAsync(run, fresh).ConfigureAwait(false) is { } refused)
+            // The fresh read is the guard's recompute, so it runs after the guard's backup, count and read-only checks and just before the receipt compare.
+            Reading? read = null;
+            var notReady = await run.Guard.BeforeFirstWriteAsync(
+                reading.Hashes,
+                async token =>
+                {
+                    await run.Seams.AfterPrepare().ConfigureAwait(false);
+                    read = await ReadAllAsync(run, await ReadSourceAsync(run.Seams.SourceConnection, token).ConfigureAwait(false), token).ConfigureAwait(false);
+                    return read.PeopleDifferences.Count > 0 ? new RunFacts(string.Empty, string.Empty) : read.Hashes;
+                },
+                cancellationToken).ConfigureAwait(false);
+            if (read is not null && await RefuseAsync(run, read).ConfigureAwait(false) is { } refused)
             {
                 return refused;
             }
 
-            if (await run.Guard.BeforeFirstWriteAsync(reading.Hashes, _ => Task.FromResult(fresh.Hashes), cancellationToken).ConfigureAwait(false) is { } notReady)
+            if (notReady is not null)
             {
                 await run.Log.RefusedAsync(notReady).ConfigureAwait(false);
                 return Program.Refused;
             }
 
+            var fresh = read ?? throw new InvalidOperationException("The first-write check passed without the fresh read.");
             run.Progress.Enter(RunStep.PreparingGarments);
             var garments = await GarmentsProductType.EnsureAsync(run.Provider, run.Seams.Time, cancellationToken).ConfigureAwait(false);
             plan = ImportPlan.Build(fresh.Set, fresh.People, fresh.StaffNames, garments, run.Clock.UtcNow, run.Clock.Today);
@@ -122,6 +132,11 @@ internal static class ImportCommand
         }
 
         var closing = run.DryRun ? null : ClosingEntry.For(plan, existing, run.Clock.UtcNow, run.Seams.StopAfterOrders, run.Seams.BeforeAuditSave);
+        if (!run.DryRun)
+        {
+            await run.Seams.BeforeFirstSave().ConfigureAwait(false);
+        }
+
         run.Progress.Enter(RunStep.SavingOrders);
         var orders = await OrderImporter.RunAsync(run.Provider, plan.Orders, run.DryRun, run.Progress, cancellationToken, run.Seams.StopAfterOrders, closing: closing).ConfigureAwait(false);
         await run.Log.OrdersAsync(orders).ConfigureAwait(false);
@@ -134,8 +149,7 @@ internal static class ImportCommand
         if (orders.StoppedEarly)
         {
             await run.Log.StoppedAfterAsync(orders.Imported).ConfigureAwait(false);
-            EnsureEntryWasSaved(closing, orders, new ImportCounts(0, 0));
-            return Program.Succeeded;
+            return await EntryWasLostAsync(run, closing, orders, new ImportCounts(0, 0)).ConfigureAwait(false) ? Program.Failed : Program.Succeeded;
         }
 
         run.Progress.Enter(RunStep.SavingCompanyExpenses);
@@ -153,19 +167,41 @@ internal static class ImportCommand
             return Program.Failed;
         }
 
-        EnsureEntryWasSaved(closing, orders, expenses);
+        if (await EntryWasLostAsync(run, closing, orders, expenses).ConfigureAwait(false))
+        {
+            return Program.Failed;
+        }
+
         run.Progress.Enter(RunStep.Finished);
         return Program.Succeeded;
     }
 
-    // The summary entry (16 D-29) is saved with the last unit chosen at the start of the write. A run that saved records and ended without it
-    // found the target changed under it, so it fails closed.
-    private static void EnsureEntryWasSaved(ClosingEntry? closing, ImportCounts orders, ImportCounts expenses)
+    /// <summary>
+    /// Tells whether a real run saved records and ended without its summary entry (16 D-29): the closing unit was not saved, for example because
+    /// the target changed under the run.
+    /// </summary>
+    /// <param name="closing">The closing entry of the run, or null for a dry run or a run with nothing left to save.</param>
+    /// <param name="orders">What the order step saved.</param>
+    /// <param name="expenses">What the company expense step saved.</param>
+    /// <returns>True when records were saved and the entry was not recorded.</returns>
+    internal static bool EntryWasLost(ClosingEntry? closing, ImportCounts orders, ImportCounts expenses)
     {
-        if (closing is { Recorded: false } && orders.Imported + expenses.Imported > 0)
+        ArgumentNullException.ThrowIfNull(orders);
+        ArgumentNullException.ThrowIfNull(expenses);
+
+        return closing is { Recorded: false } && orders.Imported + expenses.Imported > 0;
+    }
+
+    // A run that lost its entry says so in the approved sentence and fails closed (16 D-86).
+    private static async Task<bool> EntryWasLostAsync(RunContext run, ClosingEntry? closing, ImportCounts orders, ImportCounts expenses)
+    {
+        if (!EntryWasLost(closing, orders, expenses))
         {
-            throw new InvalidOperationException("The run saved records but not its audit entry.");
+            return false;
         }
+
+        await run.Log.EntryNotSavedAsync().ConfigureAwait(false);
+        return true;
     }
 
     // One read of everything a run decides on: the people gate, the plan with its reference lookups and the target facts. The first read and the

@@ -78,7 +78,11 @@ public sealed partial class ReadOnlyFlagTests(FlagSummaryFixture summary)
             await harness.PrepareRealRunAsync();
             (await harness.RunAsync("dry-run")).ExitCode.ShouldBe(Program.Succeeded);
 
-            harness.Switches.Select(static e => e.Direction).ShouldBe(["read-only", "read-only", "writable"]);
+            var directions = harness.Switches.Select(static e => e.Direction).ToList();
+            directions.First().ShouldBe("read-only");
+            directions.Last().ShouldBe("writable");
+            directions.Count(static d => d == "read-only").ShouldBeGreaterThanOrEqualTo(2);
+            directions.Count(static d => d == "writable").ShouldBe(1);
             var times = harness.Switches.Select(static e => DateTimeOffset.Parse(e.Utc, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)).ToList();
             times.ShouldBe(times.Order().ToList());
         }

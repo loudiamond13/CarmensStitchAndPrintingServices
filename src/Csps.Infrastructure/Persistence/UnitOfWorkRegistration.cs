@@ -7,7 +7,7 @@ namespace Csps.Infrastructure.Persistence;
 public static class UnitOfWorkRegistration
 {
     /// <summary>
-    /// Adds the scoped <see cref="IUnitOfWork"/>, which commits through the scoped database context. The host registers the persistence services first.
+    /// Adds the scoped <see cref="IUnitOfWork"/>, which commits through the scoped database context. The host needs the persistence services (<c>CspsDbContext</c>) registered.
     /// </summary>
     /// <param name="services">The service collection.</param>
     /// <returns>The same service collection.</returns>

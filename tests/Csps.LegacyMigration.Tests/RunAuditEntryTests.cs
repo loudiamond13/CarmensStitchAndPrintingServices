@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Csps.Application.Orders;
 using Csps.Application.Ports;
 using Csps.Domain.Auditing;
+using Csps.Domain.Common;
 using Csps.Domain.Identity;
 using Csps.Domain.OrderLists;
 using Csps.Domain.Orders;
@@ -256,6 +258,145 @@ public sealed partial class RunAuditEntryTests
             finished.ExitCode.ShouldBe(Program.Succeeded, finished.Error);
             Parse((await AuditRowsAsync(harness)).ShouldHaveSingleItem().Detail)["orders"].ShouldBe(2);
         }
+    }
+
+    [Fact]
+    public async Task AClosingUnitThatIsSkippedEndsTheRunWithTheEntryNotSavedSentence()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            (await harness.DryRunAsync()).ExitCode.ShouldBe(Program.Succeeded);
+
+            var run = await harness.RunWithSeamsOnReadOnlyRestoreAsync(PlantingOrderThree(harness), "import", "--stop-after-orders", "3");
+
+            run.ExitCode.ShouldBe(Program.Failed, run.Error);
+            run.Error.Trim().ShouldBe("The import stopped before its summary entry was saved. Records saved before this stay saved. Ask for help before running it again.");
+            (await AuditRowsAsync(harness)).ShouldBeEmpty();
+            (await TargetCountsAsync(harness)).Orders.ShouldBe(3);
+            (await TargetCountsAsync(harness)).CompanyExpenses.ShouldBe(1);
+        }
+    }
+
+    [Fact]
+    public async Task AnExceptionInTheClosingUnitStillPrintsTheExistingFailedRunSentence()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            (await harness.DryRunAsync()).ExitCode.ShouldBe(Program.Succeeded);
+
+            var failed = await harness.RunWithSeamsOnReadOnlyRestoreAsync(FailingAuditSave(harness), "import");
+
+            failed.ExitCode.ShouldBe(Program.Failed);
+            failed.Error.ShouldContain("unexpected error");
+            failed.Error.ShouldNotContain(RunLog.EntryNotSaved);
+            (await TargetCountsAsync(harness)).CompanyExpenses.ShouldBe(0);
+            (await AuditRowsAsync(harness)).ShouldBeEmpty();
+        }
+    }
+
+    [Fact]
+    public async Task TheFinalEntryCheckFindsARunThatSavedRecordsWithoutItsEntry()
+    {
+        var unrecorded = Closing();
+        var recorded = Closing();
+        await recorded.SaveWithEntryAsync(CommittingServices(commit: true), static _ => Task.FromResult(Result.Success(1)), static _ => (1, 0), TestContext.Current.CancellationToken);
+
+        ImportCommand.EntryWasLost(unrecorded, new ImportCounts(2, 0), new ImportCounts(1, 0)).ShouldBeTrue();
+        ImportCommand.EntryWasLost(unrecorded, new ImportCounts(0, 0), new ImportCounts(1, 0)).ShouldBeTrue();
+        ImportCommand.EntryWasLost(unrecorded, new ImportCounts(0, 2), new ImportCounts(0, 0)).ShouldBeFalse();
+        ImportCommand.EntryWasLost(recorded, new ImportCounts(2, 0), new ImportCounts(1, 0)).ShouldBeFalse();
+        ImportCommand.EntryWasLost(null, new ImportCounts(2, 0), new ImportCounts(1, 0)).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task AnEntryIsMarkedRecordedOnlyAfterTheCommit()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var failing = Closing();
+
+        await Should.ThrowAsync<InvalidOperationException>(
+            () => failing.SaveWithEntryAsync(CommittingServices(commit: false), static _ => Task.FromResult(Result.Success(1)), static _ => (1, 0), token));
+
+        failing.Recorded.ShouldBeFalse();
+
+        var committing = Closing();
+        var result = await committing.SaveWithEntryAsync(CommittingServices(commit: true), static _ => Task.FromResult(Result.Success(1)), static _ => (1, 0), token);
+
+        result.IsSuccess.ShouldBeTrue();
+        committing.Recorded.ShouldBeTrue();
+
+        var refused = Closing();
+        var refusal = await refused.SaveWithEntryAsync(CommittingServices(commit: true), static _ => Task.FromResult(Result.Failure<int>(OrderErrors.Busy)), static _ => (1, 0), token);
+
+        refusal.IsFailure.ShouldBeTrue();
+        refused.Recorded.ShouldBeFalse();
+    }
+
+    private static ClosingEntry Closing() =>
+        new(1, null, static (orders, expenses) => new RunCounts(orders, 0, 0, 0, 0, expenses, 0, 0), Started, static () => Task.CompletedTask);
+
+    private static ServiceProvider CommittingServices(bool commit) =>
+        new ServiceCollection()
+            .AddSingleton<IUnitOfWork>(new FakeUnitOfWork(commit))
+            .AddSingleton<IAuditTrail, FakeAuditTrail>()
+            .BuildServiceProvider();
+
+    // Puts the closing order of a three-order run into the target under its own number just before the first save, so the run skips it as taken.
+    private static MigrationSeams PlantingOrderThree(ToolHarness harness)
+    {
+        var planted = false;
+        return harness.Seams with
+        {
+            BeforeFirstSave = async () =>
+            {
+                if (planted)
+                {
+                    return;
+                }
+
+                planted = true;
+                var token = TestContext.Current.CancellationToken;
+                var provider = MigrationHost.Build(harness.Seams.LocalTargetConnection, TimeProvider.System, Guid.NewGuid().ToString("N"), dryRun: false);
+                await using (provider.ConfigureAwait(false))
+                {
+                    var garments = await GarmentsProductType.FindAsync(provider, token) ?? throw new InvalidOperationException("Garments was not made before the first save.");
+                    var snapshot = new OrderImportSnapshot(
+                        "ORD-2025-L0003",
+                        new OrderDetails("Test Team", null, null, null, null, new DateOnly(2025, 3, 1), null, null),
+                        OrderStatus.Pending,
+                        [new NewOrderItem(garments, "Jersey", null, 1, 100m)]);
+                    var scope = provider.CreateAsyncScope();
+                    await using (scope.ConfigureAwait(false))
+                    {
+                        var result = await scope.ServiceProvider.GetRequiredService<ImportOrderHandler>().HandleAsync(snapshot, OrderImportRules.Default, token);
+                        result.IsSuccess.ShouldBeTrue();
+                    }
+                }
+            },
+        };
+    }
+
+    // A unit of work whose transaction runs the work and then commits, or fails at the commit.
+    private sealed class FakeUnitOfWork(bool commit) : IUnitOfWork
+    {
+        public Task<int> SaveChangesAsync(CancellationToken cancellationToken) => Task.FromResult(0);
+
+        public async Task<T> InTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken)
+        {
+            var result = await work(cancellationToken);
+            return commit ? result : throw new InvalidOperationException("The commit failed.");
+        }
+    }
+
+    private sealed class FakeAuditTrail : IAuditTrail
+    {
+        public void Record(string action, string? targetType, string? targetId, string? detail)
+        {
+        }
+
+        public ValueTask RecordIndependentlyAsync(string action, string? targetType, string? targetId, string? detail, CancellationToken cancellationToken) => ValueTask.CompletedTask;
     }
 
     [Fact]

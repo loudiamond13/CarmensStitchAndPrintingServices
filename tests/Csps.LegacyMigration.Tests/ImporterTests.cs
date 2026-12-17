@@ -411,6 +411,18 @@ public sealed class ImporterTests
         error.ToString().ShouldContain("Last legacy record reached: none yet.");
     }
 
+    [Fact]
+    public async Task TheEntryNotSavedSentenceIsWordedAsTheOwnerApproved()
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        await new RunLog(output, error, dryRun: false).EntryNotSavedAsync();
+
+        output.ToString().ShouldBeEmpty();
+        error.ToString().ShouldBe("The import stopped before its summary entry was saved. Records saved before this stay saved. Ask for help before running it again." + Environment.NewLine);
+    }
+
     private static MappedOrder Order(int legacyId, Func<OrderImportSnapshot, OrderImportSnapshot>? change = null)
     {
         var snapshot = new OrderImportSnapshot(
