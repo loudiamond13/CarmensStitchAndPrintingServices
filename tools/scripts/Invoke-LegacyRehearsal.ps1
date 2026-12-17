@@ -7,10 +7,12 @@
     The rehearsal proves the whole legacy migration on this PC before the Phase 17 cutover. The owner runs it. The
     steps, in order:
 
-      1. Preflight, then start LocalDB.
+      1. Preflight, then wait for you to press Enter, then start LocalDB.
       2. Restore and fingerprint: Restore-LegacyReceipt.ps1 restores the verified .bak into the legacy restore
          database, marks it read-only and writes its own receipt, so the Phase 3 receipt is never overwritten.
-      3. Schema script: the reviewed idempotent migration script is generated into _local\legacy-migration.
+      3. Schema script: the reviewed idempotent migration script is generated into _local\legacy-migration. It is
+         generated with the same command CI uses, from the files in this checkout, so run the script from a checkout
+         of the commit you mean to ship.
       4. Schema: the tool drops and creates the empty rehearsal database through EF (rehearsal-reset), then sqlcmd
          runs only that generated script file into it (16 D-37).
       5. Manager: the one Manager is created by the bootstrap command from _local\legacy-migration\rehearsal-manager.txt
@@ -18,14 +20,18 @@
       6. Dry run, import and reconciliation with the import tool. With -StopAfterOrders the import stops after that
          many orders, then a new dry run and a second import finish it, then it reconciles (16 D-27).
 
+    The first line of the time table, which is also printed before the steps, names the commit and says whether the
+    working tree had changes.
+
     Safety rules:
       - The only databases the script names are the rehearsal database and the legacy restore. Both are fixed in the
         script. They are not parameters.
       - sqlcmd is called once, on the generated script file, and never with any other SQL.
-      - The Manager file is read here and passed only to the bootstrap child process. Its values are never printed, and
-        the connection string is set only on that one child process.
+      - The Manager file is read here. Its three values go only into the start info of the bootstrap child process,
+        never onto a command line, and are never printed. The connection string is set only on that one child process.
       - The script writes only into _local\legacy-migration, which is git-ignored.
-      - The script reads no input. It never asks a question.
+      - The script reads one prompt, the Enter after the preflight. It reads no other input.
+      - git is read only: rev-parse HEAD and status --porcelain, for the commit line.
 
     A step that fails stops the run, prints its name and exit code, and the times so far are still saved.
 
@@ -33,6 +39,7 @@
 
 .PARAMETER StopAfterOrders
     Run the interrupted rehearsal: stop the first import after this many orders, then dry run again and finish it.
+    The number must be lower than the number of orders the dry run reports (the first number on its Orders: line).
     Leave it out for a clean run.
 
 .EXAMPLE
@@ -76,16 +83,57 @@ function Stop-Script([string]$message) {
 }
 
 # Runs a program, shows what it prints, and returns its exit code. Output goes to the console, never into a variable.
+# The exit code is cleared first, so a program that cannot start fails instead of returning an old code.
 function Invoke-Native([string]$file, [string[]]$arguments) {
     $previous = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
+        $global:LASTEXITCODE = $null
         & $file @arguments | Out-Host
-        return $LASTEXITCODE
+        if ($null -eq $global:LASTEXITCODE) {
+            return 1
+        }
+        return $global:LASTEXITCODE
     }
     finally {
         $ErrorActionPreference = $previous
     }
+}
+
+# Runs git read-only and returns its output lines, or $null when git is missing or fails.
+function Invoke-GitRead([string[]]$arguments) {
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $global:LASTEXITCODE = $null
+        $lines = @(& git @arguments)
+        if ($null -eq $global:LASTEXITCODE) {
+            return $null
+        }
+        if ($global:LASTEXITCODE -ne 0) {
+            return $null
+        }
+        return , $lines
+    }
+    catch {
+        return $null
+    }
+    finally {
+        $ErrorActionPreference = $previous
+    }
+}
+
+# The commit the rehearsal runs on and whether its working tree had changes. No file name is ever read into the line.
+function Get-CommitLine {
+    $head = Invoke-GitRead @('rev-parse', 'HEAD')
+    $status = Invoke-GitRead @('status', '--porcelain')
+    if ($null -eq $head -or $null -eq $status -or $head.Count -ne 1 -or $head[0] -notmatch '^[0-9a-f]{40}$') {
+        return 'Commit: unknown (git could not be read)'
+    }
+    if ($status.Count -eq 0) {
+        return ('Commit: ' + $head[0] + ' (working tree clean)')
+    }
+    return ('Commit: ' + $head[0] + ' (working tree has changes)')
 }
 
 # One verb of the import tool, built already by the build step.
@@ -96,6 +144,7 @@ function Invoke-Tool([string[]]$verbArguments) {
 
 function Get-TimingLines {
     $lines = New-Object System.Collections.Generic.List[string]
+    $lines.Add($commitLine)
     $lines.Add(('{0,-28} {1,10} {2,10}' -f 'Step', 'Seconds', 'Exit code'))
     foreach ($timing in $timings) {
         $lines.Add(('{0,-28} {1,10} {2,10}' -f $timing.Name, $timing.Seconds.ToString('0.0', $culture), $timing.ExitCode.ToString($culture)))
@@ -150,10 +199,6 @@ function Read-ManagerFile {
         if (-not $found.ContainsKey($key) -or [string]::IsNullOrWhiteSpace($found[$key])) {
             Stop-Script "The Manager file has no value for the key: $key."
         }
-        # A value that could end the quoted argument or look like another option is refused without being shown.
-        if ($found[$key].StartsWith('-') -or $found[$key] -match '["\x00-\x1f]' -or $found[$key].EndsWith('\')) {
-            Stop-Script "The Manager file value for the key $key cannot be used as an argument. Fix it and run again."
-        }
     }
     return $found
 }
@@ -163,7 +208,7 @@ function Read-ManagerFile {
 function Invoke-BootstrapManager($managerValues) {
     $start = New-Object System.Diagnostics.ProcessStartInfo
     $start.FileName = 'dotnet'
-    $start.Arguments = 'run --no-build --project tools/Csps.BootstrapManager -- --email "' + $managerValues['email'] + '" --first-name "' + $managerValues['first-name'] + '" --last-name "' + $managerValues['last-name'] + '" --confirm-database ' + $rehearsalDatabase + ' --public-base-url ' + $localSiteAddress
+    $start.Arguments = 'run --no-build --project tools/Csps.BootstrapManager -- --confirm-database ' + $rehearsalDatabase + ' --public-base-url ' + $localSiteAddress
     $start.WorkingDirectory = $repoRoot
     $start.UseShellExecute = $false
     $start.RedirectStandardInput = $true
@@ -171,6 +216,9 @@ function Invoke-BootstrapManager($managerValues) {
     $start.RedirectStandardError = $true
     # Set on the child process only, never on this process or the machine.
     $start.EnvironmentVariables['CSPS_BOOTSTRAP_CONNECTION'] = $rehearsalConnection
+    $start.EnvironmentVariables['CSPS_BOOTSTRAP_EMAIL'] = $managerValues['email']
+    $start.EnvironmentVariables['CSPS_BOOTSTRAP_FIRST_NAME'] = $managerValues['first-name']
+    $start.EnvironmentVariables['CSPS_BOOTSTRAP_LAST_NAME'] = $managerValues['last-name']
     $start.EnvironmentVariables['DOTNET_ENVIRONMENT'] = 'Development'
 
     $process = [System.Diagnostics.Process]::Start($start)
@@ -224,6 +272,11 @@ Set-Location $repoRoot
 Write-Host '== Preflight'
 [void](Invoke-Native 'powershell' @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $preflightPath, '-Ports', '5180,5115,7028,5199'))
 Write-Host 'Read the preflight lines above. If another project is busy, press Ctrl+C now and wait. Nothing has been changed yet.'
+[void](Read-Host 'Press Enter to start the rehearsal, or Ctrl+C to stop')
+$runWatch.Restart()
+
+$commitLine = Get-CommitLine
+Write-Host $commitLine
 
 Write-Host ''
 Write-Host '== Start LocalDB'
@@ -258,8 +311,7 @@ Invoke-Step 'schema' {
     if ($resetExit -ne 0) {
         return $resetExit
     }
-    sqlcmd -S "(localdb)\MSSQLLocalDB" -d CSPS_Rehearsal -b -I -i $schemaPath | Out-Host
-    return $LASTEXITCODE
+    return (Invoke-Native 'sqlcmd' @('-S', '(localdb)\MSSQLLocalDB', '-d', 'CSPS_Rehearsal', '-b', '-I', '-i', $schemaPath))
 }
 
 Invoke-Step 'manager' {
