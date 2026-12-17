@@ -26,6 +26,11 @@ internal static class PrivateReport
         ArgumentNullException.ThrowIfNull(names);
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
 
+        if (LocalFolder.IsItselfALink(repositoryRoot))
+        {
+            return ReportWriteResult.Refused(ReportRefusal.LocalFolderIsALink);
+        }
+
         if (!LocalFolder.IsInside(folder, repositoryRoot))
         {
             return ReportWriteResult.Refused(ReportRefusal.FolderOutsideLocal);

@@ -89,7 +89,7 @@ public static class DependencyInjection
         // Needs IRequestContext, which the host registers (the Server reads it from HttpContext, plan 07).
         services.AddCspsAuditTrail();
         services.AddScoped<IAuditLogReader, AuditLogReader>();
-        services.AddScoped<IUnitOfWork, CspsUnitOfWork>();
+        services.AddCspsUnitOfWork();
 
         services.AddCspsIdentity();
         services.AddCspsExpenses();

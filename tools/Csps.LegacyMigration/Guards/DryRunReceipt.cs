@@ -11,7 +11,7 @@ namespace Csps.LegacyMigration.Guards;
 /// </summary>
 /// <param name="PassedAtUtc">When the dry run passed.</param>
 /// <param name="BackupSha256">The SHA-256 of the backup file the dry run read (64 lowercase hex characters).</param>
-/// <param name="Target">The target as <c>server|database</c>.</param>
+/// <param name="Target">The target as <c>server|database|create date</c>.</param>
 /// <param name="PlanHash">The hash of the legacy order numbers and company expense ids still to import (64 lowercase hex characters).</param>
 /// <param name="StaffFingerprint">The hash of the matched staff account ids (64 lowercase hex characters).</param>
 internal sealed partial record DryRunReceipt(DateTimeOffset PassedAtUtc, string BackupSha256, string Target, string PlanHash, string StaffFingerprint)

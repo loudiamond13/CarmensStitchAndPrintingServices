@@ -38,9 +38,10 @@ internal sealed partial class RunGuard(MigrationSeams seams)
     /// <summary>The dry run passed but its receipt could not be saved.</summary>
     public const string ReceiptNotSaved = "The dry run passed, but its receipt could not be saved, so a real run will be refused.";
 
-    private const int MinimumPrefixLength = 16;
+    /// <summary>The receipt of an earlier dry run is held by something else and cannot be removed.</summary>
+    public const string ReceiptNotRemoved = "The receipt of an earlier dry run could not be removed. Close what holds it and run the dry run again.";
 
-    private const int NoPendingMigrations = 0;
+    private const int MinimumPrefixLength = 16;
 
     private string? _backupHash;
 
@@ -53,15 +54,26 @@ internal sealed partial class RunGuard(MigrationSeams seams)
     public static string MissingMigrations(int pending) =>
         string.Create(CultureInfo.InvariantCulture, $"The target database is missing migrations: {pending} to apply. Apply the reviewed script first.");
 
+    /// <summary>The target holds migrations this build does not carry.</summary>
+    /// <param name="unknown">How many.</param>
+    /// <returns>The refusal line.</returns>
+    public static string UnknownMigrations(int unknown) =>
+        string.Create(CultureInfo.InvariantCulture, $"The target database has migrations this tool does not know: {unknown}. Use the tool build that matches the database.");
+
     /// <summary>
-    /// The checks before a dry run reads the restore: it removes the receipt of any earlier dry run, so a dry run that fails or stops leaves none,
-    /// then checks the backup, the table counts and the target schema, and warns when the restore is not read-only.
+    /// The checks before a dry run reads the restore: it removes the receipt of any earlier dry run, so a dry run that fails or stops leaves none
+    /// (and is refused when the receipt cannot be removed), then checks the backup, the table counts and the target schema, and warns when the
+    /// restore is not read-only.
     /// </summary>
     /// <param name="cancellationToken">Cancels the checks.</param>
     /// <returns>The refusal line, or null.</returns>
     public async Task<string?> BeforeDryRunAsync(CancellationToken cancellationToken)
     {
-        RemoveEarlierReceipt();
+        if (RemoveEarlierReceipt() is { } held)
+        {
+            return held;
+        }
+
         var restore = await CheckSourceAsync(cancellationToken).ConfigureAwait(false);
         if (restore.Refusal is not null)
         {
@@ -86,20 +98,13 @@ internal sealed partial class RunGuard(MigrationSeams seams)
         return restore.IsReadOnly ? await CheckTargetSchemaAsync(cancellationToken).ConfigureAwait(false) : NotReadOnly;
     }
 
-    /// <summary>The last check before the first write, with the hashes the caller already holds.</summary>
-    /// <param name="facts">The hashes of this run.</param>
-    /// <param name="cancellationToken">Cancels the check.</param>
-    /// <returns>The refusal line, or null.</returns>
-    public Task<string?> BeforeFirstWriteAsync(RunFacts facts, CancellationToken cancellationToken) =>
-        BeforeFirstWriteAsync(facts, null, cancellationToken);
-
     /// <summary>
     /// The last check before the first write: it reads again what can change since the checks at the start (the backup hash, the restore counts and
-    /// read-only flag, and the target identity) and, when the caller gives a way to compute them again, the plan hash and the staff fingerprint. A dry
+    /// read-only flag, and the target identity) and compares the plan hash and the staff fingerprint with the dry-run receipt. A dry
     /// run must have passed less than the window ago on exactly these.
     /// </summary>
-    /// <param name="facts">The hashes of this run, as computed earlier.</param>
-    /// <param name="recompute">Computes the plan hash and the staff fingerprint again from the source and the target; null to use <paramref name="facts"/>.</param>
+    /// <param name="facts">The hashes the caller holds from the read it just made.</param>
+    /// <param name="recompute">Computes the plan hash and the staff fingerprint again from the source and the target; null when <paramref name="facts"/> was just built and needs no second read.</param>
     /// <param name="cancellationToken">Cancels the check.</param>
     /// <returns>The refusal line, or null.</returns>
     public async Task<string?> BeforeFirstWriteAsync(RunFacts facts, Func<CancellationToken, Task<RunFacts>>? recompute, CancellationToken cancellationToken)
@@ -161,25 +166,36 @@ internal sealed partial class RunGuard(MigrationSeams seams)
         }
     }
 
-    // A dry run that starts deletes the receipt of an earlier one. A file that cannot be deleted is left: the save after a passing dry run replaces it.
-    private void RemoveEarlierReceipt()
+    // A dry run that starts deletes the receipt of an earlier one. A file that is there and cannot be deleted refuses the run, because a stale
+    // receipt could still pass for a real run.
+    private string? RemoveEarlierReceipt()
     {
+        var path = seams.Files.DryRunReceiptPath;
         try
         {
-            File.Delete(seams.Files.DryRunReceiptPath);
+            File.Delete(path);
+            return null;
         }
         catch (IOException)
         {
+            return File.Exists(path) ? ReceiptNotRemoved : null;
         }
         catch (UnauthorizedAccessException)
         {
+            return File.Exists(path) ? ReceiptNotRemoved : null;
         }
     }
 
+    // The target must carry exactly the migrations this build carries: none to apply and none it does not know.
     private async Task<string?> CheckTargetSchemaAsync(CancellationToken cancellationToken)
     {
-        var pending = await TargetGuard.PendingMigrationsAsync(seams.LocalTargetConnection, cancellationToken).ConfigureAwait(false);
-        return pending == NoPendingMigrations ? null : MissingMigrations(pending);
+        var (pending, unknown) = await TargetGuard.MigrationDifferencesAsync(seams.LocalTargetConnection, cancellationToken).ConfigureAwait(false);
+        if (pending > 0)
+        {
+            return MissingMigrations(pending);
+        }
+
+        return unknown > 0 ? UnknownMigrations(unknown) : null;
     }
 
     private async Task<(string? Refusal, bool IsReadOnly)> CheckSourceAsync(CancellationToken cancellationToken)

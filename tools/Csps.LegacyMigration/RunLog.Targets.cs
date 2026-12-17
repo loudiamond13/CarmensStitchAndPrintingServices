@@ -57,9 +57,12 @@ internal sealed partial class RunLog
             return;
         }
 
-        var why = report.Refusal == ReportRefusal.FolderOutsideLocal
-            ? "its folder is not inside the private _local folder"
-            : "it would hold a value the run read";
+        var why = report.Refusal switch
+        {
+            ReportRefusal.FolderOutsideLocal => "its folder is not inside the private _local folder",
+            ReportRefusal.LocalFolderIsALink => "the private _local folder is a link to another place, which is refused on purpose",
+            _ => "it would hold a value the run read",
+        };
         var where = report.Section is { Length: > 0 } section ? string.Create(CultureInfo.InvariantCulture, $" Section: {section}.") : string.Empty;
         await error.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"Not written: the {name}, because {why}.{where}")).ConfigureAwait(false);
     }

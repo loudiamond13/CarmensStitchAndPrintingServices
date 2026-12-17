@@ -186,6 +186,109 @@ public sealed partial class RunAuditEntryTests
     }
 
     [Fact]
+    public async Task ALastBatchThatFailsToSaveItsAuditEntryLeavesNeitherTheBatchNorTheEntry()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            (await harness.DryRunAsync()).ExitCode.ShouldBe(Program.Succeeded);
+
+            var failed = await harness.RunWithSeamsOnReadOnlyRestoreAsync(FailingAuditSave(harness), "import");
+
+            failed.ExitCode.ShouldBe(Program.Failed);
+            failed.Error.ShouldContain("unexpected error");
+            var afterFailure = await TargetCountsAsync(harness);
+            afterFailure.Orders.ShouldBeGreaterThan(0);
+            afterFailure.CompanyExpenses.ShouldBe(0);
+            (await AuditRowsAsync(harness)).ShouldBeEmpty();
+
+            var finished = await harness.ImportAsync();
+
+            finished.ExitCode.ShouldBe(Program.Succeeded, finished.Error);
+            var entry = (await AuditRowsAsync(harness)).ShouldHaveSingleItem();
+            var detail = Parse(entry.Detail);
+            detail["orders"].ShouldBe(0);
+            detail["company-expenses"].ShouldBe(1);
+            (await TargetCountsAsync(harness)).CompanyExpenses.ShouldBe(1);
+        }
+    }
+
+    [Fact]
+    public async Task ALastOrderThatFailsToSaveItsAuditEntryLeavesNeitherTheOrderNorTheEntry()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            await RemoveCompanyExpensesAsync(harness);
+            (await harness.DryRunAsync()).ExitCode.ShouldBe(Program.Succeeded);
+
+            var failed = await harness.RunWithSeamsOnReadOnlyRestoreAsync(FailingAuditSave(harness), "import");
+
+            failed.ExitCode.ShouldBe(Program.Failed);
+            var afterFailure = await TargetCountsAsync(harness);
+            (await AuditRowsAsync(harness)).ShouldBeEmpty();
+
+            var finished = await harness.ImportAsync();
+
+            finished.ExitCode.ShouldBe(Program.Succeeded, finished.Error);
+            var detail = Parse((await AuditRowsAsync(harness)).ShouldHaveSingleItem().Detail);
+            detail["orders"].ShouldBe(1);
+            (await TargetCountsAsync(harness)).Orders.ShouldBe(afterFailure.Orders + 1);
+        }
+    }
+
+    [Fact]
+    public async Task ARunThatStopsAfterAskedOrdersClosesOnThatOrder()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            (await harness.DryRunAsync()).ExitCode.ShouldBe(Program.Succeeded);
+
+            var failed = await harness.RunWithSeamsOnReadOnlyRestoreAsync(FailingAuditSave(harness), "import", "--stop-after-orders", "2");
+
+            failed.ExitCode.ShouldBe(Program.Failed);
+            (await TargetCountsAsync(harness)).Orders.ShouldBe(1);
+            (await AuditRowsAsync(harness)).ShouldBeEmpty();
+
+            var finished = await harness.ImportAsync("--stop-after-orders", "2");
+
+            finished.ExitCode.ShouldBe(Program.Succeeded, finished.Error);
+            Parse((await AuditRowsAsync(harness)).ShouldHaveSingleItem().Detail)["orders"].ShouldBe(2);
+        }
+    }
+
+    [Fact]
+    public async Task AStopLimitAboveTheOrdersLeftClosesOnTheCompanyExpenses()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            (await harness.DryRunAsync()).ExitCode.ShouldBe(Program.Succeeded);
+
+            var failed = await harness.RunWithSeamsOnReadOnlyRestoreAsync(FailingAuditSave(harness), "import", "--stop-after-orders", "99");
+
+            failed.ExitCode.ShouldBe(Program.Failed);
+            var afterFailure = await TargetCountsAsync(harness);
+            afterFailure.Orders.ShouldBeGreaterThan(0);
+            afterFailure.CompanyExpenses.ShouldBe(0);
+            (await AuditRowsAsync(harness)).ShouldBeEmpty();
+        }
+    }
+
+    [Theory]
+    [InlineData(new[] { 1, 2, 3 }, new int[0], null, 3, null)]
+    [InlineData(new[] { 1, 2, 3 }, new[] { 7, 8 }, null, null, 8)]
+    [InlineData(new[] { 1, 2, 3 }, new[] { 8 }, 2, 2, null)]
+    [InlineData(new[] { 1, 2, 3 }, new[] { 8 }, 3, 3, null)]
+    [InlineData(new[] { 1, 2, 3 }, new[] { 8 }, 4, null, 8)]
+    [InlineData(new[] { 1, 2, 3 }, new int[0], 5, 3, null)]
+    [InlineData(new int[0], new[] { 8 }, 1, null, 8)]
+    [InlineData(new int[0], new int[0], null, null, null)]
+    public void TheClosingUnitIsTheLastRecordTheRunWillSave(int[] ordersLeft, int[] expensesLeft, int? stopAfter, int? closingOrder, int? closingExpense) =>
+        ClosingEntry.Choose(ordersLeft, expensesLeft, stopAfter).ShouldBe((closingOrder, closingExpense));
+
+    [Fact]
     public async Task TheRealRunHostResolvesTheAuditTrail()
     {
         var harness = await ToolHarness.CreateAsync();
@@ -202,6 +305,15 @@ public sealed partial class RunAuditEntryTests
                 }
             }
         }
+    }
+
+    private static MigrationSeams FailingAuditSave(ToolHarness harness) =>
+        harness.Seams with { BeforeAuditSave = static () => throw new InvalidOperationException("The audit save was refused by the test.") };
+
+    private static async Task RemoveCompanyExpensesAsync(ToolHarness harness)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await harness.Restore.ExecuteTestSqlAsync("DELETE FROM [Expenses] WHERE [IsCompanyExpenses] = 1", token);
     }
 
     private static async Task<List<AuditEntry>> AuditRowsAsync(ToolHarness harness)

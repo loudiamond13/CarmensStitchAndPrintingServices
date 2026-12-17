@@ -52,7 +52,7 @@ internal static class MigrationHost
         services.AddCspsExpenses();
         services.AddCspsMoney();
         services.AddCspsAuditTrail();
-        services.AddScoped<IUnitOfWork, CspsUnitOfWork>();
+        services.AddCspsUnitOfWork();
         services.AddScoped<IBusinessCalendar>(_ => new ToolCalendar(time));
         services.AddScoped<ImportOrderHandler>();
         services.AddScoped<ImportCompanyExpensesHandler>();

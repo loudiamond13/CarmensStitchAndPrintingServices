@@ -1,6 +1,8 @@
 using System.Globalization;
+using Csps.Application.Expenses;
 using Csps.Application.Ports;
 using Csps.Domain.Auditing;
+using Csps.Domain.Common;
 using Csps.Domain.Orders;
 using Csps.LegacyMigration.Planning;
 using Microsoft.Extensions.DependencyInjection;
@@ -70,21 +72,162 @@ internal static class RunAuditEntry
             $"started={startedAtUtc.UtcDateTime:yyyy-MM-dd'T'HH:mm:ss'Z'}; orders={counts.Orders}; items={counts.Items}; payments={counts.Payments}; discounts={counts.Discounts}; order-expenses={counts.OrderExpenses}; company-expenses={counts.CompanyExpenses}; skipped={counts.Skipped}; transformed={counts.Transformed}");
     }
 
-    /// <summary>Writes the entry through the audit trail in its own scope and saves it.</summary>
-    /// <param name="provider">The tool's service provider.</param>
-    /// <param name="counts">The counts of the run.</param>
-    /// <param name="startedAtUtc">The start of the run.</param>
-    /// <param name="cancellationToken">Cancels the save.</param>
-    /// <returns>A task that completes when the entry is saved.</returns>
-    public static async Task RecordAsync(IServiceProvider provider, RunCounts counts, DateTimeOffset startedAtUtc, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(provider);
+}
 
-        var scope = provider.CreateAsyncScope();
-        await using (scope.ConfigureAwait(false))
+/// <summary>
+/// The audit entry of a real run, saved in the same transaction as the last unit of records (16 D-72): the last order, or the last batch of
+/// company expenses. The unit's own save runs inside an outer transaction and the entry is saved before that transaction commits, so either both
+/// are kept or neither is. The unit is chosen from what the target held at the start of the write.
+/// </summary>
+internal sealed class ClosingEntry
+{
+    private readonly int? _closingOrderId;
+    private readonly int? _closingExpenseId;
+    private readonly Func<int, int, RunCounts> _countsOf;
+    private readonly DateTimeOffset _startedAtUtc;
+    private readonly Func<Task> _beforeSave;
+
+    /// <summary>Initializes a new instance of the <see cref="ClosingEntry"/> class.</summary>
+    /// <param name="closingOrderId">The legacy id of the order that closes the run, or null.</param>
+    /// <param name="closingExpenseId">The highest legacy id of the company expenses still to save, which marks the closing batch, or null.</param>
+    /// <param name="countsOf">Gives the counts of the run from the orders and company expenses saved so far.</param>
+    /// <param name="startedAtUtc">The start of the run.</param>
+    /// <param name="beforeSave">Runs after the unit's records are saved and before the entry is saved; a test seam.</param>
+    public ClosingEntry(int? closingOrderId, int? closingExpenseId, Func<int, int, RunCounts> countsOf, DateTimeOffset startedAtUtc, Func<Task> beforeSave)
+    {
+        ArgumentNullException.ThrowIfNull(countsOf);
+        ArgumentNullException.ThrowIfNull(beforeSave);
+
+        _closingOrderId = closingOrderId;
+        _closingExpenseId = closingExpenseId;
+        _countsOf = countsOf;
+        _startedAtUtc = startedAtUtc;
+        _beforeSave = beforeSave;
+    }
+
+    /// <summary>Gets a value indicating whether the entry was saved.</summary>
+    public bool Recorded { get; private set; }
+
+    /// <summary>Chooses the closing unit of a run: the n-th order left when the stop limit is not above the orders left, else the batch holding the highest company expense left, else the last order left.</summary>
+    /// <param name="orderIdsLeft">The legacy ids of the orders the run will save, in the order they are saved.</param>
+    /// <param name="expenseIdsLeft">The legacy ids of the company expenses the run will save.</param>
+    /// <param name="stopAfterOrders">The stop limit of the run, or null.</param>
+    /// <returns>The closing order, the closing expense id, or neither when nothing is left.</returns>
+    public static (int? OrderId, int? ExpenseId) Choose(IReadOnlyList<int> orderIdsLeft, IReadOnlyList<int> expenseIdsLeft, int? stopAfterOrders)
+    {
+        ArgumentNullException.ThrowIfNull(orderIdsLeft);
+        ArgumentNullException.ThrowIfNull(expenseIdsLeft);
+
+        if (stopAfterOrders is { } limit && limit >= 1 && limit <= orderIdsLeft.Count)
         {
-            scope.ServiceProvider.GetRequiredService<IAuditTrail>().Record(AuditActions.LegacyImportCompleted, null, null, Detail(counts, startedAtUtc));
-            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return (orderIdsLeft[limit - 1], null);
         }
+
+        if (expenseIdsLeft.Count > 0)
+        {
+            return (null, expenseIdsLeft.Max());
+        }
+
+        return orderIdsLeft.Count > 0 ? (orderIdsLeft[^1], null) : (null, null);
+    }
+
+    /// <summary>Builds the closing entry of a real run.</summary>
+    /// <param name="plan">The plan the run writes.</param>
+    /// <param name="existing">What the target held when the write started.</param>
+    /// <param name="startedAtUtc">The start of the run.</param>
+    /// <param name="stopAfterOrders">The stop limit of the run, or null.</param>
+    /// <param name="beforeSave">The test seam run before the entry is saved.</param>
+    /// <returns>The closing entry, or null when the run has nothing left to save.</returns>
+    public static ClosingEntry? For(ImportPlan plan, TargetFacts existing, DateTimeOffset startedAtUtc, int? stopAfterOrders, Func<Task> beforeSave)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(existing);
+
+        var ordersLeft = plan.Orders
+            .OrderBy(static order => order.LegacyId)
+            .Where(order => order.Snapshot is { } snapshot && !existing.LegacyOrderNumbers.Contains(snapshot.Number))
+            .Select(static order => order.LegacyId)
+            .ToList();
+        var expensesLeft = plan.CompanyExpenses
+            .Where(expense => !existing.CompanyExpenseLegacyIds.Contains(expense.LegacyId))
+            .Select(static expense => expense.LegacyId)
+            .ToList();
+        var (orderId, expenseId) = Choose(ordersLeft, expensesLeft, stopAfterOrders);
+        return orderId is null && expenseId is null
+            ? null
+            : new ClosingEntry(orderId, expenseId, (orders, expenses) => RunCounts.Of(plan, existing.LegacyOrderNumbers, orders, expenses), startedAtUtc, beforeSave);
+    }
+
+    /// <summary>Tells whether the order is the closing unit.</summary>
+    /// <param name="legacyId">The legacy id of the order.</param>
+    /// <returns>True for the closing order.</returns>
+    public bool ClosesOrder(int legacyId) => _closingOrderId == legacyId;
+
+    /// <summary>Tells whether the batch of company expenses is the closing unit.</summary>
+    /// <param name="batch">The batch.</param>
+    /// <returns>True when the batch holds the marked expense.</returns>
+    public bool ClosesBatch(IReadOnlyList<CompanyExpenseImport> batch)
+    {
+        ArgumentNullException.ThrowIfNull(batch);
+
+        return _closingExpenseId is { } marked && batch.Any(row => row.LegacyId == marked);
+    }
+
+    /// <summary>
+    /// Saves one unit with the entry. The unit runs in an outer transaction; when it succeeds the entry is saved in that transaction before it commits,
+    /// and when the unit is refused or anything fails the transaction is rolled back and nothing is kept.
+    /// </summary>
+    /// <typeparam name="T">The unit's result value.</typeparam>
+    /// <param name="scoped">The scope the unit runs in.</param>
+    /// <param name="save">The unit's own save.</param>
+    /// <param name="countsAfter">Gives the orders and company expenses saved by the run including this unit.</param>
+    /// <param name="cancellationToken">Cancels the work.</param>
+    /// <returns>The unit's result.</returns>
+    public async Task<Result<T>> SaveWithEntryAsync<T>(
+        IServiceProvider scoped,
+        Func<CancellationToken, Task<Result<T>>> save,
+        Func<T, (int Orders, int CompanyExpenses)> countsAfter,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scoped);
+        ArgumentNullException.ThrowIfNull(save);
+        ArgumentNullException.ThrowIfNull(countsAfter);
+
+        try
+        {
+            return await scoped.GetRequiredService<IUnitOfWork>().InTransactionAsync(
+                async token =>
+                {
+                    var result = await save(token).ConfigureAwait(false);
+                    if (result.IsFailure)
+                    {
+                        throw new RefusedUnitException<T>(result);
+                    }
+
+                    var (orders, companyExpenses) = countsAfter(result.Value);
+                    await RecordAsync(scoped, orders, companyExpenses, token).ConfigureAwait(false);
+                    return result;
+                },
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch (RefusedUnitException<T> refused)
+        {
+            return refused.Result;
+        }
+    }
+
+    private async Task RecordAsync(IServiceProvider scoped, int ordersSaved, int companyExpensesSaved, CancellationToken cancellationToken)
+    {
+        var counts = _countsOf(ordersSaved, companyExpensesSaved);
+        await _beforeSave().ConfigureAwait(false);
+        scoped.GetRequiredService<IAuditTrail>().Record(AuditActions.LegacyImportCompleted, null, null, RunAuditEntry.Detail(counts, _startedAtUtc));
+        await scoped.GetRequiredService<IUnitOfWork>().SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        Recorded = true;
+    }
+
+    // Carries a refused result out of the outer transaction so it rolls back instead of committing.
+    private sealed class RefusedUnitException<T>(Result<T> result) : Exception
+    {
+        public Result<T> Result { get; } = result;
     }
 }

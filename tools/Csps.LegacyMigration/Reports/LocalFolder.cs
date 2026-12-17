@@ -31,6 +31,21 @@ internal static class LocalFolder
         return inside && target.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(segment => segment.Equals(LocalSegment, comparison));
     }
 
+    /// <summary>Tells whether the repository's own <c>_local</c> folder is itself a link to another place. The private report is refused then, on purpose.</summary>
+    /// <param name="repositoryRoot">The repository root, or null to find the folder that holds the solution file.</param>
+    /// <returns>True when <c>_local</c> is a link; false when it is a plain folder, does not exist, or no repository root is found.</returns>
+    public static bool IsItselfALink(string? repositoryRoot)
+    {
+        var root = repositoryRoot ?? FindRepositoryRoot();
+        if (string.IsNullOrWhiteSpace(root))
+        {
+            return false;
+        }
+
+        var local = Path.Combine(root, LocalSegment);
+        return Directory.Exists(local) && new DirectoryInfo(local).ResolveLinkTarget(returnFinalTarget: false) is not null;
+    }
+
     /// <summary>Finds the folder that holds the solution file, looking up from the current folder and then from the app folder.</summary>
     /// <returns>The repository root, or null when none holds the solution file.</returns>
     public static string? FindRepositoryRoot() => FindRepositoryRoot([Environment.CurrentDirectory, AppContext.BaseDirectory]);

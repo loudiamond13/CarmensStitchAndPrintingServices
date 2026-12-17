@@ -329,7 +329,7 @@ public sealed class TargetGuardTests
             {
                 seen = seams.LocalTargetConnection;
                 return Task.FromResult(Program.Succeeded);
-            }),
+            }, WritesWithoutDryRun: false),
         };
         var live = LiveString("Encrypt=True");
         var seams = LiveSeams(live) with { ReadConfirmation = () => throw new InvalidOperationException("Only a real import asks for the name.") };
@@ -412,7 +412,7 @@ public sealed class TargetGuardTests
         var keys = new Queue<ConsoleKeyInfo>(Keys("ab", "Backspace", "c", "Enter"));
         using var prompt = new StringWriter();
 
-        var typed = HiddenPrompt.Read(inputRedirected: false, keys.Dequeue, prompt);
+        var typed = HiddenPrompt.Read(inputRedirected: false, Next(keys), prompt, CancellationToken.None);
 
         typed.ShouldBe("ac");
         prompt.ToString().ShouldBe(HiddenPrompt.Label + Environment.NewLine);
@@ -430,7 +430,7 @@ public sealed class TargetGuardTests
         ]);
         using var prompt = new StringWriter();
 
-        HiddenPrompt.Read(inputRedirected: false, keys.Dequeue, prompt).ShouldBe("x");
+        HiddenPrompt.Read(inputRedirected: false, Next(keys), prompt, CancellationToken.None).ShouldBe("x");
     }
 
     [Fact]
@@ -438,7 +438,7 @@ public sealed class TargetGuardTests
     {
         using var prompt = new StringWriter();
 
-        var typed = HiddenPrompt.Read(inputRedirected: true, static () => throw new InvalidOperationException("No key may be read."), prompt);
+        var typed = HiddenPrompt.Read(inputRedirected: true, static () => throw new InvalidOperationException("No key may be read."), prompt, CancellationToken.None);
 
         typed.ShouldBeNull();
         prompt.ToString().ShouldBeEmpty();
@@ -450,6 +450,181 @@ public sealed class TargetGuardTests
         var text = File.ReadAllText(Path.Combine(RepositoryRoot(), "tools", "Csps.LegacyMigration", "Guards", "HiddenPrompt.cs"));
 
         text.ShouldContain("intercept: true");
+    }
+
+    [Fact]
+    public void TheTypedBackLineIsShownAndBackspaceRemovesTheLastCharacter()
+    {
+        var keys = new Queue<ConsoleKeyInfo>(Keys("ab", "Backspace", "c", "Enter"));
+        using var shown = new StringWriter();
+
+        var typed = HiddenPrompt.ReadVisible(inputRedirected: false, Next(keys), shown, CancellationToken.None);
+
+        typed.ShouldBe("ac");
+        shown.ToString().ShouldContain("a");
+    }
+
+    [Fact]
+    public void ACancelAtTheHiddenPromptStopsTheWaitAndReturnsNothing()
+    {
+        using var cancel = new CancellationTokenSource();
+        using var prompt = new StringWriter();
+        var polls = 0;
+
+        var typed = HiddenPrompt.Read(
+            inputRedirected: false,
+            () =>
+            {
+                if (++polls == 3)
+                {
+                    cancel.Cancel();
+                }
+
+                return null;
+            },
+            prompt,
+            cancel.Token);
+
+        typed.ShouldBeNull();
+        polls.ShouldBe(3);
+    }
+
+    [Fact]
+    public void ACancelAtTheTypedBackLineStopsTheWaitAndReturnsNothing()
+    {
+        using var cancel = new CancellationTokenSource();
+        using var shown = new StringWriter();
+
+        var typed = HiddenPrompt.ReadVisible(inputRedirected: false, () => { cancel.Cancel(); return null; }, shown, cancel.Token);
+
+        typed.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task ACancelAtTheConnectionPromptEndsTheRunWithTheCancelledSentenceAndWritesNothing()
+    {
+        using var cancel = new CancellationTokenSource();
+        var seams = LiveSeams(null) with { PromptForConnection = () => { cancel.Cancel(); return null; } };
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var exit = await Program.RunAsync(["import", "--live"], seams, output, error, cancel.Token);
+
+        exit.ShouldBe(Program.Failed);
+        error.ToString().ShouldContain("The run was cancelled. Nothing partial was written");
+        error.ToString().ShouldNotContain(TargetGuard.NoneEntered);
+        output.ToString().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ACancelAtTheTypedBackNameEndsTheRunWithTheCancelledSentenceAndWritesNothing()
+    {
+        using var cancel = new CancellationTokenSource();
+        var seams = LiveSeams(LiveString("Encrypt=True")) with { ReadConfirmation = () => { cancel.Cancel(); return null; } };
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var exit = await Program.RunAsync(["import", "--live"], seams, output, error, cancel.Token);
+
+        exit.ShouldBe(Program.Failed);
+        error.ToString().ShouldContain("The run was cancelled. Nothing partial was written");
+        error.ToString().ShouldNotContain(TargetGuard.NameMismatch);
+    }
+
+    [Theory]
+    [InlineData("AttachDBFilename=C:\\made-up\\folder\\x.mdf", "Refusing: AttachDBFilename is not allowed.")]
+    [InlineData("Failover Partner=made-up-partner.example.invalid", "Refusing: Failover Partner is not allowed.")]
+    public void AnAttachFileOrAFailoverPartnerIsRefusedOnTheLocalAndTheLiveRoute(string option, string sentence)
+    {
+        var local = MadeUpHostSeams(MigrationSeams.RehearsalDatabaseName) with
+        {
+            LocalDataSource = @"(localdb)\MSSQLLocalDB",
+            LocalTargetConnection = @$"Data Source=(localdb)\MSSQLLocalDB;Initial Catalog={MigrationSeams.RehearsalDatabaseName};{option}",
+        };
+
+        TargetGuard.Resolve(TargetChoice.Local, local, realImport: true).Refusal.ShouldBe(sentence);
+        TargetGuard.Resolve(TargetChoice.Live, LiveSeams(LiveString(option + ";Encrypt=True")), realImport: true).Refusal.ShouldBe(sentence);
+    }
+
+    [Theory]
+    [InlineData("AttachDBFilename=C:\\made-up\\x.mdf", "CSPS_Dev")]
+    [InlineData("Failover Partner=made-up-partner.example.invalid", "BetsLLC_Example")]
+    public void AnAttachFileOrAFailoverPartnerIsRefusedBeforeTheDenyList(string option, string database)
+    {
+        var seams = LiveSeams(LiveString(option + ";Encrypt=True", database));
+
+        var refusal = TargetGuard.Resolve(TargetChoice.Live, seams, realImport: true).Refusal;
+
+        refusal.ShouldNotBeNull().ShouldNotBe(TargetGuard.NotRehearsal);
+    }
+
+    [Theory]
+    [InlineData("this is not a connection string")]
+    [InlineData("Data Source=made-up;Initial Catalog=x;Connect Timeout=abc")]
+    [InlineData("Data Source=made-up;Initial Catalog=x;Application Intent=Sideways")]
+    [InlineData("Data Source=made-up;Initial Catalog=x;Foo=bar")]
+    [InlineData("Data Source=made-up;Initial Catalog=x;Encrypt=maybe")]
+    [InlineData("Data Source=made-up;Initial Catalog=x;Pooling=maybe")]
+    [InlineData("=")]
+    public void AnOddConnectionStringIsRefusedAsUnreadableOnBothRoutes(string text)
+    {
+        var local = MadeUpHostSeams("db_made_up") with { LocalTargetConnection = text };
+
+        TargetGuard.Resolve(TargetChoice.Local, local, realImport: false).Refusal.ShouldBe(TargetGuard.Unreadable);
+        TargetGuard.Resolve(TargetChoice.Live, LiveSeams(text), realImport: false).Refusal.ShouldBe(TargetGuard.Unreadable);
+    }
+
+    [Fact]
+    public async Task ATargetWithMigrationsTheToolDoesNotKnowIsRefusedByBothVerbs()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            await AddUnknownMigrationAsync(harness, "29990101000000_FromANewerBuild");
+
+            foreach (var verb in new[] { "dry-run", "import" })
+            {
+                var run = await harness.RunAsync(verb);
+
+                run.ExitCode.ShouldBe(Program.Refused);
+                run.Error.Trim().ShouldBe("The target database has migrations this tool does not know: 1. Use the tool build that matches the database.");
+                run.Error.ShouldNotContain("FromANewerBuild");
+            }
+
+            (await harness.OrderCountAsync()).ShouldBe(0);
+        }
+    }
+
+    [Fact]
+    public async Task TheMigrationHistoryReadRefusesAnythingThatIsNotALinqRead()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            var history = MigrationHistory.Open(harness.Seams.LocalTargetConnection);
+            await using (history.ConfigureAwait(false))
+            {
+                var thrown = await Should.ThrowAsync<InvalidOperationException>(() => history.Applied.ExecuteDeleteAsync(TestContext.Current.CancellationToken));
+
+                thrown.Message.ShouldContain("read-only");
+            }
+
+            var (pending, unknown) = await TargetGuard.MigrationDifferencesAsync(harness.Seams.LocalTargetConnection, TestContext.Current.CancellationToken);
+            pending.ShouldBe(0);
+            unknown.ShouldBe(0);
+        }
+    }
+
+    [Fact]
+    public void TheTargetGuardOpensNoContextOfItsOwnOnTheTarget()
+    {
+        var root = RepositoryRoot();
+        var guard = File.ReadAllText(Path.Combine(root, "tools", "Csps.LegacyMigration", "Guards", "TargetGuard.cs"));
+        var history = File.ReadAllText(Path.Combine(root, "tools", "Csps.LegacyMigration", "Guards", "MigrationHistory.cs"));
+
+        guard.ShouldContain("DiscoveryDbContext.Open(");
+        guard.ShouldNotContain("UseSqlServer(");
+        history.ShouldContain("ReadOnlyCommandGuard");
     }
 
     [Fact]
@@ -528,6 +703,20 @@ public sealed class TargetGuardTests
             PromptForConnection = () => typed,
         };
 
+    // A key reader over a queue: the next key, or nothing when none is waiting.
+    private static Func<ConsoleKeyInfo?> Next(Queue<ConsoleKeyInfo> keys) => () => keys.Count > 0 ? keys.Dequeue() : null;
+
+    private static async Task AddUnknownMigrationAsync(ToolHarness harness, string migrationId)
+    {
+        var options = new DbContextOptionsBuilder<HistoryEditContext>().UseSqlServer(harness.Seams.LocalTargetConnection).Options;
+        var context = new HistoryEditContext(options);
+        await using (context.ConfigureAwait(false))
+        {
+            context.Rows.Add(new HistoryRow { MigrationId = migrationId, ProductVersion = "0.0.0" });
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
     private static IEnumerable<ConsoleKeyInfo> Keys(params string[] items)
     {
         foreach (var item in items)
@@ -584,4 +773,24 @@ public sealed class TargetGuardTests
         };
 
     private static string SourceName => "CSPS_Test_made_up_source";
+
+    // Test-only edit of the throwaway target's migration history through EF.
+    private sealed class HistoryRow
+    {
+        public string MigrationId { get; set; } = string.Empty;
+
+        public string ProductVersion { get; set; } = string.Empty;
+    }
+
+    private sealed class HistoryEditContext(DbContextOptions<HistoryEditContext> options) : DbContext(options)
+    {
+        public DbSet<HistoryRow> Rows => Set<HistoryRow>();
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder) =>
+            modelBuilder.Entity<HistoryRow>(entity =>
+            {
+                entity.ToTable("__EFMigrationsHistory");
+                entity.HasKey(static row => row.MigrationId);
+            });
+    }
 }

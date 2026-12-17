@@ -19,8 +19,9 @@ namespace Csps.LegacyMigration.Importing;
 /// order and company expense (16 D-34). The dry run then counts. The import lists the staff orders in the target (16 D-08) and writes: Garments
 /// first, then each order in its own transaction in legacy id order, then the company expenses in batches. Before anything is read, the backup
 /// file, the restore and its read-only flag are checked (16 D-07, P10). A real run also needs a passing dry run from the last hour on the same
-/// backup, target and rows (16 D-06); a passing dry run saves that receipt. A real run that saved at least one record ends with one summary audit
-/// entry of counts only (16 D-29).
+/// backup, target and rows (16 D-06); a passing dry run saves that receipt. Right before the first write a real run reads everything again,
+/// compares that read with the receipt and writes the rows of that read (16 D-71). A real run that saves at least one record writes one summary
+/// audit entry of counts only (16 D-29), saved in the transaction of its last order or batch (16 D-72).
 /// </summary>
 internal static class ImportCommand
 {
@@ -62,65 +63,53 @@ internal static class ImportCommand
         {
             var run = new RunContext(provider, seams, set, clock, dryRun, log, progress, guard);
             var prepared = await PrepareAsync(run, cancellationToken).ConfigureAwait(false);
-            return prepared.ExitCode ?? await WriteAsync(run, prepared, cancellationToken).ConfigureAwait(false);
+            return prepared.ExitCode ?? await WriteAsync(run, prepared.Reading, cancellationToken).ConfigureAwait(false);
         }
     }
 
     // Everything before the first write: the people gate, the plan, the reference lookups, the D-34 refusal and the lists.
     private static async Task<Prepared> PrepareAsync(RunContext run, CancellationToken cancellationToken)
     {
-        run.Progress.Enter(RunStep.ReadingPeople);
-        var (people, staff) = await ReadPeopleAsync(run.Provider, run.Set, cancellationToken).ConfigureAwait(false);
-        var differences = run.Seams.ConfirmedPeople.Differences(people);
-        if (differences.Count > 0)
+        var reading = await ReadAllAsync(run, run.Set, cancellationToken).ConfigureAwait(false);
+        if (await RefuseAsync(run, reading).ConfigureAwait(false) is { } refused)
         {
-            await run.Log.PeopleChangedAsync(differences).ConfigureAwait(false);
-            return Prepared.Stop(Program.Refused);
+            return Prepared.Stop(refused);
         }
 
-        run.Progress.Enter(RunStep.CheckingRows);
-        var names = StaffDisplayNames.Build(staff);
-        var garments = await GarmentsProductType.FindAsync(run.Provider, cancellationToken).ConfigureAwait(false) ?? GarmentsProductType.PendingId;
-        var plan = ImportPlan.Build(run.Set, people, names, garments, run.Clock.UtcNow, run.Clock.Today);
-        plan = plan.WithRejected(await ReferenceChecks.FindMissingAsync(run.Provider, plan.Orders, plan.CompanyExpenses, cancellationToken).ConfigureAwait(false));
-        if (plan.Rejected.Count > 0)
-        {
-            await run.Log.RejectedAsync(plan.Rejected).ConfigureAwait(false);
-            return Prepared.Stop(Program.Refused);
-        }
-
-        var facts = await ReadFactsAsync(run.Provider, cancellationToken).ConfigureAwait(false);
-        if (!run.DryRun && facts.HoldsFullImport(plan))
-        {
-            await run.Log.AlreadyImportedAsync().ConfigureAwait(false);
-            return Prepared.Stop(Program.Refused);
-        }
-
-        var runFacts = new RunFacts(RunFingerprints.PlanHash(plan, facts), RunFingerprints.StaffFingerprint(people));
-        if (!run.DryRun && await run.Guard.BeforeFirstWriteAsync(runFacts, cancellationToken).ConfigureAwait(false) is { } notReady)
+        // These hashes were just built from this read, so the check has nothing to compute again.
+        if (!run.DryRun && await run.Guard.BeforeFirstWriteAsync(reading.Hashes, null, cancellationToken).ConfigureAwait(false) is { } notReady)
         {
             await run.Log.RefusedAsync(notReady).ConfigureAwait(false);
             return Prepared.Stop(Program.Refused);
         }
 
-        await run.Log.TransformedAsync(plan.Transformed).ConfigureAwait(false);
-        await run.Log.ListedAsync(plan.Listed).ConfigureAwait(false);
-        await run.Log.SkippedAsync(plan.Skipped).ConfigureAwait(false);
+        await run.Log.TransformedAsync(reading.Plan.Transformed).ConfigureAwait(false);
+        await run.Log.ListedAsync(reading.Plan.Listed).ConfigureAwait(false);
+        await run.Log.SkippedAsync(reading.Plan.Skipped).ConfigureAwait(false);
         if (!run.DryRun)
         {
-            await run.Log.StaffOrdersAsync(facts.StaffOrderNumbers).ConfigureAwait(false);
+            await run.Log.StaffOrdersAsync(reading.Existing.StaffOrderNumbers).ConfigureAwait(false);
         }
 
-        return new Prepared(plan, people, names, runFacts, facts.LegacyOrderNumbers, null);
+        return new Prepared(reading, null);
     }
 
-    // The writes of a real run, or the counts of a dry run: orders in legacy id order, then the company expenses.
-    private static async Task<int> WriteAsync(RunContext run, Prepared prepared, CancellationToken cancellationToken)
+    // The writes of a real run, or the counts of a dry run: orders in legacy id order, then the company expenses. A real run reads everything again
+    // first and writes the plan of that read.
+    private static async Task<int> WriteAsync(RunContext run, Reading reading, CancellationToken cancellationToken)
     {
-        var plan = prepared.Plan;
+        var plan = reading.Plan;
+        var existing = reading.Existing;
         if (!run.DryRun)
         {
-            if (await run.Guard.BeforeFirstWriteAsync(prepared.Facts, cancellationToken).ConfigureAwait(false) is { } notReady)
+            await run.Seams.AfterPrepare().ConfigureAwait(false);
+            var fresh = await ReadAllAsync(run, await ReadSourceAsync(run.Seams.SourceConnection, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+            if (await RefuseAsync(run, fresh).ConfigureAwait(false) is { } refused)
+            {
+                return refused;
+            }
+
+            if (await run.Guard.BeforeFirstWriteAsync(reading.Hashes, _ => Task.FromResult(fresh.Hashes), cancellationToken).ConfigureAwait(false) is { } notReady)
             {
                 await run.Log.RefusedAsync(notReady).ConfigureAwait(false);
                 return Program.Refused;
@@ -128,11 +117,13 @@ internal static class ImportCommand
 
             run.Progress.Enter(RunStep.PreparingGarments);
             var garments = await GarmentsProductType.EnsureAsync(run.Provider, run.Seams.Time, cancellationToken).ConfigureAwait(false);
-            plan = ImportPlan.Build(run.Set, prepared.People, prepared.StaffNames, garments, run.Clock.UtcNow, run.Clock.Today);
+            plan = ImportPlan.Build(fresh.Set, fresh.People, fresh.StaffNames, garments, run.Clock.UtcNow, run.Clock.Today);
+            existing = fresh.Existing;
         }
 
+        var closing = run.DryRun ? null : ClosingEntry.For(plan, existing, run.Clock.UtcNow, run.Seams.StopAfterOrders, run.Seams.BeforeAuditSave);
         run.Progress.Enter(RunStep.SavingOrders);
-        var orders = await OrderImporter.RunAsync(run.Provider, plan.Orders, run.DryRun, run.Progress, cancellationToken, run.Seams.StopAfterOrders).ConfigureAwait(false);
+        var orders = await OrderImporter.RunAsync(run.Provider, plan.Orders, run.DryRun, run.Progress, cancellationToken, run.Seams.StopAfterOrders, closing: closing).ConfigureAwait(false);
         await run.Log.OrdersAsync(orders).ConfigureAwait(false);
         if (orders.Failure is { } failure)
         {
@@ -143,12 +134,12 @@ internal static class ImportCommand
         if (orders.StoppedEarly)
         {
             await run.Log.StoppedAfterAsync(orders.Imported).ConfigureAwait(false);
-            await RecordRunAsync(run, plan, prepared, orders, new ImportCounts(0, 0), cancellationToken).ConfigureAwait(false);
+            EnsureEntryWasSaved(closing, orders, new ImportCounts(0, 0));
             return Program.Succeeded;
         }
 
         run.Progress.Enter(RunStep.SavingCompanyExpenses);
-        var expenses = await CompanyExpenseImporter.RunAsync(run.Provider, plan.CompanyExpenses, run.DryRun, run.Progress, cancellationToken).ConfigureAwait(false);
+        var expenses = await CompanyExpenseImporter.RunAsync(run.Provider, plan.CompanyExpenses, run.DryRun, run.Progress, cancellationToken, closing: closing, ordersSaved: orders.Imported).ConfigureAwait(false);
         await run.Log.CompanyExpensesAsync(expenses).ConfigureAwait(false);
         if (expenses.Failure is { } expenseFailure)
         {
@@ -156,33 +147,70 @@ internal static class ImportCommand
             return Program.Failed;
         }
 
-        if (run.DryRun && await run.Guard.AfterDryRunAsync(prepared.Facts, cancellationToken).ConfigureAwait(false) is { } notSaved)
+        if (run.DryRun && await run.Guard.AfterDryRunAsync(reading.Hashes, cancellationToken).ConfigureAwait(false) is { } notSaved)
         {
             await run.Log.RefusedAsync(notSaved).ConfigureAwait(false);
             return Program.Failed;
         }
 
-        await RecordRunAsync(run, plan, prepared, orders, expenses, cancellationToken).ConfigureAwait(false);
+        EnsureEntryWasSaved(closing, orders, expenses);
         run.Progress.Enter(RunStep.Finished);
         return Program.Succeeded;
     }
 
-    // One summary audit entry for a real run that saved at least one record (16 D-29). A dry run, and a run that saved nothing, write none.
-    private static async Task RecordRunAsync(RunContext run, ImportPlan plan, Prepared prepared, ImportCounts orders, ImportCounts expenses, CancellationToken cancellationToken)
+    // The summary entry (16 D-29) is saved with the last unit chosen at the start of the write. A run that saved records and ended without it
+    // found the target changed under it, so it fails closed.
+    private static void EnsureEntryWasSaved(ClosingEntry? closing, ImportCounts orders, ImportCounts expenses)
     {
-        if (run.DryRun)
+        if (closing is { Recorded: false } && orders.Imported + expenses.Imported > 0)
         {
-            return;
+            throw new InvalidOperationException("The run saved records but not its audit entry.");
+        }
+    }
+
+    // One read of everything a run decides on: the people gate, the plan with its reference lookups and the target facts. The first read and the
+    // fresh read before the first write both come through here, so the two cannot drift.
+    private static async Task<Reading> ReadAllAsync(RunContext run, LegacyImportSet set, CancellationToken cancellationToken)
+    {
+        run.Progress.Enter(RunStep.ReadingPeople);
+        var (people, staff) = await ReadPeopleAsync(run.Provider, set, cancellationToken).ConfigureAwait(false);
+        var differences = run.Seams.ConfirmedPeople.Differences(people);
+        if (differences.Count > 0)
+        {
+            return Reading.PeopleChanged(differences);
         }
 
-        var counts = RunCounts.Of(plan, prepared.ExistingOrderNumbers, orders.Imported, expenses.Imported);
-        if (!counts.WroteRecords)
+        run.Progress.Enter(RunStep.CheckingRows);
+        var names = StaffDisplayNames.Build(staff);
+        var garments = await GarmentsProductType.FindAsync(run.Provider, cancellationToken).ConfigureAwait(false) ?? GarmentsProductType.PendingId;
+        var plan = ImportPlan.Build(set, people, names, garments, run.Clock.UtcNow, run.Clock.Today);
+        plan = plan.WithRejected(await ReferenceChecks.FindMissingAsync(run.Provider, plan.Orders, plan.CompanyExpenses, cancellationToken).ConfigureAwait(false));
+        var facts = await ReadFactsAsync(run.Provider, cancellationToken).ConfigureAwait(false);
+        return new Reading(set, people, names, plan, facts, new RunFacts(RunFingerprints.PlanHash(plan, facts), RunFingerprints.StaffFingerprint(people)), []);
+    }
+
+    // The refusals a read can lead to, in order: the people changed, a rejected row, and (real run only) a target that already holds everything.
+    private static async Task<int?> RefuseAsync(RunContext run, Reading reading)
+    {
+        if (reading.PeopleDifferences.Count > 0)
         {
-            return;
+            await run.Log.PeopleChangedAsync(reading.PeopleDifferences).ConfigureAwait(false);
+            return Program.Refused;
         }
 
-        run.Progress.Enter(RunStep.WritingAuditEntry);
-        await RunAuditEntry.RecordAsync(run.Provider, counts, run.Clock.UtcNow, cancellationToken).ConfigureAwait(false);
+        if (reading.Plan.Rejected.Count > 0)
+        {
+            await run.Log.RejectedAsync(reading.Plan.Rejected).ConfigureAwait(false);
+            return Program.Refused;
+        }
+
+        if (!run.DryRun && reading.Existing.HoldsFullImport(reading.Plan))
+        {
+            await run.Log.AlreadyImportedAsync().ConfigureAwait(false);
+            return Program.Refused;
+        }
+
+        return null;
     }
 
     private static async Task<LegacyImportSet> ReadSourceAsync(string connection, CancellationToken cancellationToken)
@@ -218,8 +246,21 @@ internal static class ImportCommand
 
     private sealed record RunContext(ServiceProvider Provider, MigrationSeams Seams, LegacyImportSet Set, BusinessClock Clock, bool DryRun, RunLog Log, RunProgress Progress, RunGuard Guard);
 
-    private sealed record Prepared(ImportPlan Plan, LegacyPeople People, IReadOnlyDictionary<Guid, string> StaffNames, RunFacts Facts, IReadOnlySet<string> ExistingOrderNumbers, int? ExitCode)
+    // What one read found: the rows, the people and the target as they were at that moment, and the two hashes of them.
+    private sealed record Reading(
+        LegacyImportSet Set,
+        LegacyPeople People,
+        IReadOnlyDictionary<Guid, string> StaffNames,
+        ImportPlan Plan,
+        TargetFacts Existing,
+        RunFacts Hashes,
+        IReadOnlyList<string> PeopleDifferences)
     {
-        public static Prepared Stop(int exitCode) => new(null!, null!, null!, null!, null!, exitCode);
+        public static Reading PeopleChanged(IReadOnlyList<string> differences) => new(null!, null!, null!, null!, null!, null!, differences);
+    }
+
+    private sealed record Prepared(Reading Reading, int? ExitCode)
+    {
+        public static Prepared Stop(int exitCode) => new(null!, exitCode);
     }
 }

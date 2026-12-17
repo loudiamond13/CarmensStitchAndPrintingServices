@@ -1,5 +1,4 @@
 using System.Globalization;
-using Csps.Infrastructure.Persistence;
 using Csps.Legacy.Shared.Source;
 using Csps.LegacyMigration.Hosting;
 using Microsoft.Data.SqlClient;
@@ -62,6 +61,12 @@ internal static class TargetGuard
 
     /// <summary>The connection string could not be read.</summary>
     public const string Unreadable = "Refusing: the connection string could not be read.";
+
+    /// <summary>The connection string names a file to attach.</summary>
+    public const string AttachFileNotAllowed = "Refusing: AttachDBFilename is not allowed.";
+
+    /// <summary>The connection string names a failover partner.</summary>
+    public const string FailoverPartnerNotAllowed = "Refusing: Failover Partner is not allowed.";
 
     /// <summary>The hidden prompt gave nothing (empty, or the input is redirected).</summary>
     public const string NoneEntered = "No connection string was entered.";
@@ -150,26 +155,17 @@ internal static class TargetGuard
         }
     }
 
-    /// <summary>Counts the migrations the target has not applied yet (16 D-22). A database that cannot be reached is a failure, not a refusal.</summary>
+    /// <summary>Counts the migrations the target has not applied yet and the ones it holds that this build does not carry (16 D-22). A database that cannot be reached is a failure, not a refusal.</summary>
     /// <param name="connectionString">The target.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>The number of migrations still to apply.</returns>
-    public static async Task<int> PendingMigrationsAsync(string connectionString, CancellationToken cancellationToken)
+    /// <returns>The migrations still to apply, and the applied ones this build does not know.</returns>
+    public static async Task<(int Pending, int Unknown)> MigrationDifferencesAsync(string connectionString, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
 
-        var options = new DbContextOptionsBuilder<CspsDbContext>();
-        CspsDbContextOptions.Configure(options, connectionString);
-        var context = new CspsDbContext(options.Options);
-        await using (context.ConfigureAwait(false))
-        {
-            if (!await context.Database.CanConnectAsync(cancellationToken).ConfigureAwait(false))
-            {
-                throw new InvalidOperationException("The target database cannot be reached.");
-            }
-
-            return (await context.Database.GetPendingMigrationsAsync(cancellationToken).ConfigureAwait(false)).Count();
-        }
+        var carried = MigrationHistory.Carried(connectionString);
+        var applied = await MigrationHistory.AppliedAsync(connectionString, cancellationToken).ConfigureAwait(false);
+        return (carried.Except(applied, StringComparer.Ordinal).Count(), applied.Except(carried, StringComparer.Ordinal).Count());
     }
 
     // The checks every target passes: readable, named, not denied, then the local rules or the remote rules by its data source.
@@ -178,6 +174,16 @@ internal static class TargetGuard
         if (Parse(connection) is not { } builder)
         {
             return Refuse(Unreadable);
+        }
+
+        if (!string.IsNullOrEmpty(builder.AttachDBFilename))
+        {
+            return Refuse(AttachFileNotAllowed);
+        }
+
+        if (!string.IsNullOrEmpty(builder.FailoverPartner))
+        {
+            return Refuse(FailoverPartnerNotAllowed);
         }
 
         if (IsDenied(builder.InitialCatalog))
@@ -229,11 +235,7 @@ internal static class TargetGuard
         {
             return new SqlConnectionStringBuilder(text);
         }
-        catch (ArgumentException)
-        {
-            return null;
-        }
-        catch (FormatException)
+        catch (Exception exception) when (exception is ArgumentException or FormatException or KeyNotFoundException or InvalidOperationException)
         {
             return null;
         }

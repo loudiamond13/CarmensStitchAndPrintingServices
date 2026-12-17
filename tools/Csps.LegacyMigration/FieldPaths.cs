@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace Csps.LegacyMigration;
 
 /// <summary>
-/// Decides which field paths and error codes may be printed (IN6-07). The application names fields by fixed paths, but nothing else pins
+/// Decides which field paths and error codes may be printed. The application names fields by fixed paths, but nothing else pins
 /// that, so a path or code is printed only when it is short and made of plain characters; anything else reads "(field hidden)".
 /// </summary>
 internal static partial class FieldPaths

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 using Csps.Legacy.Shared.Source;
 
 namespace Csps.LegacyMigration.Reconciliation;
@@ -14,13 +13,10 @@ internal sealed record TextResult(IReadOnlyList<TransformedRow> Transformed, IRe
 /// descriptions. Only two clean-ups are explained: trimmed edge spaces, and the note lines of removed payments and discount givers (15 D-34).
 /// Any other difference is unexplained. The expected note is built here from the raw legacy rows and the approved wording.
 /// </summary>
-internal static partial class TextComparison
+internal static class TextComparison
 {
     private const string RemovedPaymentWords = "Legacy payment removed: ";
-    private const string NamePattern = @"[^\r\n]+";
     private const string Peso = "₱";
-
-    private static readonly TimeSpan MatchTimeout = TimeSpan.FromSeconds(1);
 
     /// <summary>Compares the text of every legacy order that is in the target, and of every company expense.</summary>
     /// <param name="legacy">The legacy rows.</param>
@@ -33,6 +29,7 @@ internal static partial class TextComparison
 
         var transformed = new List<TransformedRow>();
         var unexplained = new List<UnexplainedLine>();
+        var names = new NoteNames(legacy.Users, csps.Staff);
         var byNumber = csps.Orders.ToDictionary(static order => order.Number, StringComparer.Ordinal);
         var items = legacy.Items.ToLookup(static row => row.OrderId);
         var payments = legacy.Payments.ToLookup(static row => row.OrderId);
@@ -51,8 +48,8 @@ internal static partial class TextComparison
             Name(found, order, target);
             var removed = payments[order.OrderId].Where(static payment => payment.IsDeleted == true).OrderBy(static payment => payment.PaymentId).ToList();
             var given = discounts[order.OrderId].OrderBy(static discount => discount.OrderDiscountId).ToList();
-            Notes(found, order, target, removed, given);
-            RemovedPaymentLines(found, order, target, removed);
+            Notes(found, order, target, removed, given, names);
+            RemovedPaymentLines(found, order, target, removed, names);
             Children(found, ReconcileEntity.OrderItems, "item text differs", items[order.OrderId].Select(static row => (row.OrderItemId, (string?)row.Description)), target.Items.Select(static row => row.Description));
             Children(found, ReconcileEntity.Discounts, "discount text differs", given.Select(static row => (row.OrderDiscountId, (string?)row.Description)), target.Discounts.Select(static row => row.Reason));
             Children(found, ReconcileEntity.OrderExpenses, "order expense text differs", expenses[order.OrderId].Select(static row => (row.ExpenseId, (string?)row.Description)), target.Expenses.Select(static row => row.Description));
@@ -60,25 +57,6 @@ internal static partial class TextComparison
 
         CompanyExpenses(transformed, unexplained, legacy, csps);
         return new TextResult(transformed, unexplained);
-    }
-
-    /// <summary>Tells whether a pattern matches a text. A match that cannot finish in time is not a match.</summary>
-    /// <param name="pattern">The pattern, with its time limit.</param>
-    /// <param name="text">The text.</param>
-    /// <returns>True only when the pattern matched.</returns>
-    internal static bool Matches(Regex pattern, string text)
-    {
-        ArgumentNullException.ThrowIfNull(pattern);
-        ArgumentNullException.ThrowIfNull(text);
-
-        try
-        {
-            return pattern.IsMatch(text);
-        }
-        catch (RegexMatchTimeoutException)
-        {
-            return false;
-        }
     }
 
     private static void Name(Findings found, FullOrdersRow order, CspsOrder target)
@@ -94,30 +72,22 @@ internal static partial class TextComparison
         }
     }
 
-    // The stored notes are the trimmed legacy note, then one line per removed payment, then one per discount; only the names may vary.
-    private static void Notes(Findings found, FullOrdersRow order, CspsOrder target, List<FullPaymentsRow> removed, List<FullDiscountsRow> given)
+    // The stored notes must equal the trimmed legacy note, then one line per removed payment, then one per discount, each with the staff name the
+    // reconciler works out itself (16 D-77). A wrong name, date, amount or fixed word is a difference.
+    private static void Notes(Findings found, FullOrdersRow order, CspsOrder target, List<FullPaymentsRow> removed, List<FullDiscountsRow> given, NoteNames names)
     {
         var note = string.IsNullOrWhiteSpace(order.Note) ? null : order.Note.Trim();
         var added = removed.Count + given.Count;
-        bool matches;
-        if (note is null && added == 0)
+        var lines = new List<string>();
+        if (note is not null)
         {
-            matches = string.IsNullOrEmpty(target.Notes);
-        }
-        else
-        {
-            var parts = new List<string>();
-            if (note is not null)
-            {
-                parts.Add(Regex.Escape(note));
-            }
-
-            parts.AddRange(removed.Select(static payment => Regex.Escape(RemovedPaymentWords + PaymentKey(payment) + ", received by ") + NamePattern + Regex.Escape(", removed by ") + NamePattern + Regex.Escape(".")));
-            parts.AddRange(given.Select(static discount => Regex.Escape($"Legacy discount \"{discount.Description?.Trim()}\" given by ") + NamePattern + Regex.Escape(".")));
-            var pattern = new Regex(@"\A" + string.Join(@"\n", parts) + @"\z", RegexOptions.CultureInvariant, MatchTimeout);
-            matches = Matches(pattern, target.Notes ?? string.Empty);
+            lines.Add(note);
         }
 
+        lines.AddRange(removed.Select(payment => RemovedLine(payment, names)));
+        lines.AddRange(given.Select(discount => $"Legacy discount \"{discount.Description?.Trim()}\" given by {names.For(discount.DiscountedBy)}."));
+        var stored = target.Notes ?? string.Empty;
+        var matches = lines.Count == 0 ? stored.Length == 0 : string.Equals(stored, string.Join('\n', lines), StringComparison.Ordinal);
         if (!matches)
         {
             found.Changed(ReconcileEntity.Orders, order.OrderId, "order notes differ");
@@ -135,10 +105,10 @@ internal static partial class TextComparison
         }
     }
 
-    // Each removed legacy payment is one stored line, matched by Manila date and amount; a missing, extra or altered line differs.
-    private static void RemovedPaymentLines(Findings found, FullOrdersRow order, CspsOrder target, List<FullPaymentsRow> removed)
+    // Each removed legacy payment is one stored line; the lines are compared whole as a multiset, so a missing, extra or altered line differs.
+    private static void RemovedPaymentLines(Findings found, FullOrdersRow order, CspsOrder target, List<FullPaymentsRow> removed, NoteNames names)
     {
-        var expected = removed.Select(PaymentKey).Order(StringComparer.Ordinal).ToList();
+        var expected = removed.Select(payment => RemovedLine(payment, names)).Order(StringComparer.Ordinal).ToList();
         var stored = target.Notes ?? string.Empty;
         var note = string.IsNullOrWhiteSpace(order.Note) ? null : order.Note.Trim();
         if (note is not null && stored.StartsWith(note + "\n", StringComparison.Ordinal))
@@ -148,7 +118,6 @@ internal static partial class TextComparison
 
         var actual = stored.Split('\n')
             .Where(static line => line.StartsWith(RemovedPaymentWords, StringComparison.Ordinal))
-            .Select(static line => StoredKey(line) ?? "?" + line)
             .Order(StringComparer.Ordinal)
             .ToList();
 
@@ -158,18 +127,8 @@ internal static partial class TextComparison
         }
     }
 
-    private static string? StoredKey(string line)
-    {
-        try
-        {
-            var match = RemovedLine().Match(line);
-            return match.Success ? match.Groups["key"].Value : null;
-        }
-        catch (RegexMatchTimeoutException)
-        {
-            return null;
-        }
-    }
+    private static string RemovedLine(FullPaymentsRow payment, NoteNames names) =>
+        $"{RemovedPaymentWords}{PaymentKey(payment)}, received by {names.For(payment.PaidTo)}, removed by {names.For(payment.DeletedBy)}.";
 
     private static string PaymentKey(FullPaymentsRow payment) =>
         BusinessDates.ManilaDate(payment.PaymentDate).ToString("MMM d, yyyy", CultureInfo.InvariantCulture)
@@ -237,9 +196,6 @@ internal static partial class TextComparison
     }
 
     private static bool HasEdgeSpace(string? text) => !string.IsNullOrWhiteSpace(text) && text != text.Trim();
-
-    [GeneratedRegex(@"\ALegacy payment removed: (?<key>[A-Z][a-z]{2} \d{1,2}, \d{4}, ₱[\d,]+\.\d{2}), received by [^\r\n]+, removed by [^\r\n]+\.\z", RegexOptions.CultureInvariant, 1000)]
-    private static partial Regex RemovedLine();
 
     private sealed class Findings(List<TransformedRow> transformed, List<UnexplainedLine> unexplained, string subject)
     {

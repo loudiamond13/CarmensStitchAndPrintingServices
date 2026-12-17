@@ -27,15 +27,15 @@ internal enum RunStep
     /// <summary>Saving the company expenses.</summary>
     SavingCompanyExpenses,
 
-    /// <summary>Writing the summary audit entry of a real run.</summary>
-    WritingAuditEntry,
-
     /// <summary>The run is done.</summary>
     Finished,
+
+    /// <summary>Reading both databases and comparing them in a reconcile.</summary>
+    Reconciling,
 }
 
 /// <summary>
-/// Where a run is, so a failed or cancelled run can say so (WR6-05): a fixed step name, the last legacy record it reached and how many it saved.
+/// Where a run is, so a failed or cancelled run can say so: a fixed step name, the last legacy record it reached and how many it saved.
 /// It holds names of steps, ids and counts only.
 /// </summary>
 internal sealed class RunProgress
@@ -68,7 +68,7 @@ internal sealed class RunProgress
         RunStep.PreparingGarments => "preparing the Garments product type",
         RunStep.SavingOrders => "saving orders",
         RunStep.SavingCompanyExpenses => "saving company expenses",
-        RunStep.WritingAuditEntry => "writing the audit entry",
+        RunStep.Reconciling => "reconciling the two databases",
         _ => "finished",
     };
 

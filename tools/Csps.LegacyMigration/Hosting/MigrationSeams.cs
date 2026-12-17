@@ -49,6 +49,12 @@ internal sealed record MigrationSeams(string SourceConnection, string LocalTarge
     /// <summary>Gets how many orders a real import saves before it stops cleanly; null for no limit (<c>--stop-after-orders</c>).</summary>
     public int? StopAfterOrders { get; init; }
 
+    /// <summary>Gets what runs at the start of the write side of a real run, before the fresh read of the restore, the people and the target. Only tests set it.</summary>
+    public Func<Task> AfterPrepare { get; init; } = static () => Task.CompletedTask;
+
+    /// <summary>Gets what runs inside the closing unit of a real run, after its records are saved and before the audit entry is saved. Only tests set it.</summary>
+    public Func<Task> BeforeAuditSave { get; init; } = static () => Task.CompletedTask;
+
     /// <summary>The defaults on the owner's PC: the legacy restore and the rehearsal database on the default LocalDB instance, the files in <c>_local</c>, and the hidden prompt.</summary>
     /// <returns>The seams <c>Main</c> uses.</returns>
     public static MigrationSeams ForOwnerPc()
@@ -56,12 +62,22 @@ internal sealed record MigrationSeams(string SourceConnection, string LocalTarge
         var root = RunFiles.RepositoryRoot();
         return new MigrationSeams(OnLocalDb(LegacySource.DatabaseName), OnLocalDb(RehearsalDatabaseName), TimeProvider.System, RunFiles.OnOwnerPc(VerifiedHashPrefix))
         {
-            PromptForConnection = HiddenPrompt.ReadFromConsole,
-            ReadConfirmation = HiddenPrompt.ReadTypedLine,
+            PromptForConnection = static () => HiddenPrompt.ReadFromConsole(CancellationToken.None),
+            ReadConfirmation = static () => HiddenPrompt.ReadTypedLine(CancellationToken.None),
             PrivateReportFolder = Path.Combine(root, RunFiles.LocalFolder, RunFiles.DryRunFolder),
             SummaryPath = Path.Combine(root, ".planning", "phases", "16-legacy-data-import", "16-RECONCILIATION-SUMMARY.md"),
         };
     }
+
+    /// <summary>Makes both prompts stop waiting when the token is cancelled.</summary>
+    /// <param name="cancellationToken">The token of the run.</param>
+    /// <returns>These seams with prompts that a cancel stops.</returns>
+    public MigrationSeams WithPromptsStoppedBy(CancellationToken cancellationToken) =>
+        this with
+        {
+            PromptForConnection = () => HiddenPrompt.ReadFromConsole(cancellationToken),
+            ReadConfirmation = () => HiddenPrompt.ReadTypedLine(cancellationToken),
+        };
 
     /// <summary>Gives only the type name: a record would print the connection strings.</summary>
     /// <returns>The type name.</returns>

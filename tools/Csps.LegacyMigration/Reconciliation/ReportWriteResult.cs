@@ -9,6 +9,9 @@ internal enum ReportRefusal
     /// <summary>The private folder is not inside the repository's own <c>_local</c> folder, so the private report would leave the private area (T-16-42).</summary>
     FolderOutsideLocal,
 
+    /// <summary>The repository's own <c>_local</c> folder is a link to another place, which is refused on purpose (T-16-87).</summary>
+    LocalFolderIsALink,
+
     /// <summary>The committed summary held a value the run read, or a peso sign (T-16-41).</summary>
     HeldPersonalValue,
 }

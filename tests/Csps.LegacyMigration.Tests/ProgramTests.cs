@@ -87,8 +87,8 @@ public sealed class ProgramTests
         const string Secret = "SENTINEL-SECRET-7Q at Server=example.invalid;Database=CSPS_Rehearsal";
         var verbs = new Dictionary<string, Program.Verb>(StringComparer.Ordinal)
         {
-            ["boom"] = new([], static (_, _, _, _, _, _) => throw new InvalidOperationException(Secret)),
-            ["wrapped"] = new([], static (_, _, _, _, _, _) => throw new AggregateException(new FormatException(Secret))),
+            ["boom"] = new([], static (_, _, _, _, _, _) => throw new InvalidOperationException(Secret), WritesWithoutDryRun: false),
+            ["wrapped"] = new([], static (_, _, _, _, _, _) => throw new AggregateException(new FormatException(Secret)), WritesWithoutDryRun: false),
         };
 
         foreach (var verb in verbs.Keys)
@@ -114,7 +114,7 @@ public sealed class ProgramTests
     {
         var verbs = new Dictionary<string, Program.Verb>(StringComparer.Ordinal)
         {
-            ["wait"] = new([], static (_, _, _, _, _, token) => Task.FromCanceled<int>(token)),
+            ["wait"] = new([], static (_, _, _, _, _, token) => Task.FromCanceled<int>(token), WritesWithoutDryRun: false),
         };
         using var cancel = new CancellationTokenSource();
         await cancel.CancelAsync();
@@ -221,7 +221,7 @@ public sealed class ProgramTests
     {
         var verbs = new Dictionary<string, Program.Verb>(StringComparer.Ordinal)
         {
-            ["wrapped"] = new([], static (_, _, _, _, _, _) => throw new InvalidOperationException("SENTINEL-SECRET-7Q")),
+            ["wrapped"] = new([], static (_, _, _, _, _, _) => throw new InvalidOperationException("SENTINEL-SECRET-7Q"), WritesWithoutDryRun: false),
         };
         using var cancel = new CancellationTokenSource();
         await cancel.CancelAsync();
@@ -244,12 +244,12 @@ public sealed class ProgramTests
     {
         var verbs = new Dictionary<string, Program.Verb>(StringComparer.Ordinal)
         {
-            ["dry-run"] = new([Program.DryRunOption], static (_, _, _, _, _, _) => throw new InvalidOperationException("SENTINEL-SECRET-7Q")),
+            ["dry-run"] = new([Program.DryRunOption], static (_, _, _, _, _, _) => throw new InvalidOperationException("SENTINEL-SECRET-7Q"), WritesWithoutDryRun: false),
             ["import"] = new([Program.DryRunOption], static (_, _, _, _, progress, _) =>
             {
                 progress.Enter(RunStep.CheckingRows);
                 throw new InvalidOperationException("SENTINEL-SECRET-7Q");
-            }),
+            }, WritesWithoutDryRun: false),
         };
         using var output = new StringWriter();
         using var error = new StringWriter();
@@ -271,7 +271,7 @@ public sealed class ProgramTests
             {
                 progress.Enter(RunStep.SavingCompanyExpenses);
                 throw new InvalidOperationException("SENTINEL-SECRET-7Q");
-            }),
+            }, WritesWithoutDryRun: false),
         };
         using var output = new StringWriter();
         using var error = new StringWriter();
@@ -280,6 +280,56 @@ public sealed class ProgramTests
 
         error.ToString().ShouldContain("Run the import again to finish");
         error.ToString().ShouldNotContain("run the dry run again.");
+    }
+
+    [Fact]
+    public void EveryVerbSaysWhetherItWritesWithoutADryRun()
+    {
+        Program.Verbs.Keys.Order(StringComparer.Ordinal).ShouldBe(["dry-run", "import", "reconcile"]);
+
+        Program.Verbs["dry-run"].WritesWithoutDryRun.ShouldBeFalse();
+        Program.Verbs["import"].WritesWithoutDryRun.ShouldBeTrue();
+        Program.Verbs["reconcile"].WritesWithoutDryRun.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task AReconcileThatCannotReadItsDatabasesGivesReconcileAdviceAndNamesItsStep()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            const string MissingName = "CSPS_Test_00000000-0000-0000-0000-000000000000";
+            var missing = harness.Seams with { SourceConnection = harness.Seams.SourceConnection.Replace(harness.RestoreDatabaseName, MissingName, StringComparison.Ordinal) };
+
+            var run = await ToolHarness.RunWithSeamsAsync(missing, "reconcile");
+
+            run.ExitCode.ShouldBe(Program.Failed);
+            run.Error.ShouldContain("The reconcile failed with an unexpected error. No details are printed. Check that both databases can be reached and run it again.");
+            run.Error.ShouldContain("The run was in the step \"reconciling the two databases\".");
+            run.Error.ShouldNotContain("dry run");
+            run.Error.ShouldNotContain("Run the import again");
+            run.Error.ShouldNotContain("CSPS_Test_");
+            run.Output.ShouldBeEmpty();
+        }
+    }
+
+    [Fact]
+    public async Task ACancelledReconcileNamesItsStep()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            using var cancel = new CancellationTokenSource();
+            await cancel.CancelAsync();
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+
+            var exit = await Program.RunAsync(["reconcile"], harness.Seams, output, error, cancel.Token);
+
+            exit.ShouldBe(Program.Failed);
+            error.ToString().ShouldContain("cancelled");
+            error.ToString().ShouldContain("The run was in the step \"reconciling the two databases\".");
+        }
     }
 
     [Fact]
@@ -293,7 +343,7 @@ public sealed class ProgramTests
                 progress.Reach("Orders", 12);
                 progress.OrdersWereSaved(5);
                 throw new InvalidOperationException("SENTINEL-SECRET-7Q");
-            }),
+            }, WritesWithoutDryRun: false),
         };
         using var output = new StringWriter();
         using var error = new StringWriter();

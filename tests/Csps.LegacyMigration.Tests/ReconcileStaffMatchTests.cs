@@ -1,3 +1,5 @@
+using Csps.Domain.Identity;
+using Csps.Legacy.Shared.Mapping;
 using Csps.Legacy.Shared.People;
 using Csps.Legacy.Shared.Source;
 using Csps.LegacyMigration.Reconciliation;
@@ -151,6 +153,54 @@ public sealed class ReconcileStaffMatchTests
         }
 
         own.Count(static match => match.DeletedAccountOnly).ShouldBe(1);
+    }
+
+    [Fact]
+    public void TheReconcilersNoteNamesAgreeWithTheSharedPeopleCodeForEveryKindOfText()
+    {
+        var users = new[]
+        {
+            new FullAspNetUsersRow { Id = "U1", UserName = "u1", Email = "a@example.invalid", FirstName = "Ada", LastName = "Alpha" },
+            new FullAspNetUsersRow { Id = "U2", UserName = "b@example.invalid", FirstName = "Bea", LastName = "Beta" },
+            new FullAspNetUsersRow { Id = "U3", UserName = "u3", FirstName = "Cleo", LastName = "Gamma" },
+            new FullAspNetUsersRow { Id = "U4", UserName = "u4", FirstName = "Dana", LastName = "Delta" },
+            new FullAspNetUsersRow { Id = "U5", UserName = "u5", Email = "e@example.invalid", FirstName = "Eve", LastName = "Epsilon" },
+            new FullAspNetUsersRow { Id = "U6", UserName = "u6", Email = "f@example.invalid", FirstName = "Fay", LastName = "Zeta" },
+            new FullAspNetUsersRow { Id = "U7", UserName = "u7", Email = "g@example.invalid", FirstName = "Gus", LastName = "Eta" },
+            new FullAspNetUsersRow { Id = "U8", UserName = "u8", FirstName = "Twin", LastName = "Name" },
+            new FullAspNetUsersRow { Id = "U9", UserName = "u9", FirstName = "Twin", LastName = "Name" },
+            new FullAspNetUsersRow { Id = "U10", UserName = "u10", Email = "h@example.invalid", FirstName = "Hal", LastName = "Theta" },
+        };
+        var staff = new[]
+        {
+            new StaffAccount(AccountA, "a@example.invalid", " Ada", "Alpha ", true, false),
+            new StaffAccount(AccountB, "b@example.invalid", "Bea", "Beta", true, false),
+            new StaffAccount(AccountC, null, "Cleo", "Gamma", true, false),
+            new StaffAccount(Guid.NewGuid(), null, "Dana", "Delta", true, false),
+            new StaffAccount(Guid.NewGuid(), null, "Dana", "Delta", true, false),
+            new StaffAccount(Guid.NewGuid(), "f@example.invalid", "Fay", "Zeta", false, false),
+            new StaffAccount(Guid.NewGuid(), "g@example.invalid", "Gus", "Eta", true, true),
+            new StaffAccount(Guid.NewGuid(), "h@example.invalid", string.Empty, string.Empty, true, false),
+        };
+        var texts = new[]
+        {
+            "U1", "u1", "  U1 ", "Ada Alpha", "ada   alpha", "a@example.invalid", "b@example.invalid", "Bea Beta", "Cleo Gamma", "Dana Delta",
+            "e@example.invalid", "Eve Epsilon", "Fay Zeta", "f@example.invalid", "Gus Eta", "g@example.invalid", "Twin Name", "twin name", "u10", "h@example.invalid",
+            string.Empty, "   ", "nobody", "Nobody Known", "5",
+        };
+
+        var own = new NoteNames(users, staff);
+        var live = staff.Select(static account => new LiveStaff(account.Id, account.Email, account.FirstName, account.LastName, "Admin", account.IsActive, account.IsDeleted)).ToList();
+        var people = LegacyPeople.Build(users, [], [], live);
+        var sharedNames = StaffDisplayNames.Build(live);
+
+        foreach (var text in texts)
+        {
+            var found = people.Resolve(text).UserId;
+            var expected = found != LegacyHolder.Id && sharedNames.TryGetValue(found, out var name) && !string.IsNullOrWhiteSpace(name) ? name : "Legacy import";
+
+            own.For(text).ShouldBe(expected, $"text: '{text}'");
+        }
     }
 
     private static StaffAccount Account(Guid id, string? email, string first, string last, bool deleted = false) => new(id, email, first, last, true, deleted);
