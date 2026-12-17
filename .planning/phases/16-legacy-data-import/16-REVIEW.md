@@ -1,7 +1,7 @@
 ---
 phase: 16-legacy-data-import
 created: 2026-12-15T19:30:00-06:00
-updated: 2026-12-17T06:05:04-06:00
+updated: 2026-12-17T07:07:59-06:00
 reviewed: 2026-12-15T19:45:53-06:00
 depth: standard
 files_reviewed: 62
@@ -70,9 +70,9 @@ files_reviewed_list:
   - tests/Csps.LegacyFitCheck.Tests/ReadOnlyGuardTests.cs
 findings:
   critical: 0
-  warning: 49
-  info: 75
-  total: 124
+  warning: 52
+  info: 84
+  total: 136
   wave1: 9
   wave2: 9
   wave3: 11
@@ -83,6 +83,7 @@ findings:
   wave8: 14
   wave9: 14
   wave10: 8
+  wave11: 12
 status: issues_found
 ---
 
@@ -1688,3 +1689,137 @@ _Depth: standard (extra depth on security and transactions)_
 | IN11-05 | Deferred to 16-28: remove the remaining review ids in comments. |
 
 Wave 10 gate: build 0 warnings. Every project passed except LegacyMigration, where 1 of 683 failed: `RunAuditEntryTests.ARunRefusedAsAlreadyFullLeavesNoSecondEntry`, with the read-only flag needing a second retry (master read-only=True, restore read-only=False). Re-run alone, the class passed 23 of 23 twice. Owner rulings: D-83 to D-85.
+
+## Wave 11 review (16-21)
+
+*Created: 2026-12-17T07:08:00-06:00 · Updated: 2026-12-17T07:08:00-06:00*
+
+**Reviewed:** 2026-12-17
+**Depth:** standard, with extra depth on the focus points (which databases the script can reach, Manager privacy, child-only variables, the one sqlcmd line, stdin, D-27 against D-62, the EF drop, doc quotes against the code)
+**Plans:** 16-21 (the timed rehearsal: `rehearsal-reset`, `Invoke-LegacyRehearsal.ps1`, the owner's steps; MIG-08, D-24 to D-27, D-37).
+**Files Reviewed:** the 8 files of `git diff 0a39510e ab9c6a41` outside `.planning`: `RehearsalDatabase.cs`, `Program.cs` (the `rehearsal-reset` verb), `RehearsalDatabaseTests.cs`, `ProgramTests.cs`, `Invoke-LegacyRehearsal.ps1`, `RehearsalScriptTests.cs`, `legacy-rehearsal.md` and `LegacyDocsTests.cs`. To trace behavior I also read `TargetGuard`, `MigrationSeams`, `RunFiles`, `ImportCommand` (the stop and refuse paths), `OrderImporter` (the stop check), `RunAuditEntry.Choose`, `RunLog` and `RunLog.Targets`, `ReconcileCommand` (exit codes), `DryRunReceipt.Window`, `Restore-LegacyReceipt.ps1` (parameters and receipt rules), `tools/Csps.BootstrapManager/Program.cs` and the shared-machine `preflight.ps1`, plus the plan, the summary and D-17 to D-27, D-37, D-62, D-75, D-84 to D-90. I did not build or run anything, and I did not read `_local/`.
+**Findings:** 0 Critical, 3 Warning, 9 Info (wave 11 only). No necessity finding: every guard here sits on a trust boundary (a drop, a private file, a shared instance), so the rubric does not apply. The known-stop paragraph about the first-Manager command (doc line 85) is not filed: D-89 and plan 16-29 cover it.
+
+### Summary
+
+**No blocker.** The script names only `CSPS_Rehearsal` and `CSPS_Legacy_Restore`, never goes near the live host, sets its two variables only on the child's start info, runs sqlcmd once over the generated file, and reads no input. The EF drop is behind the normal target guard. The three warnings are: the Manager email is put on a child command line, which the shared preflight prints for any session that runs it; the preflight result is printed but never waited on; and one test aims the real drop at real database names on the shared instance, protected only by the code under test.
+
+**Each focus point.**
+
+| Focus point | Verdict |
+|---|---|
+| Never touches `BetsLLC_*`, `CSPS_Dev`, `CSPS_E2E`; `CSPS_Legacy_Restore` only in the restore step | Holds. The only database names in the code are `CSPS_Rehearsal` (lines 63, 64, 261) and, through `Restore-LegacyReceipt.ps1` (fixed name, line 249), the legacy restore. The tool verbs reach the restore only to read it. The help text names neither of the denied names (the fact checks the whole file). |
+| Never touches the live host | Holds. No `--live`, no remote name, no prompt. The bootstrap child gets a LocalDB connection and `http://localhost:5180`; it queues an invite and sends nothing. |
+| No secret or Manager value printed | **Partly.** Console output is safe: success prints only `Manager seeded`, failure replaces all three values (escaped, ignoring case) before printing, and a PowerShell error in a step prints a fixed sentence. But the values travel on the child's command line: WR12-01. |
+| Variables only on the child | Holds. `CSPS_BOOTSTRAP_CONNECTION` and `DOTNET_ENVIRONMENT` are set on `ProcessStartInfo.EnvironmentVariables` (lines 173-174). No `$env:` assignment and no `SetEnvironmentVariable` (facts with mutation checks). |
+| sqlcmd only with the generated script and `-I` | Holds in code: one line, `-S "(localdb)\MSSQLLocalDB" -d CSPS_Rehearsal -b -I -i $schemaPath`, the file written two steps before by `dotnet ef ... --idempotent`. D-37's own text still says `-b -i` (IN12-01). The fact's scanner has gaps (IN12-08). |
+| No stdin reads beyond the documented prompts | Holds. No `Read-Host` or console read. The bootstrap child's stdin is redirected and closed at once, so its hidden prompt cannot wait. The tool verbs run local only, where neither prompt is reached. |
+| D-27 against D-62 | Aligned. `-StopAfterOrders n` runs `dry run`, `import (stopped)` (exit 0, "The run stopped after n orders, as asked."), `dry run (resume)`, `import (resume)`, `reconciliation`. The fresh dry run before the resume is exactly what D-62 needs, because the plan hash covers only the rows still to import. One edge case: a value at or above the number of legacy orders never interrupts and ends with a refusal (IN12-03). |
+| EF drop and create safe against the wrong database | Holds for every path today. `RunAsync` resolves the target with `TargetGuard.Resolve(Local, ...)`: the deny list first, then the data source must be `(localdb)\MSSQLLocalDB` and the name must be the allowed one. The verb takes no option, so `--live` is a usage error (pinned by two facts). `ResetAsync` checks again, but only against the deny list (IN12-04). |
+| Doc quotes match the code | Every sentence the doc quotes that I traced is printed by the code exactly: the 19 in the fact, plus the level sentence, the count lines, `Rejected rows: n. Nothing was written.`, the people-pairs sentence, the migration sentences, `Written: the private report.`, `Not written:`, the report headings, `DIFFERS`, `Result: pass`. The D-86 sentence is not in the tool yet (16-28) and nothing will cross-check it once it is (IN12-06). Some descriptions around the quotes are wrong or missing (IN12-05). |
+| No real name, server name or local path | Holds. The only path is `C:\Work\dev-tools\preflight.ps1`, kept by D-90 and already in the project rules. The doc's `91` is the order count already in `LEGACY-MAPPING.md`. No user name, email, host or connection secret in any of the 8 files. |
+| No em or en dash, plain English | Holds. I searched the bytes of all 8 files: 0 of either. The script is pure ASCII. |
+
+### Warnings
+
+#### WR12-01: The Manager email goes on the bootstrap child's command line, and the shared preflight prints that line for any session that runs it
+
+**File:** `tools/scripts/Invoke-LegacyRehearsal.ps1:166`, `:176`; `C:\Work\dev-tools\preflight.ps1:16-26` (outside the repo, read only)
+**Issue:** `Invoke-BootstrapManager` builds `$start.Arguments` as `run --no-build --project tools/Csps.BootstrapManager -- --email "<email>" --first-name "<first>" --last-name "<last>" ...`. On Windows the full command line of a process can be read by any other process of the same user (`Get-CimInstance Win32_Process`, Task Manager, Process Explorer). The shared preflight does exactly that: it lists every `dotnet.exe` (other than MSBuild) and prints the first 120 characters of its command line. `"C:\Program Files\dotnet\dotnet.exe" run --no-build --project tools/Csps.BootstrapManager -- --email "` is about 103 characters, so the start of the email (all of a short one) falls inside what is printed. The project rules tell both this project and TheBETSLLC to run the preflight before tests and dev servers, and a separate Claude session often does. D-25 and T-16-53 say the email is never printed. The plan's "values are never printed" was read as console output only; the console side is done well, the command line is not covered. The text facts cannot see this, because the values never appear in a printing line of the script.
+**Failure scenario:** The owner starts the rehearsal. During the few seconds of the `manager` step, the TheBETSLLC session runs its preflight before a test run. Its transcript now holds the owner's sign-in email next to this repo's tool path, in a session and log the owner never meant to share.
+**Fix:** Keep the values off the command line. Recommended: let the first-Manager command read them from variables set on the child only (for example `CSPS_BOOTSTRAP_EMAIL`, `CSPS_BOOTSTRAP_FIRST_NAME`, `CSPS_BOOTSTRAP_LAST_NAME`, used when `--email` and the names are left out), and set them on `$start.EnvironmentVariables` beside the connection. Plan 16-29 already edits that command for D-89, so this fits there. Second option: a `--from-file <path>` option limited to `_local`. Both change the command's surface, so this needs the owner's ruling in plain words. Add a script fact that `$start.Arguments` holds no `$managerValues`.
+
+#### WR12-02: The preflight result is printed but never waited on: the script carries on into the restore after a few seconds of builds
+
+**File:** `tools/scripts/Invoke-LegacyRehearsal.ps1:224-246`, `:248-250`; `docs/operations/legacy-rehearsal.md:15`
+**Issue:** The script runs the preflight, throws away its exit code (`[void]`), prints "If another project is busy, press Ctrl+C now and wait. Nothing has been changed yet." and goes straight on: LocalDB start, two quiet builds, `dotnet tool restore`, then `restore and fingerprint`. The restore drops and restores `CSPS_Legacy_Restore` and, through `-MakeReadOnly`, empties the plan cache of the shared instance (the restore script's own help says so). The preflight always exits 0 and has no busy signal, so the owner's reading time is only as long as the builds, which is a few seconds when nothing changed. The project rule is "If a port is IN USE by another project, or TheBETSLLC's test processes are listed, wait." The doc presents the preflight as a gate ("Read it. If another project is busy, press Ctrl+C and wait.") that the script does not give time for. D-90 only covers a missing preflight.
+**Failure scenario:** TheBETSLLC has a full LocalDB test run going. The owner starts the rehearsal, the preflight lists the BetsLLC processes, the builds are up to date, and within seconds the restore is taking a large exclusive restore on the shared instance and clearing its plan cache in the middle of the other project's tests.
+**Fix:** Give the owner a real chance to stop before the first change, without reading input. Recommended: after the preflight, print the line and wait with a visible countdown (`Start-Sleep` in one-second steps for about 20 seconds, "Starting in n seconds. Press Ctrl+C to stop."), and add a fact that the countdown comes before `Invoke-Step 'restore and fingerprint'`. Second option: drop the preflight from the script and make it step 0 of the doc's checklist, with "do not start the rehearsal if another project is busy". Also add the preflight command before the full test run in the doc's checklist item 4 (the project rule asks for it before any full test run).
+
+#### WR12-03: The denied-name test aims the real drop at `CSPS_Dev`, `CSPS_E2E` and `CSPS_Legacy_Restore` on the shared instance, and does not check that nothing was dropped
+
+**File:** `tests/Csps.LegacyMigration.Tests/RehearsalDatabaseTests.cs:71-86`, `:199-215`
+**Issue:** `ADeniedNameIsRefusedAndNothingIsDropped` builds seams whose target is `(localdb)\MSSQLLocalDB` with the real names `CSPS_Dev`, `CSPS_E2E`, `CSPS_Legacy_Restore` (and `csps_dev`), with `LocalDataSource` set to that same instance, and runs the real `rehearsal-reset` handler. The only things between the test and `EnsureDeletedAsync` on the owner's development database, the end-to-end database or the legacy restore are `TargetGuard.IsDenied` and the same call again in `ResetAsync`, which is the code under test. A future edit that breaks the deny list (a refactor, a mutation run, a wrong merge) turns a red test into a dropped real database on the shared machine. The project rule says automated cleanup may drop only `CSPS_Test_<guid>`, and these tests should never be able to reach anything else. The name of the test promises "nothing is dropped", but it only checks the exit code and the sentence: no database exists or is checked before or after.
+**Failure scenario:** A later change makes `IsDenied` trim differently or compare with the wrong comparer. The suite runs on the owner's PC, the guard lets `CSPS_Dev` through, and the test drops the development database before it fails.
+**Fix:** Point these seams at a server that cannot exist, so a broken guard fails to connect instead of dropping: for example `DataSource = @"(localdb)\CSPS_NoSuchInstance"` with `LocalDataSource` set to the same value (the guard only compares the two strings), and `Connect Timeout=1`. Keep the deny-list check by name. For "nothing is dropped", add one fact that keeps a disposable `CSPS_Test_<guid>` database with tables and runs the verb with seams whose allowed name is denied but whose target is that disposable database (the deny list then refuses the allowed name), and assert the tables are still there.
+
+### Info
+
+#### IN12-01: D-37 still says `sqlcmd -b -i`; the script uses `-b -I -i` and no ruling records the change
+
+**File:** `tools/scripts/Invoke-LegacyRehearsal.ps1:261`; `.planning/phases/16-legacy-data-import/16-CONTEXT.md:87`
+**Issue:** The executor added `-I` (quoted identifiers on) because the generated script fails at the filtered index on `CompanyExpenses.LegacyId` without it (summary deviation 1). The reason is sound and the flag only turns on a session setting. But D-37 is a named exception to the no-raw-SQL rule and pins the flags, and the owner's rules make security-posture changes the owner's call. The fact now pins `-I`, so the ruling and the code disagree.
+**Fix:** Ask the owner to amend D-37 to `sqlcmd -b -I -i` with the one-line reason, and record it as a dated ruling.
+
+#### IN12-02: The schema script is generated from the working tree, but the doc and the help call it "the reviewed" script
+
+**File:** `tools/scripts/Invoke-LegacyRehearsal.ps1:13`, `:252-254`; `docs/operations/legacy-rehearsal.md:18`, `:25`
+**Issue:** `schema script` runs `dotnet ef migrations script --idempotent` over whatever is in the checkout, including uncommitted migration edits. D-37 says "the CI-generated idempotent script", and the doc says "the reviewed idempotent migration script". Nothing records which commit the rehearsal was built from, so a passing rehearsal cannot be tied to the migrations that will reach production. The tools are built from the same tree, so the run is self-consistent; the gap is traceability.
+**Fix:** Say "generated with the same command CI uses" in the doc and help. Write the commit id and whether the tree had changes into the timed file (the fact bans `git ` in the script, so either allow one read-only `git rev-parse HEAD` and `git status --porcelain` there, or have the doc ask the owner to run from a clean checkout and paste the commit id back).
+
+#### IN12-03: A `-StopAfterOrders` value above the number of legacy orders never interrupts, and the run ends refused at `import (resume)`
+
+**File:** `tools/scripts/Invoke-LegacyRehearsal.ps1:46-47`, `:269-274`; `tools/Csps.LegacyMigration/Importing/OrderImporter.cs:90-93`; `ImportCommand.cs:207-211`
+**Issue:** `ValidateRange(1, 100000)` accepts any value. With 91 legacy orders, a value of 92 or more never reaches the stop check, so the first import saves everything, including the company expenses. The second dry run passes, and `import (resume)` is refused with exit 2 ("This database already holds the full legacy import.") before `reconciliation`. It fails safe, but the owner gets a confusing stop and no interrupted-run proof. The doc does not say the value must be below the order count.
+**Fix:** Say in the doc that `n` must be smaller than the number of orders the dry run reports (40 is fine). Optionally, after `import (stopped)`, check the tool printed the "stopped after" line, or cap the range in the doc only (the script cannot know the count before the dry run).
+
+#### IN12-04: `ResetAsync` checks again only against the deny list, not the server or the allowed name
+
+**File:** `tools/Csps.LegacyMigration/Rehearsal/RehearsalDatabase.cs:50-54`
+**Issue:** The second check refuses an empty or denied name, but any other name on any server passes it. The live database (`db_..._cspsdb` on `sql####.site4now.net`) is not on the deny list. Today two other layers stop that: the target guard's local rule and the verb's empty option list (pinned by `TheVerbIsRegisteredAndWritesWithoutADryRun` and `AnyOptionIsAUsageErrorAndNothingIsDropped`). A drop is the most dangerous thing the tool does, and its own last check is the weakest one.
+**Fix:** Pass the allowed name and local data source in (from the seams) and refuse unless the data source equals `LegacySource.LocalDbInstance` (or the seams' local source) and the name equals the allowed name exactly. Add a fact that calls `ResetAsync` directly with a remote-looking connection and expects the refusal without a connection.
+
+#### IN12-05: Some doc descriptions around the quotes are wrong or missing
+
+**File:** `docs/operations/legacy-rehearsal.md:40-44`, `:66`, `:77-79`, `:137-141`
+**Issue:** (1) Line 66: "When a step ends, the script prints a table". It prints the table once, at the end of the run or when a step fails (`Invoke-Step` lines 127-133, script lines 282-285). (2) Lines 137-141: exit 1 from `reconciliation` is described only as "the checks passed, but a report could not be written". An unexpected error also exits 1, with "The reconcile failed with an unexpected error..." (`Program.cs:43`, `:198-202`). (3) Lines 77-79: the `schema` step can also stop with "The rehearsal database could not be reset. ..." or with a sqlcmd error (exit 1 from `-b`); neither is listed. (4) The script's own stop sentences (Manager file missing, value that cannot be an argument, `_local` is a link, sqlcmd missing, preflight missing, build failed, "The rehearsal stopped at the step ...") are not listed, so the owner meets them with no meaning given. (5) Item 4 runs the full test suite without the preflight the project rules ask for (see WR12-02).
+**Fix:** Reword line 66 to "At the end, or when a step fails, ...". Add the unexpected-error row to the reconcile table. Add the reset sentence and "sqlcmd stopped with an error: the generated script failed; ask for help" under `schema`. Add a short table of the script's own stop sentences, quoted exactly.
+
+#### IN12-06: The doc-to-code check does not cover the D-86 sentence, the level and reset sentences or the script's own messages, and 16-28 may not add them
+
+**File:** `tests/Csps.ArchitectureTests/LegacyDocsTests.cs:376-416`
+**Issue:** The fact checks 19 sentences in both the doc and the tool. The D-86 sentence (line 411) is checked in the doc only, because 16-28 builds it, and 16-28's plan forbids it to touch this test or the doc. So once 16-28 merges, nothing ties the doc's D-86 sentence to the tool. The list also leaves out sentences the doc quotes and the tool prints today ("The rehearsal database's compatibility level is not 170.", the migration and people-pairs sentences), and the script's sentences are never checked against the script (`Manager seeded` is only checked as a phrase in the doc).
+**Fix:** In 16-29 (which edits the doc for D-89), move the D-86 sentence into the cross-checked list and add the level sentence, the reset-failed sentence and the people-pairs sentence. Add a second list checked against `Invoke-LegacyRehearsal.ps1` for the script's own sentences.
+
+#### IN12-07: A Ctrl+C during `rehearsal-reset` prints the import's cancel sentence, which talks about orders and batches
+
+**File:** `tools/Csps.LegacyMigration/Program.cs:229`, `:191-196`, `:37`
+**Issue:** `RehearsalResetAsync` lets a cancel through, so `RunAsync` prints "The run was cancelled. Nothing partial was written: an order or batch being saved was rolled back, and a second run skips what is already saved." plus the interrupted line with the import step names. For a reset none of that is true: the database may be dropped and not yet created. The next rehearsal fixes it, so there is no harm, only a wrong sentence.
+**Fix:** Catch the cancel in `RehearsalResetAsync` and print a reset sentence, for example "The reset was cancelled. Run the rehearsal again: it drops and builds the rehearsal database from the start." (new wording, owner to approve).
+
+#### IN12-08: The script facts' scanners miss common ways to call sqlcmd or name another database
+
+**File:** `tests/Csps.ArchitectureTests/RehearsalScriptTests.cs:44-57`, `:306-312`
+**Issue:** `SqlcmdCall` only matches a line that starts with `sqlcmd`, `& sqlcmd` or `Invoke-Native 'sqlcmd'`. These pass unseen: `$x = sqlcmd ...`, `(sqlcmd ...)`, `Start-Process sqlcmd`, `Invoke-Native "sqlcmd"`, `Invoke-Native 'sqlcmd.exe'`. `DatabaseName` only sees `CSPS_` names, so `-d master` or `Database=tempdb` would pass the "names only these databases" fact.
+**Fix:** Count every code line that contains the word `sqlcmd` (outside strings that are messages, which can be listed) and require exactly the one pinned line. Also flag `-d` and `Database=` followed by any name other than `CSPS_Rehearsal`.
+
+#### IN12-09: `Invoke-Native` can return an old exit code when a program cannot start, and the sqlcmd line runs outside it
+
+**File:** `tools/scripts/Invoke-LegacyRehearsal.ps1:79-89`, `:230-233`, `:261-262`
+**Issue:** With `$ErrorActionPreference = 'Continue'` inside `Invoke-Native`, a program that is not on the PATH writes an error and the function goes on to `return $LASTEXITCODE`, which still holds the exit code of the last program that did run (the preflight's 0). `sqllocaldb` is the case that matters: the script checks for `sqlcmd` up front but not for `sqllocaldb`, so a missing `sqllocaldb` can look like "LocalDB started". The restore then fails later with a less clear message. Separately, the sqlcmd line runs directly under `'Stop'`, unlike every other native call; if sqlcmd writes to the error stream in a host that turns that into an error record, the step stops through the `catch` with "No details are printed", hiding sqlcmd's own message.
+**Fix:** In `Invoke-Native`, set `$global:LASTEXITCODE = $null` before the call and treat a null result as failure (or check `Get-Command` for `sqllocaldb` and `dotnet` next to the `sqlcmd` check). Run the pinned sqlcmd line inside the same `'Continue'` block as `Invoke-Native` and update the pinned fact.
+
+---
+
+_Wave 11 reviewed: 2026-12-17T07:08:00-06:00_
+_Reviewer: Claude (gsd-code-reviewer)_
+_Depth: standard (extra depth on the focus points)_
+
+## Wave 11 outcomes (orchestrator, 2026-12-17)
+
+| Finding | Outcome |
+|---|---|
+| WR12-01 | Deferred to 16-29: the values go through child-only environment variables (D-91). |
+| WR12-02 | Deferred to 16-29: the script waits for Enter after the preflight (D-92). |
+| WR12-03 | Deferred to 16-29: the denied-name fact points at a server that does not exist, and a real nothing-dropped check runs on a throwaway database. |
+| IN12-01 | Accepted by the owner: D-37 is widened to `-b -I -i` (D-93). |
+| IN12-02 | Deferred to 16-29: the doc and help say what the script is generated from, and the run records the commit. |
+| IN12-03 | Deferred to 16-29: refuse a `-StopAfterOrders` value that cannot interrupt, or warn about it in the doc. |
+| IN12-04 | Deferred to 16-29: `ResetAsync` checks the server and the allowed name again, not only the deny list. |
+| IN12-05 | Deferred to 16-29: correct the doc text the review lists. |
+| IN12-06 | Deferred to 16-29: the doc fact checks the D-86, level, reset and people-pairs sentences and the script's own sentences. |
+| IN12-07 | Deferred to 16-29: the reset prints its own cancel sentence (D-93). |
+| IN12-08 | Deferred to 16-29: widen the script scanners. |
+| IN12-09 | Deferred to 16-29: `Invoke-Native` resets the exit code and fails when a program cannot start, and the sqlcmd line uses the same error setting as the other native calls. |
+
+The 16-21 executor's whole-project run had 3 read-only flag failures. Each group passed when re-run alone. 16-28 owns the fix (D-85). Owner rulings: D-89 to D-93.

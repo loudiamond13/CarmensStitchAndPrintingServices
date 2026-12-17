@@ -1,6 +1,6 @@
 # Phase 16: Legacy Data Import - Context
 
-*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-17T06:56:14-06:00*
+*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-17T07:07:59-06:00*
 
 **Gathered:** 2026-12-12
 **Status:** Ready for planning
@@ -138,6 +138,9 @@ The data rules are fixed by the approved `.planning/LEGACY-MAPPING.md` (15 D-55)
 - **D-88:** **16-28 may make one comment-only edit in the protected shared folder (D-70).** It removes the review id at `tests/Csps.Legacy.Shared.Tests/LegacyTimeRulesTests.cs:10`. No code or behavior changes. (owner, 2026-12-17)
 - **D-89:** **The first-Manager command may write to `CSPS_Rehearsal` on this machine.** Only that name is added to the local allow list. It still needs a matching `--confirm-database`, and every other refusal stays. The queued invite goes nowhere. New plan 16-29 does this, with tests, and removes the "known stop" paragraph from the rehearsal steps. 16-22 depends on 16-29. (owner, 2026-12-17)
 - **D-90:** **The rehearsal script keeps its fixed path to the shared-machine preflight check.** If the check is missing, the script stops before changing anything. (owner, 2026-12-17)
+- **D-91:** **The Manager's email and names never go on a command line** (WR12-01). The first-Manager command also reads them from environment variables set only on its own process. The command line still wins when both are given, and the rehearsal script uses the variables. Plan 16-29 does this. (owner, 2026-12-17)
+- **D-92:** **The rehearsal script waits for the owner to press Enter after it shows the preflight result, before it changes anything** (WR12-02). This is a documented owner prompt. Script tests never run it. (owner, 2026-12-17)
+- **D-93:** **D-37 is widened to `sqlcmd -b -I -i`** (IN12-01): without `-I`, the filtered index fails. A Ctrl+C during `rehearsal-reset` prints: "The reset was stopped. Run rehearsal-reset again before the next step." (IN12-07). (owner, 2026-12-17)
 - **Not asked, kept as locked:** `MoneyTransfer.Import` (P4) is built and unit-tested as approved but not called by the tool; any transfer outside the 15 D-36 skip class (LEGACY-MAPPING) is a D-01 rejected row. Note: 16 D-36 above is a different ruling from 15 D-36. Company expense writes go through a small `ImportCompanyExpensesHandler` in Application (Claude's call, research Q8).
 
 ### Claude's Discretion
