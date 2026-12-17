@@ -354,16 +354,13 @@ public sealed class EndToEndTests
         {
             await harness.PrepareRealRunAsync();
             using var source = new CancellationTokenSource();
-            var seams = harness.Seams with { Time = new CancelOnNthRead(cancelAtClockRead, source) };
-            using var output = new StringWriter();
-            using var error = new StringWriter();
 
-            var exit = await Program.RunAsync(["import"], seams, output, error, source.Token);
+            var run = await harness.RunDirectAsync(() => harness.Seams with { Time = new CancelOnNthRead(cancelAtClockRead, source) }, ["import"], source.Token);
 
             source.IsCancellationRequested.ShouldBeTrue("The case number is beyond the clock reads of a run, so nothing was cancelled.");
-            exit.ShouldBe(Program.Failed, "A run that is cancelled before its last check must stop, not finish.");
-            error.ToString().ShouldContain("cancelled");
-            error.ToString().ShouldContain("The run was in the step");
+            run.ExitCode.ShouldBe(Program.Failed, "A run that is cancelled before its last check must stop, not finish.");
+            run.Error.ShouldContain("cancelled");
+            run.Error.ShouldContain("The run was in the step");
 
             await AssertNoPartialOrderAsync(harness);
             (await CountsAsync(harness)).Orders.ShouldBeLessThan(3, "The cancelled run must not have saved everything.");
@@ -387,9 +384,9 @@ public sealed class EndToEndTests
             await harness.PrepareRealRunAsync();
             var counter = new CountingClock();
 
-            var run = await Program.RunAsync(["import"], harness.Seams with { Time = counter }, TextWriter.Null, TextWriter.Null, TestContext.Current.CancellationToken);
+            var run = await harness.RunDirectAsync(() => harness.Seams with { Time = counter }, ["import"], TestContext.Current.CancellationToken);
 
-            run.ShouldBe(Program.Succeeded);
+            run.ExitCode.ShouldBe(Program.Succeeded, run.Error);
             counter.Reads.ShouldBeGreaterThanOrEqualTo(11);
         }
     }

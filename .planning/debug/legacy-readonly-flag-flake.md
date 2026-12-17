@@ -1,7 +1,7 @@
 ---
 status: recorded-flake
 created: 2026-12-16T17:28:30-06:00
-updated: 2026-12-17T09:42:00-06:00
+updated: 2026-12-17T10:01:58-06:00
 ---
 
 # Flake: the fake legacy restore reads as not read-only under load
@@ -63,3 +63,13 @@ Cause class: F (not in the plan's list A to E): the fake restore has AUTO_CLOSE 
 ### What this means for the fix
 
 The fix stays inside the test harness and uses no raw SQL: keep one unpooled connection open to the restore from its confirmed switch until it is switched back, so AUTO_CLOSE never fires while the tool runs; confirm the flag through the three views with two agreeing reads; show every wait. A switch that is lost in its first moments (the rare effect) cannot be told apart from a late view by waiting alone, so the confirm step switches again after a settle window and shows that as a counted line, before the tool starts. The tool's guard is not changed, and the tool still refuses a restore that reads as writable.
+
+### The fix (harness only, no raw SQL, the tool and its guard unchanged)
+
+- **Same connection mode as production.** The restore string the tool is given has pooling off, as `MigrationSeams.OnLocalDb` builds it for the real tool. Every flag read of the harness uses that string.
+- **One connection kept open to the restore** from the confirmed read-only switch until the harness switches it back. While it is open the instance cannot close the database, so the restore cannot start up again as writable.
+- **One switch method.** `SwitchRestoreReadOnlyAsync` is the only caller of the kit's read-only switch (a source rule keeps it so). It switches, opens the held connection, then reads the three views until two reads in a row all say read-only with one catalog row. A read that does not agree is a shown wait (100 ms apart). If the views still disagree after 1.5 s the switch is made again; that is shown and counted too. After 10 s it fails with the line.
+- **A loss fails at once.** A run that ends refused as not read-only on a restore the harness confirmed fails the test that saw it, with one line (time, test, database, three views, last switches). There is no rerun, no retry limit and no dispose-time failure. A loss a test armed on purpose is marked "armed by the test" and counted apart.
+- **Direct runs covered.** The cancel theory, the clock fact and the unreachable-database fact go through `RunDirectAsync`, which confirms the flag right before the call and runs the tool once.
+- **Why a repeated switch is not a hidden retry.** The tool has not started yet when it happens, the line is always shown and counted, and the run summary prints the number. The tool still refuses any restore that reads as writable.
+- **First full run after the fix:** 707 tests, 0 failed, 4 min. Waits shown 264 over 28 switches that needed them (33 of those switches were repeated), 0 losses no test armed, 2 losses armed by tests. After every repeat all three views agreed before the tool ran.

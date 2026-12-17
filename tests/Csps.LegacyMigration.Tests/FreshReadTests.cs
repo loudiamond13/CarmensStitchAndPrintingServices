@@ -106,9 +106,9 @@ public sealed class FreshReadTests
 
                     changed = true;
                     var token = TestContext.Current.CancellationToken;
-                    await harness.Restore.MakeWritableAsync(token);
+                    await harness.SwitchRestoreWritableAsync(token);
                     await harness.Restore.ExecuteTestSqlAsync("UPDATE [Orders] SET [OrderName] = 'Fresh read team' WHERE [OrderId] = 2", token);
-                    await harness.Restore.MakeReadOnlyAsync(token);
+                    await harness.SwitchRestoreReadOnlyAsync(token);
                 },
             };
 
@@ -129,7 +129,7 @@ public sealed class FreshReadTests
     private static async Task SwapAnOrderAsync(ToolHarness harness)
     {
         var token = TestContext.Current.CancellationToken;
-        await harness.Restore.MakeWritableAsync(token);
+        await harness.SwitchRestoreWritableAsync(token);
         await harness.Restore.ExecuteTestSqlAsync("DELETE FROM [OrderItems] WHERE [OrderId] = 3", token);
         await harness.Restore.ExecuteTestSqlAsync("DELETE FROM [Orders] WHERE [OrderId] = 3", token);
         await harness.Restore.AddRowAsync(
@@ -158,7 +158,7 @@ public sealed class FreshReadTests
                 CreatedDate = new DateTime(2025, 3, 5, 1, 0, 0, DateTimeKind.Unspecified),
             },
             token);
-        await harness.Restore.MakeReadOnlyAsync(token);
+        await harness.SwitchRestoreReadOnlyAsync(token);
     }
 
     private static async Task<int> AuditCountAsync(ToolHarness harness)

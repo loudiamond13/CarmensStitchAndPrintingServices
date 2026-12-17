@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -36,57 +37,80 @@ internal sealed record FlagViews(bool Master, bool Own, bool Fresh, int FreshRow
 }
 
 /// <summary>
-/// Counts the times the harness had to set the fake restore read-only again. The suite-wide total is never reset and every retry is shown in the
-/// test output. One retry in a command is tolerated; a second fails the test. A test that takes the retries the environment caused over the
-/// suite limit fails too. A retry a test armed on purpose is shown and counted in the suite total, but it is not an environment retry.
+/// What the harness shows about the fake restore's read-only flag. Per harness: every line shown and every switch made. For the whole test run
+/// (never reset): the switches made, the waits for a switch to show, the switches repeated and the losses, apart for the ones a test armed on purpose.
+/// A loss no test armed fails the test that saw it, so nothing here hides one.
 /// </summary>
-internal sealed class RetryCounter
+internal sealed class ReadOnlyFlagLog
 {
-    /// <summary>The most environment retries all tests of the run may make together.</summary>
-    public const int SuiteLimit = 25;
-
-    private static int _suiteTotal;
-    private static int _environmentTotal;
+    private static int _switches;
+    private static int _waits;
+    private static int _repeats;
+    private static int _armedLosses;
+    private static int _unarmedLosses;
 
     private readonly List<string> _lines = [];
-    private int _inCommand;
-    private int _total;
+    private readonly List<SwitchEvent> _events = [];
 
-    /// <summary>Gets the retries made by all harnesses of this test run, armed ones included.</summary>
-    public static int SuiteTotal => Volatile.Read(ref _suiteTotal);
+    /// <summary>Gets the switches all harnesses of this run made, to read-only and to writable.</summary>
+    public static int Switches => Volatile.Read(ref _switches);
 
-    /// <summary>Gets the retries all harnesses made that no test armed on purpose.</summary>
-    public static int EnvironmentTotal => Volatile.Read(ref _environmentTotal);
+    /// <summary>Gets the reads all harnesses of this run waited for after a switch until the views agreed.</summary>
+    public static int Waits => Volatile.Read(ref _waits);
 
-    /// <summary>Gets the retries made by this harness, in all its commands.</summary>
-    public int Total => _total;
+    /// <summary>Gets the read-only switches the harnesses repeated because the first one did not show.</summary>
+    public static int Repeats => Volatile.Read(ref _repeats);
 
-    /// <summary>Gets the lines shown for this harness's retries.</summary>
+    /// <summary>Gets the losses a test armed on purpose.</summary>
+    public static int ArmedLosses => Volatile.Read(ref _armedLosses);
+
+    /// <summary>Gets the losses no test armed. Each one failed its test.</summary>
+    public static int UnarmedLosses => Volatile.Read(ref _unarmedLosses);
+
+    /// <summary>Gets the lines shown for this harness.</summary>
     public IReadOnlyList<string> Lines => _lines;
 
-    /// <summary>Gets a value indicating whether this harness's retry took the environment retries over <see cref="SuiteLimit"/>.</summary>
-    public bool CrossedTheLimit { get; private set; }
+    /// <summary>Gets every switch this harness made, in order.</summary>
+    public IReadOnlyList<SwitchEvent> Events => _events;
 
-    /// <summary>Starts counting a new command.</summary>
-    public void StartRun() => _inCommand = 0;
+    /// <summary>Gets the waits this harness made for a switch to show.</summary>
+    public int HarnessWaits { get; private set; }
 
-    /// <summary>Notes one retry, shows it, and fails when the command needed more than one.</summary>
-    /// <param name="detail">The fields of the line: time, test, database, the three views and the last switches.</param>
-    /// <param name="armed">True when a test made the restore read as writable on purpose.</param>
-    public void Note(string detail, bool armed = false)
+    /// <summary>Gets one line that sums up the whole run.</summary>
+    /// <returns>The line.</returns>
+    public static string Summary() =>
+        string.Create(CultureInfo.InvariantCulture, $"Read-only flag: {Switches} switches, {Waits} waits shown, {Repeats} switches repeated, {ArmedLosses} losses armed by tests, {UnarmedLosses} losses no test armed.");
+
+    /// <summary>Notes a switch.</summary>
+    /// <param name="readOnly">True for read-only, false for writable.</param>
+    public void NoteSwitch(bool readOnly)
     {
-        _total++;
-        var suite = Interlocked.Increment(ref _suiteTotal);
-        var environment = armed ? EnvironmentTotal : Interlocked.Increment(ref _environmentTotal);
-        CrossedTheLimit |= environment > SuiteLimit;
-        var line = $"Read-only retry {_total} of this harness, {suite} of the suite ({environment} not armed): {detail}{(armed ? " armed by the test" : string.Empty)}.";
+        _events.Add(new SwitchEvent(TimeProvider.System.GetUtcNow().ToString("O", CultureInfo.InvariantCulture), readOnly ? "read-only" : "writable"));
+        Interlocked.Increment(ref _switches);
+    }
+
+    /// <summary>Notes reads that did not agree after a switch.</summary>
+    /// <param name="waits">How many.</param>
+    public void NoteWaits(int waits)
+    {
+        HarnessWaits += waits;
+        Interlocked.Add(ref _waits, waits);
+    }
+
+    /// <summary>Notes a repeated read-only switch.</summary>
+    public static void NoteRepeat() => Interlocked.Increment(ref _repeats);
+
+    /// <summary>Notes a loss.</summary>
+    /// <param name="armed">True when a test armed it on purpose.</param>
+    public static void NoteLoss(bool armed) => Interlocked.Increment(ref armed ? ref _armedLosses : ref _unarmedLosses);
+
+    /// <summary>Shows one line in the test output and the diagnostic messages.</summary>
+    /// <param name="line">The line.</param>
+    public void Show(string line)
+    {
         _lines.Add(line);
         TestContext.Current.SendDiagnosticMessage(line);
         TestContext.Current.TestOutputHelper?.WriteLine(line);
-        if (++_inCommand > 1)
-        {
-            throw new InvalidOperationException($"The read-only flag of the fake restore needed more than one retry in one command ({detail}).");
-        }
     }
 }
 
@@ -96,16 +120,27 @@ internal sealed class RetryCounter
 /// The receipt follows the restore's table counts at every run, until a test overrides a count or the hash. Disposing drops both databases and
 /// deletes the folder.
 /// </summary>
+/// <remarks>
+/// The tool gets the restore through an unpooled connection, as in production. The throwaway databases close themselves when no connection is open
+/// and a read-only one can then read as writable when it starts up again, so the harness keeps one connection open to the restore from its
+/// confirmed read-only switch until it switches back. Only <see cref="SwitchRestoreReadOnlyAsync"/> switches the restore to read-only.
+/// </remarks>
 internal sealed class ToolHarness : IAsyncDisposable
 {
+    private static readonly FlagViews LaggingViews = new(false, false, false, 1);
+
     private readonly FakeLegacyRestore _restore;
     private readonly CspsDatabase _target;
     private readonly string _folder;
+    private readonly string _restoreConnection;
     private readonly Dictionary<string, long> _tableOverrides = new(StringComparer.Ordinal);
     private string _receiptHash;
-    private readonly RetryCounter _retries = new();
-    private readonly List<SwitchEvent> _switches = [];
+    private readonly ReadOnlyFlagLog _log = new();
+    private SqlConnection? _pin;
     private long _armedLosses;
+    private int _armedLag;
+    private bool _lossArmedForRun;
+    private int _toolCalls;
     private bool _followRestore = true;
 
     private ToolHarness(FakeLegacyRestore restore, CspsDatabase target, ConfirmedPeople confirmed, string folder, string backupHash)
@@ -114,12 +149,13 @@ internal sealed class ToolHarness : IAsyncDisposable
         _target = target;
         _folder = folder;
         _receiptHash = backupHash;
+        _restoreConnection = new SqlConnectionStringBuilder(restore.ConnectionString) { Pooling = false }.ConnectionString;
         var files = new RunFiles(
             Path.Combine(folder, "fake.bak"),
             Path.Combine(folder, "fake-receipt.md"),
             backupHash[..16],
             Path.Combine(folder, "legacy-migration", "dry-run.txt"));
-        Seams = new MigrationSeams(restore.ConnectionString, target.ConnectionString, TimeProvider.System, files)
+        Seams = new MigrationSeams(_restoreConnection, target.ConnectionString, TimeProvider.System, files)
         {
             ConfirmedPeople = confirmed,
             AllowedLocalTarget = target.DatabaseName,
@@ -154,7 +190,7 @@ internal sealed class ToolHarness : IAsyncDisposable
     /// <summary>The migrated target database, for tests that read or seed it.</summary>
     public CspsDatabase Target => _target;
 
-    /// <summary>The fake legacy restore, for tests that read or change it.</summary>
+    /// <summary>The fake legacy restore, for tests that read or change it. Its read-only and writable switches belong to the harness.</summary>
     internal FakeLegacyRestore Restore => _restore;
 
     /// <summary>The name of the fake legacy restore database.</summary>
@@ -162,6 +198,24 @@ internal sealed class ToolHarness : IAsyncDisposable
 
     /// <summary>The name of the migrated target database.</summary>
     public string TargetDatabaseName => _target.DatabaseName;
+
+    /// <summary>Gets or sets how long a switch to read-only may wait for the three views to agree before it fails.</summary>
+    public TimeSpan ConfirmationLimit { get; set; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>Gets or sets how long the views may disagree before the read-only switch is made again (shown and counted).</summary>
+    public TimeSpan RepeatAfter { get; set; } = TimeSpan.FromMilliseconds(1500);
+
+    /// <summary>Gets how many times this harness ran the tool.</summary>
+    public int ToolCalls => _toolCalls;
+
+    /// <summary>Gets the lines shown for this harness: waits, repeated switches and losses.</summary>
+    public IReadOnlyList<string> FlagLines => _log.Lines;
+
+    /// <summary>Gets every read-only and writable switch this harness made on its restore, in order, each with its time.</summary>
+    public IReadOnlyList<SwitchEvent> Switches => _log.Events;
+
+    /// <summary>Gets the reads this harness waited for after its switches until the views agreed.</summary>
+    public int Waits => _log.HarnessWaits;
 
     /// <summary>Builds the fake restore and a migrated target. Both are dropped on disposal.</summary>
     /// <param name="confirmed">The people pairs the run treats as confirmed; the fake restore's own pairs when null.</param>
@@ -227,82 +281,137 @@ internal sealed class ToolHarness : IAsyncDisposable
     private async Task<ToolRun> OnReadOnlyRestoreAsync(Func<Task<ToolRun>> run)
     {
         var token = TestContext.Current.CancellationToken;
-        _retries.StartRun();
-        await MakeRestoreReadOnlyAsync(token);
+        await SwitchRestoreReadOnlyAsync(token);
         try
         {
             return await run();
         }
         finally
         {
-            await SwitchAsync(readOnly: false, token);
+            await SwitchRestoreWritableAsync(token);
         }
     }
 
-    // The harness sets the read-only flag and reads it back through three views: a separate query on the master database, the restore's own
-    // connection as the tool reads it, and a fresh unpooled connection to the restore. Right after the switch the views can disagree. When a run
-    // still reports the restore as not read-only, the flag is set again and that command runs once more. Every retry is counted in a suite-wide total,
-    // shown in the test output, and a command that needs more than one fails the test (see RetryCounter).
+    // The tool runs once. A run that ends refused as not read-only on a restore the harness had confirmed is a loss: it fails the test that saw
+    // it, at once, with the line.
     private async Task<ToolRun> RunOnReadOnlyRestoreAsync(string[] args, MigrationSeams? seams = null)
     {
         var run = await RunRawAsync(args, seams);
-        if (run.ExitCode != Program.Refused || !run.Error.Contains(RunGuard.NotReadOnly, StringComparison.Ordinal))
-        {
-            return run;
-        }
-
-        var token = TestContext.Current.CancellationToken;
-        _retries.Note(RetryDetail(await ReadViewsAsync(token)));
-        await MakeRestoreReadOnlyAsync(token);
-        return await RunRawAsync(args, seams);
+        await FailOnLostFlagAsync(run, TestContext.Current.CancellationToken);
+        return run;
     }
 
-    private async Task MakeRestoreReadOnlyAsync(CancellationToken token)
+    /// <summary>
+    /// Marks the restore read-only and waits until the three views of the flag agree twice in a row. A read that does not agree is a shown
+    /// wait; when the views still disagree after <see cref="RepeatAfter"/> the switch is made again (shown and counted), and after
+    /// <see cref="ConfirmationLimit"/> the switch fails with the line. A connection stays open to the restore until it is switched back.
+    /// </summary>
+    /// <param name="token">Cancels the switch.</param>
+    /// <returns>A task that completes when the flag is confirmed.</returns>
+    public async Task SwitchRestoreReadOnlyAsync(CancellationToken token)
     {
-        var last = new FlagViews(true, true, true, 1);
-        var armed = false;
-        for (var attempt = 1; attempt <= 3; attempt++)
+        _lossArmedForRun = false;
+        await MakeReadOnlyAndPinAsync(token);
+        var clock = Stopwatch.StartNew();
+        var agreeing = 0;
+        var waits = 0;
+        var repeats = 0;
+        var last = LaggingViews;
+        while (agreeing < 2)
         {
-            if (attempt > 1)
-            {
-                _retries.Note(RetryDetail(last), armed);
-                armed = false;
-            }
-
-            await SwitchAsync(readOnly: true, token);
-            if (Interlocked.Read(ref _armedLosses) > 0)
-            {
-                Interlocked.Decrement(ref _armedLosses);
-                armed = true;
-                await SwitchAsync(readOnly: false, token);
-            }
-
-            last = await ReadViewsAsync(token);
+            last = TakeArmedLag() ? LaggingViews : await ReadViewsAsync(token);
             if (last.AllReadOnly)
             {
-                return;
+                agreeing++;
+                continue;
             }
+
+            agreeing = 0;
+            waits++;
+            if (clock.Elapsed > ConfirmationLimit)
+            {
+                _log.NoteWaits(waits);
+                var failure = $"The harness could not mark the fake restore read-only within {ConfirmationLimit.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture)} s{(last.FreshRows == 1 ? string.Empty : $", it showed {last.FreshRows.ToString(CultureInfo.InvariantCulture)} catalog rows")} ({Detail(last)}, waits={waits.ToString(CultureInfo.InvariantCulture)}).";
+                _log.Show(failure);
+                throw new InvalidOperationException(failure);
+            }
+
+            if (clock.Elapsed > RepeatAfter * (repeats + 1))
+            {
+                repeats++;
+                ReadOnlyFlagLog.NoteRepeat();
+                await MakeReadOnlyAndPinAsync(token);
+            }
+
+            await Task.Delay(100, token);
         }
 
-        throw new InvalidOperationException("The harness could not mark the fake restore read-only.");
+        if (waits > 0)
+        {
+            _log.NoteWaits(waits);
+            _log.Show($"Read-only switch showed after {waits.ToString(CultureInfo.InvariantCulture)} waits and {repeats.ToString(CultureInfo.InvariantCulture)} repeated switches ({Detail(last)}).");
+        }
+
+        if (Interlocked.Read(ref _armedLosses) > 0)
+        {
+            Interlocked.Decrement(ref _armedLosses);
+            _lossArmedForRun = true;
+            await SwitchRestoreWritableAsync(token);
+        }
     }
 
-    // The one place that switches the restore: it records the switch with its time, so a retry line can be matched with the instance's error log.
-    private async Task SwitchAsync(bool readOnly, CancellationToken token)
+    /// <summary>Makes the restore writable again and closes the connection held open to it.</summary>
+    /// <param name="token">Cancels the switch.</param>
+    /// <returns>A task that completes when the restore is writable.</returns>
+    public async Task SwitchRestoreWritableAsync(CancellationToken token)
     {
-        _switches.Add(new SwitchEvent(TimeProvider.System.GetUtcNow().ToString("O", CultureInfo.InvariantCulture), readOnly ? "read-only" : "writable"));
-        if (readOnly)
+        await ClosePinAsync();
+        _log.NoteSwitch(readOnly: false);
+        await _restore.MakeWritableAsync(token);
+    }
+
+    /// <summary>Makes the restore writable on purpose, so the next run sees a lost flag. Test-only; the loss is counted as armed.</summary>
+    /// <param name="token">Cancels the switch.</param>
+    /// <returns>A task that completes when the restore is writable.</returns>
+    public async Task LoseTheFlagOnPurposeAsync(CancellationToken token)
+    {
+        await SwitchRestoreWritableAsync(token);
+        _lossArmedForRun = true;
+    }
+
+    // The switch and the connection kept open after it. The switch closes every connection to the restore, so the new one opens afterwards.
+    private async Task MakeReadOnlyAndPinAsync(CancellationToken token)
+    {
+        await ClosePinAsync();
+        _log.NoteSwitch(readOnly: true);
+        await _restore.MakeReadOnlyAsync(token);
+        _pin = new SqlConnection(_restoreConnection);
+        await _pin.OpenAsync(token);
+    }
+
+    private async Task ClosePinAsync()
+    {
+        if (_pin is { } pin)
         {
-            await _restore.MakeReadOnlyAsync(token);
-        }
-        else
-        {
-            await _restore.MakeWritableAsync(token);
+            _pin = null;
+            await pin.DisposeAsync();
         }
     }
 
-    /// <summary>Gets every read-only and writable switch this harness made on its restore, in order, each with its time.</summary>
-    public IReadOnlyList<SwitchEvent> Switches => _switches;
+    private bool TakeArmedLag()
+    {
+        if (Volatile.Read(ref _armedLag) <= 0)
+        {
+            return false;
+        }
+
+        if (_armedLag != int.MaxValue)
+        {
+            _armedLag--;
+        }
+
+        return true;
+    }
 
     /// <summary>
     /// Reads the three views of the flag, apart from each other: the master database, the restore's own connection as the tool reads it, and a
@@ -313,9 +422,8 @@ internal sealed class ToolHarness : IAsyncDisposable
     public async Task<FlagViews> ReadViewsAsync(CancellationToken token)
     {
         var master = (await CatalogFactsAsync(RestoreDatabaseName)).IsReadOnly;
-        var own = (await RestoreFacts.ReadAsync(_restore.ConnectionString, token)).IsReadOnly;
-        var freshString = new SqlConnectionStringBuilder(_restore.ConnectionString) { Pooling = false }.ConnectionString;
-        var context = DiscoveryDbContext.Open(freshString);
+        var own = (await RestoreFacts.ReadAsync(_restoreConnection, token)).IsReadOnly;
+        var context = DiscoveryDbContext.Open(_restoreConnection);
         await using (context.ConfigureAwait(false))
         {
             var name = RestoreDatabaseName;
@@ -329,24 +437,44 @@ internal sealed class ToolHarness : IAsyncDisposable
     }
 
     // One line of plain name=value fields: the time, the test, the made-up database name, the three views and the last three switches.
-    private string RetryDetail(FlagViews views)
+    private string Detail(FlagViews views)
     {
         var test = TestContext.Current.Test?.TestDisplayName ?? "none";
-        var recent = string.Join(';', _switches.TakeLast(3).Select(static e => e.Direction + "@" + e.Utc));
+        var recent = string.Join(';', _log.Events.TakeLast(3).Select(static e => e.Direction + "@" + e.Utc));
         return string.Create(
             CultureInfo.InvariantCulture,
             $"time={TimeProvider.System.GetUtcNow().ToString("O", CultureInfo.InvariantCulture)} test=\"{test}\" database={RestoreDatabaseName} master={views.Master} own={views.Own} fresh={views.Fresh} fresh-rows={views.FreshRows} switches={recent}");
     }
 
+    // The restore was confirmed read-only and the tool still refused it as not read-only: the test fails here with the line.
+    private async Task FailOnLostFlagAsync(ToolRun run, CancellationToken token)
+    {
+        if (run.ExitCode == Program.Refused && run.Error.Contains(RunGuard.NotReadOnly, StringComparison.Ordinal))
+        {
+            await FailLostAsync(await ReadViewsAsync(token));
+        }
+    }
+
+    private Task FailLostAsync(FlagViews views)
+    {
+        var armed = _lossArmedForRun;
+        _lossArmedForRun = false;
+        var line = Detail(views) + (armed ? " armed by the test" : string.Empty);
+        ReadOnlyFlagLog.NoteLoss(armed);
+        _log.Show("Read-only flag lost: " + line);
+        throw new InvalidOperationException("The read-only flag of the fake restore was lost after the harness confirmed it (" + line + ").");
+    }
+
     /// <summary>
-    /// Makes the restore read as writable right after each of the next read-only switches, so the retry path runs. Test-only. Arm once to see
-    /// one retry counted and shown; arm twice to see the second retry in one command fail.
+    /// Makes the restore read as writable right after each of the next read-only switches is confirmed, so the tool sees a loss. Test-only. The
+    /// loss fails the test that saw it; a test that arms one expects that failure.
     /// </summary>
     /// <param name="times">How many of the next read-only switches are lost.</param>
     public void ArmReadOnlyLoss(int times) => Interlocked.Exchange(ref _armedLosses, times);
 
-    /// <summary>Gets the lines shown for this harness's read-only retries.</summary>
-    public IReadOnlyList<string> RetryLines => _retries.Lines;
+    /// <summary>Makes the next reads of the flag report a lag without touching the database. Test-only; <see cref="int.MaxValue"/> never ends.</summary>
+    /// <param name="reads">How many of the next reads lag.</param>
+    public void ArmReadLag(int reads) => Volatile.Write(ref _armedLag, reads);
 
     /// <summary>Reads the read-only flag and the create date of a database from the master database with LINQ over the catalog, apart from the code under test.</summary>
     /// <param name="database">The database name.</param>
@@ -366,9 +494,6 @@ internal sealed class ToolHarness : IAsyncDisposable
         }
     }
 
-    /// <summary>Gets how many read-only retries the harness has made in all its runs.</summary>
-    public int ReadOnlyRetries => _retries.Total;
-
     private async Task<ToolRun> RunRawAsync(string[] args, MigrationSeams? seams = null)
     {
         if (_followRestore)
@@ -376,10 +501,43 @@ internal sealed class ToolHarness : IAsyncDisposable
             await WriteReceiptAsync(TestContext.Current.CancellationToken);
         }
 
+        return await CallToolAsync(args, seams ?? Seams, TestContext.Current.CancellationToken);
+    }
+
+    private async Task<ToolRun> CallToolAsync(string[] args, MigrationSeams seams, CancellationToken token)
+    {
+        _toolCalls++;
         using var output = new StringWriter();
         using var error = new StringWriter();
-        var exit = await Program.RunAsync(args, seams ?? Seams, output, error, TestContext.Current.CancellationToken);
+        var exit = await Program.RunAsync(args, seams, output, error, token);
         return new ToolRun(exit, output.ToString(), error.ToString());
+    }
+
+    /// <summary>
+    /// Runs the tool once, as it is, on the restore a test left read-only (after <see cref="PrepareRealRunAsync"/>). The flag is confirmed right before
+    /// the call; a flag that is not read-only fails the test with the line, and so does a tool that reports the loss afterwards.
+    /// </summary>
+    /// <param name="seams">Builds the seams for this call, so a test can give each call its own clock or token source.</param>
+    /// <param name="args">The command-line arguments.</param>
+    /// <param name="token">Cancels the call.</param>
+    /// <returns>The exit code and what was written.</returns>
+    public async Task<ToolRun> RunDirectAsync(Func<MigrationSeams> seams, string[] args, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(seams);
+
+        await ConfirmStillReadOnlyAsync(token);
+        var run = await CallToolAsync(args, seams(), token);
+        await FailOnLostFlagAsync(run, TestContext.Current.CancellationToken);
+        return run;
+    }
+
+    private async Task ConfirmStillReadOnlyAsync(CancellationToken token)
+    {
+        var views = await ReadViewsAsync(token);
+        if (!views.AllReadOnly)
+        {
+            await FailLostAsync(views);
+        }
     }
 
     /// <summary>Runs the tool on a read-only restore with other seams than the harness's, such as another target, and makes the restore writable again.</summary>
@@ -447,7 +605,7 @@ internal sealed class ToolHarness : IAsyncDisposable
 
     /// <summary>
     /// Runs the <c>import</c> verb with extra arguments as the owner would: a dry run goes first (its result is not looked at, so a refusal
-    /// shows in the import too). Each of the two is its own command, so each tolerates one read-only retry. Use <see cref="RunAsync"/> to run the verb alone.
+    /// shows in the import too). Use <see cref="RunAsync"/> to run the verb alone.
     /// </summary>
     /// <param name="extraArgs">Arguments after the verb.</param>
     /// <returns>The exit code and what was written.</returns>
@@ -458,17 +616,17 @@ internal sealed class ToolHarness : IAsyncDisposable
     }
 
     /// <summary>
-    /// Marks the restore read-only and runs a dry run that must pass, so a real run may follow with these seams. The restore stays read-only
-    /// until the next harness run, so a test can call <see cref="Program.RunAsync(string[], MigrationSeams, TextWriter, TextWriter, CancellationToken)"/> itself.
+    /// Marks the restore read-only and runs a dry run that must pass, so a real run may follow with these seams. The restore stays read-only,
+    /// and the flag is confirmed again at the end, until the next harness run, so a test can call <see cref="RunDirectAsync"/> itself.
     /// </summary>
     /// <returns>A task that completes when the receipt of the dry run is saved.</returns>
     public async Task PrepareRealRunAsync()
     {
-        _retries.StartRun();
-        await MakeRestoreReadOnlyAsync(TestContext.Current.CancellationToken);
+        var token = TestContext.Current.CancellationToken;
+        await SwitchRestoreReadOnlyAsync(token);
         var dry = await RunOnReadOnlyRestoreAsync(["dry-run"]);
         dry.ExitCode.ShouldBe(Program.Succeeded, dry.Error);
-        await MakeRestoreReadOnlyAsync(TestContext.Current.CancellationToken);
+        await ConfirmStillReadOnlyAsync(token);
     }
 
     /// <summary>Changes one byte of the made-up backup, so it is no longer the file the receipt names.</summary>
@@ -520,7 +678,7 @@ internal sealed class ToolHarness : IAsyncDisposable
     /// <returns>A task that completes when the file is written.</returns>
     public async Task WriteReceiptAsync(CancellationToken cancellationToken)
     {
-        var facts = await RestoreFacts.ReadAsync(_restore.ConnectionString, cancellationToken);
+        var facts = await RestoreFacts.ReadAsync(_restoreConnection, cancellationToken);
         var tables = facts.TableRows.ToDictionary(static row => row.Key, static row => row.Value, StringComparer.Ordinal);
         foreach (var (name, rows) in _tableOverrides)
         {
@@ -551,13 +709,10 @@ internal sealed class ToolHarness : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        await ClosePinAsync();
         await _target.DisposeAsync();
         await _restore.DisposeAsync();
         DeleteFolder(_folder);
-        if (_retries.CrossedTheLimit)
-        {
-            throw new InvalidOperationException($"The read-only retries of all tests passed the limit of {RetryCounter.SuiteLimit}: {RetryCounter.SuiteTotal} so far.");
-        }
     }
 
     private static void DeleteFolder(string folder)
