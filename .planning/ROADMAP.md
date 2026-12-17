@@ -1,6 +1,6 @@
 # Roadmap: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-16T17:31:36-06:00*
+*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-16T18:45:20-06:00*
 
 ## Overview
 
@@ -1715,7 +1715,7 @@ Plans:
 **Wave 9** *(blocked on Wave 8 completion)*
 - [ ] 16-19-PLAN.md (wave 9): target guard, encrypted live route with the hidden prompt, `reconcile` verb
 - [ ] 16-20-PLAN.md (wave 9): one summary audit entry per real run; audit log label "Legacy data imported" (16 D-44)
-- [ ] 16-26-PLAN.md (wave 9): reconciler and report fixes (16 D-57, D-65, D-66, D-68): company expenses and note lines checked row by row, changed text blocks, guard and folder fixes
+- [ ] 16-26-PLAN.md (wave 9): reconciler and report fixes (16 D-57, D-65 to D-70): company expenses and note lines checked row by row, changed text blocks, guard and folder fixes, import and reconciler agree on the used order type and dropped-category statuses
 
 **Wave 10** *(blocked on Wave 9 completion)*
 - [ ] 16-21-PLAN.md (wave 10): timed rehearsal script into `CSPS_Rehearsal` from the production script, and the owner's steps
