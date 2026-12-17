@@ -86,20 +86,13 @@ internal sealed partial class RunGuard(MigrationSeams seams)
         return restore.IsReadOnly ? await CheckTargetSchemaAsync(cancellationToken).ConfigureAwait(false) : NotReadOnly;
     }
 
-    /// <summary>The last check before the first write, with the hashes the caller already holds.</summary>
-    /// <param name="facts">The hashes of this run.</param>
-    /// <param name="cancellationToken">Cancels the check.</param>
-    /// <returns>The refusal line, or null.</returns>
-    public Task<string?> BeforeFirstWriteAsync(RunFacts facts, CancellationToken cancellationToken) =>
-        BeforeFirstWriteAsync(facts, null, cancellationToken);
-
     /// <summary>
     /// The last check before the first write: it reads again what can change since the checks at the start (the backup hash, the restore counts and
-    /// read-only flag, and the target identity) and, when the caller gives a way to compute them again, the plan hash and the staff fingerprint. A dry
+    /// read-only flag, and the target identity) and compares the plan hash and the staff fingerprint with the dry-run receipt. A dry
     /// run must have passed less than the window ago on exactly these.
     /// </summary>
-    /// <param name="facts">The hashes of this run, as computed earlier.</param>
-    /// <param name="recompute">Computes the plan hash and the staff fingerprint again from the source and the target; null to use <paramref name="facts"/>.</param>
+    /// <param name="facts">The hashes the caller holds from the read it just made.</param>
+    /// <param name="recompute">Computes the plan hash and the staff fingerprint again from the source and the target; null when <paramref name="facts"/> was just built and needs no second read.</param>
     /// <param name="cancellationToken">Cancels the check.</param>
     /// <returns>The refusal line, or null.</returns>
     public async Task<string?> BeforeFirstWriteAsync(RunFacts facts, Func<CancellationToken, Task<RunFacts>>? recompute, CancellationToken cancellationToken)

@@ -19,24 +19,51 @@ namespace Csps.LegacyMigration.Tests;
 /// <param name="Error">Everything written to the error writer.</param>
 internal sealed record ToolRun(int ExitCode, string Output, string Error);
 
-/// <summary>Counts the times the harness had to set the fake restore read-only again. One retry in a run is tolerated; a second fails the test.</summary>
+/// <summary>
+/// Counts the times the harness had to set the fake restore read-only again. The suite-wide total is never reset and every retry is shown in the
+/// test output. One retry in a command is tolerated; a second fails the test, and so does a test that takes the suite total over its limit.
+/// </summary>
 internal sealed class RetryCounter
 {
-    private int _inRun;
+    /// <summary>The most retries all tests of the run may make together.</summary>
+    public const int SuiteLimit = 10;
 
-    /// <summary>Gets the retries made in all runs.</summary>
-    public int Total { get; private set; }
+    private static int _suiteTotal;
 
-    /// <summary>Starts counting a new run.</summary>
-    public void StartRun() => _inRun = 0;
+    private readonly List<string> _lines = [];
+    private int _inCommand;
+    private int _total;
 
-    /// <summary>Notes one retry and fails when the run needed more than one.</summary>
-    public void Note()
+    /// <summary>Gets the retries made by all harnesses of this test run.</summary>
+    public static int SuiteTotal => Volatile.Read(ref _suiteTotal);
+
+    /// <summary>Gets the retries made by this harness, in all its commands.</summary>
+    public int Total => _total;
+
+    /// <summary>Gets the lines shown for this harness's retries.</summary>
+    public IReadOnlyList<string> Lines => _lines;
+
+    /// <summary>Gets a value indicating whether this harness's retry took the suite total over <see cref="SuiteLimit"/>.</summary>
+    public bool CrossedTheLimit { get; private set; }
+
+    /// <summary>Starts counting a new command.</summary>
+    public void StartRun() => _inCommand = 0;
+
+    /// <summary>Notes one retry, shows it, and fails when the command needed more than one.</summary>
+    /// <param name="masterReadOnly">The flag as the master database showed it.</param>
+    /// <param name="restoreReadOnly">The flag as the restore's own connection showed it.</param>
+    public void Note(bool masterReadOnly, bool restoreReadOnly)
     {
-        Total++;
-        if (++_inRun > 1)
+        _total++;
+        var suite = Interlocked.Increment(ref _suiteTotal);
+        CrossedTheLimit |= suite > SuiteLimit;
+        var line = $"Read-only retry {_total} of this harness, {suite} of the suite: master read-only={masterReadOnly}, restore read-only={restoreReadOnly}.";
+        _lines.Add(line);
+        TestContext.Current.SendDiagnosticMessage(line);
+        TestContext.Current.TestOutputHelper?.WriteLine(line);
+        if (++_inCommand > 1)
         {
-            throw new InvalidOperationException("The read-only flag of the fake restore needed more than one retry in one run.");
+            throw new InvalidOperationException($"The read-only flag of the fake restore needed more than one retry in one command (master read-only={masterReadOnly}, restore read-only={restoreReadOnly}).");
         }
     }
 }
@@ -55,6 +82,7 @@ internal sealed class ToolHarness : IAsyncDisposable
     private readonly Dictionary<string, long> _tableOverrides = new(StringComparer.Ordinal);
     private string _receiptHash;
     private readonly RetryCounter _retries = new();
+    private long _armedLosses;
     private bool _followRestore = true;
 
     private ToolHarness(FakeLegacyRestore restore, CspsDatabase target, ConfirmedPeople confirmed, string folder, string backupHash)
@@ -190,33 +218,42 @@ internal sealed class ToolHarness : IAsyncDisposable
 
     // The harness sets the read-only flag and reads it back twice: through a separate query on the master database, and through the restore's own
     // connection as the tool reads it. Master alone is not enough: right after the switch the two views can disagree. When a run
-    // still reports the restore as not read-only, the flag is set again and that command runs once more. Each retry is counted, and a run that needs more than
-    // one fails the test (see ReadOnlyRetries).
+    // still reports the restore as not read-only, the flag is set again and that command runs once more. Every retry is counted in a suite-wide total,
+    // shown in the test output, and a command that needs more than one fails the test (see RetryCounter).
     private async Task<ToolRun> RunOnReadOnlyRestoreAsync(string[] args, MigrationSeams? seams = null)
     {
-        _retries.StartRun();
         var run = await RunRawAsync(args, seams);
         if (run.ExitCode != Program.Refused || !run.Error.Contains(RunGuard.NotReadOnly, StringComparison.Ordinal))
         {
             return run;
         }
 
-        _retries.Note();
-        await MakeRestoreReadOnlyAsync(TestContext.Current.CancellationToken);
+        var token = TestContext.Current.CancellationToken;
+        var (master, own) = await ReadFlagsAsync(token);
+        _retries.Note(master, own);
+        await MakeRestoreReadOnlyAsync(token);
         return await RunRawAsync(args, seams);
     }
 
     private async Task MakeRestoreReadOnlyAsync(CancellationToken token)
     {
+        var last = (Master: true, Own: true);
         for (var attempt = 1; attempt <= 3; attempt++)
         {
             if (attempt > 1)
             {
-                _retries.Note();
+                _retries.Note(last.Master, last.Own);
             }
 
             await _restore.MakeReadOnlyAsync(token);
-            if ((await CatalogFactsAsync(RestoreDatabaseName)).IsReadOnly && (await RestoreFacts.ReadAsync(_restore.ConnectionString, token)).IsReadOnly)
+            if (Interlocked.Read(ref _armedLosses) > 0)
+            {
+                Interlocked.Decrement(ref _armedLosses);
+                await _restore.MakeWritableAsync(token);
+            }
+
+            last = await ReadFlagsAsync(token);
+            if (last.Master && last.Own)
             {
                 return;
             }
@@ -224,6 +261,20 @@ internal sealed class ToolHarness : IAsyncDisposable
 
         throw new InvalidOperationException("The harness could not mark the fake restore read-only.");
     }
+
+    // Both views of the flag, read apart from each other: the master database and the restore's own connection as the tool reads it.
+    private async Task<(bool Master, bool Own)> ReadFlagsAsync(CancellationToken token) =>
+        ((await CatalogFactsAsync(RestoreDatabaseName)).IsReadOnly, (await RestoreFacts.ReadAsync(_restore.ConnectionString, token)).IsReadOnly);
+
+    /// <summary>
+    /// Makes the restore read as writable right after each of the next read-only switches, so the retry path runs. Test-only. Arm once to see
+    /// one retry counted and shown; arm twice to see the second retry in one command fail.
+    /// </summary>
+    /// <param name="times">How many of the next read-only switches are lost.</param>
+    public void ArmReadOnlyLoss(int times) => Interlocked.Exchange(ref _armedLosses, times);
+
+    /// <summary>Gets the lines shown for this harness's read-only retries.</summary>
+    public IReadOnlyList<string> RetryLines => _retries.Lines;
 
     /// <summary>Reads the read-only flag and the create date of a database from the master database with LINQ over the catalog, apart from the code under test.</summary>
     /// <param name="database">The database name.</param>
@@ -432,6 +483,10 @@ internal sealed class ToolHarness : IAsyncDisposable
         await _target.DisposeAsync();
         await _restore.DisposeAsync();
         DeleteFolder(_folder);
+        if (_retries.CrossedTheLimit)
+        {
+            throw new InvalidOperationException($"The read-only retries of all tests passed the limit of {RetryCounter.SuiteLimit}: {RetryCounter.SuiteTotal} so far.");
+        }
     }
 
     private static void DeleteFolder(string folder)
