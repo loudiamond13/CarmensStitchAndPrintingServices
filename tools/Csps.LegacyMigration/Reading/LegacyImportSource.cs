@@ -17,7 +17,8 @@ namespace Csps.LegacyMigration.Reading;
 /// <param name="Roles">Every legacy role.</param>
 /// <param name="UserRoles">Every legacy user-to-role link.</param>
 /// <param name="StatusNames">The legacy status names by id.</param>
-/// <param name="OrderTypeIds">The ids of the legacy order types; the lowest is the one type every order uses (15 D-41).</param>
+/// <param name="OrderTypeIds">The ids of the legacy order types. The import uses the one the most orders carry, a tie going to the lowest id (15 D-41, 16 D-69).</param>
+/// <param name="StatusIdsWithCategory">The ids of the statuses that carry a category (15 D-18); null reads as none.</param>
 internal sealed record LegacyImportSet(
     IReadOnlyList<FullOrdersRow> Orders,
     IReadOnlyList<FullOrderItemsRow> Items,
@@ -30,7 +31,8 @@ internal sealed record LegacyImportSet(
     IReadOnlyList<FullAspNetRolesRow> Roles,
     IReadOnlyList<FullAspNetUserRolesRow> UserRoles,
     IReadOnlyDictionary<int, string?> StatusNames,
-    IReadOnlyList<int>? OrderTypeIds = null)
+    IReadOnlyList<int>? OrderTypeIds = null,
+    IReadOnlyList<int>? StatusIdsWithCategory = null)
 {
     /// <summary>Gets the company expenses (15 D-16), in legacy id order.</summary>
     public IReadOnlyList<FullExpensesRow> CompanyExpenses => [.. Expenses.Where(static expense => expense.IsCompanyExpenses)];
@@ -76,7 +78,8 @@ internal static class LegacyImportSource
                 await source.AspNetRoles.OrderBy(static row => row.Id).ToListAsync(cancellationToken).ConfigureAwait(false),
                 await source.AspNetUserRoles.OrderBy(static row => row.UserId).ThenBy(static row => row.RoleId).ToListAsync(cancellationToken).ConfigureAwait(false),
                 statuses,
-                await source.OrderTypes.Select(static row => row.OrderTypeId).OrderBy(static id => id).ToListAsync(cancellationToken).ConfigureAwait(false));
+                await source.OrderTypes.Select(static row => row.OrderTypeId).OrderBy(static id => id).ToListAsync(cancellationToken).ConfigureAwait(false),
+                await source.Statuses.Where(static row => row.StatusCategory != null && row.StatusCategory != string.Empty).Select(static row => row.StatusId).OrderBy(static id => id).ToListAsync(cancellationToken).ConfigureAwait(false));
         }
     }
 }

@@ -35,17 +35,49 @@ internal static class Reconciler
         unexplained.AddRange(extras.Select(static number => new UnexplainedLine(ReconcileArea.ExtraOrders, number, "no legacy order has this number")));
         unexplained.AddRange(CompanyExpenseRows.Compare(legacy, csps));
         unexplained.AddRange(TextComparison.Compare(legacy, csps).Unexplained);
+        unexplained.AddRange(OrderTypeLines(legacy));
         unexplained.AddRange(gaps.Select(static gap => new UnexplainedLine(ReconcileArea.Attribution, gap.Record, gap.Kind)));
 
         return new ReconciliationResult(entities, sums, rows, extras, missingStored, gaps, PersonMoneyOf(csps), Rounding(legacy), unexplained);
+    }
+
+    /// <summary>
+    /// Gets the order type the import is expected to use: of the legacy order types, the one the most orders carry, a tie going to the lowest
+    /// id (16 D-69). Null when no order carries a listed type.
+    /// </summary>
+    /// <param name="legacy">The legacy rows.</param>
+    /// <returns>The type id, or null.</returns>
+    internal static int? UsedOrderType(LegacySide legacy)
+    {
+        ArgumentNullException.ThrowIfNull(legacy);
+
+        var listed = legacy.OrderTypeIds.ToHashSet();
+        return legacy.Orders
+            .Where(order => order.OrderTypeId is { } id && listed.Contains(id))
+            .GroupBy(static order => order.OrderTypeId.GetValueOrDefault())
+            .OrderByDescending(static group => group.Count())
+            .ThenBy(static group => group.Key)
+            .Select(static group => (int?)group.Key)
+            .FirstOrDefault();
+    }
+
+    // An order of any type but the used one is left out by the import, so the target cannot hold it.
+    private static List<UnexplainedLine> OrderTypeLines(LegacySide legacy)
+    {
+        var used = UsedOrderType(legacy);
+        return
+        [
+            .. legacy.Orders.Where(order => used is null || order.OrderTypeId != used).OrderBy(static order => order.OrderId)
+                .Select(static order => new UnexplainedLine(ReconcileArea.OrderTypes, Text($"legacy order {order.OrderId}"), "uses an order type the import leaves out")),
+        ];
     }
 
     private static List<EntityLine> EntityLines(LegacySide legacy, CspsSide csps)
     {
         var deletedPayments = legacy.Payments.Count(static payment => payment.IsDeleted == true);
         var doneFlags = legacy.Items.Count(static item => item.IsDone == true);
-        var usedTypes = legacy.Orders.Select(static order => order.OrderTypeId).ToHashSet();
-        var unusedTypes = legacy.OrderTypeIds.Count(id => !usedTypes.Contains(id));
+        var usedType = UsedOrderType(legacy);
+        var unusedTypes = legacy.OrderTypeIds.Count(id => id != usedType);
 
         return
         [

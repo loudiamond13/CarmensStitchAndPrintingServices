@@ -492,16 +492,57 @@ public sealed partial class ReconcilerTests
     }
 
     [Fact]
-    public void WhenEveryOrderTypeIsUsedTheMissingSecondTypeIsUnexplained()
+    public void AnOrderOutsideTheMostCarriedTypeIsUnexplainedAndATieGoesToTheLowestId()
     {
         var snapshot = ReconcileTestSides.Clean();
         snapshot.Orders[1].OrderTypeId = 2;
 
         var result = snapshot.Compare();
 
-        result.Entities.Single(static line => line.Entity == ReconcileEntity.OrderTypes).Unexplained.ShouldBe(1);
+        result.Unexplained.ShouldContain(new UnexplainedLine(ReconcileArea.OrderTypes, "legacy order 2", "uses an order type the import leaves out"));
+        result.Unexplained.Count(static line => line.Area == ReconcileArea.OrderTypes).ShouldBe(1);
+        result.Entities.Single(static line => line.Entity == ReconcileEntity.OrderTypes).Unexplained.ShouldBe(0);
         result.Passed.ShouldBeFalse();
     }
+
+    [Fact]
+    public void TheTypeTheMostOrdersCarryIsTheUsedOneAndTheOthersAreTheUnusedClass()
+    {
+        var snapshot = ReconcileTestSides.Clean();
+        snapshot.Orders[0].OrderTypeId = 2;
+        snapshot.Orders[1].OrderTypeId = 2;
+
+        var result = snapshot.Compare();
+
+        Reconciler.UsedOrderType(snapshot.BuildLegacy()).ShouldBe(2);
+        result.Unexplained.ShouldNotContain(static line => line.Area == ReconcileArea.OrderTypes);
+        snapshot.Rows().Skipped.Where(static row => row.Class == ExplainedClasses.UnusedOrderType).Select(static row => row.LegacyId).ShouldBe([1]);
+    }
+
+    [Fact]
+    public void AnOrderWithNoTypeOrAnUnknownTypeIsUnexplained()
+    {
+        var snapshot = ReconcileTestSides.Clean();
+        snapshot.Orders[0].OrderTypeId = null;
+        snapshot.Orders[1].OrderTypeId = 9;
+
+        var subjects = snapshot.Compare().Unexplained.Where(static line => line.Area == ReconcileArea.OrderTypes).Select(static line => line.Subject).ToList();
+
+        subjects.ShouldBe(["legacy order 1", "legacy order 2"]);
+    }
+
+    [Fact]
+    public void WithNoOrderTypeRowEveryOrderIsUnexplainedAndNoTypeIsUsed()
+    {
+        var snapshot = ReconcileTestSides.Clean();
+        snapshot.OrderTypeIds.Clear();
+
+        var result = snapshot.Compare();
+
+        Reconciler.UsedOrderType(snapshot.BuildLegacy()).ShouldBeNull();
+        result.Unexplained.Count(static line => line.Area == ReconcileArea.OrderTypes).ShouldBe(2);
+    }
+
 
     [Fact]
     public void TheSummaryHoldsCountsAndPassOrFailOnly()

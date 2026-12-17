@@ -117,7 +117,7 @@ public sealed partial class ImportPlanTests
     }
 
     [Fact]
-    public void AnOrderOfAnotherTypeIsRefusedAndTheLowestTypeIsTheUsedOne()
+    public void AnOrderOfAnotherTypeThanTheMostCarriedOneIsRefused()
     {
         var other = Order(1);
         other.OrderTypeId = 2;
@@ -125,6 +125,59 @@ public sealed partial class ImportPlanTests
         var plan = Plan(Set(orders: [other, Order(2)], items: [Item(1, 1), Item(2, 2)]));
 
         plan.Rejected.ShouldBe([new PlanNote(LegacyReasons.Orders, 1, LegacyReasons.OrderTypeNotGarments)]);
+    }
+
+    [Fact]
+    public void WhenEveryOrderCarriesTheSecondTypeThatTypeIsUsedAndNothingIsRefused()
+    {
+        var plan = Plan(Set(orders: [Order(1, type: 2), Order(2, type: 2)], items: [Item(1, 1), Item(2, 2)]));
+
+        plan.Rejected.ShouldBeEmpty();
+        plan.Skipped.Where(static row => row.Entity == PlanReasons.OrderTypes).Select(static row => row.Key).ShouldBe(["1"]);
+    }
+
+    [Fact]
+    public void TheTypeTheMostOrdersCarryIsUsedAndTheOtherOrdersAreRefused()
+    {
+        var plan = Plan(Set(orders: [Order(1, type: 1), Order(2, type: 2), Order(3, type: 1)], items: [Item(1, 1), Item(2, 2), Item(3, 3)]));
+
+        plan.Rejected.ShouldBe([new PlanNote(LegacyReasons.Orders, 2, LegacyReasons.OrderTypeNotGarments)]);
+        plan.Skipped.Where(static row => row.Entity == PlanReasons.OrderTypes).Select(static row => row.Key).ShouldBe(["2"]);
+    }
+
+    [Fact]
+    public void AOneToOneTieGoesToTheLowestTypeId()
+    {
+        var plan = Plan(Set(orders: [Order(1, type: 2), Order(2, type: 1)], items: [Item(1, 1), Item(2, 2)]));
+
+        plan.Rejected.ShouldBe([new PlanNote(LegacyReasons.Orders, 1, LegacyReasons.OrderTypeNotGarments)]);
+    }
+
+    [Fact]
+    public void AnOrderWithNoTypeOrAnUnknownTypeIsRefused()
+    {
+        var none = Order(2);
+        none.OrderTypeId = null;
+
+        var plan = Plan(Set(orders: [Order(1), none, Order(3, type: 9)], items: [Item(1, 1), Item(2, 2), Item(3, 3)]));
+
+        plan.Rejected.ShouldBe([new PlanNote(LegacyReasons.Orders, 2, LegacyReasons.OrderTypeNotGarments), new PlanNote(LegacyReasons.Orders, 3, LegacyReasons.OrderTypeNotGarments)]);
+    }
+
+    [Fact]
+    public void OnlyAStatusThatHadACategoryIsListedAsCategoryDropped()
+    {
+        var plan = Plan(Set(orders: [Order(1)], items: [Item(1, 1)], statusIdsWithCategory: [3]));
+
+        plan.Skipped.Where(static row => row.Entity == PlanReasons.Statuses).ShouldBe([new SkippedRow(PlanReasons.Statuses, "3", PlanReasons.StatusCategoryDropped, "15 D-18")]);
+    }
+
+    [Fact]
+    public void WithNoStatusCategoryNoStatusIsListed()
+    {
+        var plan = Plan(Set(orders: [Order(1)], items: [Item(1, 1)], statusIdsWithCategory: []));
+
+        plan.Skipped.ShouldNotContain(static row => row.Entity == PlanReasons.Statuses);
     }
 
     [Fact]
@@ -348,7 +401,8 @@ public sealed partial class ImportPlanTests
         IReadOnlyList<FullExpensesRow>? expenses = null,
         IReadOnlyList<FullMoneyTransfersRow>? transfers = null,
         IReadOnlyList<FullOrderImagesRow>? images = null,
-        IReadOnlyList<int>? orderTypes = null) =>
+        IReadOnlyList<int>? orderTypes = null,
+        IReadOnlyList<int>? statusIdsWithCategory = null) =>
         new(
             orders ?? [],
             items ?? [],
@@ -361,10 +415,11 @@ public sealed partial class ImportPlanTests
             [],
             [],
             Statuses,
-            orderTypes ?? [1, 2]);
+            orderTypes ?? [1, 2],
+            statusIdsWithCategory ?? [1]);
 
     // One item of 3 pieces at 100: stored figures that match what CSPS works out.
-    private static FullOrdersRow Order(int id, string name = "Test Team") => new()
+    private static FullOrdersRow Order(int id, string name = "Test Team", int type = 1) => new()
     {
         OrderId = id,
         OrderName = name,
@@ -376,7 +431,7 @@ public sealed partial class ImportPlanTests
         TotalExpenses = 0m,
         IsDeleted = false,
         CreatedBy = "ada",
-        OrderTypeId = 1,
+        OrderTypeId = type,
         StatusId = 2,
     };
 

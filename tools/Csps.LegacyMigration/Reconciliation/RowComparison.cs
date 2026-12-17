@@ -120,8 +120,8 @@ internal static class RowComparison
         rows.AddRange(legacy.Items.Where(static item => item.IsDone == true)
             .Select(item => new SkippedRow(ExplainedClasses.DoneFlags, ReconcileEntity.OrderItems, item.OrderItemId, item.OrderId, numbers.GetValueOrDefault(item.OrderId), null)));
 
-        var used = legacy.Orders.Select(static order => order.OrderTypeId).ToHashSet();
-        rows.AddRange(legacy.OrderTypeIds.Where(id => !used.Contains(id)).Select(static id => new SkippedRow(ExplainedClasses.UnusedOrderType, ReconcileEntity.OrderTypes, id, null, null, null)));
+        var used = Reconciler.UsedOrderType(legacy);
+        rows.AddRange(legacy.OrderTypeIds.Where(id => id != used).Select(static id => new SkippedRow(ExplainedClasses.UnusedOrderType, ReconcileEntity.OrderTypes, id, null, null, null)));
 
         var order = ExplainedClasses.All.Select(static (explained, index) => (explained.Key, index)).ToDictionary(static pair => pair.Key, static pair => pair.index, StringComparer.Ordinal);
         return [.. rows.OrderBy(row => order[row.Class.Key]).ThenBy(static row => row.LegacyId)];
