@@ -11,6 +11,7 @@ namespace Csps.ArchitectureTests;
 public sealed partial class RehearsalScriptTests
 {
     private const string ScriptPath = "tools/scripts/Invoke-LegacyRehearsal.ps1";
+    private const string RestoreScriptPath = "tools/scripts/Restore-LegacyReceipt.ps1";
     private const string SqlcmdLine = "return (Invoke-Native 'sqlcmd' @('-S', '(localdb)\\MSSQLLocalDB', '-d', 'CSPS_Rehearsal', '-b', '-I', '-i', $schemaPath))";
     private const string SqlcmdCheckLine = "if ($null -eq (Get-Command sqlcmd -ErrorAction SilentlyContinue)) {";
     private const string SqlcmdStopLine = "Stop-Script 'sqlcmd was not found. Install the SQL Server command-line tools, then run this again.'";
@@ -440,6 +441,38 @@ public sealed partial class RehearsalScriptTests
         Regex.IsMatch(script, @"\b(password|pwd)\s*=", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant).ShouldBeFalse();
     }
 
+    [Fact]
+    public void TheRestoreHasAutoCloseOffBeforeItIsMarkedReadOnlyOnBothPaths()
+    {
+        var path = RepoRoot.PathOf(RestoreScriptPath);
+        File.Exists(path).ShouldBeTrue($"{RestoreScriptPath} is missing.");
+        var code = CodeOnly(File.ReadAllText(path).ReplaceLineEndings("\n"));
+
+        ReadOnlyStepProblems(code).ShouldBeEmpty("AUTO_CLOSE is turned off on the legacy restore right before it is marked read-only (16 D-97).");
+        Lines(code).Select(static line => line.Trim()).Where(static line => line.Contains("ALTER DATABASE", StringComparison.OrdinalIgnoreCase)).ToList().ShouldBe(
+        [
+            "$autoClose.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET AUTO_CLOSE OFF;'",
+            "$readOnly.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET READ_ONLY WITH ROLLBACK IMMEDIATE;'",
+            "$drop.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [CSPS_Legacy_Restore];'",
+        ]);
+
+        var start = code.IndexOf("function Set-RestoreReadOnly(", StringComparison.Ordinal);
+        start.ShouldBeGreaterThanOrEqualTo(0);
+        var body = code[start..code.IndexOf("\n}\n", start, StringComparison.Ordinal)];
+        body.IndexOf("[void]$autoClose.ExecuteNonQuery()", StringComparison.Ordinal).ShouldBeGreaterThan(0);
+        body.IndexOf("[void]$autoClose.ExecuteNonQuery()", StringComparison.Ordinal).ShouldBeLessThan(body.IndexOf("[void]$readOnly.ExecuteNonQuery()", StringComparison.Ordinal), "AUTO_CLOSE is turned off before the read-only statement runs, on the same connection.");
+        Regex.Count(code, @"^\s*Set-RestoreReadOnly \$\w+\s*$", RegexOptions.CultureInvariant | RegexOptions.Multiline).ShouldBe(2, "Both the -MakeReadOnly path and the restore path go through the one function.");
+    }
+
+    [Theory]
+    [InlineData("$a.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET READ_ONLY WITH ROLLBACK IMMEDIATE;'", 1)]
+    [InlineData("$a.CommandText = 'ALTER DATABASE [CSPS_Dev] SET AUTO_CLOSE OFF;'\n$b.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET READ_ONLY WITH ROLLBACK IMMEDIATE;'", 1)]
+    [InlineData("$b.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET READ_ONLY WITH ROLLBACK IMMEDIATE;'\n$a.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET AUTO_CLOSE OFF;'", 1)]
+    [InlineData("$a.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET AUTO_CLOSE ON;'\n$b.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET READ_ONLY WITH ROLLBACK IMMEDIATE;'", 1)]
+    [InlineData("$a.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET AUTO_CLOSE OFF;'\n$b.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET READ_ONLY WITH ROLLBACK IMMEDIATE;'", 0)]
+    public void TheReadOnlyStepScannerFindsAMissingWrongOrLateAutoCloseStatement(string code, int problems) =>
+        ReadOnlyStepProblems(code).Count.ShouldBe(problems);
+
     private static string ReadScript()
     {
         var path = RepoRoot.PathOf(ScriptPath);
@@ -464,6 +497,37 @@ public sealed partial class RehearsalScriptTests
         [.. DatabaseSwitch().Matches(text).Select(static match => match.Groups["name"].Value), .. DatabaseKey().Matches(text).Select(static match => match.Groups["name"].Value)];
 
     // Every line that holds the word, in any letter case, trimmed.
+    // What is wrong with the restore's read-only step: no AUTO_CLOSE OFF statement, one that names another database, or one that comes after SET READ_ONLY.
+    private static List<string> ReadOnlyStepProblems(string code)
+    {
+        var problems = new List<string>();
+        var lines = Lines(code);
+        var readOnly = Array.FindIndex(lines, static line => line.Contains("SET READ_ONLY", StringComparison.OrdinalIgnoreCase));
+        var autoClose = Array.FindIndex(lines, static line => line.Contains("SET AUTO_CLOSE OFF", StringComparison.OrdinalIgnoreCase));
+        if (readOnly < 0)
+        {
+            problems.Add("There is no read-only statement.");
+        }
+
+        if (autoClose < 0)
+        {
+            problems.Add("There is no AUTO_CLOSE OFF statement.");
+            return problems;
+        }
+
+        if (!lines[autoClose].Contains("[CSPS_Legacy_Restore]", StringComparison.Ordinal))
+        {
+            problems.Add("The AUTO_CLOSE OFF statement names another database.");
+        }
+
+        if (readOnly >= 0 && autoClose > readOnly)
+        {
+            problems.Add("The AUTO_CLOSE OFF statement comes after the read-only statement.");
+        }
+
+        return problems;
+    }
+
     private static bool NamesAManagerFlag(string line) => ManagerFlags.Any(flag => line.Contains(flag, StringComparison.Ordinal));
 
     private static List<string> LinesNamingSqlcmd(string code) => LinesContaining(code, "sqlcmd");

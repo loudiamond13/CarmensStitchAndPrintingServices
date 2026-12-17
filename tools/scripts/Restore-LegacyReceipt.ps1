@@ -137,8 +137,14 @@ function ConvertTo-SqlLiteral([string]$value) {
     return "N'" + $value.Replace("'", "''") + "'"
 }
 
-# The one statement that sets a read-only flag (D-20). It names the fixed restore and nothing else.
+# The restore's flags (D-20, 16 D-97): AUTO_CLOSE off first, so an idle restore never closes and reopens looking writable,
+# then read-only. Both statements name the fixed restore and nothing else.
 function Set-RestoreReadOnly($openConnection) {
+    $autoClose = $openConnection.CreateCommand()
+    $autoClose.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET AUTO_CLOSE OFF;'
+    $autoClose.CommandTimeout = 0
+    [void]$autoClose.ExecuteNonQuery()
+
     $readOnly = $openConnection.CreateCommand()
     $readOnly.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET READ_ONLY WITH ROLLBACK IMMEDIATE;'
     $readOnly.CommandTimeout = 0
