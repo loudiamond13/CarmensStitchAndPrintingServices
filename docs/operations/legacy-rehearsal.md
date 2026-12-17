@@ -1,6 +1,6 @@
 # Runbook: the legacy rehearsal
 
-*Created: 2026-12-17T06:40:00-06:00 · Updated: 2026-12-17T06:40:00-06:00*
+*Created: 2026-12-17T06:40:00-06:00 · Updated: 2026-12-17T11:47:00-06:00*
 
 The rehearsal moves the whole legacy database into a throwaway CSPS database on this PC, then checks the result. It proves the migration on the real backup before the Phase 17 cutover, and it times each step so the cutover window can be chosen from real numbers (16 D-24 to D-28). One script runs it. You read the output and the reports.
 
@@ -81,8 +81,6 @@ The tool prints `Rehearsal database ready.` Exit code 1 with "The rehearsal data
 ### Step `manager`
 
 The script prints `Manager seeded` and nothing else. On a failure it prints the command's text with your three values replaced by `[hidden]`, and the exit code (2 refused, 64 a problem with the arguments or settings, 1 failed).
-
-If the step stops with exit code 2 and says the command touches only the development and test databases, the first-Manager command does not yet accept the rehearsal database. Do not work around it by hand. The rehearsal waits for the owner's decision (see the 16-21 summary, open question 1).
 
 ### Steps `dry run` and `import`
 

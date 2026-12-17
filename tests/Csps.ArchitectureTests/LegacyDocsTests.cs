@@ -416,6 +416,18 @@ public sealed class LegacyDocsTests
     }
 
     [Fact]
+    public void RehearsalStepsHaveNoKnownStopUnderTheManagerStep()
+    {
+        var doc = MarkdownDoc.Read(RehearsalPath);
+
+        doc.ShouldNotContain("does not yet accept the rehearsal database", Case.Sensitive);
+        doc.ShouldNotContain("open question 1", Case.Sensitive);
+        doc.ShouldNotContain("If the step stops with exit code 2", Case.Sensitive);
+        doc.ShouldContain("### Step `manager`", Case.Sensitive);
+        doc.ShouldContain("2 refused, 64 a problem with the arguments or settings, 1 failed", Case.Sensitive);
+    }
+
+    [Fact]
     public void RehearsalScriptAndStepsAgreeOnTheStepNames()
     {
         var doc = MarkdownDoc.Read(RehearsalPath);
