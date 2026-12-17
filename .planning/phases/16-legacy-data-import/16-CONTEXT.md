@@ -1,6 +1,6 @@
 # Phase 16: Legacy Data Import - Context
 
-*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-17T06:05:04-06:00*
+*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-17T06:28:56-06:00*
 
 **Gathered:** 2026-12-12
 **Status:** Ready for planning
@@ -131,8 +131,11 @@ The data rules are fixed by the approved `.planning/LEGACY-MAPPING.md` (15 D-55)
 - **D-81:** **A staff member renamed after the import shows as a note difference, and that is accepted.** The reconcile runs straight after the import, before staff use the site, and the runbook rule about not importing into a database staff have started using covers it. (owner, 2026-12-16)
 - **D-82:** **Ctrl+C at the hidden prompt reuses the existing cancelled sentence.** No new line is added. (owner, 2026-12-16)
 - **D-83:** **Wave 10 fixes go in a new plan 16-28, run alongside the runbook plan 16-21 (wave 11).** The two plans share no files. 16-28 owns WR11-01 to WR11-03, IN11-01 to IN11-05, the read-only flag flake root cause, the "1700" receipt-test flake and the direct `Program.RunAsync` test paths. 16-22 depends on 16-28. (owner, 2026-12-17)
-- **D-84:** **If the final audit-entry check fails, the message says nothing was saved.** The wording is: "The import was undone and nothing was saved. Run the dry run again, then the import." This matches the rollback and D-62. (owner, 2026-12-17)
+- **D-84 (replaced by D-86):** **If the final audit-entry check fails, the message says nothing was saved.** The wording is: "The import was undone and nothing was saved. Run the dry run again, then the import." This matches the rollback and D-62. (owner, 2026-12-17)
 - **D-85:** **The import tool's test suite must be fully green, with no read-only flake, before the 16-22 rehearsal.** A failure that passes when re-run alone is not enough. (owner, 2026-12-17)
+- **D-86:** **D-84 is replaced.** It was asked on a wrong premise: the orchestrator said every saved record is rolled back, but earlier orders and batches commit in their own transactions (D-04). If the final audit-entry check fails, the import prints exactly: "The import stopped before its summary entry was saved. Records saved before this stay saved. Ask for help before running it again." and exits 1. (owner, 2026-12-17)
+- **D-87:** **No retry when the audit entry save hits a deadlock** (IN11-04). The run stops with the standard failed-run message, as the expense importer does. (owner, 2026-12-17)
+- **D-88:** **16-28 may make one comment-only edit in the protected shared folder (D-70).** It removes the review id at `tests/Csps.Legacy.Shared.Tests/LegacyTimeRulesTests.cs:10`. No code or behavior changes. (owner, 2026-12-17)
 - **Not asked, kept as locked:** `MoneyTransfer.Import` (P4) is built and unit-tested as approved but not called by the tool; any transfer outside the 15 D-36 skip class (LEGACY-MAPPING) is a D-01 rejected row. Note: 16 D-36 above is a different ruling from 15 D-36. Company expense writes go through a small `ImportCompanyExpensesHandler` in Application (Claude's call, research Q8).
 
 ### Claude's Discretion
