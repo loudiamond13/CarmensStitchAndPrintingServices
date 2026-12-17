@@ -176,6 +176,31 @@ public sealed class TargetGuardTests
         }
     }
 
+    [Fact]
+    public async Task AnUnexplainedDifferenceWithARefusedReportExitsTwoAndStillPrintsTheRefusal()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
+            var context = harness.Target.CreateContext();
+            await using (context.ConfigureAwait(false))
+            {
+                var moved = await context.Set<OrderPayment>().Where(payment => payment.Amount == 100m)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(payment => payment.Amount, 7777.77m), TestContext.Current.CancellationToken);
+                moved.ShouldBe(1);
+            }
+
+            var seams = harness.Seams with { PrivateReportFolder = Path.Combine(Path.GetTempPath(), "csps-outside-" + Guid.NewGuid().ToString("N")) };
+
+            var run = await ToolHarness.RunWithSeamsAsync(seams, "reconcile");
+
+            run.ExitCode.ShouldBe(Program.Refused);
+            run.Output.ShouldContain("Cutover is blocked.");
+            run.Error.ShouldContain("Not written: the private report, because its folder is not inside the private _local folder.");
+        }
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]

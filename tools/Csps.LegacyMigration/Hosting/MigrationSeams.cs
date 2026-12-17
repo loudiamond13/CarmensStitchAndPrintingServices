@@ -37,6 +37,9 @@ internal sealed record MigrationSeams(string SourceConnection, string LocalTarge
     /// <summary>Gets the folder the private reconciliation report goes into; it must sit inside the git-ignored <c>_local</c> folder.</summary>
     public string PrivateReportFolder { get; init; } = string.Empty;
 
+    /// <summary>Gets the repository root that holds the <c>_local</c> folder the private report must be inside; null finds the folder that holds the solution file. Only tests set it.</summary>
+    public string? RepositoryRoot { get; init; }
+
     /// <summary>Gets the file the committed reconciliation summary goes to.</summary>
     public string SummaryPath { get; init; } = string.Empty;
 

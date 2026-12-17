@@ -189,7 +189,7 @@ internal static class Program
     // Reads both databases again, compares them and writes the private report and the committed summary. The reports are printed as written or as refused.
     private static async Task<int> ReconcileAsync(MigrationSeams seams, TextWriter output, TextWriter error, CancellationToken cancellationToken)
     {
-        var outcome = await ReconcileCommand.RunAsync(new ReconcileRequest(seams.SourceConnection, seams.LocalTargetConnection, seams.PrivateReportFolder, seams.SummaryPath, seams.Time), cancellationToken).ConfigureAwait(false);
+        var outcome = await ReconcileCommand.RunAsync(new ReconcileRequest(seams.SourceConnection, seams.LocalTargetConnection, seams.PrivateReportFolder, seams.SummaryPath, seams.Time, seams.RepositoryRoot), cancellationToken).ConfigureAwait(false);
         await new RunLog(output, error, dryRun: false).ReconciledAsync(outcome).ConfigureAwait(false);
         return outcome.ExitCode;
     }

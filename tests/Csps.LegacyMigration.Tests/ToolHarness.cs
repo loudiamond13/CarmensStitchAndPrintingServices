@@ -73,6 +73,7 @@ internal sealed class ToolHarness : IAsyncDisposable
             ConfirmedPeople = confirmed,
             AllowedLocalTarget = target.DatabaseName,
             LocalDataSource = new SqlConnectionStringBuilder(target.ConnectionString).DataSource,
+            RepositoryRoot = folder,
             PrivateReportFolder = Path.Combine(folder, "_local", "legacy-migration"),
             SummaryPath = Path.Combine(folder, "committed", "16-RECONCILIATION-SUMMARY.md"),
         };
