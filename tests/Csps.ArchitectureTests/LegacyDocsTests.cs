@@ -41,6 +41,47 @@ public sealed class LegacyDocsTests
 
     private static readonly string[] RequiredTables = ["Orders", "MoneyTransfers", "OrderImages", "__EFMigrationsHistory"];
 
+    // Tool sentences that hold a number: the doc shows {n}, the tool holds the fixed halves around its own number.
+    private static readonly (string Before, string After)[] ToolSentencesWithANumber =
+    [
+        ("The target database is missing migrations: ", " to apply. Apply the reviewed script first."),
+        ("The target database has migrations this tool does not know: ", ". Use the tool build that matches the database."),
+    ];
+
+    // The rehearsal script's own sentences: each is quoted in the steps exactly as the script prints it.
+    private static readonly string[] ScriptSentences =
+    [
+        "The _local folder was not found. Put the verified backup in it first.",
+        "Refusing to run: the _local folder must not be a link.",
+        @"Refusing to run: _local\legacy-migration must not be a link.",
+        "The shared-machine preflight script was not found. Run the rehearsal on the owner PC.",
+        "sqlcmd was not found. Install the SQL Server command-line tools, then run this again.",
+        @"The Manager file was not found: _local\legacy-migration\rehearsal-manager.txt. Create it with the keys email, first-name and last-name.",
+        "LocalDB could not be started.",
+        "The step stopped with an error. No details are printed.",
+        "The bootstrap command did not seed the Manager (exit codes: 2 refused, 64 a problem with the arguments or settings, 1 failed).",
+        @"The rehearsal finished and the reconciliation passed. The step times are saved in _local\legacy-migration.",
+        "Read the preflight lines above. If another project is busy, press Ctrl+C now and wait. Nothing has been changed yet.",
+        "Press Enter to start the rehearsal, or Ctrl+C to stop",
+    ];
+
+    // Script sentences with a variable in them: the fixed parts the script holds, and how the steps show the sentence.
+    private static readonly (string[] Parts, string Shown)[] ScriptSentencesWithAPlaceholder =
+    [
+        (["The Manager file has no value for the key: ", "$key."], "The Manager file has no value for the key: {key}."),
+        (["The build of ", " failed (exit code ", "). Nothing was changed."], "The build of {project} failed (exit code {n}). Nothing was changed."),
+        (["The local tools could not be restored (exit code ", "). Nothing was changed."], "The local tools could not be restored (exit code {n}). Nothing was changed."),
+        (["The rehearsal stopped at the step '", "' (exit code ", "). Nothing after it was run."], "The rehearsal stopped at the step '{name}' (exit code {n}). Nothing after it was run."),
+    ];
+
+    // The three forms of the commit line, with a placeholder for the 40 hex characters.
+    private static readonly string[] CommitLineForms =
+    [
+        "Commit: {40 hex characters} (working tree clean)",
+        "Commit: {40 hex characters} (working tree has changes)",
+        "Commit: unknown (git could not be read)",
+    ];
+
     // The final order of the '## ' headings of LEGACY-MAPPING.md.
     private static readonly string[] MappingSections =
     [
@@ -403,16 +444,123 @@ public sealed class LegacyDocsTests
             "Reconciliation: passed. Every difference is explained.",
             "The import stopped before its summary entry was saved. Records saved before this stay saved. Ask for help before running it again.",
             "--stop-after-orders works only on the local rehearsal database, not with --live.",
+            "The rehearsal database's compatibility level is not 170.",
+            "The rehearsal database could not be reset. No details are printed. Check that LocalDB is running and that nothing else is using the rehearsal database, then run it again.",
+            "The reset was stopped. Run rehearsal-reset again before the next step.",
+            "The reconcile failed with an unexpected error. No details are printed. Check that both databases can be reached and run it again.",
+            "The people pairs are not the ones the owner confirmed (15 D-30). Nothing was written.",
         })
         {
             doc.ShouldContain(sentence.TrimEnd(), Case.Sensitive, $"The steps must quote: {sentence}");
             tool.ShouldContain(sentence.TrimEnd(), Case.Sensitive, $"The tool no longer prints: {sentence}");
         }
 
+        // A sentence with a number in it: the doc shows the placeholder, the tool holds the fixed halves around its own number.
+        foreach (var (before, after) in ToolSentencesWithANumber)
+        {
+            doc.ShouldContain(before + "{n}" + after, Case.Sensitive, $"The steps must quote: {before}{{n}}{after}");
+            tool.ShouldContain(before, Case.Sensitive, $"The tool no longer prints: {before}");
+            tool.ShouldContain(after, Case.Sensitive, $"The tool no longer prints: {after}");
+        }
+
         doc.ShouldNotContain("The import was undone", Case.Sensitive, "The D-84 wording was replaced by D-86.");
         doc.ShouldContain("Legacy data imported", Case.Sensitive, "The audit entry's label.");
         doc.ShouldContain("D-62", Case.Sensitive);
         doc.ShouldContain("D-81", Case.Sensitive);
+    }
+
+    [Fact]
+    public void RehearsalStepsQuoteTheScriptsOwnSentencesAndTheScriptStillPrintsThem()
+    {
+        var doc = MarkdownDoc.Read(RehearsalPath);
+        var script = File.ReadAllText(RepoRoot.PathOf(RehearsalScript)).ReplaceLineEndings("\n");
+
+        foreach (var sentence in ScriptSentences)
+        {
+            doc.ShouldContain(sentence, Case.Sensitive, $"The steps must quote the script's sentence: {sentence}");
+            script.ShouldContain(sentence, Case.Sensitive, $"The script no longer prints: {sentence}");
+        }
+
+        // Sentences with a placeholder: the doc shows {key}, {project}, {name} or {n}; the script holds the fixed parts around its own variable.
+        foreach (var (parts, shown) in ScriptSentencesWithAPlaceholder)
+        {
+            doc.ShouldContain(shown, Case.Sensitive, $"The steps must quote the script's sentence: {shown}");
+            foreach (var part in parts)
+            {
+                script.ShouldContain(part, Case.Sensitive, $"The script no longer prints: {part}");
+            }
+        }
+
+        foreach (var form in CommitLineForms)
+        {
+            doc.ShouldContain(form, Case.Sensitive, $"The steps must show the commit line: {form}");
+        }
+
+        script.ShouldContain("Commit: unknown (git could not be read)", Case.Sensitive);
+        script.ShouldContain(" (working tree clean)", Case.Sensitive);
+        script.ShouldContain(" (working tree has changes)", Case.Sensitive);
+    }
+
+    [Fact]
+    public void RehearsalStepsTellTheOwnerAboutTheEnterWaitTheCommitLineAndTheInterruptedRunRule()
+    {
+        var doc = MarkdownDoc.Read(RehearsalPath);
+
+        doc.ShouldContain("waits for you to press Enter", Case.Sensitive);
+        MarkdownDoc.SectionAfter(doc, "## What you see").ShouldContain(static line => line.Contains("the end of the run or when a step fails", StringComparison.Ordinal), "'What you see' says when the table is printed.");
+        MarkdownDoc.SectionAfter(doc, "## What you see").ShouldContain(static line => line.Contains("commit line", StringComparison.Ordinal), "'What you see' names the commit line.");
+        var paste = string.Join('\n', MarkdownDoc.SectionAfter(doc, "## What to paste back"));
+        paste.ShouldContain("commit line", Case.Sensitive);
+
+        var checklist = string.Join('\n', MarkdownDoc.SectionAfter(doc, "## Before you start"));
+        checklist.ShouldContain("preflight command from the project rules", Case.Sensitive);
+        checklist.ShouldNotContain("preflight.ps1", Case.Sensitive);
+
+        var interrupted = string.Join('\n', MarkdownDoc.SectionAfter(doc, "## Run an interrupted rehearsal"));
+        interrupted.ShouldContain("must be lower than the number of orders the dry run reports", Case.Sensitive);
+        interrupted.ShouldContain("`import (resume)` stops with exit code 2", Case.Sensitive);
+        interrupted.ShouldContain("This database already holds the full legacy import.", Case.Sensitive);
+
+        doc.ShouldContain("the same command CI uses", Case.Sensitive);
+        doc.ShouldContain("from the files in this checkout", Case.Sensitive);
+    }
+
+    [Fact]
+    public void RehearsalStepsCoverTheSchemaReconcileAndCtrlCFailures()
+    {
+        var doc = MarkdownDoc.Read(RehearsalPath);
+
+        var schema = string.Join('\n', SubsectionLines(doc, "### Step `schema`"));
+        schema.ShouldContain("The rehearsal database could not be reset.", Case.Sensitive);
+        schema.ShouldContain("sqlcmd error", Case.Sensitive);
+
+        var reconcile = string.Join('\n', SubsectionLines(doc, "### Step `reconciliation`"));
+        reconcile.ShouldContain("unexpected error", Case.Sensitive);
+        reconcile.ShouldContain("The reconcile failed with an unexpected error.", Case.Sensitive);
+
+        var failures = string.Join('\n', SubsectionLines(doc, "### Failures and Ctrl+C"));
+        failures.ShouldContain("The reset was stopped. Run rehearsal-reset again before the next step.", Case.Sensitive);
+        failures.ShouldContain("`schema` step starts with the reset", Case.Sensitive);
+    }
+
+    [Fact]
+    public void BootstrapRunbookNamesTheRehearsalDatabaseAndTheThreeVariables()
+    {
+        const string path = "docs/operations/bootstrap-manager.md";
+        var doc = MarkdownDoc.Read(path);
+
+        MarkdownDoc.HasTimestampLine(doc).ShouldBeTrue("The runbook needs its created and updated line under the title.");
+        doc.ShouldContain("`CSPS_Rehearsal`", Case.Sensitive);
+        doc.ShouldNotContain("works only on `CSPS_Dev`, `CSPS_E2E` and `CSPS_Test_<guid>`.", Case.Sensitive);
+        foreach (var variable in new[] { "CSPS_BOOTSTRAP_EMAIL", "CSPS_BOOTSTRAP_FIRST_NAME", "CSPS_BOOTSTRAP_LAST_NAME" })
+        {
+            doc.ShouldContain(variable, Case.Sensitive, $"The runbook must name {variable}.");
+        }
+
+        doc.ShouldContain("an argument wins over its variable", Case.Insensitive);
+        doc.ShouldContain("Invoke-LegacyRehearsal.ps1", Case.Sensitive);
+        doc.Contains('\u2014', StringComparison.Ordinal).ShouldBeFalse("No em dash.");
+        doc.Contains('\u2013', StringComparison.Ordinal).ShouldBeFalse("No en dash.");
     }
 
     [Fact]

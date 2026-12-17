@@ -1,6 +1,6 @@
 # Runbook: the legacy rehearsal
 
-*Created: 2026-12-17T06:40:00-06:00 · Updated: 2026-12-17T11:47:00-06:00*
+*Created: 2026-12-17T06:40:00-06:00 · Updated: 2026-12-17T12:03:00-06:00*
 
 The rehearsal moves the whole legacy database into a throwaway CSPS database on this PC, then checks the result. It proves the migration on the real backup before the Phase 17 cutover, and it times each step so the cutover window can be chosen from real numbers (16 D-24 to D-28). One script runs it. You read the output and the reports.
 
@@ -12,10 +12,10 @@ Never run the import against a database staff have started using.
 
 | Step | What happens |
 |---|---|
-| Preflight | The shared-machine check lists busy ports and other projects. Read it. If another project is busy, press Ctrl+C and wait. Nothing has been changed yet. |
+| Preflight | The shared-machine check lists busy ports and other projects. Read it. If another project is busy, press Ctrl+C and wait. Nothing has been changed yet. The script then waits for you to press Enter, and nothing else starts until you do. |
 | LocalDB and build | LocalDB is started and the two tools are built. These are not timed. |
 | `restore and fingerprint` | The verified `.bak` is restored into the legacy restore database, which is then marked read-only. The script writes its own receipt, so the Phase 3 receipt is never touched. |
-| `schema script` | The reviewed idempotent migration script is generated into `_local/legacy-migration`. |
+| `schema script` | The reviewed idempotent migration script is generated into `_local/legacy-migration`, with the same command CI uses, from the files in this checkout. |
 | `schema` | The tool drops and creates the empty rehearsal database. Then `sqlcmd` runs only that generated script into it. |
 | `manager` | The one Manager is created from your private file. The script prints only `Manager seeded`. |
 | `dry run` | The tool checks every row and writes nothing. |
@@ -23,6 +23,8 @@ Never run the import against a database staff have started using.
 | `reconciliation` | The tool reads both databases again and compares them. |
 
 The rehearsal database is built like the live one: the reviewed script gives it the seeded lists (Cash, both Others) and the Legacy holder, and the Manager comes from your file (16 D-25). Every rehearsal drops it and starts again.
+
+The schema script comes from the files in this checkout, so run the script from a checkout of the commit you mean to ship. The first line of the time table names that commit and says whether the checkout had changes, so a result can be tied to the code that produced it.
 
 ## Before you start
 
@@ -37,7 +39,7 @@ The rehearsal database is built like the live one: the reviewed script gives it 
    ```
 
    A missing key or a blank value stops the script before anything is dropped. The script never prints the values. The file never goes in git.
-4. The import tool's whole test suite is green, with no failure that passes only when run again alone (16 D-85):
+4. Run the preflight command from the project rules first, and wait if another project is busy. Then the import tool's whole test suite must be green, with no failure that passes only when run again alone (16 D-85):
 
    ```powershell
    dotnet test --project tests/Csps.LegacyMigration.Tests
@@ -59,11 +61,21 @@ This stops the first import after 40 orders, then starts again and finishes (16 
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Invoke-LegacyRehearsal.ps1 -StopAfterOrders 40
 ```
 
+The number must be lower than the number of orders the dry run reports (the first number on its `Orders:` line). 40 is lower than the 91 orders in the committed counts. If the number is not lower, the first import finishes everything and `import (resume)` stops with exit code 2 and "This database already holds the full legacy import." Run the script again with a lower number.
+
 The steps are `dry run`, `import (stopped)`, `dry run (resume)`, `import (resume)` and `reconciliation`. The second dry run is needed because a finished import has to be preceded by a fresh dry run on the rows still to import (16 D-62).
 
 ## What you see
 
-When a step ends, the script prints a table of step, seconds and exit code, and saves it as `_local/legacy-migration/rehearsal-<yyyyMMddTHHmmssZ>.txt`. A step that fails stops the run, and the times so far are still saved.
+At the end of the run or when a step fails, the script prints a table of step, seconds and exit code, and saves it as `_local/legacy-migration/rehearsal-<yyyyMMddTHHmmssZ>.txt`. A step that fails stops the run, and the times so far are still saved. The Total row starts after you press Enter, so your waiting time is not in it.
+
+The first line of the table is the commit line. The script also prints it before the first step. It has one of three forms and never holds a file name:
+
+- `Commit: {40 hex characters} (working tree clean)`
+- `Commit: {40 hex characters} (working tree has changes)`
+- `Commit: unknown (git could not be read)`
+
+A rehearsal you rely on should show the clean form, from a checkout of the commit you mean to ship.
 
 The tool uses these exit codes:
 
@@ -78,9 +90,15 @@ The tool uses these exit codes:
 
 The tool prints `Rehearsal database ready.` Exit code 1 with "The rehearsal database's compatibility level is not 170." means the new database did not get the host's level. Stop and ask for help.
 
+Exit code 1 with "The rehearsal database could not be reset. No details are printed. Check that LocalDB is running and that nothing else is using the rehearsal database, then run it again." means the reset did not finish. Do what it says and run the whole script again.
+
+A sqlcmd error after the reset means the generated schema script failed. Do not work around it by hand: ask for help.
+
 ### Step `manager`
 
 The script prints `Manager seeded` and nothing else. On a failure it prints the command's text with your three values replaced by `[hidden]`, and the exit code (2 refused, 64 a problem with the arguments or settings, 1 failed).
+
+The script hands your three values to the command through variables set for that one command only (16 D-91), so none of them is on a command line. The command accepts the rehearsal database because of 16 D-89.
 
 ### Steps `dry run` and `import`
 
@@ -121,6 +139,30 @@ A failed or cancelled run prints where it was: the step name, the last legacy re
 - After a failure before any record is saved, fix the cause and run the dry run again.
 - After a failure that began saving records, run the import again to finish. What is saved is skipped. If it asks for a dry run first, do that first (16 D-62).
 - The first Ctrl+C stops the run cleanly: "The run was cancelled. Nothing partial was written: an order or batch being saved was rolled back, and a second run skips what is already saved." A second Ctrl+C ends the process. This works at the hidden prompts too (16 D-82).
+- A Ctrl+C during the reset in step `schema` prints "The reset was stopped. Run rehearsal-reset again before the next step." The database may be half made. Run the whole script again: its `schema` step starts with the reset, so that is the simple fix (16 D-93).
+
+### The script's own stop sentences
+
+The script itself stops, before or between the steps, with one of these sentences. Each is printed exactly as written here. `{key}`, `{project}`, `{name}` and `{n}` stand for the value the script fills in.
+
+| Sentence | What to do |
+|---|---|
+| The _local folder was not found. Put the verified backup in it first. | Put the verified backup in `_local`, then run the script again. |
+| Refusing to run: the _local folder must not be a link. | Replace the link with a real folder. |
+| Refusing to run: _local\legacy-migration must not be a link. | Replace the link with a real folder. |
+| The shared-machine preflight script was not found. Run the rehearsal on the owner PC. | The rehearsal runs only on the PC that has the shared-machine preflight. |
+| sqlcmd was not found. Install the SQL Server command-line tools, then run this again. | Install them. Nothing was changed. |
+| The Manager file was not found: _local\legacy-migration\rehearsal-manager.txt. Create it with the keys email, first-name and last-name. | Create the file as in "Before you start". |
+| The Manager file has no value for the key: {key}. | Add the key or fill in its value. Nothing was dropped. |
+| Read the preflight lines above. If another project is busy, press Ctrl+C now and wait. Nothing has been changed yet. | Read the preflight. If another project is busy, stop and wait. |
+| Press Enter to start the rehearsal, or Ctrl+C to stop | Press Enter to start. Ctrl+C stops with nothing changed. |
+| LocalDB could not be started. | Ask for help. Nothing was changed. |
+| The build of {project} failed (exit code {n}). Nothing was changed. | Fix the build error printed above the sentence, then run the script again. |
+| The local tools could not be restored (exit code {n}). Nothing was changed. | Ask for help. |
+| The step stopped with an error. No details are printed. | The step failed in a way the script could not read. The stopped-step sentence follows. Ask for help. |
+| The rehearsal stopped at the step '{name}' (exit code {n}). Nothing after it was run. | Read the time table above it and the section for that step here. |
+| The bootstrap command did not seed the Manager (exit codes: 2 refused, 64 a problem with the arguments or settings, 1 failed). | See the step `manager`. |
+| The rehearsal finished and the reconciliation passed. The step times are saved in _local\legacy-migration. | Done. Read the private report. |
 
 ### The summary audit entry
 
@@ -135,7 +177,7 @@ The tool reads both databases fresh and compares them (16 D-14). It never reuses
 | Exit code | Meaning |
 |---|---|
 | 0 | Passed. |
-| 1 | The checks passed, but a report could not be written. |
+| 1 | The checks passed, but a report could not be written. An unexpected error also gives exit code 1: "The reconcile failed with an unexpected error. No details are printed. Check that both databases can be reached and run it again." |
 | 2 | There are unexplained differences. Cutover is blocked. |
 
 It prints `Reconciliation: passed. Every difference is explained.` or `Reconciliation: n unexplained differences. Cutover is blocked.`, then one line per entity, per sum and per check, then `Written: the private report.` and `Written: the committed summary.` A line that starts `Not written:` says why a report was refused.
@@ -164,6 +206,7 @@ Paste only these:
 
 - the exit codes,
 - the step times from the table,
+- the commit line, the first line of the table,
 - the result line of the committed summary.
 
 Never paste names, amounts or connection strings, and never paste the private report or the Manager file.
