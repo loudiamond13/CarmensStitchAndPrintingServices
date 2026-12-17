@@ -13,8 +13,6 @@ internal static class Reconciler
 {
     private const string MissingInTarget = "Missing in the target";
 
-    private static readonly TimeZoneInfo BusinessZone = TimeZoneResolver.Resolve(null).Zone;
-
     /// <summary>Compares the two sides.</summary>
     /// <param name="legacy">The legacy rows, read fresh.</param>
     /// <param name="csps">The target, read fresh.</param>
@@ -31,11 +29,12 @@ internal static class Reconciler
         var missingStored = legacy.Orders.Where(static order => order.TotalAmount is null).Select(static order => order.OrderId).ToList();
 
         var unexplained = new List<UnexplainedLine>();
-        unexplained.AddRange(entities.Where(static line => line.Unexplained > 0).Select(static line => new UnexplainedLine("Counts", line.Entity, Text($"differs by {line.Unexplained}"))));
-        unexplained.AddRange(sums.Where(static sum => !sum.Matches).Select(static sum => new UnexplainedLine("Sums", sum.Name, "legacy and CSPS differ")));
-        unexplained.AddRange(rows.Where(static row => !row.Matches).Select(static row => new UnexplainedLine("Order figures", row.Number ?? Text($"legacy order {row.LegacyId}"), string.Join(", ", row.Differences))));
-        unexplained.AddRange(extras.Select(static number => new UnexplainedLine("Extra orders", number, "no legacy order has this number")));
-        unexplained.AddRange(gaps.Select(static gap => new UnexplainedLine("Attribution", gap.Record, gap.Kind)));
+        unexplained.AddRange(entities.Where(static line => line.Unexplained > 0).Select(static line => new UnexplainedLine(ReconcileArea.Counts, line.Entity, Text($"differs by {line.Unexplained}"))));
+        unexplained.AddRange(sums.Where(static sum => !sum.Matches).Select(static sum => new UnexplainedLine(ReconcileArea.Sums, sum.Name, "legacy and CSPS differ")));
+        unexplained.AddRange(rows.Where(static row => !row.Matches).Select(static row => new UnexplainedLine(ReconcileArea.OrderFigures, row.Number ?? Text($"legacy order {row.LegacyId}"), string.Join(", ", row.Differences))));
+        unexplained.AddRange(extras.Select(static number => new UnexplainedLine(ReconcileArea.ExtraOrders, number, "no legacy order has this number")));
+        unexplained.AddRange(CompanyExpenseRows.Compare(legacy, csps));
+        unexplained.AddRange(gaps.Select(static gap => new UnexplainedLine(ReconcileArea.Attribution, gap.Record, gap.Kind)));
 
         return new ReconciliationResult(entities, sums, rows, extras, missingStored, gaps, PersonMoneyOf(csps), Rounding(legacy), unexplained);
     }
@@ -85,7 +84,7 @@ internal static class Reconciler
         var expectedNumbers = new HashSet<string>(StringComparer.Ordinal);
         foreach (var order in legacy.Orders)
         {
-            var number = ExpectedNumber(order);
+            var number = BusinessDates.ExpectedNumber(order);
             if (number is not null)
             {
                 expectedNumbers.Add(number);
@@ -95,7 +94,7 @@ internal static class Reconciler
             rows.Add(OrderRow(order, number, items[order.OrderId].ToList(), payments[order.OrderId].ToList(), discounts[order.OrderId].ToList(), expenses[order.OrderId].ToList(), target));
         }
 
-        var extras = csps.Orders.Where(order => !expectedNumbers.Contains(order.Number)).Select(static order => order.Number).ToList();
+        var extras = csps.Orders.Where(order => !expectedNumbers.Contains(order.Number)).Select(static order => order.Number).Concat(csps.MalformedLegacyNumbers).ToList();
         return (rows, extras);
     }
 
@@ -194,18 +193,6 @@ internal static class Reconciler
         {
             differences.Add(name);
         }
-    }
-
-    // The number the import gives a legacy order: ORD-{Manila year of the order date}-L{id}. The stored time is read as UTC.
-    private static string? ExpectedNumber(FullOrdersRow order)
-    {
-        if (order.OrderDate is not { } date)
-        {
-            return null;
-        }
-
-        var manila = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(date, DateTimeKind.Utc), BusinessZone);
-        return string.Create(CultureInfo.InvariantCulture, $"ORD-{manila.Year:D4}-L{order.OrderId:D4}");
     }
 
     private static List<AttributionGap> AttributionGaps(CspsSide csps)

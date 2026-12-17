@@ -1,4 +1,3 @@
-using Csps.Domain.Time;
 using Csps.Legacy.Shared.People;
 using Csps.Legacy.Shared.Source;
 
@@ -74,8 +73,6 @@ internal static class RowComparison
     public const string MoneyTwoDecimals = "money.two-decimals";
 
     private const char LineBreak = '\n';
-
-    private static readonly TimeZoneInfo BusinessZone = TimeZoneResolver.Resolve(null).Zone;
 
     /// <summary>Gets the plain-English meaning of a reason key. An unknown key is returned as it is.</summary>
     /// <param name="key">The reason key.</param>
@@ -186,7 +183,7 @@ internal static class RowComparison
         var rows = new List<SkippedRow>();
         rows.AddRange(legacy.TransferIds.Select(static id => new SkippedRow(ExplainedClasses.Transfers, ReconcileEntity.Transfers, id, null, null, null)));
         rows.AddRange(legacy.Payments.Where(static payment => payment.IsDeleted == true)
-            .Select(payment => new SkippedRow(ExplainedClasses.DeletedPayments, ReconcileEntity.Payments, payment.PaymentId, payment.OrderId, numbers.GetValueOrDefault(payment.OrderId), payment.Amount, ManilaDate(payment.PaymentDate))));
+            .Select(payment => new SkippedRow(ExplainedClasses.DeletedPayments, ReconcileEntity.Payments, payment.PaymentId, payment.OrderId, numbers.GetValueOrDefault(payment.OrderId), payment.Amount, BusinessDates.ManilaDate(payment.PaymentDate))));
         rows.AddRange(legacy.Items.Where(static item => item.IsDone == true)
             .Select(item => new SkippedRow(ExplainedClasses.DoneFlags, ReconcileEntity.OrderItems, item.OrderItemId, item.OrderId, numbers.GetValueOrDefault(item.OrderId), null)));
 
@@ -213,10 +210,6 @@ internal static class RowComparison
 
         return rows;
     }
-
-    // The stored time is read as UTC and the date is the Manila date (07.1 D-24).
-    private static DateOnly ManilaDate(DateTime stored) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(stored, DateTimeKind.Utc), BusinessZone));
 
     private static bool HasEdgeSpace(string? text) => !string.IsNullOrWhiteSpace(text) && text != text.Trim();
 }

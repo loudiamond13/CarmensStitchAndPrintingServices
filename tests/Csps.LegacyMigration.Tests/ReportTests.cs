@@ -32,7 +32,7 @@ public sealed partial class ReportTests
         await using (harness)
         {
             (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
-            using var folder = new TempFolder();
+            using var folder = new ReportTempFolder();
 
             var outcome = await ReconcileAsync(harness, folder, FirstRun);
 
@@ -66,7 +66,7 @@ public sealed partial class ReportTests
         {
             (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
             await MovePaymentAmountAsync(harness, 100m, 7777.77m);
-            using var folder = new TempFolder();
+            using var folder = new ReportTempFolder();
 
             var outcome = await ReconcileAsync(harness, folder, FirstRun);
 
@@ -89,7 +89,7 @@ public sealed partial class ReportTests
         await using (harness)
         {
             (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
-            using var folder = new TempFolder();
+            using var folder = new ReportTempFolder();
 
             await ReconcileAsync(harness, folder, FirstRun);
             await ReconcileAsync(harness, folder, FirstRun.AddDays(2));
@@ -106,7 +106,7 @@ public sealed partial class ReportTests
         await using (harness)
         {
             (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
-            using var folder = new TempFolder();
+            using var folder = new ReportTempFolder();
 
             var outcome = await ReconcileAsync(harness, folder, FirstRun);
 
@@ -129,7 +129,7 @@ public sealed partial class ReportTests
         await using (harness)
         {
             (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
-            using var folder = new TempFolder();
+            using var folder = new ReportTempFolder();
             await ReconcileAsync(harness, folder, FirstRun);
 
             var perOrder = Section(await ReadPrivateAsync(folder), "Per order");
@@ -153,7 +153,7 @@ public sealed partial class ReportTests
         {
             (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
             await MovePaymentAmountAsync(harness, 100m, 90m);
-            using var folder = new TempFolder();
+            using var folder = new ReportTempFolder();
             await ReconcileAsync(harness, folder, FirstRun);
 
             var perOrder = Section(await ReadPrivateAsync(folder), "Per order");
@@ -170,7 +170,7 @@ public sealed partial class ReportTests
         await using (harness)
         {
             (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
-            using var folder = new TempFolder();
+            using var folder = new ReportTempFolder();
             await ReconcileAsync(harness, folder, FirstRun);
 
             var transformed = Section(await ReadPrivateAsync(folder), "Transformed");
@@ -189,7 +189,7 @@ public sealed partial class ReportTests
         await using (harness)
         {
             (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
-            using var folder = new TempFolder();
+            using var folder = new ReportTempFolder();
             await ReconcileAsync(harness, folder, FirstRun);
 
             var skipped = Section(await ReadPrivateAsync(folder), "Skipped");
@@ -215,7 +215,7 @@ public sealed partial class ReportTests
         await using (harness)
         {
             (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
-            using var clean = new TempFolder();
+            using var clean = new ReportTempFolder();
             await ReconcileAsync(harness, clean, FirstRun);
             Section(await ReadPrivateAsync(clean), "Rejected").ShouldContain("Nothing was rejected");
 
@@ -225,7 +225,7 @@ public sealed partial class ReportTests
                 (await context.Set<OrderItem>().Where(static item => item.Quantity == 3).ExecuteDeleteAsync(TestContext.Current.CancellationToken)).ShouldBe(1);
             }
 
-            using var changed = new TempFolder();
+            using var changed = new ReportTempFolder();
             var outcome = await ReconcileAsync(harness, changed, FirstRun);
 
             outcome.ExitCode.ShouldBe(ReconcileCommand.Unexplained);
@@ -245,7 +245,7 @@ public sealed partial class ReportTests
             await AddAdminAsync(harness, FakeEmployeeEmail);
             var run = await harness.ImportAsync();
             run.ExitCode.ShouldBe(Program.Succeeded, run.Error);
-            using var folder = new TempFolder();
+            using var folder = new ReportTempFolder();
             await ReconcileAsync(harness, folder, FirstRun);
 
             var text = await ReadPrivateAsync(folder);
@@ -264,7 +264,7 @@ public sealed partial class ReportTests
         await using (harness)
         {
             (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
-            using var folder = new TempFolder();
+            using var folder = new ReportTempFolder();
             await ReconcileAsync(harness, folder, FirstRun);
 
             Section(await ReadPrivateAsync(folder), "Money on hand").ShouldContain("No matched staff member");
@@ -278,8 +278,8 @@ public sealed partial class ReportTests
         await using (harness)
         {
             (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
-            using var first = new TempFolder();
-            using var second = new TempFolder();
+            using var first = new ReportTempFolder();
+            using var second = new ReportTempFolder();
 
             await ReconcileAsync(harness, first, FirstRun);
             await ReconcileAsync(harness, second, FirstRun.AddHours(5));
@@ -299,7 +299,7 @@ public sealed partial class ReportTests
         await using (harness)
         {
             (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
-            using var folder = new TempFolder();
+            using var folder = new ReportTempFolder();
             var outside = Path.Combine(folder.Root, "reports");
 
             var outcome = await ReconcileCommand.RunAsync(
@@ -330,7 +330,7 @@ public sealed partial class ReportTests
         await using (harness)
         {
             (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
-            using var folder = new TempFolder();
+            using var folder = new ReportTempFolder();
             await ReconcileAsync(harness, folder, FirstRun);
 
             var text = await File.ReadAllTextAsync(folder.SummaryPath, TestContext.Current.CancellationToken);
@@ -351,7 +351,7 @@ public sealed partial class ReportTests
     [InlineData("CSPS_Legacy_Restore")]
     public void ASummaryThatHoldsAReadValueIsRefusedNamesTheSectionAndLeavesNoFile(string planted)
     {
-        using var folder = new TempFolder();
+        using var folder = new ReportTempFolder();
         var rows = new RowComparisonResult([new TransformedRow(ReconcileEntity.Orders, 1, $"text.trimmed {planted}")], [], [], []);
 
         var outcome = CommittedSummary.Save(folder.SummaryPath, EmptyResult(), rows, [planted], FirstRun);
@@ -366,7 +366,7 @@ public sealed partial class ReportTests
     [Fact]
     public void APesoSignRefusesTheSummaryEvenWithNoReadValue()
     {
-        using var folder = new TempFolder();
+        using var folder = new ReportTempFolder();
         var rows = new RowComparisonResult([new TransformedRow(ReconcileEntity.Orders, 1, $"amount {Peso}5")], [], [], []);
 
         var outcome = CommittedSummary.Save(folder.SummaryPath, EmptyResult(), rows, [], FirstRun);
@@ -378,7 +378,7 @@ public sealed partial class ReportTests
     [Fact]
     public void ARefusalLeavesAnEarlierSummaryAsItWas()
     {
-        using var folder = new TempFolder();
+        using var folder = new ReportTempFolder();
         CommittedSummary.Save(folder.SummaryPath, EmptyResult(), RowComparisonResult.Empty, [], FirstRun).Written.ShouldBeTrue();
         var before = File.ReadAllText(folder.SummaryPath);
         var rows = new RowComparisonResult([new TransformedRow(ReconcileEntity.Orders, 1, "text.trimmed SENTINEL-NAME-7Q")], [], [], []);
@@ -396,7 +396,7 @@ public sealed partial class ReportTests
         {
             (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
             await harness.Restore.ExecuteTestSqlAsync("UPDATE [Orders] SET [OrderName] = '2026' WHERE [OrderId] = 3", TestContext.Current.CancellationToken);
-            using var folder = new TempFolder();
+            using var folder = new ReportTempFolder();
 
             var outcome = await ReconcileAsync(harness, folder, FirstRun);
 
@@ -416,7 +416,7 @@ public sealed partial class ReportTests
         {
             (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
             await harness.Restore.ExecuteTestSqlAsync("UPDATE [OrderItems] SET [Description] = 'Numbers' WHERE [OrderItemId] = 1", TestContext.Current.CancellationToken);
-            using var folder = new TempFolder();
+            using var folder = new ReportTempFolder();
 
             var outcome = await ReconcileAsync(harness, folder, FirstRun);
 
@@ -432,7 +432,7 @@ public sealed partial class ReportTests
         await using (harness)
         {
             (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
-            using var folder = new TempFolder();
+            using var folder = new ReportTempFolder();
             await ReconcileAsync(harness, folder, FirstRun);
 
             var text = await File.ReadAllTextAsync(folder.SummaryPath, TestContext.Current.CancellationToken);
@@ -449,7 +449,7 @@ public sealed partial class ReportTests
 
     private static Regex AsAmount(string amount) => new($@"(?<![\d.,]){Regex.Escape(amount)}(?![\d])", RegexOptions.CultureInvariant);
 
-    private static Task<ReconcileOutcome> ReconcileAsync(ToolHarness harness, TempFolder folder, DateTimeOffset now) =>
+    private static Task<ReconcileOutcome> ReconcileAsync(ToolHarness harness, ReportTempFolder folder, DateTimeOffset now) =>
         ReconcileCommand.RunAsync(
             new ReconcileRequest(harness.Restore.ConnectionString, harness.Target.ConnectionString, folder.PrivateFolder, folder.SummaryPath, Clock(now)),
             TestContext.Current.CancellationToken);
@@ -462,7 +462,7 @@ public sealed partial class ReportTests
         return clock;
     }
 
-    private static async Task<string> ReadPrivateAsync(TempFolder folder)
+    private static async Task<string> ReadPrivateAsync(ReportTempFolder folder)
     {
         var file = Directory.GetFiles(folder.PrivateFolder, "reconciliation-*.md").ShouldHaveSingleItem();
         return await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken);
@@ -525,24 +525,6 @@ public sealed partial class ReportTests
             });
             context.UserRoles.Add(new IdentityUserRole<Guid> { UserId = id, RoleId = roleId });
             await context.SaveChangesAsync(token);
-        }
-    }
-
-    /// <summary>A temp folder with a <c>_local</c> segment, deleted on disposal.</summary>
-    private sealed class TempFolder : IDisposable
-    {
-        public string Root { get; } = Path.Combine(Path.GetTempPath(), "csps-report-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
-
-        public string PrivateFolder => Path.Combine(Root, "_local", "legacy-migration");
-
-        public string SummaryPath => Path.Combine(Root, "committed", "16-RECONCILIATION-SUMMARY.md");
-
-        public void Dispose()
-        {
-            if (Directory.Exists(Root))
-            {
-                Directory.Delete(Root, recursive: true);
-            }
         }
     }
 }

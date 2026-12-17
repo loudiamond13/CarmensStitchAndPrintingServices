@@ -69,7 +69,9 @@ internal sealed record CspsOrder(
 /// <param name="Amount">The amount.</param>
 /// <param name="PaidByUserId">Who paid it.</param>
 /// <param name="CreatedById">Who created it, or null.</param>
-internal sealed record CspsCompanyExpense(int LegacyId, decimal Amount, Guid PaidByUserId, Guid? CreatedById);
+/// <param name="ExpenseDate">The stored expense date; the default date stands for a value that was not read, and never equals a real one.</param>
+/// <param name="CategoryId">The stored category; the empty id stands for a value that was not read, and never equals a real one.</param>
+internal sealed record CspsCompanyExpense(int LegacyId, decimal Amount, Guid PaidByUserId, Guid? CreatedById, DateOnly ExpenseDate = default, Guid CategoryId = default);
 
 /// <summary>The target as the reconciler sees it: what the import is expected to have written, read fresh.</summary>
 /// <param name="Orders">The orders whose number is in the legacy form, soft-deleted ones included.</param>
@@ -82,6 +84,9 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
 
     /// <summary>Gets the Admin and Manager accounts, for the people list of the private report.</summary>
     public IReadOnlyList<LiveStaff> Staff { get; init; } = [];
+
+    /// <summary>Gets the order numbers that hold the legacy marker but are not a valid legacy number. Each counts as an extra order.</summary>
+    public IReadOnlyList<string> MalformedLegacyNumbers { get; init; } = [];
 
     /// <summary>Gets the display name of every account by id, for the money-on-hand list of the private report.</summary>
     public IReadOnlyDictionary<Guid, string> UserNames { get; init; } = new Dictionary<Guid, string>();
@@ -107,18 +112,23 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
             .ConfigureAwait(false);
 
         var orders = new List<CspsOrder>();
+        var malformed = new List<string>();
         foreach (var row in rows)
         {
             if (OrderNumber.TryParseLegacy(row.Number, out _, out var legacyId))
             {
                 orders.Add(Map(row, legacyId));
             }
+            else
+            {
+                malformed.Add(row.Number);
+            }
         }
 
         var expenses = await target.CompanyExpenses
             .Where(static expense => expense.LegacyId != null)
             .OrderBy(static expense => expense.LegacyId)
-            .Select(static expense => new CspsCompanyExpense(expense.LegacyId.GetValueOrDefault(), expense.Amount, expense.PaidByUserId, expense.CreatedById))
+            .Select(static expense => new CspsCompanyExpense(expense.LegacyId.GetValueOrDefault(), expense.Amount, expense.PaidByUserId, expense.CreatedById, expense.ExpenseDate, expense.CategoryId))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
@@ -126,6 +136,7 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
         var garmentsCount = await target.ProductTypes.CountAsync(entry => entry.NormalizedName == garments, cancellationToken).ConfigureAwait(false);
         return new CspsSide(orders, expenses, garmentsCount)
         {
+            MalformedLegacyNumbers = malformed,
             Staff = await target.ReadStaffAsync(cancellationToken).ConfigureAwait(false),
             UserNames = await target.ReadUserNamesAsync(cancellationToken).ConfigureAwait(false),
         };
@@ -135,6 +146,7 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
     /// <returns>The values; some may be blank.</returns>
     public IEnumerable<string?> ReadValues() =>
         Orders.SelectMany(static order => new[] { order.Number, order.CustomerName }.Concat(order.Notes?.Split('\n') ?? []))
+            .Concat(MalformedLegacyNumbers)
             .Concat(UserNames.Values)
             .Concat(Staff.SelectMany(static staff => new[] { staff.Email, staff.FirstName, staff.LastName }));
 

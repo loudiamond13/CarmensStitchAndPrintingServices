@@ -175,7 +175,7 @@ public sealed partial class ReconcilerTests
     [Fact]
     public void CleanSnapshotsPass()
     {
-        var result = Snapshot.Clean().Compare();
+        var result = ReconcileTestSides.Clean().Compare();
 
         result.Passed.ShouldBeTrue(string.Join(Environment.NewLine, result.Unexplained));
         result.Unexplained.ShouldBeEmpty();
@@ -199,7 +199,7 @@ public sealed partial class ReconcilerTests
     [Fact]
     public void EachClassIsListedWithItsCountAndFourHaveNoTargetSide()
     {
-        var explained = Snapshot.Clean().Compare().Explained.ToDictionary(static line => line.Class.Decision);
+        var explained = ReconcileTestSides.Clean().Compare().Explained.ToDictionary(static line => line.Class.Decision);
 
         explained.Keys.ShouldBe(ExplainedClasses.All.Select(static item => item.Decision), ignoreOrder: true);
         explained["15 D-36"].ShouldBe(new ExplainedLine(ExplainedClasses.Transfers, 2, false));
@@ -214,8 +214,8 @@ public sealed partial class ReconcilerTests
     [Fact]
     public void ADeletedPaymentTheTargetKeptIsNotExplained()
     {
-        var snapshot = Snapshot.Clean();
-        snapshot.Csps[0] = snapshot.Csps[0] with { Payments = [.. snapshot.Csps[0].Payments, new CspsPayment(400m, Snapshot.Staff, Snapshot.Staff)] };
+        var snapshot = ReconcileTestSides.Clean();
+        snapshot.Csps[0] = snapshot.Csps[0] with { Payments = [.. snapshot.Csps[0].Payments, new CspsPayment(400m, ReconcileTestSides.Staff, ReconcileTestSides.Staff)] };
 
         var result = snapshot.Compare();
 
@@ -226,8 +226,8 @@ public sealed partial class ReconcilerTests
     [Fact]
     public void ASumThatDiffersMakesTheOrderRowAndTheRunFail()
     {
-        var snapshot = Snapshot.Clean();
-        snapshot.Csps[0] = snapshot.Csps[0] with { Items = [new CspsItem(10, 150m, Snapshot.Staff), new CspsItem(5, 41m, Snapshot.Staff)] };
+        var snapshot = ReconcileTestSides.Clean();
+        snapshot.Csps[0] = snapshot.Csps[0] with { Items = [new CspsItem(10, 150m, ReconcileTestSides.Staff), new CspsItem(5, 41m, ReconcileTestSides.Staff)] };
 
         var result = snapshot.Compare();
 
@@ -244,7 +244,7 @@ public sealed partial class ReconcilerTests
     [InlineData("Expenses (CSPS stored)")]
     public void EachStoredTargetFigureThatDiffersIsAnUnexplainedOrderRow(string figure)
     {
-        var snapshot = Snapshot.Clean();
+        var snapshot = ReconcileTestSides.Clean();
         var order = snapshot.Csps[1];
         snapshot.Csps[1] = figure switch
         {
@@ -265,7 +265,7 @@ public sealed partial class ReconcilerTests
     [Fact]
     public void APaymentMovedToTheNeighbouringOrderKeepsTheSumsAndFailsBothOrders()
     {
-        var snapshot = Snapshot.Clean();
+        var snapshot = ReconcileTestSides.Clean();
         var moved = snapshot.Csps[1].Payments[0];
         snapshot.Csps[1] = snapshot.Csps[1] with { Payments = [] };
         snapshot.Csps[0] = snapshot.Csps[0] with { Payments = [.. snapshot.Csps[0].Payments, moved] };
@@ -283,7 +283,7 @@ public sealed partial class ReconcilerTests
     [Fact]
     public void ALegacyStoredFigureThatDiffersFromTheComputedOneIsUnexplained()
     {
-        var snapshot = Snapshot.Clean();
+        var snapshot = ReconcileTestSides.Clean();
         snapshot.Orders[0].TotalAmount = 1700m;
         snapshot.Orders[0].PaidAmount = 801m;
 
@@ -296,7 +296,7 @@ public sealed partial class ReconcilerTests
     [Fact]
     public void ANullStoredLegacyTotalIsItsOwnNonBlockingLine()
     {
-        var snapshot = Snapshot.Clean();
+        var snapshot = ReconcileTestSides.Clean();
         snapshot.Orders[1].TotalAmount = null;
 
         var result = snapshot.Compare();
@@ -309,7 +309,7 @@ public sealed partial class ReconcilerTests
     [Fact]
     public void ALegacyOrderWithNoMatchingTargetOrderIsMissing()
     {
-        var snapshot = Snapshot.Clean();
+        var snapshot = ReconcileTestSides.Clean();
         snapshot.Csps.RemoveAt(1);
 
         var result = snapshot.Compare();
@@ -323,7 +323,7 @@ public sealed partial class ReconcilerTests
     [Fact]
     public void ATargetOrderWithALegacyNumberAndNoLegacyOrderIsExtra()
     {
-        var snapshot = Snapshot.Clean();
+        var snapshot = ReconcileTestSides.Clean();
         snapshot.Csps.Add(snapshot.Csps[1] with { Number = "ORD-2025-L0099", LegacyId = 99 });
 
         var result = snapshot.Compare();
@@ -335,7 +335,7 @@ public sealed partial class ReconcilerTests
     [Fact]
     public void ASoftDeletedTargetOrderOfALiveLegacyOrderDiffers()
     {
-        var snapshot = Snapshot.Clean();
+        var snapshot = ReconcileTestSides.Clean();
         snapshot.Csps[0] = snapshot.Csps[0] with { Deleted = true };
 
         var result = snapshot.Compare();
@@ -346,8 +346,8 @@ public sealed partial class ReconcilerTests
     [Fact]
     public void ANonFixedTargetDiscountDiffers()
     {
-        var snapshot = Snapshot.Clean();
-        snapshot.Csps[0] = snapshot.Csps[0] with { Discounts = [new CspsDiscount(false, 100m, Snapshot.Staff)] };
+        var snapshot = ReconcileTestSides.Clean();
+        snapshot.Csps[0] = snapshot.Csps[0] with { Discounts = [new CspsDiscount(false, 100m, ReconcileTestSides.Staff)] };
 
         var result = snapshot.Compare();
 
@@ -357,7 +357,7 @@ public sealed partial class ReconcilerTests
     [Fact]
     public void TheNumberYearFollowsTheManilaDateAtTheNewYear()
     {
-        var snapshot = Snapshot.Clean();
+        var snapshot = ReconcileTestSides.Clean();
         snapshot.Orders[0].OrderDate = new DateTime(2025, 12, 31, 17, 0, 0, DateTimeKind.Unspecified);
         snapshot.Csps[0] = snapshot.Csps[0] with { Number = "ORD-2026-L0001" };
 
@@ -370,7 +370,7 @@ public sealed partial class ReconcilerTests
     [Fact]
     public void AnOrderWithTheWrongYearInItsNumberIsMissingAndExtra()
     {
-        var snapshot = Snapshot.Clean();
+        var snapshot = ReconcileTestSides.Clean();
         snapshot.Csps[0] = snapshot.Csps[0] with { Number = "ORD-2024-L0001" };
 
         var result = snapshot.Compare();
@@ -382,7 +382,7 @@ public sealed partial class ReconcilerTests
     [Fact]
     public void ALegacyOrderWithNoDateHasNoNumberAndIsMissing()
     {
-        var snapshot = Snapshot.Clean();
+        var snapshot = ReconcileTestSides.Clean();
         snapshot.Orders[0].OrderDate = null;
 
         var result = snapshot.Compare();
@@ -403,7 +403,7 @@ public sealed partial class ReconcilerTests
     [InlineData("Company expense paid by")]
     public void AMissingReceiverPayerOrCreatorIsAnUnexplainedGap(string kind)
     {
-        var snapshot = Snapshot.Clean();
+        var snapshot = ReconcileTestSides.Clean();
         var order = snapshot.Csps[0];
         var company = snapshot.Company[0];
         switch (kind)
@@ -448,22 +448,22 @@ public sealed partial class ReconcilerTests
     [Fact]
     public void TheHolderAndAnEmptyIdAreLeftOutOfEachPersonsMoney()
     {
-        var snapshot = Snapshot.Clean();
+        var snapshot = ReconcileTestSides.Clean();
         var other = new Guid("22222222-2222-2222-2222-222222222222");
-        snapshot.Csps[0] = snapshot.Csps[0] with { Payments = [new CspsPayment(800m, Snapshot.Staff, Snapshot.Staff)] };
-        snapshot.Csps[1] = snapshot.Csps[1] with { Payments = [new CspsPayment(100m, LegacyHolder.Id, Snapshot.Staff)], Expenses = [new CspsOrderExpense(55.25m, other, Snapshot.Staff)] };
-        snapshot.Company[0] = snapshot.Company[0] with { PaidByUserId = Snapshot.Staff };
+        snapshot.Csps[0] = snapshot.Csps[0] with { Payments = [new CspsPayment(800m, ReconcileTestSides.Staff, ReconcileTestSides.Staff)] };
+        snapshot.Csps[1] = snapshot.Csps[1] with { Payments = [new CspsPayment(100m, LegacyHolder.Id, ReconcileTestSides.Staff)], Expenses = [new CspsOrderExpense(55.25m, other, ReconcileTestSides.Staff)] };
+        snapshot.Company[0] = snapshot.Company[0] with { PaidByUserId = ReconcileTestSides.Staff };
 
         var money = snapshot.Compare().PersonMoney;
 
         money.Select(static person => (person.UserId, person.Received, person.Paid, person.Change)).ToList()
-            .ShouldBe([(Snapshot.Staff, 800m, 120m, 680m), (other, 0m, 55.25m, -55.25m)], ignoreOrder: true);
+            .ShouldBe([(ReconcileTestSides.Staff, 800m, 120m, 680m), (other, 0m, 55.25m, -55.25m)], ignoreOrder: true);
     }
 
     [Fact]
     public void RoundingIsCountedPerEntityWithTheChangedLegacyIds()
     {
-        var snapshot = Snapshot.Clean();
+        var snapshot = ReconcileTestSides.Clean();
         snapshot.Items[0].Price = 150.0000m;
         snapshot.Items[1].Price = 40.0050m;
         snapshot.Payments[2].Amount = 100.0000m;
@@ -481,7 +481,7 @@ public sealed partial class ReconcilerTests
     [Fact]
     public void ARowTheTargetDoesNotHoldBecauseTheImportRefusedItIsUnexplained()
     {
-        var snapshot = Snapshot.Clean();
+        var snapshot = ReconcileTestSides.Clean();
         snapshot.Orders[1].IsDeleted = true;
         snapshot.Csps.RemoveAt(1);
 
@@ -494,7 +494,7 @@ public sealed partial class ReconcilerTests
     [Fact]
     public void WhenEveryOrderTypeIsUsedTheMissingSecondTypeIsUnexplained()
     {
-        var snapshot = Snapshot.Clean();
+        var snapshot = ReconcileTestSides.Clean();
         snapshot.Orders[1].OrderTypeId = 2;
 
         var result = snapshot.Compare();
@@ -506,7 +506,7 @@ public sealed partial class ReconcilerTests
     [Fact]
     public void TheSummaryHoldsCountsAndPassOrFailOnly()
     {
-        var snapshot = Snapshot.Clean();
+        var snapshot = ReconcileTestSides.Clean();
         snapshot.Csps[0] = snapshot.Csps[0] with { Total = 5555.55m };
 
         var lines = snapshot.Compare().SummaryLines();
@@ -565,72 +565,6 @@ public sealed partial class ReconcilerTests
             edit(order);
             await editor.SaveChangesAsync(token);
         }
-    }
-
-    /// <summary>A mutable pair of snapshots that agree with each other: two orders, a company expense, one deleted payment, two transfers and one image.</summary>
-    private sealed class Snapshot
-    {
-        public static readonly Guid Staff = new("11111111-1111-1111-1111-111111111111");
-
-        public List<FullOrdersRow> Orders { get; } = [];
-
-        public List<FullOrderItemsRow> Items { get; } = [];
-
-        public List<FullPaymentsRow> Payments { get; } = [];
-
-        public List<FullDiscountsRow> Discounts { get; } = [];
-
-        public List<FullExpensesRow> Expenses { get; } = [];
-
-        public List<CspsOrder> Csps { get; } = [];
-
-        public List<CspsCompanyExpense> Company { get; } = [];
-
-        public static Snapshot Clean()
-        {
-            var date = new DateTime(2025, 3, 4, 2, 30, 0, DateTimeKind.Unspecified);
-            var snapshot = new Snapshot();
-            snapshot.Orders.AddRange(
-                new FullOrdersRow { OrderId = 1, OrderName = "A", OrderDate = date, TotalAmount = 1600m, PaidAmount = 800m, TotalDiscount = 100m, TotalBalance = 800m, TotalExpenses = 200m, OrderTypeId = 1, IsDeleted = false },
-                new FullOrdersRow { OrderId = 2, OrderName = "B", OrderDate = date, TotalAmount = 550m, PaidAmount = 100m, TotalDiscount = 50m, TotalBalance = 450m, TotalExpenses = 55.25m, OrderTypeId = 1, IsDeleted = false });
-            snapshot.Items.AddRange(
-                new FullOrderItemsRow { OrderItemId = 1, OrderId = 1, Quantity = 10, Price = 150m },
-                new FullOrderItemsRow { OrderItemId = 2, OrderId = 1, Quantity = 5, Price = 40m, IsDone = true },
-                new FullOrderItemsRow { OrderItemId = 3, OrderId = 2, Quantity = 3, Price = 200m });
-            snapshot.Payments.AddRange(
-                new FullPaymentsRow { PaymentId = 1, OrderId = 1, Amount = 800m, IsDeleted = false },
-                new FullPaymentsRow { PaymentId = 2, OrderId = 1, Amount = 400m, IsDeleted = true },
-                new FullPaymentsRow { PaymentId = 3, OrderId = 2, Amount = 100m, IsDeleted = false });
-            snapshot.Discounts.AddRange(
-                new FullDiscountsRow { OrderDiscountId = 1, OrderId = 1, Amount = 100m },
-                new FullDiscountsRow { OrderDiscountId = 2, OrderId = 2, Amount = 50m });
-            snapshot.Expenses.AddRange(
-                new FullExpensesRow { ExpenseId = 1, IsCompanyExpenses = true, Amount = 120m },
-                new FullExpensesRow { ExpenseId = 2, OrderId = 1, Amount = 200m },
-                new FullExpensesRow { ExpenseId = 3, OrderId = 2, Amount = 55.25m });
-            snapshot.Csps.AddRange(
-                new CspsOrder(
-                    "ORD-2025-L0001", 1, false, 1600m, 800m, 800m, 100m, 200m, Staff,
-                    [new CspsItem(10, 150m, Staff), new CspsItem(5, 40m, Staff)],
-                    [new CspsPayment(800m, LegacyHolder.Id, Staff)],
-                    [new CspsDiscount(true, 100m, Staff)],
-                    [new CspsOrderExpense(200m, LegacyHolder.Id, Staff)],
-                    0),
-                new CspsOrder(
-                    "ORD-2025-L0002", 2, false, 550m, 100m, 450m, 50m, 55.25m, Staff,
-                    [new CspsItem(3, 200m, Staff)],
-                    [new CspsPayment(100m, LegacyHolder.Id, Staff)],
-                    [new CspsDiscount(true, 50m, Staff)],
-                    [new CspsOrderExpense(55.25m, LegacyHolder.Id, Staff)],
-                    0));
-            snapshot.Company.Add(new CspsCompanyExpense(1, 120m, LegacyHolder.Id, Staff));
-            return snapshot;
-        }
-
-        public ReconciliationResult Compare() =>
-            Reconciler.Compare(
-                new LegacySide(Orders, Items, Payments, Discounts, Expenses, [1, 2], 2, 1, 3, 3),
-                new CspsSide(Csps, Company, 1));
     }
 
     /// <summary>A test-only context over the full legacy model that can save.</summary>

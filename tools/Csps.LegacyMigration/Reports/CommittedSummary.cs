@@ -148,6 +148,7 @@ internal static partial class CommittedSummary
                 .Concat(reasons.SelectMany(static key => Letters().Matches(key).Select(static match => match.Value)))
                 .Concat(empty.Entities.Select(static entity => entity.Entity))
                 .Concat(empty.Sums.Select(static sum => sum.Name))
+                .Concat(ReconcileArea.All)
                 .Distinct(StringComparer.OrdinalIgnoreCase),
         ];
     }
