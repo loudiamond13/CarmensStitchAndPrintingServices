@@ -1,5 +1,9 @@
+using System.Globalization;
+using Csps.Infrastructure.Persistence;
+using Csps.Legacy.Shared.Source;
 using Csps.LegacyMigration.Hosting;
 using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 
 namespace Csps.LegacyMigration.Guards;
 
@@ -116,6 +120,56 @@ internal static class TargetGuard
         ArgumentNullException.ThrowIfNull(resolution);
 
         return typed is not null && resolution.Database.Length > 0 && string.Equals(typed.Trim(), resolution.Database, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Reads who the target is: <c>server|database|create date</c>, the date from <c>sys.databases</c> in round-trip form. A database dropped and
+    /// built again under the same name has a new date, so a dry run on the old one is refused (T-16-47).
+    /// </summary>
+    /// <param name="connectionString">The target.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The identity text.</returns>
+    public static async Task<string> IdentityAsync(string connectionString, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
+
+        var builder = new SqlConnectionStringBuilder(connectionString);
+        var database = builder.InitialCatalog;
+        var context = DiscoveryDbContext.Open(connectionString);
+        await using (context.ConfigureAwait(false))
+        {
+            var created = await context.CatalogDatabases
+                .Where(row => row.Name == database)
+                .Select(static row => row.CreateDate)
+                .Take(2)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+            return created.Count == 1
+                ? builder.DataSource + "|" + database + "|" + created[0].ToString("O", CultureInfo.InvariantCulture)
+                : throw new InvalidOperationException("The target database is not in the catalog.");
+        }
+    }
+
+    /// <summary>Counts the migrations the target has not applied yet (16 D-22). A database that cannot be reached is a failure, not a refusal.</summary>
+    /// <param name="connectionString">The target.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The number of migrations still to apply.</returns>
+    public static async Task<int> PendingMigrationsAsync(string connectionString, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
+
+        var options = new DbContextOptionsBuilder<CspsDbContext>();
+        CspsDbContextOptions.Configure(options, connectionString);
+        var context = new CspsDbContext(options.Options);
+        await using (context.ConfigureAwait(false))
+        {
+            if (!await context.Database.CanConnectAsync(cancellationToken).ConfigureAwait(false))
+            {
+                throw new InvalidOperationException("The target database cannot be reached.");
+            }
+
+            return (await context.Database.GetPendingMigrationsAsync(cancellationToken).ConfigureAwait(false)).Count();
+        }
     }
 
     // The checks every target passes: readable, named, not denied, then the local rules or the remote rules by its data source.

@@ -4,7 +4,7 @@ namespace Csps.LegacyMigration.Tests;
 
 /// <summary>
 /// The import tool's own source rules, in force from its first file: no hand-written SQL, no EF logging hooks and no default host loggers (owner rule,
-/// D-50, T-16-63, WR5-08), the Console touched only by Program, lines written only by Program and the run log, no exception text in any output,
+/// D-50, T-16-63), the Console touched only by Program, lines written only by Program and the run log, no exception text in any output,
 /// no <c>*Runner.cs</c> file (the fit-check's runner rule scans that name), and the active import stamp scope may be declared only inside the tool
 /// and is named nowhere under <c>src/</c> (T-16-12). Every C# file of the tool folder is scanned; comments are skipped so documentation may name the banned calls.
 /// </summary>

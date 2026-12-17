@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Csps.Legacy.Shared.People;
+using Csps.Legacy.Shared.Source;
 using Csps.Legacy.Testing;
 using Csps.LegacyMigration.Guards;
 using Csps.LegacyMigration.Hosting;
@@ -18,6 +19,28 @@ namespace Csps.LegacyMigration.Tests;
 /// <param name="Error">Everything written to the error writer.</param>
 internal sealed record ToolRun(int ExitCode, string Output, string Error);
 
+/// <summary>Counts the times the harness had to set the fake restore read-only again. One retry in a run is tolerated; a second fails the test.</summary>
+internal sealed class RetryCounter
+{
+    private int _inRun;
+
+    /// <summary>Gets the retries made in all runs.</summary>
+    public int Total { get; private set; }
+
+    /// <summary>Starts counting a new run.</summary>
+    public void StartRun() => _inRun = 0;
+
+    /// <summary>Notes one retry and fails when the run needed more than one.</summary>
+    public void Note()
+    {
+        Total++;
+        if (++_inRun > 1)
+        {
+            throw new InvalidOperationException("The read-only flag of the fake restore needed more than one retry in one run.");
+        }
+    }
+}
+
 /// <summary>
 /// The one helper every tool test drives the tool through: a fake legacy restore and a migrated target, both throwaway
 /// <c>CSPS_Test_{guid}</c> databases, a made-up <c>.bak</c> with a made-up restore receipt in a temp folder, and seams that point the tool at them.
@@ -31,6 +54,7 @@ internal sealed class ToolHarness : IAsyncDisposable
     private readonly string _folder;
     private readonly Dictionary<string, long> _tableOverrides = new(StringComparer.Ordinal);
     private string _receiptHash;
+    private readonly RetryCounter _retries = new();
     private bool _followRestore = true;
 
     private ToolHarness(FakeLegacyRestore restore, CspsDatabase target, ConfirmedPeople confirmed, string folder, string backupHash)
@@ -151,6 +175,7 @@ internal sealed class ToolHarness : IAsyncDisposable
     private async Task<ToolRun> OnReadOnlyRestoreAsync(Func<Task<ToolRun>> run)
     {
         var token = TestContext.Current.CancellationToken;
+        _retries.StartRun();
         await MakeRestoreReadOnlyAsync(token);
         try
         {
@@ -162,26 +187,35 @@ internal sealed class ToolHarness : IAsyncDisposable
         }
     }
 
-    // Under heavy parallel load the flag of the fake restore was sometimes seen unset by a run, a moment after the harness had read it as set (about 2 runs
-    // in 300, cause not found, recorded in the 16-17 summary). The harness sets it again and runs that command once more; a real refusal is returned as it is.
-    private async Task<ToolRun> RunOnReadOnlyRestoreAsync(string[] args)
+    // The harness sets the read-only flag and reads it back twice: through a separate query on the master database, and through the restore's own
+    // connection as the tool reads it. Master alone is not enough: right after the switch the two views can disagree. When a run
+    // still reports the restore as not read-only, the flag is set again and that command runs once more. Each retry is counted, and a run that needs more than
+    // one fails the test (see ReadOnlyRetries).
+    private async Task<ToolRun> RunOnReadOnlyRestoreAsync(string[] args, MigrationSeams? seams = null)
     {
-        var run = await RunRawAsync(args);
+        _retries.StartRun();
+        var run = await RunRawAsync(args, seams);
         if (run.ExitCode != Program.Refused || !run.Error.Contains(RunGuard.NotReadOnly, StringComparison.Ordinal))
         {
             return run;
         }
 
+        _retries.Note();
         await MakeRestoreReadOnlyAsync(TestContext.Current.CancellationToken);
-        return await RunRawAsync(args);
+        return await RunRawAsync(args, seams);
     }
 
     private async Task MakeRestoreReadOnlyAsync(CancellationToken token)
     {
         for (var attempt = 1; attempt <= 3; attempt++)
         {
+            if (attempt > 1)
+            {
+                _retries.Note();
+            }
+
             await _restore.MakeReadOnlyAsync(token);
-            if ((await RestoreFacts.ReadAsync(_restore.ConnectionString, token)).IsReadOnly)
+            if ((await CatalogFactsAsync(RestoreDatabaseName)).IsReadOnly && (await RestoreFacts.ReadAsync(_restore.ConnectionString, token)).IsReadOnly)
             {
                 return;
             }
@@ -190,7 +224,28 @@ internal sealed class ToolHarness : IAsyncDisposable
         throw new InvalidOperationException("The harness could not mark the fake restore read-only.");
     }
 
-    private async Task<ToolRun> RunRawAsync(string[] args)
+    /// <summary>Reads the read-only flag and the create date of a database from the master database with LINQ over the catalog, apart from the code under test.</summary>
+    /// <param name="database">The database name.</param>
+    /// <returns>The flag and the create date.</returns>
+    public async Task<(bool IsReadOnly, DateTime CreateDate)> CatalogFactsAsync(string database)
+    {
+        var master = new SqlConnectionStringBuilder(_restore.ConnectionString) { InitialCatalog = "master", Pooling = false }.ConnectionString;
+        var context = DiscoveryDbContext.Open(master);
+        await using (context.ConfigureAwait(false))
+        {
+            var rows = await context.CatalogDatabases
+                .Where(row => row.Name == database)
+                .Select(static row => new { row.IsReadOnly, row.CreateDate })
+                .ToListAsync(TestContext.Current.CancellationToken);
+            rows.Count.ShouldBe(1);
+            return (rows[0].IsReadOnly, rows[0].CreateDate);
+        }
+    }
+
+    /// <summary>Gets how many read-only retries the harness has made in all its runs.</summary>
+    public int ReadOnlyRetries => _retries.Total;
+
+    private async Task<ToolRun> RunRawAsync(string[] args, MigrationSeams? seams = null)
     {
         if (_followRestore)
         {
@@ -199,8 +254,33 @@ internal sealed class ToolHarness : IAsyncDisposable
 
         using var output = new StringWriter();
         using var error = new StringWriter();
-        var exit = await Program.RunAsync(args, Seams, output, error, TestContext.Current.CancellationToken);
+        var exit = await Program.RunAsync(args, seams ?? Seams, output, error, TestContext.Current.CancellationToken);
         return new ToolRun(exit, output.ToString(), error.ToString());
+    }
+
+    /// <summary>Runs the tool on a read-only restore with other seams than the harness's, such as another target, and makes the restore writable again.</summary>
+    /// <param name="seams">The seams to run with.</param>
+    /// <param name="args">The command-line arguments.</param>
+    /// <returns>The exit code and what was written.</returns>
+    public Task<ToolRun> RunWithSeamsOnReadOnlyRestoreAsync(MigrationSeams seams, params string[] args) =>
+        OnReadOnlyRestoreAsync(() => RunOnReadOnlyRestoreAsync(args, seams));
+
+    /// <summary>Drops the target and builds it again under the same name, so it holds the same schema and a new create date.</summary>
+    /// <returns>A task that completes when the new database is migrated.</returns>
+    public async Task RebuildTargetAsync()
+    {
+        await _target.DisposeAsync();
+        await _target.InitializeAsync();
+    }
+
+    /// <summary>Makes the committed prefix match the backup as it is, while the receipt names a different hash.</summary>
+    /// <returns>A task that completes when the receipt is written.</returns>
+    public async Task PrefixMatchesTheBackupButTheReceiptNamesAnotherHashAsync()
+    {
+        var actual = await HashOfBackupAsync();
+        _receiptHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("another backup")));
+        Seams = Seams with { Files = Seams.Files with { ExpectedHashPrefix = actual[..16] } };
+        await WriteReceiptAsync(TestContext.Current.CancellationToken);
     }
 
     /// <summary>Runs the <c>dry-run</c> verb.</summary>
@@ -261,6 +341,7 @@ internal sealed class ToolHarness : IAsyncDisposable
     /// <returns>A task that completes when the receipt of the dry run is saved.</returns>
     public async Task PrepareRealRunAsync()
     {
+        _retries.StartRun();
         await MakeRestoreReadOnlyAsync(TestContext.Current.CancellationToken);
         var dry = await RunOnReadOnlyRestoreAsync(["dry-run"]);
         dry.ExitCode.ShouldBe(Program.Succeeded, dry.Error);

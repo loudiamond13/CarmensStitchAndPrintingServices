@@ -236,6 +236,52 @@ public sealed class ProgramTests
         error.ToString().ShouldNotContain("unexpected error");
     }
 
+    [Theory]
+    [InlineData("dry-run")]
+    [InlineData("import", "--dry-run")]
+    [InlineData("import")]
+    public async Task AFailedDryRunOrAFailureBeforeAnythingWasSavedSaysToRunTheDryRunAgain(params string[] args)
+    {
+        var verbs = new Dictionary<string, Program.Verb>(StringComparer.Ordinal)
+        {
+            ["dry-run"] = new([Program.DryRunOption], static (_, _, _, _, _, _) => throw new InvalidOperationException("SENTINEL-SECRET-7Q")),
+            ["import"] = new([Program.DryRunOption], static (_, _, _, _, progress, _) =>
+            {
+                progress.Enter(RunStep.CheckingRows);
+                throw new InvalidOperationException("SENTINEL-SECRET-7Q");
+            }),
+        };
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var exit = await Program.RunAsync(args, verbs, DummySeams, output, error, TestContext.Current.CancellationToken);
+
+        exit.ShouldBe(Program.Failed);
+        error.ToString().ShouldContain("Fix the problem named by the step and run the dry run again.");
+        error.ToString().ShouldNotContain("Run the import again to finish");
+        error.ToString().ShouldNotContain("SENTINEL");
+    }
+
+    [Fact]
+    public async Task AFailedImportThatReachedTheSavingStepStillSaysToRunTheImportAgain()
+    {
+        var verbs = new Dictionary<string, Program.Verb>(StringComparer.Ordinal)
+        {
+            ["import"] = new([Program.DryRunOption], static (_, _, _, _, progress, _) =>
+            {
+                progress.Enter(RunStep.SavingCompanyExpenses);
+                throw new InvalidOperationException("SENTINEL-SECRET-7Q");
+            }),
+        };
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        await Program.RunAsync(["import"], verbs, DummySeams, output, error, TestContext.Current.CancellationToken);
+
+        error.ToString().ShouldContain("Run the import again to finish");
+        error.ToString().ShouldNotContain("run the dry run again.");
+    }
+
     [Fact]
     public async Task AFailedOrCancelledRunPrintsItsStepTheLastLegacyIdAndTheSavedCounts()
     {

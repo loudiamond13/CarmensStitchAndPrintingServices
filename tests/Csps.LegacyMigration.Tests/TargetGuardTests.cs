@@ -1,6 +1,9 @@
+using System.Globalization;
 using Csps.Domain.Orders;
+using Csps.Infrastructure.Persistence;
 using Csps.LegacyMigration.Guards;
 using Csps.LegacyMigration.Hosting;
+using Csps.Testing;
 using Microsoft.EntityFrameworkCore;
 
 namespace Csps.LegacyMigration.Tests;
@@ -422,6 +425,71 @@ public sealed class TargetGuardTests
         var text = File.ReadAllText(Path.Combine(RepositoryRoot(), "tools", "Csps.LegacyMigration", "Guards", "HiddenPrompt.cs"));
 
         text.ShouldContain("intercept: true");
+    }
+
+    [Fact]
+    public async Task TheReceiptTargetIsServerDatabaseAndTheDatabaseCreateDate()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            await harness.PrepareRealRunAsync();
+
+            var receipt = await DryRunReceipt.ReadAsync(harness.DryRunReceiptPath, TestContext.Current.CancellationToken);
+
+            var parts = receipt.ShouldNotBeNull().Target.Split('|');
+            parts.Length.ShouldBe(3);
+            parts[0].ShouldBe(harness.Seams.LocalDataSource);
+            parts[1].ShouldBe(harness.TargetDatabaseName);
+            var created = (await harness.CatalogFactsAsync(harness.TargetDatabaseName)).CreateDate;
+            DateTime.ParseExact(parts[2], "O", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind).ShouldBe(created);
+            parts[2].ShouldBe(created.ToString("O", CultureInfo.InvariantCulture));
+        }
+    }
+
+    [Fact]
+    public async Task ADryRunThenTheTargetRebuiltWithTheSameNameThenAnImportIsRefused()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            await harness.PrepareRealRunAsync();
+            var before = (await harness.CatalogFactsAsync(harness.TargetDatabaseName)).CreateDate;
+            await harness.RebuildTargetAsync();
+            (await harness.CatalogFactsAsync(harness.TargetDatabaseName)).CreateDate.ShouldBeGreaterThan(before);
+
+            var import = await harness.RunAsync("import");
+
+            import.ExitCode.ShouldBe(Program.Refused);
+            import.Error.Trim().ShouldBe(RunGuard.NoFreshDryRun);
+            (await harness.OrderCountAsync()).ShouldBe(0);
+        }
+    }
+
+    [Theory]
+    [InlineData("dry-run")]
+    [InlineData("import")]
+    public async Task ATargetWithMigrationsStillToApplyIsRefusedAndAMigratedOneIsNot(string verb)
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            var empty = await CspsDatabase.CreateEmptyAsync(SqlCompatibility.Level);
+            await using (empty)
+            {
+                var seams = harness.Seams with { LocalTargetConnection = empty.ConnectionString, AllowedLocalTarget = empty.DatabaseName };
+                var total = harness.Target.CreateContext().Database.GetMigrations().Count();
+
+                var run = await harness.RunWithSeamsOnReadOnlyRestoreAsync(seams, verb);
+
+                run.ExitCode.ShouldBe(Program.Refused);
+                run.Error.Trim().ShouldBe($"The target database is missing migrations: {total} to apply. Apply the reviewed script first.");
+                run.Error.ShouldNotContain(empty.DatabaseName);
+                File.Exists(harness.DryRunReceiptPath).ShouldBeFalse();
+            }
+
+            (await harness.RunAsync("dry-run")).ExitCode.ShouldBe(Program.Succeeded);
+        }
     }
 
     private static string LiveString(string option, string database = LiveDatabase) =>
