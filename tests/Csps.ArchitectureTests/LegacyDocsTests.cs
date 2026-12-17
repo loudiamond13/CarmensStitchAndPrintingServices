@@ -18,6 +18,9 @@ public sealed class LegacyDocsTests
     private const string ProjectRulesPath = ".claude/CLAUDE.md";
     private const string DevelopmentGuidePath = "docs/development.md";
     private const string TablesHeading = "## Tables";
+    private const string RehearsalPath = "docs/operations/legacy-rehearsal.md";
+    private const string RehearsalScript = "tools/scripts/Invoke-LegacyRehearsal.ps1";
+    private const string ToolFolder = "tools/Csps.LegacyMigration";
     private const char PesoSign = '₱';
 
     private static readonly string[] RequiredSections =
@@ -324,6 +327,106 @@ public sealed class LegacyDocsTests
         }
     }
 
+    [Fact]
+    public void RehearsalStepsExistWithTheirTimestampAndNoPrivateDetail()
+    {
+        var doc = MarkdownDoc.Read(RehearsalPath);
+
+        MarkdownDoc.HasTimestampLine(doc).ShouldBeTrue("The rehearsal steps need their created and updated line under the title.");
+        MarkdownDoc.PrivateDetailsIn(doc).ShouldBeEmpty("The rehearsal steps are public: no email, path, server, address or host.");
+        doc.Contains('\u2014', StringComparison.Ordinal).ShouldBeFalse("No em dash.");
+        doc.Contains('\u2013', StringComparison.Ordinal).ShouldBeFalse("No en dash.");
+        doc.Contains(PesoSign, StringComparison.Ordinal).ShouldBeFalse("The steps hold no amount.");
+    }
+
+    [Fact]
+    public void RehearsalStepsNameTheScriptTheManagerFileItsKeysAndThePassBar()
+    {
+        var doc = MarkdownDoc.Read(RehearsalPath);
+
+        foreach (var phrase in new[]
+        {
+            "Invoke-LegacyRehearsal.ps1",
+            "-StopAfterOrders",
+            "rehearsal-manager.txt",
+            "email=",
+            "first-name=",
+            "last-name=",
+            "Manager seeded",
+            "two clean runs in a row",
+            "one interrupted run",
+            "Never run the import against a database staff have started using.",
+            "Result: pass",
+            "exit code",
+        })
+        {
+            doc.ShouldContain(phrase, Case.Sensitive, $"The rehearsal steps must mention '{phrase}'.");
+        }
+
+        var paste = string.Join('\n', MarkdownDoc.SectionAfter(doc, "## What to paste back"));
+        foreach (var phrase in new[] { "exit codes", "step times", "result line", "never" })
+        {
+            paste.ShouldContain(phrase, Case.Insensitive, $"'What to paste back' must say '{phrase}'.");
+        }
+
+        paste.ShouldContain("names, amounts or connection strings", Case.Insensitive);
+    }
+
+    [Fact]
+    public void RehearsalStepsQuoteTheMessagesTheToolPrintsAndTheRulingsAgree()
+    {
+        var doc = MarkdownDoc.Read(RehearsalPath);
+        var tool = string.Join('\n', Directory.EnumerateFiles(RepoRoot.PathOf(ToolFolder), "*.cs", SearchOption.AllDirectories)
+            .Where(static file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .Select(static file => File.ReadAllText(file)));
+
+        // Each sentence is quoted in the steps exactly as the tool prints it.
+        foreach (var sentence in new[]
+        {
+            "Rehearsal database ready.",
+            "This backup is not the verified file.",
+            "The restore does not match the receipt.",
+            "The legacy restore is not read-only. Run Restore-LegacyReceipt.ps1 -MakeReadOnly first.",
+            "Run a dry run first: no recent passing dry run matches this backup and target.",
+            "The matched staff accounts are not the ones the dry run saw. Run the dry run again and check the people.",
+            "Refusing: this database is not the rehearsal database.",
+            "Refusing: a server that is not on this PC needs --live.",
+            "Refusing: the live connection must be encrypted (Encrypt=True or Strict).",
+            "Refusing: the typed name is not the database name.",
+            "Refusing: AttachDBFilename is not allowed.",
+            "Refusing: Failover Partner is not allowed.",
+            "Type the database name to continue:",
+            "Connection string (hidden): ",
+            "This database already holds the full legacy import.",
+            "The run was cancelled. Nothing partial was written: an order or batch being saved was rolled back, and a second run skips what is already saved.",
+            "orders, as asked. Run import again to finish the rest.",
+            "Reconciliation: passed. Every difference is explained.",
+            "--stop-after-orders works only on the local rehearsal database, not with --live.",
+        })
+        {
+            doc.ShouldContain(sentence.TrimEnd(), Case.Sensitive, $"The steps must quote: {sentence}");
+            tool.ShouldContain(sentence.TrimEnd(), Case.Sensitive, $"The tool no longer prints: {sentence}");
+        }
+
+        doc.ShouldContain("The import stopped before its summary entry was saved. Records saved before this stay saved. Ask for help before running it again.", Case.Sensitive, "16 D-86 wording.");
+        doc.ShouldNotContain("The import was undone", Case.Sensitive, "The D-84 wording was replaced by D-86.");
+        doc.ShouldContain("Legacy data imported", Case.Sensitive, "The audit entry's label.");
+        doc.ShouldContain("D-62", Case.Sensitive);
+        doc.ShouldContain("D-81", Case.Sensitive);
+    }
+
+    [Fact]
+    public void RehearsalScriptAndStepsAgreeOnTheStepNames()
+    {
+        var doc = MarkdownDoc.Read(RehearsalPath);
+        var script = File.ReadAllText(RepoRoot.PathOf(RehearsalScript));
+
+        foreach (var step in new[] { "restore and fingerprint", "schema script", "schema", "manager", "dry run", "import", "reconciliation" })
+        {
+            script.ShouldContain($"Invoke-Step '{step}'", Case.Sensitive);
+            doc.ShouldContain($"`{step}`", Case.Sensitive, $"The steps must name the timed step '{step}'.");
+        }
+    }
     [Fact]
     public void SharedMachineRulesNameTheRehearsalDatabaseAndTheImportPhases()
     {
