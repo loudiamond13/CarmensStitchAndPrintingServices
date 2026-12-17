@@ -11,9 +11,20 @@ public sealed class AuditActionsTests
     [Fact]
     public void CatalogHoldsTheAuthProfileUserPhaseSixSevenAndEleventhCodes()
     {
-        AuditActions.All.Count.ShouldBe(137);
+        AuditActions.All.Count.ShouldBe(138);
         AuditActions.All.ShouldContain(AuditActions.SignInFailed);
         AuditActions.SignInFailed.ShouldBe("auth.sign-in-failed");
+    }
+
+    [Fact]
+    public void TheLegacyImportCompletedCodeIsInTheCatalogAndAcceptedByAuditEntry()
+    {
+        var field = typeof(AuditActions).GetField("LegacyImportCompleted").ShouldNotBeNull();
+
+        ((string)field.GetRawConstantValue()!).ShouldBe("legacy.import-completed");
+        AuditActions.All.ShouldContain("legacy.import-completed");
+        AuditActions.SelfService.ShouldNotContain("legacy.import-completed");
+        AuditEntry.Create(Now, null, "legacy.import-completed", null, null, null, null, new string('a', AuditEntry.CorrelationIdLength), null).Action.ShouldBe("legacy.import-completed");
     }
 
     [Fact]
@@ -387,7 +398,7 @@ public sealed class AuditActionsTests
     {
         PhaseSeven.Length.ShouldBe(43);
         AuditActions.All.Skip(49).Take(PhaseSeven.Length).ShouldBe(PhaseSeven.Select(entry => entry.Code));
-        AuditActions.All.Skip(49 + PhaseSeven.Length).ShouldBe([AuditActions.OrderImageAdded, AuditActions.OrderImageMoved, AuditActions.OrderImageCoverChanged, AuditActions.OrderImageDescriptionChanged, "order-image.deleted", "money-transfer.added", "money-transfer.deleted", "money-transfer.permanently-deleted", "money-transfer.handed-over", "site-settings.changed", "opening-hours.changed", "shop-closure.added", "shop-closure.changed", "shop-closure.deleted", "product-line.added", "product-line.changed", "product-line.moved", "product-line.hidden", "product-line.shown", "product-line.deleted", "product-type.line-linked", "product-line.photo-changed", "testimonial.added", "testimonial.changed", "testimonial.moved", "testimonial.hidden", "testimonial.shown", "testimonial.deleted", "order.public-consent-recorded", "order.public-consent-removed", "order.shown-on-website", "order.taken-off-website", "order.public-details-changed", "gallery-photo.added", "gallery-photo.changed", "gallery-photo.hidden", "gallery-photo.shown", "gallery-photo.deleted", "gallery-item.moved", "site-settings.share-picture-changed", "quote-alerts.test-sent", "quote-request.status-changed", "quote-request.note-added", "quote-request.deleted", "quote-request.converted"]);
+        AuditActions.All.Skip(49 + PhaseSeven.Length).ShouldBe([AuditActions.OrderImageAdded, AuditActions.OrderImageMoved, AuditActions.OrderImageCoverChanged, AuditActions.OrderImageDescriptionChanged, "order-image.deleted", "money-transfer.added", "money-transfer.deleted", "money-transfer.permanently-deleted", "money-transfer.handed-over", "site-settings.changed", "opening-hours.changed", "shop-closure.added", "shop-closure.changed", "shop-closure.deleted", "product-line.added", "product-line.changed", "product-line.moved", "product-line.hidden", "product-line.shown", "product-line.deleted", "product-type.line-linked", "product-line.photo-changed", "testimonial.added", "testimonial.changed", "testimonial.moved", "testimonial.hidden", "testimonial.shown", "testimonial.deleted", "order.public-consent-recorded", "order.public-consent-removed", "order.shown-on-website", "order.taken-off-website", "order.public-details-changed", "gallery-photo.added", "gallery-photo.changed", "gallery-photo.hidden", "gallery-photo.shown", "gallery-photo.deleted", "gallery-item.moved", "site-settings.share-picture-changed", "quote-alerts.test-sent", "quote-request.status-changed", "quote-request.note-added", "quote-request.deleted", "quote-request.converted", "legacy.import-completed"]);
     }
 
     [Theory]
