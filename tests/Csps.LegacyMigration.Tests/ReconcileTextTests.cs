@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Csps.Legacy.Shared.Source;
 using Csps.LegacyMigration.Reconciliation;
 
@@ -214,14 +213,89 @@ public sealed class ReconcileTextTests
     }
 
     [Fact]
-    public void ANameInTheNoteLinesMayDifferButTheFixedWordsMayNot()
+    public void ANameInTheNoteLinesThatIsNotTheExpectedNameIsUnexplained()
     {
         var sides = ReconcileTestSides.Clean();
         sides.Csps[0] = sides.Csps[0] with { Notes = ReconcileTestSides.RemovedLine("Mar 4, 2025", "400.00", "Ada Example", "Bea Example") + "\n" + ReconcileTestSides.DiscountLine("Club", "Ada Example") };
-        TextLines(sides).ShouldBeEmpty();
+        TextLines(sides).Select(static line => line.Reason).ShouldBe(["removed payment note lines differ", "order notes differ"], ignoreOrder: true);
 
         sides.Csps[0] = sides.Csps[0] with { Notes = ReconcileTestSides.RemovedLine("Mar 4, 2025", "400.00") + "\n" + ReconcileTestSides.DiscountLine("Club").Replace("given by", "granted by", StringComparison.Ordinal) };
         TextLines(sides).Select(static line => line.Reason).ShouldBe(["order notes differ"]);
+    }
+
+    [Fact]
+    public void AMatchedUserReadsAsTheStaffNameInEveryNoteLine()
+    {
+        var sides = WithPeople();
+        sides.Csps[0] = sides.Csps[0] with { Notes = ReconcileTestSides.RemovedLine("Mar 4, 2025", "400.00", "Ada Example", "Legacy import") + "\n" + ReconcileTestSides.DiscountLine("Club", "Ada Example") };
+
+        TextLines(sides).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("receiver")]
+    [InlineData("remover")]
+    [InlineData("giver")]
+    public void AWrongStaffNameInANoteLineIsUnexplained(string place)
+    {
+        var sides = WithPeople();
+        var receiver = place == "receiver" ? "Legacy import" : "Ada Example";
+        var remover = place == "remover" ? "Ada Example" : "Legacy import";
+        var giver = place == "giver" ? "Legacy import" : "Ada Example";
+        sides.Csps[0] = sides.Csps[0] with { Notes = ReconcileTestSides.RemovedLine("Mar 4, 2025", "400.00", receiver, remover) + "\n" + ReconcileTestSides.DiscountLine("Club", giver) };
+
+        TextLines(sides).Select(static line => line.Reason).ShouldContain("order notes differ");
+        TextLines(sides).Select(static line => line.Reason).Contains("removed payment note lines differ").ShouldBe(place != "giver");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("nobody known")]
+    [InlineData("shared name")]
+    [InlineData("cat@example.invalid")]
+    [InlineData("zed@example.invalid")]
+    [InlineData("Zed Unmatched")]
+    [InlineData("Amy Ambiguous")]
+    [InlineData("Dee Deleted")]
+    public void APersonTextThatNamesNoMatchedStaffReadsAsLegacyImport(string text)
+    {
+        var names = new NoteNames(PeopleUsers(), PeopleStaff());
+
+        names.For(text).ShouldBe("Legacy import");
+    }
+
+    [Theory]
+    [InlineData("ada@example.invalid", "Ada Example")]
+    [InlineData("  ADA@example.invalid ", "Ada Example")]
+    [InlineData("Ada Example", "Ada Example")]
+    [InlineData("ada   example", "Ada Example")]
+    [InlineData("old.cat", "Cat Inactive")]
+    public void APersonTextThatNamesAMatchedUserReadsAsTheStaffName(string text, string expected)
+    {
+        var names = new NoteNames(PeopleUsers(), PeopleStaff());
+
+        names.For(text).ShouldBe(expected);
+    }
+
+    [Fact]
+    public void AMatchedAccountWithNoNameReadsAsLegacyImportAndStrayNameSpacesAreTrimmedAsAWhole()
+    {
+        var users = new[]
+        {
+            new FullAspNetUsersRow { Id = "U1", UserName = "blank.name", Email = "blank@example.invalid" },
+            new FullAspNetUsersRow { Id = "U2", UserName = "spaced.name", Email = "spaced@example.invalid" },
+        };
+        var staff = new[]
+        {
+            new StaffAccount(Guid.NewGuid(), "blank@example.invalid", string.Empty, "  ", true, false),
+            new StaffAccount(Guid.NewGuid(), "spaced@example.invalid", " Sam", "Spaced ", true, false),
+        };
+
+        var names = new NoteNames(users, staff);
+
+        names.For("blank.name").ShouldBe("Legacy import");
+        names.For("spaced.name").ShouldBe("Sam Spaced");
     }
 
     [Theory]
@@ -298,13 +372,38 @@ public sealed class ReconcileTextTests
         TextLines(sides).ShouldBeEmpty();
     }
 
-    [Fact]
-    public void ANoteCheckThatTimesOutIsNotAMatch()
-    {
-        var pattern = new Regex("^(a+)+$", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(1));
+    // The users and staff the people facts share: a matched user, an inactive one, an unmatched one, two the rules cannot tell apart, one whose
+    // only account is deleted, and a display name two users hold.
+    private static List<FullAspNetUsersRow> PeopleUsers() =>
+    [
+        new() { Id = "U1", UserName = "ada@example.invalid", Email = "ada@example.invalid", FirstName = "Ada", LastName = "Example" },
+        new() { Id = "U2", UserName = "old.cat", Email = "cat@example.invalid", FirstName = "Cat", LastName = "Inactive" },
+        new() { Id = "U3", UserName = "zed.user", Email = "zed@example.invalid", FirstName = "Zed", LastName = "Unmatched" },
+        new() { Id = "U4", UserName = "amy.one", FirstName = "Amy", LastName = "Ambiguous" },
+        new() { Id = "U5", UserName = "dee.user", Email = "dee@example.invalid", FirstName = "Dee", LastName = "Deleted" },
+        new() { Id = "U6", UserName = "shared.one", FirstName = "Shared", LastName = "Name" },
+        new() { Id = "U7", UserName = "shared.two", FirstName = "Shared", LastName = "Name" },
+    ];
 
-        TextComparison.Matches(pattern, new string('a', 60) + "b").ShouldBeFalse();
-        TextComparison.Matches(pattern, "aaa").ShouldBeTrue();
+    private static List<StaffAccount> PeopleStaff() =>
+    [
+        new(Guid.NewGuid(), "ada@example.invalid", "Ada", "Example", true, false),
+        new(Guid.NewGuid(), "cat@example.invalid", "Cat", "Inactive", false, false),
+        new(Guid.NewGuid(), null, "Amy", "Ambiguous", true, false),
+        new(Guid.NewGuid(), null, "Amy", "Ambiguous", true, false),
+        new(Guid.NewGuid(), "dee@example.invalid", "Dee", "Deleted", true, true),
+    ];
+
+    // The first order's removed payment and discount name the matched user by user name; the second order's discount stays blank.
+    private static ReconcileTestSides WithPeople()
+    {
+        var sides = ReconcileTestSides.Clean();
+        sides.Users.AddRange(PeopleUsers());
+        sides.StaffAccounts.AddRange(PeopleStaff());
+        sides.Payments[1].PaidTo = "ada@example.invalid";
+        sides.Payments[1].DeletedBy = "nobody known";
+        sides.Discounts[0].DiscountedBy = "Ada Example";
+        return sides;
     }
 
     private static List<UnexplainedLine> TextLines(ReconcileTestSides sides) =>

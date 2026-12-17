@@ -360,7 +360,7 @@ public sealed partial class ImportPlanTests
     public void TheFigureNamesAreThePlainWordsTheReportUses() =>
         TotalsCheck.FigureNames.ShouldBe(["total", "discount", "paid", "balance", "expenses"]);
 
-    // IN8-07: the map no longer re-checks that a part belongs to its order, because the one caller groups each part by its own order id.
+    // The map does not re-check that a part belongs to its order, because the one caller groups each part by its own order id.
     [Fact]
     public void EveryPartIsGroupedUnderItsOwnOrderId()
     {

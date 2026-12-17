@@ -10,6 +10,8 @@ namespace Csps.LegacyMigration.Tests;
 /// </summary>
 public sealed class ReportFolderTests
 {
+    private const int LinkCommandLimitMilliseconds = 10_000;
+
     [Theory]
     [InlineData("_local", true)]
     [InlineData("_local/legacy-migration", true)]
@@ -94,7 +96,55 @@ public sealed class ReportFolderTests
         Directory.Exists(folder.Root).ShouldBeFalse();
     }
 
-    // A symbolic link when the machine allows it, else a junction made with the system command. No input is read.
+    [Fact]
+    public void ALocalFolderThatIsItselfALinkIsRefusedWithItsOwnKindAndCreatesNothing()
+    {
+        using var folder = new ReportTempFolder();
+        var elsewhere = Path.Combine(folder.Root, "elsewhere", "_local");
+        Directory.CreateDirectory(elsewhere);
+        var local = Path.Combine(folder.Root, "_local");
+        if (!TryLink(local, elsewhere))
+        {
+            Assert.Skip("This machine cannot create a directory link, so the _local link fact was not run.");
+        }
+
+        var empty = Reconciler.Compare(LegacySide.Empty, CspsSide.Empty);
+
+        var outcome = PrivateReport.Save(Path.Combine(local, "legacy-migration"), empty, RowComparisonResult.Empty, new Dictionary<Guid, string>(), DateTimeOffset.UnixEpoch, folder.Root);
+
+        outcome.Refusal.ShouldBe(ReportRefusal.LocalFolderIsALink);
+        Directory.Exists(Path.Combine(elsewhere, "legacy-migration")).ShouldBeFalse();
+        LocalFolder.IsItselfALink(folder.Root).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void ARealLocalFolderIsNotALink()
+    {
+        using var folder = new ReportTempFolder();
+        Directory.CreateDirectory(Path.Combine(folder.Root, "_local"));
+
+        LocalFolder.IsItselfALink(folder.Root).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task ALocalLinkRefusalPrintsItsOwnLineOnTheErrorStreamWithNoPath()
+    {
+        var outcome = new ReconcileOutcome(
+            ReconcileCommand.ReportRefused,
+            Reconciler.Compare(LegacySide.Empty, CspsSide.Empty),
+            null,
+            ReportWriteResult.Refused(ReportRefusal.LocalFolderIsALink));
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        await new RunLog(output, error, dryRun: false).ReconciledAsync(outcome);
+
+        error.ToString().Trim().ShouldBe("Not written: the private report, because the private _local folder is a link to another place, which is refused on purpose.");
+        error.ToString().ShouldNotContain(Path.DirectorySeparatorChar.ToString());
+    }
+
+    // A symbolic link when the machine allows it, else a junction made with the system command. Its input is closed at once, its output is
+    // drained, and it gets ten seconds: a command that does not finish is killed and fails the fact.
     private static bool TryLink(string link, string target)
     {
         try
@@ -110,14 +160,31 @@ public sealed class ReportFolderTests
             }
         }
 
-        var start = new ProcessStartInfo("cmd.exe") { UseShellExecute = false, CreateNoWindow = true };
+        var start = new ProcessStartInfo("cmd.exe")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
         start.ArgumentList.Add("/c");
         start.ArgumentList.Add("mklink");
         start.ArgumentList.Add("/J");
         start.ArgumentList.Add(link);
         start.ArgumentList.Add(target);
-        using var process = Process.Start(start);
-        process?.WaitForExit();
-        return process?.ExitCode == 0 && Directory.Exists(link);
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("The link command did not start.");
+        process.StandardInput.Close();
+        var drained = Task.WhenAll(
+            process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken),
+            process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken));
+        if (!process.WaitForExit(LinkCommandLimitMilliseconds))
+        {
+            process.Kill(entireProcessTree: true);
+            Assert.Fail("The link command did not finish within ten seconds.");
+        }
+
+        drained.GetAwaiter().GetResult();
+        return process.ExitCode == 0 && Directory.Exists(link);
     }
 }
