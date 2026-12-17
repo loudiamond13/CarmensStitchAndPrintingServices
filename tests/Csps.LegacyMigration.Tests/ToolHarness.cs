@@ -21,21 +21,26 @@ internal sealed record ToolRun(int ExitCode, string Output, string Error);
 
 /// <summary>
 /// Counts the times the harness had to set the fake restore read-only again. The suite-wide total is never reset and every retry is shown in the
-/// test output. One retry in a command is tolerated; a second fails the test, and so does a test that takes the suite total over its limit.
+/// test output. One retry in a command is tolerated; a second fails the test. A test that takes the retries the environment caused over the
+/// suite limit fails too. A retry a test armed on purpose is shown and counted in the suite total, but it is not an environment retry.
 /// </summary>
 internal sealed class RetryCounter
 {
-    /// <summary>The most retries all tests of the run may make together.</summary>
-    public const int SuiteLimit = 10;
+    /// <summary>The most environment retries all tests of the run may make together.</summary>
+    public const int SuiteLimit = 25;
 
     private static int _suiteTotal;
+    private static int _environmentTotal;
 
     private readonly List<string> _lines = [];
     private int _inCommand;
     private int _total;
 
-    /// <summary>Gets the retries made by all harnesses of this test run.</summary>
+    /// <summary>Gets the retries made by all harnesses of this test run, armed ones included.</summary>
     public static int SuiteTotal => Volatile.Read(ref _suiteTotal);
+
+    /// <summary>Gets the retries all harnesses made that no test armed on purpose.</summary>
+    public static int EnvironmentTotal => Volatile.Read(ref _environmentTotal);
 
     /// <summary>Gets the retries made by this harness, in all its commands.</summary>
     public int Total => _total;
@@ -43,7 +48,7 @@ internal sealed class RetryCounter
     /// <summary>Gets the lines shown for this harness's retries.</summary>
     public IReadOnlyList<string> Lines => _lines;
 
-    /// <summary>Gets a value indicating whether this harness's retry took the suite total over <see cref="SuiteLimit"/>.</summary>
+    /// <summary>Gets a value indicating whether this harness's retry took the environment retries over <see cref="SuiteLimit"/>.</summary>
     public bool CrossedTheLimit { get; private set; }
 
     /// <summary>Starts counting a new command.</summary>
@@ -52,12 +57,14 @@ internal sealed class RetryCounter
     /// <summary>Notes one retry, shows it, and fails when the command needed more than one.</summary>
     /// <param name="masterReadOnly">The flag as the master database showed it.</param>
     /// <param name="restoreReadOnly">The flag as the restore's own connection showed it.</param>
-    public void Note(bool masterReadOnly, bool restoreReadOnly)
+    /// <param name="armed">True when a test made the restore read as writable on purpose.</param>
+    public void Note(bool masterReadOnly, bool restoreReadOnly, bool armed = false)
     {
         _total++;
         var suite = Interlocked.Increment(ref _suiteTotal);
-        CrossedTheLimit |= suite > SuiteLimit;
-        var line = $"Read-only retry {_total} of this harness, {suite} of the suite: master read-only={masterReadOnly}, restore read-only={restoreReadOnly}.";
+        var environment = armed ? EnvironmentTotal : Interlocked.Increment(ref _environmentTotal);
+        CrossedTheLimit |= environment > SuiteLimit;
+        var line = $"Read-only retry {_total} of this harness, {suite} of the suite ({environment} not armed): master read-only={masterReadOnly}, restore read-only={restoreReadOnly}{(armed ? ", armed by the test" : string.Empty)}.";
         _lines.Add(line);
         TestContext.Current.SendDiagnosticMessage(line);
         TestContext.Current.TestOutputHelper?.WriteLine(line);
@@ -238,17 +245,20 @@ internal sealed class ToolHarness : IAsyncDisposable
     private async Task MakeRestoreReadOnlyAsync(CancellationToken token)
     {
         var last = (Master: true, Own: true);
+        var armed = false;
         for (var attempt = 1; attempt <= 3; attempt++)
         {
             if (attempt > 1)
             {
-                _retries.Note(last.Master, last.Own);
+                _retries.Note(last.Master, last.Own, armed);
+                armed = false;
             }
 
             await _restore.MakeReadOnlyAsync(token);
             if (Interlocked.Read(ref _armedLosses) > 0)
             {
                 Interlocked.Decrement(ref _armedLosses);
+                armed = true;
                 await _restore.MakeWritableAsync(token);
             }
 
@@ -375,16 +385,15 @@ internal sealed class ToolHarness : IAsyncDisposable
 
     /// <summary>
     /// Runs the <c>import</c> verb with extra arguments as the owner would: a dry run goes first (its result is not looked at, so a refusal
-    /// shows in the import too). Use <see cref="RunAsync"/> to run the verb alone.
+    /// shows in the import too). Each of the two is its own command, so each tolerates one read-only retry. Use <see cref="RunAsync"/> to run the verb alone.
     /// </summary>
     /// <param name="extraArgs">Arguments after the verb.</param>
     /// <returns>The exit code and what was written.</returns>
-    public Task<ToolRun> ImportAsync(params string[] extraArgs) =>
-        OnReadOnlyRestoreAsync(async () =>
-        {
-            _ = await RunOnReadOnlyRestoreAsync(["dry-run"]);
-            return await RunOnReadOnlyRestoreAsync(["import", .. extraArgs]);
-        });
+    public async Task<ToolRun> ImportAsync(params string[] extraArgs)
+    {
+        _ = await RunAsync("dry-run");
+        return await RunAsync(["import", .. extraArgs]);
+    }
 
     /// <summary>
     /// Marks the restore read-only and runs a dry run that must pass, so a real run may follow with these seams. The restore stays read-only

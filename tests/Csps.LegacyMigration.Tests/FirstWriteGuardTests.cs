@@ -194,6 +194,7 @@ public sealed class FirstWriteGuardTests
             var line = harness.RetryLines.ShouldHaveSingleItem();
             line.ShouldContain("master read-only=");
             line.ShouldContain("restore read-only=");
+            line.ShouldContain("armed by the test");
             line.ShouldNotContain("Data Source", Case.Insensitive);
 
             var second = await harness.DryRunAsync();
