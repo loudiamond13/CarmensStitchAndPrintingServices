@@ -27,6 +27,9 @@ internal enum RunStep
     /// <summary>Saving the company expenses.</summary>
     SavingCompanyExpenses,
 
+    /// <summary>Writing the summary audit entry of a real run.</summary>
+    WritingAuditEntry,
+
     /// <summary>The run is done.</summary>
     Finished,
 }
@@ -65,6 +68,7 @@ internal sealed class RunProgress
         RunStep.PreparingGarments => "preparing the Garments product type",
         RunStep.SavingOrders => "saving orders",
         RunStep.SavingCompanyExpenses => "saving company expenses",
+        RunStep.WritingAuditEntry => "writing the audit entry",
         _ => "finished",
     };
 
