@@ -1,6 +1,6 @@
 # Phase 16: Legacy Data Import - Context
 
-*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-17T06:28:56-06:00*
+*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-17T06:56:14-06:00*
 
 **Gathered:** 2026-12-12
 **Status:** Ready for planning
@@ -136,6 +136,8 @@ The data rules are fixed by the approved `.planning/LEGACY-MAPPING.md` (15 D-55)
 - **D-86:** **D-84 is replaced.** It was asked on a wrong premise: the orchestrator said every saved record is rolled back, but earlier orders and batches commit in their own transactions (D-04). If the final audit-entry check fails, the import prints exactly: "The import stopped before its summary entry was saved. Records saved before this stay saved. Ask for help before running it again." and exits 1. (owner, 2026-12-17)
 - **D-87:** **No retry when the audit entry save hits a deadlock** (IN11-04). The run stops with the standard failed-run message, as the expense importer does. (owner, 2026-12-17)
 - **D-88:** **16-28 may make one comment-only edit in the protected shared folder (D-70).** It removes the review id at `tests/Csps.Legacy.Shared.Tests/LegacyTimeRulesTests.cs:10`. No code or behavior changes. (owner, 2026-12-17)
+- **D-89:** **The first-Manager command may write to `CSPS_Rehearsal` on this machine.** Only that name is added to the local allow list. It still needs a matching `--confirm-database`, and every other refusal stays. The queued invite goes nowhere. New plan 16-29 does this, with tests, and removes the "known stop" paragraph from the rehearsal steps. 16-22 depends on 16-29. (owner, 2026-12-17)
+- **D-90:** **The rehearsal script keeps its fixed path to the shared-machine preflight check.** If the check is missing, the script stops before changing anything. (owner, 2026-12-17)
 - **Not asked, kept as locked:** `MoneyTransfer.Import` (P4) is built and unit-tested as approved but not called by the tool; any transfer outside the 15 D-36 skip class (LEGACY-MAPPING) is a D-01 rejected row. Note: 16 D-36 above is a different ruling from 15 D-36. Company expense writes go through a small `ImportCompanyExpensesHandler` in Application (Claude's call, research Q8).
 
 ### Claude's Discretion
