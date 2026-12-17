@@ -1,0 +1,69 @@
+using Csps.Infrastructure.Persistence;
+using Csps.Legacy.Shared.Source;
+using Csps.LegacyMigration.Guards;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
+
+namespace Csps.LegacyMigration.Rehearsal;
+
+/// <summary>
+/// Drops and creates the empty rehearsal database through EF (16 D-24). The tables come afterwards from the reviewed idempotent script, run by
+/// the rehearsal script (16 D-37). The caller has already passed the target guard; the name is checked again here so a denied name is never dropped.
+/// </summary>
+internal static class RehearsalDatabase
+{
+    /// <summary>The compatibility level the rehearsal database must have, the level the host runs at.</summary>
+    public const int RequiredLevel = SqlCompatibility.Level;
+
+    /// <summary>Reads the compatibility level of a database, or null when the catalog has no such database.</summary>
+    /// <param name="connectionString">The database to read.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The level, or null.</returns>
+    public static async Task<int?> ReadLevelAsync(string connectionString, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
+
+        var database = new SqlConnectionStringBuilder(connectionString).InitialCatalog;
+        var catalog = DiscoveryDbContext.Open(connectionString);
+        await using (catalog.ConfigureAwait(false))
+        {
+            return await catalog.CatalogDatabases
+                .Where(row => row.Name == database)
+                .Select(static row => (int?)row.CompatibilityLevel)
+                .SingleOrDefaultAsync(cancellationToken)
+                .ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Drops the database if it exists, creates it empty and reads its level.</summary>
+    /// <param name="connectionString">The target the guard allowed.</param>
+    /// <param name="readLevel">Reads the level of the new database. Tests replace it.</param>
+    /// <param name="cancellationToken">Cancels the reset.</param>
+    /// <returns>True when the new database has the required level.</returns>
+    public static async Task<bool> ResetAsync(string connectionString, Func<string, CancellationToken, Task<int?>> readLevel, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
+        ArgumentNullException.ThrowIfNull(readLevel);
+
+        var name = new SqlConnectionStringBuilder(connectionString).InitialCatalog;
+        if (name.Length == 0 || TargetGuard.IsDenied(name))
+        {
+            throw new InvalidOperationException("The database is not one the rehearsal may drop.");
+        }
+
+        var options = new DbContextOptionsBuilder<CspsDbContext>();
+        CspsDbContextOptions.Configure(options, connectionString);
+        var context = new CspsDbContext(options.Options);
+        await using (context.ConfigureAwait(false))
+        {
+            SqlConnection.ClearAllPools();
+            await context.Database.EnsureDeletedAsync(cancellationToken).ConfigureAwait(false);
+            await context.GetService<IRelationalDatabaseCreator>().CreateAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        SqlConnection.ClearAllPools();
+        return await readLevel(connectionString, cancellationToken).ConfigureAwait(false) == RequiredLevel;
+    }
+}
