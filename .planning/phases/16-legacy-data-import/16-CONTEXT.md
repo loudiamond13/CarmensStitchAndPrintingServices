@@ -1,6 +1,6 @@
 # Phase 16: Legacy Data Import - Context
 
-*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-16T22:13:41-06:00*
+*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-16T23:00:13-06:00*
 
 **Gathered:** 2026-12-12
 **Status:** Ready for planning
@@ -126,6 +126,10 @@ The data rules are fixed by the approved `.planning/LEGACY-MAPPING.md` (15 D-55)
 - **D-76:** **The typed-back database name must match exactly, letter case included.** (owner, 2026-12-16)
 - **D-77:** **The reconciler compares the staff names inside note lines** ("received by", "removed by", "given by") with the legacy data, as D-65 intends (WR10-03). 16-27 builds it. (owner, 2026-12-16)
 - **D-78:** **Two 16-26 points are approved.** The D-66 and D-70 digit-only skip also covers a legacy user id made only of digits. The private report drops the words "by the owner's choice", because the reconciler's own staff matching has no owner override. (owner, 2026-12-16)
+- **D-79:** **D-72 is met by one database transaction.** The last unit's save and the audit entry are wrapped in one outer `InTransactionAsync`, so both commit or neither does, and the entry holds the real saved counts. It does not have to be a single `SaveChangesAsync` call. (owner, 2026-12-16)
+- **D-80:** **D-67 is not widened.** Tests get no extra raw SQL reads to confirm the read-only flag. 16-27 shows and caps the retries instead. Revisit only if the flake keeps appearing. (owner, 2026-12-16)
+- **D-81:** **A staff member renamed after the import shows as a note difference, and that is accepted.** The reconcile runs straight after the import, before staff use the site, and the runbook rule about not importing into a database staff have started using covers it. (owner, 2026-12-16)
+- **D-82:** **Ctrl+C at the hidden prompt reuses the existing cancelled sentence.** No new line is added. (owner, 2026-12-16)
 - **Not asked, kept as locked:** `MoneyTransfer.Import` (P4) is built and unit-tested as approved but not called by the tool; any transfer outside the 15 D-36 skip class (LEGACY-MAPPING) is a D-01 rejected row. Note: 16 D-36 above is a different ruling from 15 D-36. Company expense writes go through a small `ImportCompanyExpensesHandler` in Application (Claude's call, research Q8).
 
 ### Claude's Discretion
