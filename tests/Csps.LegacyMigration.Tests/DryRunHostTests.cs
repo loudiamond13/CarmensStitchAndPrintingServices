@@ -14,7 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Csps.LegacyMigration.Tests;
 
 /// <summary>
-/// 16 D-53 (WR8-01, IN6-02): a dry run reads the target through a connection that refuses every write and keeps the inactive import stamp
+/// 16 D-53: a dry run reads the target through a connection that refuses every write and keeps the inactive import stamp
 /// scope. The proof that it writes nothing compares every column of every row of every table before and after, on a target that already
 /// holds a staff order and a Garments entry, so an update is seen as well as an insert.
 /// </summary>

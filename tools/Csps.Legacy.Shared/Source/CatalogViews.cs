@@ -12,6 +12,8 @@ internal sealed class CatalogDatabaseRow
     public byte CompatibilityLevel { get; set; }
 
     public bool IsReadOnly { get; set; }
+
+    public DateTime CreateDate { get; set; }
 }
 
 /// <summary>A row of sys.tables.</summary>
@@ -209,6 +211,7 @@ internal static class CatalogViews
             entity.Property(row => row.DatabaseId).HasColumnName("database_id");
             entity.Property(row => row.CompatibilityLevel).HasColumnName("compatibility_level");
             entity.Property(row => row.IsReadOnly).HasColumnName("is_read_only");
+            entity.Property(row => row.CreateDate).HasColumnName("create_date");
         });
 
         builder.Entity<CatalogTableRow>(entity =>

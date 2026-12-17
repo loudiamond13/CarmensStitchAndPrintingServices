@@ -17,7 +17,7 @@ namespace Csps.LegacyMigration.Hosting;
 /// <summary>
 /// The tool's service provider over the target database. A real run registers the import stamp scope, the actor and the request context before
 /// the persistence services, so the inactive default never applies. A dry run leaves the stamp scope out, so it keeps the inactive default
-/// (IN6-02), and puts the read-only command guard on the target connection (16 D-53, WR8-01): any command that is not a LINQ read throws.
+/// and puts the read-only command guard on the target connection (16 D-53): any command that is not a LINQ read throws.
 /// Logging has no providers: nothing the framework would log (SQL text, row values, exception text) reaches a console or a file.
 /// </summary>
 internal static class MigrationHost

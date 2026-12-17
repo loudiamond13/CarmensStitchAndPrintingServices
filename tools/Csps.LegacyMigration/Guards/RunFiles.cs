@@ -34,7 +34,7 @@ internal sealed record RunFiles(string BackupPath, string ReceiptPath, string Ex
     }
 
     // The folder that holds Csps.slnx, found from where the tool runs; the current folder when there is none, so the files are then simply missing.
-    private static string RepositoryRoot()
+    internal static string RepositoryRoot()
     {
         foreach (var start in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
         {

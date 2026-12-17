@@ -6,8 +6,12 @@ namespace Csps.LegacyMigration.Tests;
 
 public sealed class ProgramTests
 {
-    // Dummy strings: a usage error is answered before any database is opened.
-    private static readonly MigrationSeams DummySeams = new("dummy-source", "dummy-target", TimeProvider.System, new Csps.LegacyMigration.Guards.RunFiles("dummy.bak", "dummy-receipt.md", "0000000000000000", "dummy-dry-run.txt"));
+    // A usage error is answered before any database is opened, and the verbs of these tests open none.
+    private static readonly MigrationSeams DummySeams = new(
+        @"Data Source=(localdb)\MSSQLLocalDB;Initial Catalog=dummy-source",
+        @"Data Source=(localdb)\MSSQLLocalDB;Initial Catalog=CSPS_Rehearsal",
+        TimeProvider.System,
+        new Csps.LegacyMigration.Guards.RunFiles("dummy.bak", "dummy-receipt.md", "0000000000000000", "dummy-dry-run.txt"));
 
     [Theory]
     [InlineData]
@@ -73,7 +77,7 @@ public sealed class ProgramTests
 
         await Program.RunAsync([], DummySeams, output, error, TestContext.Current.CancellationToken);
 
-        error.ToString().ShouldContain("<dry-run|import> [--dry-run]");
+        error.ToString().ShouldContain("<dry-run|import|reconcile> [--dry-run]");
         error.ToString().ShouldContain("Never run the import against a database staff have started using.");
     }
 
@@ -131,7 +135,12 @@ public sealed class ProgramTests
         await using (harness)
         {
             await harness.PrepareRealRunAsync();
-            var missing = harness.Seams with { LocalTargetConnection = harness.Seams.LocalTargetConnection.Replace(harness.TargetDatabaseName, "CSPS_Test_00000000-0000-0000-0000-000000000000", StringComparison.Ordinal) };
+            const string MissingName = "CSPS_Test_00000000-0000-0000-0000-000000000000";
+            var missing = harness.Seams with
+            {
+                LocalTargetConnection = harness.Seams.LocalTargetConnection.Replace(harness.TargetDatabaseName, MissingName, StringComparison.Ordinal),
+                AllowedLocalTarget = MissingName,
+            };
             using var output = new StringWriter();
             using var error = new StringWriter();
 
@@ -150,13 +159,15 @@ public sealed class ProgramTests
     {
         var seams = MigrationSeams.ForOwnerPc();
 
-        seams.SourceConnection.ShouldContain("CSPS_Legacy_Restore");
-        seams.LocalTargetConnection.ShouldContain("CSPS_Rehearsal");
-        seams.SourceConnection.ShouldContain(@"(localdb)\MSSQLLocalDB");
-        seams.LocalTargetConnection.ShouldContain(@"(localdb)\MSSQLLocalDB");
+        var source = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(seams.SourceConnection);
+        var target = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(seams.LocalTargetConnection);
+
+        source.InitialCatalog.ShouldBe("CSPS_Legacy_Restore");
+        target.InitialCatalog.ShouldBe("CSPS_Rehearsal");
+        source.DataSource.ShouldBe(@"(localdb)\MSSQLLocalDB");
+        target.DataSource.ShouldBe(@"(localdb)\MSSQLLocalDB");
         seams.Time.ShouldBeSameAs(TimeProvider.System);
         seams.ConfirmedPeople.ShouldBeSameAs(ConfirmedPeople.OwnerConfirmed);
-        new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(seams.LocalTargetConnection).InitialCatalog.ShouldBe(MigrationSeams.RehearsalDatabaseName);
     }
 
     [Fact]
@@ -223,6 +234,52 @@ public sealed class ProgramTests
         error.ToString().ShouldContain("cancelled");
         error.ToString().ShouldNotContain("SENTINEL");
         error.ToString().ShouldNotContain("unexpected error");
+    }
+
+    [Theory]
+    [InlineData("dry-run")]
+    [InlineData("import", "--dry-run")]
+    [InlineData("import")]
+    public async Task AFailedDryRunOrAFailureBeforeAnythingWasSavedSaysToRunTheDryRunAgain(params string[] args)
+    {
+        var verbs = new Dictionary<string, Program.Verb>(StringComparer.Ordinal)
+        {
+            ["dry-run"] = new([Program.DryRunOption], static (_, _, _, _, _, _) => throw new InvalidOperationException("SENTINEL-SECRET-7Q")),
+            ["import"] = new([Program.DryRunOption], static (_, _, _, _, progress, _) =>
+            {
+                progress.Enter(RunStep.CheckingRows);
+                throw new InvalidOperationException("SENTINEL-SECRET-7Q");
+            }),
+        };
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var exit = await Program.RunAsync(args, verbs, DummySeams, output, error, TestContext.Current.CancellationToken);
+
+        exit.ShouldBe(Program.Failed);
+        error.ToString().ShouldContain("Fix the problem named by the step and run the dry run again.");
+        error.ToString().ShouldNotContain("Run the import again to finish");
+        error.ToString().ShouldNotContain("SENTINEL");
+    }
+
+    [Fact]
+    public async Task AFailedImportThatReachedTheSavingStepStillSaysToRunTheImportAgain()
+    {
+        var verbs = new Dictionary<string, Program.Verb>(StringComparer.Ordinal)
+        {
+            ["import"] = new([Program.DryRunOption], static (_, _, _, _, progress, _) =>
+            {
+                progress.Enter(RunStep.SavingCompanyExpenses);
+                throw new InvalidOperationException("SENTINEL-SECRET-7Q");
+            }),
+        };
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        await Program.RunAsync(["import"], verbs, DummySeams, output, error, TestContext.Current.CancellationToken);
+
+        error.ToString().ShouldContain("Run the import again to finish");
+        error.ToString().ShouldNotContain("run the dry run again.");
     }
 
     [Fact]

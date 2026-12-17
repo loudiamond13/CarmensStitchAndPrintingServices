@@ -75,12 +75,11 @@ public sealed class DryRunReceiptTests
         {
             var clock = new FakeTimeProvider(TimeProvider.System.GetUtcNow());
             var seams = harness.Seams with { Time = clock };
-            await harness.Restore.MakeReadOnlyAsync(TestContext.Current.CancellationToken);
-            var dry = await RunAsync(seams, "dry-run");
+            var dry = await harness.RunWithSeamsOnReadOnlyRestoreAsync(seams, "dry-run");
             dry.ExitCode.ShouldBe(Program.Succeeded, dry.Error);
 
             clock.Advance(TimeSpan.FromMinutes(minutes));
-            var import = await RunAsync(seams, "import");
+            var import = await harness.RunWithSeamsOnReadOnlyRestoreAsync(seams, "import");
 
             if (passes)
             {
@@ -101,10 +100,9 @@ public sealed class DryRunReceiptTests
         await using (harness)
         {
             var now = TimeProvider.System.GetUtcNow();
-            await harness.Restore.MakeReadOnlyAsync(TestContext.Current.CancellationToken);
-            (await RunAsync(harness.Seams with { Time = new FakeTimeProvider(now.AddMinutes(5)) }, "dry-run")).ExitCode.ShouldBe(Program.Succeeded);
+            (await harness.RunWithSeamsOnReadOnlyRestoreAsync(harness.Seams with { Time = new FakeTimeProvider(now.AddMinutes(5)) }, "dry-run")).ExitCode.ShouldBe(Program.Succeeded);
 
-            var import = await RunAsync(harness.Seams with { Time = new FakeTimeProvider(now) }, "import");
+            var import = await harness.RunWithSeamsOnReadOnlyRestoreAsync(harness.Seams with { Time = new FakeTimeProvider(now) }, "import");
 
             AssertRefused(import, RunGuard.NoFreshDryRun);
         }
@@ -136,14 +134,11 @@ public sealed class DryRunReceiptTests
             var other = await Csps.Testing.CspsDatabase.CreateAsync();
             await using (other)
             {
-                var seams = harness.Seams with { LocalTargetConnection = other.ConnectionString };
-                using var output = new StringWriter();
-                using var error = new StringWriter();
+                var seams = harness.Seams with { LocalTargetConnection = other.ConnectionString, AllowedLocalTarget = other.DatabaseName };
 
-                var exit = await Program.RunAsync(["import"], seams, output, error, TestContext.Current.CancellationToken);
+                var run = await harness.RunWithSeamsOnReadOnlyRestoreAsync(seams, "import");
 
-                exit.ShouldBe(Program.Refused);
-                error.ToString().Trim().ShouldBe(RunGuard.NoFreshDryRun);
+                AssertRefused(run, RunGuard.NoFreshDryRun);
             }
         }
     }
@@ -284,17 +279,6 @@ public sealed class DryRunReceiptTests
         receipt.IsFreshAt(passed.AddMinutes(60)).ShouldBeTrue();
         receipt.IsFreshAt(passed.AddMinutes(60).AddTicks(1)).ShouldBeFalse();
         receipt.IsFreshAt(passed.AddTicks(-1)).ShouldBeFalse();
-    }
-
-    private static Task<ToolRun> RunAsync(Csps.LegacyMigration.Hosting.MigrationSeams seams, params string[] args) =>
-        RunWithAsync(seams, args);
-
-    private static async Task<ToolRun> RunWithAsync(Csps.LegacyMigration.Hosting.MigrationSeams seams, string[] args)
-    {
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-        var exit = await Program.RunAsync(args, seams, output, error, TestContext.Current.CancellationToken);
-        return new ToolRun(exit, output.ToString(), error.ToString());
     }
 
     private static void AssertRefused(ToolRun run, string line)
