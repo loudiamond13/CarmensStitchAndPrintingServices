@@ -59,6 +59,21 @@ internal static class TargetGuard
     /// <summary>The connection string could not be read.</summary>
     public const string Unreadable = "Refusing: the connection string could not be read.";
 
+    /// <summary>The hidden prompt gave nothing (empty, or the input is redirected).</summary>
+    public const string NoneEntered = "No connection string was entered.";
+
+    /// <summary>The connection string names no database.</summary>
+    public const string NoDatabase = "Refusing: the connection string must name the database.";
+
+    /// <summary>The live connection is not encrypted (16 D-39).</summary>
+    public const string NotEncrypted = "Refusing: the live connection must be encrypted (Encrypt=True or Strict).";
+
+    /// <summary>The typed name is not the database name.</summary>
+    public const string NameMismatch = "Refusing: the typed name is not the database name.";
+
+    /// <summary>The server certificate is not checked; the owner records the choice (16 D-39).</summary>
+    public const string TrustWarning = "Warning: the server certificate is not checked (TrustServerCertificate=True). Record this choice.";
+
     private const string BetsPrefix = "BetsLLC_";
 
     private static readonly string[] DeniedNames = ["CSPS_Dev", "CSPS_E2E", "CSPS_Legacy_Restore"];
@@ -83,13 +98,30 @@ internal static class TargetGuard
     {
         ArgumentNullException.ThrowIfNull(seams);
 
-        _ = realImport;
-        return choice == TargetChoice.Local ? ResolveLocal(seams) : Refuse(NeedsLive);
+        if (choice == TargetChoice.Local)
+        {
+            return Check(seams.LocalTargetConnection, seams, fromPrompt: false, realImport);
+        }
+
+        var typed = seams.PromptForConnection();
+        return string.IsNullOrWhiteSpace(typed) ? Refuse(NoneEntered) : Check(typed, seams, fromPrompt: true, realImport);
     }
 
-    private static TargetResolution ResolveLocal(MigrationSeams seams)
+    /// <summary>Tells whether the typed line is exactly the database name of the target (16 D-21).</summary>
+    /// <param name="resolution">The resolved target.</param>
+    /// <param name="typed">The line the owner typed.</param>
+    /// <returns>True when the name matches.</returns>
+    public static bool Confirms(TargetResolution resolution, string? typed)
     {
-        if (Parse(seams.LocalTargetConnection) is not { } builder)
+        ArgumentNullException.ThrowIfNull(resolution);
+
+        return typed is not null && resolution.Database.Length > 0 && string.Equals(typed.Trim(), resolution.Database, StringComparison.Ordinal);
+    }
+
+    // The checks every target passes: readable, named, not denied, then the local rules or the remote rules by its data source.
+    private static TargetResolution Check(string connection, MigrationSeams seams, bool fromPrompt, bool realImport)
+    {
+        if (Parse(connection) is not { } builder)
         {
             return Refuse(Unreadable);
         }
@@ -99,14 +131,37 @@ internal static class TargetGuard
             return Refuse(NotRehearsal);
         }
 
-        if (!IsLocal(builder, seams))
+        if (IsLocal(builder, seams))
+        {
+            return IsDenied(seams.AllowedLocalTarget) || !string.Equals(builder.InitialCatalog, seams.AllowedLocalTarget, StringComparison.OrdinalIgnoreCase)
+                ? Refuse(NotRehearsal)
+                : new TargetResolution { Connection = connection };
+        }
+
+        if (!fromPrompt)
         {
             return Refuse(NeedsLive);
         }
 
-        return IsDenied(seams.AllowedLocalTarget) || !string.Equals(builder.InitialCatalog, seams.AllowedLocalTarget, StringComparison.OrdinalIgnoreCase)
-            ? Refuse(NotRehearsal)
-            : new TargetResolution { Connection = seams.LocalTargetConnection };
+        if (builder.InitialCatalog.Length == 0)
+        {
+            return Refuse(NoDatabase);
+        }
+
+        if (builder.Encrypt != SqlConnectionEncryptOption.Mandatory && builder.Encrypt != SqlConnectionEncryptOption.Strict)
+        {
+            return Refuse(NotEncrypted);
+        }
+
+        return new TargetResolution
+        {
+            Connection = connection,
+            Remote = true,
+            Server = builder.DataSource,
+            Database = builder.InitialCatalog,
+            Warning = builder.TrustServerCertificate ? TrustWarning : null,
+            NeedsTypedName = realImport,
+        };
     }
 
     private static bool IsLocal(SqlConnectionStringBuilder builder, MigrationSeams seams) =>

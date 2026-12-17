@@ -24,19 +24,27 @@ internal static class Program
     /// <summary>The option that stops a real import cleanly after a number of orders; it takes a whole number above zero.</summary>
     public const string StopAfterOrdersOption = "--stop-after-orders";
 
+    /// <summary>The option that sends the run to the live database; the connection string comes from the hidden prompt (16 D-17, D-19).</summary>
+    public const string LiveOption = "--live";
+
+    /// <summary>The sentence shown when <c>--stop-after-orders</c> is combined with <c>--live</c> (16 D-55).</summary>
+    public const string StopAfterLiveRefusal = "--stop-after-orders works only on the local rehearsal database, not with --live.";
+
     /// <summary>The runbook warning shown with the usage line (16 D-45, P2-06).</summary>
     public const string RunbookLine = "Never run the import against a database staff have started using.";
 
     private const string CancelledMessage = "The run was cancelled. Nothing partial was written: an order or batch being saved was rolled back, and a second run skips what is already saved.";
+
+    private const string FailedBeforeWritesMessage = "The run failed with an unexpected error. No details are printed, because they can hold names or amounts. Fix the problem named by the step and run the dry run again. If it fails the same way, ask for help.";
 
     private const string FailedMessage = "The run failed with an unexpected error. No details are printed, because they can hold names or amounts. Run the import again to finish: what is already saved is skipped. If it asks for a dry run first, do that and then run the import. If it fails the same way, ask for help.";
 
     // Verb name to its handler and the options it accepts. Later plans add their verbs here.
     private static readonly IReadOnlyDictionary<string, Verb> Verbs = new Dictionary<string, Verb>(StringComparer.Ordinal)
     {
-        ["dry-run"] = new([DryRunOption], static (_, seams, output, error, progress, token) => ImportCommand.RunAsync(seams, dryRun: true, progress, output, error, token)),
-        ["import"] = new([DryRunOption, StopAfterOrdersOption], static (options, seams, output, error, progress, token) => ImportCommand.RunAsync(seams, options.Contains(DryRunOption), progress, output, error, token), WritesWithoutDryRun: true),
-        ["reconcile"] = new([], static (_, seams, output, error, _, token) => ReconcileAsync(seams, output, error, token)),
+        ["dry-run"] = new([DryRunOption, LiveOption], static (_, seams, output, error, progress, token) => ImportCommand.RunAsync(seams, dryRun: true, progress, output, error, token)),
+        ["import"] = new([DryRunOption, StopAfterOrdersOption, LiveOption], static (options, seams, output, error, progress, token) => ImportCommand.RunAsync(seams, options.Contains(DryRunOption), progress, output, error, token), WritesWithoutDryRun: true),
+        ["reconcile"] = new([LiveOption], static (_, seams, output, error, _, token) => ReconcileAsync(seams, output, error, token)),
     };
 
     /// <summary>What a verb does with the options it was given.</summary>
@@ -117,14 +125,42 @@ internal static class Program
             return UsageError;
         }
 
+        var live = found.Options.Contains(LiveOption);
+        if (live && found.StopAfterOrders is not null)
+        {
+            await error.WriteLineAsync(StopAfterLiveRefusal).ConfigureAwait(false);
+            return UsageError;
+        }
+
         var progress = new RunProgress();
+        var isDryRun = found.Name == "dry-run" || found.Options.Contains(DryRunOption);
         try
         {
-            var target = TargetGuard.Resolve(TargetChoice.Local, seams, realImport: found.Verb.WritesWithoutDryRun && !found.Options.Contains(DryRunOption));
+            var log = new RunLog(output, error, dryRun: false);
+            var target = TargetGuard.Resolve(live ? TargetChoice.Live : TargetChoice.Local, seams, realImport: found.Verb.WritesWithoutDryRun && !isDryRun);
             if (target.Refusal is { } refusal)
             {
-                await new RunLog(output, error, dryRun: false).RefusedAsync(refusal).ConfigureAwait(false);
+                await log.RefusedAsync(refusal).ConfigureAwait(false);
                 return Refused;
+            }
+
+            if (target.Remote)
+            {
+                await log.TargetShownAsync(target.Server, target.Database).ConfigureAwait(false);
+                if (target.Warning is { } warning)
+                {
+                    await log.NoticeAsync(warning).ConfigureAwait(false);
+                }
+
+                if (target.NeedsTypedName)
+                {
+                    await log.TypeNameAsync().ConfigureAwait(false);
+                    if (!TargetGuard.Confirms(target, seams.ReadConfirmation()))
+                    {
+                        await log.RefusedAsync(TargetGuard.NameMismatch).ConfigureAwait(false);
+                        return Refused;
+                    }
+                }
             }
 
             var run = seams with { LocalTargetConnection = target.Connection! };
@@ -144,7 +180,7 @@ internal static class Program
         }
         catch (Exception)
         {
-            await error.WriteLineAsync(FailedMessage).ConfigureAwait(false);
+            await error.WriteLineAsync(isDryRun || progress.Step < RunStep.SavingOrders ? FailedBeforeWritesMessage : FailedMessage).ConfigureAwait(false);
             await new RunLog(output, error, dryRun: false).InterruptedAsync(progress).ConfigureAwait(false);
             return Failed;
         }
@@ -159,7 +195,7 @@ internal static class Program
     }
 
     // "--dry-run" alone means the dry-run verb. Any option the verb does not accept is a usage error. "--stop-after-orders" takes one whole number above zero.
-    private static (Verb Verb, HashSet<string> Options, int? StopAfterOrders)? ChooseVerb(string[] args, IReadOnlyDictionary<string, Verb> verbs)
+    private static (string Name, Verb Verb, HashSet<string> Options, int? StopAfterOrders)? ChooseVerb(string[] args, IReadOnlyDictionary<string, Verb> verbs)
     {
         if (args.Length == 0)
         {
@@ -195,9 +231,9 @@ internal static class Program
             }
         }
 
-        return (verb, options, stopAfter);
+        return (name, verb, options, stopAfter);
     }
 
     private static string UsageText(IReadOnlyDictionary<string, Verb> verbs) =>
-        $"Usage: dotnet run --project tools/Csps.LegacyMigration -- <{string.Join('|', verbs.Keys.Order(StringComparer.Ordinal))}> [{DryRunOption}] [{StopAfterOrdersOption} <n>]." + Environment.NewLine + RunbookLine;
+        $"Usage: dotnet run --project tools/Csps.LegacyMigration -- <{string.Join('|', verbs.Keys.Order(StringComparer.Ordinal))}> [{DryRunOption}] [{StopAfterOrdersOption} <n>] [{LiveOption}]." + Environment.NewLine + RunbookLine;
 }

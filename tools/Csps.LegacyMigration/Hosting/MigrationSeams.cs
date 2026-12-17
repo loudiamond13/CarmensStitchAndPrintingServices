@@ -53,6 +53,8 @@ internal sealed record MigrationSeams(string SourceConnection, string LocalTarge
         var root = RunFiles.RepositoryRoot();
         return new MigrationSeams(OnLocalDb(LegacySource.DatabaseName), OnLocalDb(RehearsalDatabaseName), TimeProvider.System, RunFiles.OnOwnerPc(VerifiedHashPrefix))
         {
+            PromptForConnection = HiddenPrompt.ReadFromConsole,
+            ReadConfirmation = HiddenPrompt.ReadTypedLine,
             PrivateReportFolder = Path.Combine(root, RunFiles.LocalFolder, RunFiles.DryRunFolder),
             SummaryPath = Path.Combine(root, ".planning", "phases", "16-legacy-data-import", "16-RECONCILIATION-SUMMARY.md"),
         };

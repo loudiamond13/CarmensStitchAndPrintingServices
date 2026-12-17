@@ -12,6 +12,7 @@ namespace Csps.LegacyMigration.Tests;
 public sealed class TargetGuardTests
 {
     private const string MadeUpHost = "sql0000.example.invalid";
+    private const string LiveDatabase = "db_made_up_cspsdb";
 
     [Theory]
     [InlineData("dry-run")]
@@ -170,6 +171,313 @@ public sealed class TargetGuardTests
             run.Error.ShouldNotContain(outside);
             Directory.Exists(outside).ShouldBeFalse();
         }
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task AnEmptyHiddenPromptStopsTheRunWithExitTwo(string? typed)
+    {
+        var run = await ToolHarness.RunWithSeamsAsync(LiveSeams(typed), "import", "--live");
+
+        run.ExitCode.ShouldBe(Program.Refused);
+        run.Error.Trim().ShouldBe(TargetGuard.NoneEntered);
+        run.Output.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Encrypt=False")]
+    [InlineData("Encrypt=Optional")]
+    [InlineData("Encrypt=No")]
+    public void ARemoteStringThatIsNotEncryptedIsRefused(string encrypt)
+    {
+        var resolution = TargetGuard.Resolve(TargetChoice.Live, LiveSeams(LiveString(encrypt)), realImport: false);
+
+        resolution.Refusal.ShouldBe(TargetGuard.NotEncrypted);
+        resolution.Connection.ShouldBeNull();
+        TargetGuard.NotEncrypted.ShouldBe("Refusing: the live connection must be encrypted (Encrypt=True or Strict).");
+    }
+
+    [Theory]
+    [InlineData("Encrypt=True")]
+    [InlineData("Encrypt=Mandatory")]
+    [InlineData("Encrypt=Strict")]
+    [InlineData("")]
+    public void AMandatoryOrStrictOrUnsetEncryptionPassesTheCheck(string encrypt)
+    {
+        var resolution = TargetGuard.Resolve(TargetChoice.Live, LiveSeams(LiveString(encrypt)), realImport: false);
+
+        resolution.Refusal.ShouldBeNull();
+        resolution.Connection.ShouldNotBeNull();
+        resolution.Remote.ShouldBeTrue();
+        resolution.Server.ShouldBe(MadeUpHost);
+        resolution.Database.ShouldBe(LiveDatabase);
+        resolution.Warning.ShouldBeNull();
+    }
+
+    [Fact]
+    public void TrustingTheServerCertificateGivesTheWarningLine()
+    {
+        var resolution = TargetGuard.Resolve(TargetChoice.Live, LiveSeams(LiveString("Encrypt=True;TrustServerCertificate=True")), realImport: false);
+
+        resolution.Refusal.ShouldBeNull();
+        resolution.Warning.ShouldBe("Warning: the server certificate is not checked (TrustServerCertificate=True). Record this choice.");
+    }
+
+    [Fact]
+    public void AnImportAsksForTheNameAndADryRunOrReconcileDoesNot()
+    {
+        var seams = LiveSeams(LiveString("Encrypt=True"));
+
+        TargetGuard.Resolve(TargetChoice.Live, seams, realImport: true).NeedsTypedName.ShouldBeTrue();
+        TargetGuard.Resolve(TargetChoice.Live, seams, realImport: false).NeedsTypedName.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("db_made_up_cspsdb", true)]
+    [InlineData("  db_made_up_cspsdb  ", true)]
+    [InlineData("DB_MADE_UP_CSPSDB", false)]
+    [InlineData("db_made_up", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void OnlyTheExactDatabaseNameConfirms(string? typed, bool confirms)
+    {
+        var resolution = TargetGuard.Resolve(TargetChoice.Live, LiveSeams(LiveString("Encrypt=True")), realImport: true);
+
+        TargetGuard.Confirms(resolution, typed).ShouldBe(confirms);
+    }
+
+    [Fact]
+    public async Task AnImportOnTheLiveRouteShowsTheTwoLinesAndAWrongNameExitsTwo()
+    {
+        var asked = 0;
+        var seams = LiveSeams(LiveString("Encrypt=True")) with { ReadConfirmation = () => { asked++; return "not-the-name"; } };
+
+        var run = await ToolHarness.RunWithSeamsAsync(seams, "import", "--live");
+
+        run.ExitCode.ShouldBe(Program.Refused);
+        asked.ShouldBe(1);
+        run.Output.ShouldBe($"Target server: {MadeUpHost}{Environment.NewLine}Target database: {LiveDatabase}{Environment.NewLine}Type the database name to continue:{Environment.NewLine}");
+        run.Error.Trim().ShouldBe(TargetGuard.NameMismatch);
+        AssertNoSecrets(run);
+    }
+
+    [Fact]
+    public async Task TheRightNameContinuesAndTheRunStopsAtTheNextGuardWithoutOpeningAConnection()
+    {
+        var seams = LiveSeams(LiveString("Encrypt=True")) with { ReadConfirmation = () => LiveDatabase };
+
+        var run = await ToolHarness.RunWithSeamsAsync(seams, "import", "--live");
+
+        run.Output.ShouldContain("Type the database name to continue:");
+        run.Error.Trim().ShouldBe(RunGuard.Unreadable);
+        run.ExitCode.ShouldBe(Program.Refused);
+        AssertNoSecrets(run);
+    }
+
+    [Fact]
+    public async Task ADryRunOnTheLiveRouteShowsTheTwoLinesAndDoesNotAsk()
+    {
+        var seams = LiveSeams(LiveString("Encrypt=True;TrustServerCertificate=True")) with { ReadConfirmation = () => throw new InvalidOperationException("The dry run must not ask for the name.") };
+
+        var run = await ToolHarness.RunWithSeamsAsync(seams, "dry-run", "--live");
+
+        run.Output.ShouldContain($"Target server: {MadeUpHost}");
+        run.Output.ShouldContain($"Target database: {LiveDatabase}");
+        run.Output.ShouldNotContain("Type the database name");
+        run.Output.Split("Warning: the server certificate is not checked").Length.ShouldBe(2);
+        run.Error.Trim().ShouldBe(RunGuard.Unreadable);
+        AssertNoSecrets(run);
+    }
+
+    [Fact]
+    public async Task AnyVerbOnTheLiveRouteShowsTheTwoLinesWithoutAskingAndSeesTheLiveConnection()
+    {
+        string? seen = null;
+        var verbs = new Dictionary<string, Program.Verb>(StringComparer.Ordinal)
+        {
+            ["probe"] = new([Program.LiveOption], (_, seams, _, _, _, _) =>
+            {
+                seen = seams.LocalTargetConnection;
+                return Task.FromResult(Program.Succeeded);
+            }),
+        };
+        var live = LiveString("Encrypt=True");
+        var seams = LiveSeams(live) with { ReadConfirmation = () => throw new InvalidOperationException("Only a real import asks for the name.") };
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var exit = await Program.RunAsync(["probe", "--live"], verbs, seams, output, error, TestContext.Current.CancellationToken);
+
+        exit.ShouldBe(Program.Succeeded, error.ToString());
+        seen.ShouldBe(live);
+        output.ToString().ShouldContain($"Target database: {LiveDatabase}");
+        output.ToString().ShouldNotContain("Type the database name");
+        output.ToString().ShouldNotContain("not-a-real-password");
+    }
+
+    [Fact]
+    public async Task ARemoteStringWithoutLiveIsRefusedAndTheHiddenPromptIsNeverAsked()
+    {
+        var seams = MadeUpHostSeams("db_made_up") with
+        {
+            AllowedLocalTarget = "db_made_up",
+            LocalDataSource = @"(localdb)\MSSQLLocalDB",
+            PromptForConnection = () => throw new InvalidOperationException("Without --live nothing is asked."),
+        };
+
+        var run = await ToolHarness.RunWithSeamsAsync(seams, "dry-run");
+
+        run.ExitCode.ShouldBe(Program.Refused);
+        run.Error.Trim().ShouldBe(TargetGuard.NeedsLive);
+    }
+
+    [Theory]
+    [InlineData("import")]
+    [InlineData("dry-run")]
+    public async Task TheLiveRouteDoesNotAcceptStopAfterOrdersAndNothingIsAsked(string verb)
+    {
+        var seams = LiveSeams(LiveString("Encrypt=True")) with
+        {
+            PromptForConnection = () => throw new InvalidOperationException("Nothing may be asked."),
+            ReadConfirmation = () => throw new InvalidOperationException("Nothing may be asked."),
+        };
+
+        var run = await ToolHarness.RunWithSeamsAsync(seams, verb, "--live", "--stop-after-orders", "1");
+
+        run.ExitCode.ShouldBe(Program.UsageError);
+        run.Output.ShouldBeEmpty();
+        if (verb == "import")
+        {
+            run.Error.Trim().ShouldBe(Program.StopAfterLiveRefusal);
+        }
+    }
+
+    [Fact]
+    public void ADeniedDatabaseOnTheLiveRouteIsRefusedAndAnUnreadableOrNamelessStringIsRefused()
+    {
+        TargetGuard.Resolve(TargetChoice.Live, LiveSeams(LiveString("Encrypt=True", "CSPS_Dev")), realImport: false).Refusal.ShouldBe(TargetGuard.NotRehearsal);
+        TargetGuard.Resolve(TargetChoice.Live, LiveSeams(LiveString("Encrypt=True", "BetsLLC_Made_Up")), realImport: false).Refusal.ShouldBe(TargetGuard.NotRehearsal);
+        TargetGuard.Resolve(TargetChoice.Live, LiveSeams("this is not a connection string"), realImport: false).Refusal.ShouldBe(TargetGuard.Unreadable);
+        TargetGuard.Resolve(TargetChoice.Live, LiveSeams($"Data Source={MadeUpHost};Encrypt=True"), realImport: false).Refusal.ShouldBe(TargetGuard.NoDatabase);
+    }
+
+    [Fact]
+    public void ALiveStringThatNamesThisPcFollowsTheLocalRules()
+    {
+        var local = @"Data Source=(localdb)\MSSQLLocalDB;Initial Catalog=";
+        var seams = LiveSeams(local + "CSPS_Rehearsal") with { LocalDataSource = @"(localdb)\MSSQLLocalDB" };
+
+        var allowed = TargetGuard.Resolve(TargetChoice.Live, seams, realImport: true);
+        var other = TargetGuard.Resolve(TargetChoice.Live, seams with { PromptForConnection = () => local + "CSPS_Test_made_up" }, realImport: true);
+
+        allowed.Refusal.ShouldBeNull();
+        allowed.Remote.ShouldBeFalse();
+        allowed.NeedsTypedName.ShouldBeFalse();
+        other.Refusal.ShouldBe(TargetGuard.NotRehearsal);
+    }
+
+    [Fact]
+    public void TheHiddenPromptNeverEchoesWhatIsTyped()
+    {
+        var keys = new Queue<ConsoleKeyInfo>(Keys("ab", "Backspace", "c", "Enter"));
+        using var prompt = new StringWriter();
+
+        var typed = HiddenPrompt.Read(inputRedirected: false, keys.Dequeue, prompt);
+
+        typed.ShouldBe("ac");
+        prompt.ToString().ShouldBe(HiddenPrompt.Label + Environment.NewLine);
+        prompt.ToString().ShouldNotContain("a");
+    }
+
+    [Fact]
+    public void TheHiddenPromptIgnoresControlKeysAndAnExtraBackspace()
+    {
+        var keys = new Queue<ConsoleKeyInfo>(
+        [
+            new ConsoleKeyInfo('\0', ConsoleKey.Backspace, false, false, false),
+            new ConsoleKeyInfo('\t', ConsoleKey.Tab, false, false, false),
+            .. Keys("x", "Enter"),
+        ]);
+        using var prompt = new StringWriter();
+
+        HiddenPrompt.Read(inputRedirected: false, keys.Dequeue, prompt).ShouldBe("x");
+    }
+
+    [Fact]
+    public void TheHiddenPromptReturnsNothingAndReadsNoKeyWhenInputIsRedirected()
+    {
+        using var prompt = new StringWriter();
+
+        var typed = HiddenPrompt.Read(inputRedirected: true, static () => throw new InvalidOperationException("No key may be read."), prompt);
+
+        typed.ShouldBeNull();
+        prompt.ToString().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void TheHiddenPromptSourceReadsKeysWithoutEcho()
+    {
+        var text = File.ReadAllText(Path.Combine(RepositoryRoot(), "tools", "Csps.LegacyMigration", "Guards", "HiddenPrompt.cs"));
+
+        text.ShouldContain("intercept: true");
+    }
+
+    private static string LiveString(string option, string database = LiveDatabase) =>
+        $"Data Source={MadeUpHost};Initial Catalog={database};User Id=made_up_user;Password=not-a-real-password;Connect Timeout=1" + (option.Length == 0 ? string.Empty : ";" + option);
+
+    private static MigrationSeams LiveSeams(string? typed) =>
+        MadeUpHostSeams("db_unused") with
+        {
+            LocalTargetConnection = "Data Source=(localdb)\\MSSQLLocalDB;Initial Catalog=CSPS_Rehearsal",
+            LocalDataSource = @"(localdb)\MSSQLLocalDB",
+            PromptForConnection = () => typed,
+        };
+
+    private static IEnumerable<ConsoleKeyInfo> Keys(params string[] items)
+    {
+        foreach (var item in items)
+        {
+            switch (item)
+            {
+                case "Enter":
+                    yield return new ConsoleKeyInfo('\r', ConsoleKey.Enter, false, false, false);
+                    break;
+                case "Backspace":
+                    yield return new ConsoleKeyInfo('\b', ConsoleKey.Backspace, false, false, false);
+                    break;
+                default:
+                    foreach (var letter in item)
+                    {
+                        yield return new ConsoleKeyInfo(letter, ConsoleKey.A, false, false, false);
+                    }
+
+                    break;
+            }
+        }
+    }
+
+    private static void AssertNoSecrets(ToolRun run)
+    {
+        foreach (var secret in new[] { "not-a-real-password", "made_up_user", "User Id", "Password", "Data Source", "Connect Timeout" })
+        {
+            run.Output.ShouldNotContain(secret, Case.Insensitive);
+            run.Error.ShouldNotContain(secret, Case.Insensitive);
+        }
+    }
+
+    private static string RepositoryRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "Csps.slnx")))
+            {
+                return directory.FullName;
+            }
+        }
+
+        throw new InvalidOperationException("The repository root (Csps.slnx) was not found.");
     }
 
     private static MigrationSeams MadeUpHostSeams(string database) =>
