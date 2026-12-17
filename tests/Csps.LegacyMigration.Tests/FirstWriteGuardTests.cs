@@ -136,6 +136,28 @@ public sealed class FirstWriteGuardTests
     }
 
     [Fact]
+    public async Task ADryRunRefusesWhenTheEarlierReceiptCannotBeRemoved()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only a system that refuses to delete an open file can hold the receipt.");
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            await harness.PrepareRealRunAsync();
+            var held = new FileStream(harness.DryRunReceiptPath, FileMode.Open, FileAccess.Read, FileShare.None);
+            await using (held)
+            {
+                var dry = await harness.DryRunAsync();
+
+                dry.ExitCode.ShouldBe(Program.Refused);
+                dry.Error.Trim().ShouldBe("The receipt of an earlier dry run could not be removed. Close what holds it and run the dry run again.");
+                dry.Error.Trim().ShouldBe(RunGuard.ReceiptNotRemoved);
+            }
+
+            File.Exists(harness.DryRunReceiptPath).ShouldBeTrue();
+        }
+    }
+
+    [Fact]
     public async Task AnInterruptedDryRunLeavesNoReceipt()
     {
         var harness = await ToolHarness.CreateAsync();

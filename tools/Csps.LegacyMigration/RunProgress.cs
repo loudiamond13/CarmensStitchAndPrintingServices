@@ -29,6 +29,9 @@ internal enum RunStep
 
     /// <summary>The run is done.</summary>
     Finished,
+
+    /// <summary>Reading both databases and comparing them in a reconcile.</summary>
+    Reconciling,
 }
 
 /// <summary>
@@ -65,6 +68,7 @@ internal sealed class RunProgress
         RunStep.PreparingGarments => "preparing the Garments product type",
         RunStep.SavingOrders => "saving orders",
         RunStep.SavingCompanyExpenses => "saving company expenses",
+        RunStep.Reconciling => "reconciling the two databases",
         _ => "finished",
     };
 

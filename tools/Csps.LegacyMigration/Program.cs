@@ -39,12 +39,14 @@ internal static class Program
 
     private const string FailedMessage = "The run failed with an unexpected error. No details are printed, because they can hold names or amounts. Run the import again to finish: what is already saved is skipped. If it asks for a dry run first, do that and then run the import. If it fails the same way, ask for help.";
 
-    // Verb name to its handler and the options it accepts. Later plans add their verbs here.
-    private static readonly IReadOnlyDictionary<string, Verb> Verbs = new Dictionary<string, Verb>(StringComparer.Ordinal)
+    private const string FailedReconcileMessage = "The reconcile failed with an unexpected error. No details are printed. Check that both databases can be reached and run it again.";
+
+    // Verb name to its handler and the options it accepts. Each verb says whether it writes without --dry-run.
+    internal static readonly IReadOnlyDictionary<string, Verb> Verbs = new Dictionary<string, Verb>(StringComparer.Ordinal)
     {
-        ["dry-run"] = new([DryRunOption, LiveOption], static (_, seams, output, error, progress, token) => ImportCommand.RunAsync(seams, dryRun: true, progress, output, error, token)),
+        ["dry-run"] = new([DryRunOption, LiveOption], static (_, seams, output, error, progress, token) => ImportCommand.RunAsync(seams, dryRun: true, progress, output, error, token), WritesWithoutDryRun: false),
         ["import"] = new([DryRunOption, StopAfterOrdersOption, LiveOption], static (options, seams, output, error, progress, token) => ImportCommand.RunAsync(seams, options.Contains(DryRunOption), progress, output, error, token), WritesWithoutDryRun: true),
-        ["reconcile"] = new([LiveOption], static (_, seams, output, error, _, token) => ReconcileAsync(seams, output, error, token)),
+        ["reconcile"] = new([LiveOption], static (_, seams, output, error, progress, token) => ReconcileAsync(seams, output, error, progress, token), WritesWithoutDryRun: false),
     };
 
     /// <summary>What a verb does with the options it was given.</summary>
@@ -60,8 +62,8 @@ internal static class Program
     /// <summary>One entry of the verb table.</summary>
     /// <param name="AllowedOptions">The options the verb accepts.</param>
     /// <param name="Handler">The verb's work.</param>
-    /// <param name="WritesWithoutDryRun">True when the verb writes to the target unless <c>--dry-run</c> is given (the import).</param>
-    internal sealed record Verb(IReadOnlyCollection<string> AllowedOptions, VerbHandler Handler, bool WritesWithoutDryRun = false);
+    /// <param name="WritesWithoutDryRun">True when the verb writes to the target unless <c>--dry-run</c> is given (the import). Every verb states it.</param>
+    internal sealed record Verb(IReadOnlyCollection<string> AllowedOptions, VerbHandler Handler, bool WritesWithoutDryRun);
 
     public static async Task<int> Main(string[] args)
     {
@@ -70,7 +72,7 @@ internal static class Program
         Console.CancelKeyPress += onCancel;
         try
         {
-            return await RunAsync(args, MigrationSeams.ForOwnerPc(), Console.Out, Console.Error, cancel.Token).ConfigureAwait(false);
+            return await RunAsync(args, MigrationSeams.ForOwnerPc().WithPromptsStoppedBy(cancel.Token), Console.Out, Console.Error, cancel.Token).ConfigureAwait(false);
         }
         finally
         {
@@ -138,6 +140,11 @@ internal static class Program
         {
             var log = new RunLog(output, error, dryRun: false);
             var target = TargetGuard.Resolve(live ? TargetChoice.Live : TargetChoice.Local, seams, realImport: found.Verb.WritesWithoutDryRun && !isDryRun);
+            if (live)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
             if (target.Refusal is { } refusal)
             {
                 await log.RefusedAsync(refusal).ConfigureAwait(false);
@@ -155,7 +162,9 @@ internal static class Program
                 if (target.NeedsTypedName)
                 {
                     await log.TypeNameAsync().ConfigureAwait(false);
-                    if (!TargetGuard.Confirms(target, seams.ReadConfirmation()))
+                    var typedName = seams.ReadConfirmation();
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (!TargetGuard.Confirms(target, typedName))
                     {
                         await log.RefusedAsync(TargetGuard.NameMismatch).ConfigureAwait(false);
                         return Refused;
@@ -180,19 +189,26 @@ internal static class Program
         }
         catch (Exception)
         {
-            await error.WriteLineAsync(isDryRun || progress.Step < RunStep.SavingOrders ? FailedBeforeWritesMessage : FailedMessage).ConfigureAwait(false);
+            await error.WriteLineAsync(FailureAdvice(progress, isDryRun)).ConfigureAwait(false);
             await new RunLog(output, error, dryRun: false).InterruptedAsync(progress).ConfigureAwait(false);
             return Failed;
         }
     }
 
     // Reads both databases again, compares them and writes the private report and the committed summary. The reports are printed as written or as refused.
-    private static async Task<int> ReconcileAsync(MigrationSeams seams, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    private static async Task<int> ReconcileAsync(MigrationSeams seams, TextWriter output, TextWriter error, RunProgress progress, CancellationToken cancellationToken)
     {
+        progress.Enter(RunStep.Reconciling);
         var outcome = await ReconcileCommand.RunAsync(new ReconcileRequest(seams.SourceConnection, seams.LocalTargetConnection, seams.PrivateReportFolder, seams.SummaryPath, seams.Time, seams.RepositoryRoot), cancellationToken).ConfigureAwait(false);
         await new RunLog(output, error, dryRun: false).ReconciledAsync(outcome).ConfigureAwait(false);
         return outcome.ExitCode;
     }
+
+    // The advice after an unexpected error depends on where the run was: a reconcile, a dry run or a failure before any write, or a failure after writes began.
+    private static string FailureAdvice(RunProgress progress, bool isDryRun) =>
+        progress.Step == RunStep.Reconciling ? FailedReconcileMessage
+        : isDryRun || progress.Step < RunStep.SavingOrders ? FailedBeforeWritesMessage
+        : FailedMessage;
 
     // "--dry-run" alone means the dry-run verb. Any option the verb does not accept is a usage error. "--stop-after-orders" takes one whole number above zero.
     private static (string Name, Verb Verb, HashSet<string> Options, int? StopAfterOrders)? ChooseVerb(string[] args, IReadOnlyDictionary<string, Verb> verbs)

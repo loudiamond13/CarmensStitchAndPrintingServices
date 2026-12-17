@@ -62,12 +62,22 @@ internal sealed record MigrationSeams(string SourceConnection, string LocalTarge
         var root = RunFiles.RepositoryRoot();
         return new MigrationSeams(OnLocalDb(LegacySource.DatabaseName), OnLocalDb(RehearsalDatabaseName), TimeProvider.System, RunFiles.OnOwnerPc(VerifiedHashPrefix))
         {
-            PromptForConnection = HiddenPrompt.ReadFromConsole,
-            ReadConfirmation = HiddenPrompt.ReadTypedLine,
+            PromptForConnection = static () => HiddenPrompt.ReadFromConsole(CancellationToken.None),
+            ReadConfirmation = static () => HiddenPrompt.ReadTypedLine(CancellationToken.None),
             PrivateReportFolder = Path.Combine(root, RunFiles.LocalFolder, RunFiles.DryRunFolder),
             SummaryPath = Path.Combine(root, ".planning", "phases", "16-legacy-data-import", "16-RECONCILIATION-SUMMARY.md"),
         };
     }
+
+    /// <summary>Makes both prompts stop waiting when the token is cancelled.</summary>
+    /// <param name="cancellationToken">The token of the run.</param>
+    /// <returns>These seams with prompts that a cancel stops.</returns>
+    public MigrationSeams WithPromptsStoppedBy(CancellationToken cancellationToken) =>
+        this with
+        {
+            PromptForConnection = () => HiddenPrompt.ReadFromConsole(cancellationToken),
+            ReadConfirmation = () => HiddenPrompt.ReadTypedLine(cancellationToken),
+        };
 
     /// <summary>Gives only the type name: a record would print the connection strings.</summary>
     /// <returns>The type name.</returns>
