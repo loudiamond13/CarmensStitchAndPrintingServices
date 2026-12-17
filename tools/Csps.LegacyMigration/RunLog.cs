@@ -12,7 +12,7 @@ namespace Csps.LegacyMigration;
 /// <param name="output">Where the progress lines go.</param>
 /// <param name="error">Where the problem lines go.</param>
 /// <param name="dryRun">True when nothing is written, so the sentences say "would be".</param>
-internal sealed class RunLog(TextWriter output, TextWriter error, bool dryRun)
+internal sealed partial class RunLog(TextWriter output, TextWriter error, bool dryRun)
 {
     /// <summary>Says how many orders were saved (or would be) and how many were already there.</summary>
     /// <param name="counts">The counts of the orders.</param>

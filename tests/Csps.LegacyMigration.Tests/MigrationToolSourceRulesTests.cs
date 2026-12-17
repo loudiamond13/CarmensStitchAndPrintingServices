@@ -39,6 +39,7 @@ public sealed partial class MigrationToolSourceRulesTests
     private const string AllowedInternal = "CspsUnitOfWork";
     private const string ProgramFile = "tools/Csps.LegacyMigration/Program.cs";
     private const string LogFile = "tools/Csps.LegacyMigration/RunLog.cs";
+    private const string LogTargetsFile = "tools/Csps.LegacyMigration/RunLog.Targets.cs";
     private const string HostFile = "tools/Csps.LegacyMigration/Hosting/MigrationHost.cs";
 
     [Fact]
@@ -61,10 +62,10 @@ public sealed partial class MigrationToolSourceRulesTests
         var files = ToolFiles();
 
         var consoleUsers = files.Where(relative => relative != ProgramFile && ConsoleUse(File.ReadLines(Path.Combine(root, relative))).Count > 0).ToList();
-        var writers = files.Where(relative => relative is not (ProgramFile or LogFile) && LineWrites(File.ReadLines(Path.Combine(root, relative))).Count > 0).ToList();
+        var writers = files.Where(relative => relative is not (ProgramFile or LogFile or LogTargetsFile) && LineWrites(File.ReadLines(Path.Combine(root, relative))).Count > 0).ToList();
 
         consoleUsers.ShouldBeEmpty("Only Program.cs touches the Console.");
-        writers.ShouldBeEmpty("Only RunLog.cs and Program.cs write lines to the output and error writers.");
+        writers.ShouldBeEmpty("Only the run log (RunLog.cs and its partial RunLog.Targets.cs) and Program.cs write lines to the output and error writers.");
     }
 
     [Fact]

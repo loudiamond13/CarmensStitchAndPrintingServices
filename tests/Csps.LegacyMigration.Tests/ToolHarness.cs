@@ -44,7 +44,14 @@ internal sealed class ToolHarness : IAsyncDisposable
             Path.Combine(folder, "fake-receipt.md"),
             backupHash[..16],
             Path.Combine(folder, "legacy-migration", "dry-run.txt"));
-        Seams = new MigrationSeams(restore.ConnectionString, target.ConnectionString, TimeProvider.System, files) { ConfirmedPeople = confirmed };
+        Seams = new MigrationSeams(restore.ConnectionString, target.ConnectionString, TimeProvider.System, files)
+        {
+            ConfirmedPeople = confirmed,
+            AllowedLocalTarget = target.DatabaseName,
+            LocalDataSource = new SqlConnectionStringBuilder(target.ConnectionString).DataSource,
+            PrivateReportFolder = Path.Combine(folder, "_local", "legacy-migration"),
+            SummaryPath = Path.Combine(folder, "committed", "16-RECONCILIATION-SUMMARY.md"),
+        };
     }
 
     /// <summary>The people pairs of the fake restore as the "owner" confirmed them: three legacy users, none matched to staff.</summary>
@@ -199,6 +206,40 @@ internal sealed class ToolHarness : IAsyncDisposable
     /// <summary>Runs the <c>dry-run</c> verb.</summary>
     /// <returns>The exit code and what was written.</returns>
     public Task<ToolRun> DryRunAsync() => RunAsync("dry-run");
+
+    /// <summary>The folder the private report goes into, inside a <c>_local</c> segment of the temp folder.</summary>
+    public string PrivateReportFolder => Seams.PrivateReportFolder;
+
+    /// <summary>The file the committed summary goes to, in the temp folder.</summary>
+    public string SummaryPath => Seams.SummaryPath;
+
+    /// <summary>Runs the <c>reconcile</c> verb. It does not need a read-only restore, so the restore is left as it is.</summary>
+    /// <param name="extraArgs">Arguments after the verb.</param>
+    /// <returns>The exit code and what was written.</returns>
+    public Task<ToolRun> ReconcileAsync(params string[] extraArgs) => RunRawAsync(["reconcile", .. extraArgs]);
+
+    /// <summary>Runs the tool with other seams than the harness's, with captured writers, and no change to the restore.</summary>
+    /// <param name="seams">The seams to run with.</param>
+    /// <param name="args">The command-line arguments.</param>
+    /// <returns>The exit code and what was written.</returns>
+    public static async Task<ToolRun> RunWithSeamsAsync(MigrationSeams seams, params string[] args)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var exit = await Program.RunAsync(args, seams, output, error, TestContext.Current.CancellationToken);
+        return new ToolRun(exit, output.ToString(), error.ToString());
+    }
+
+    /// <summary>Counts the orders in the target, soft-deleted ones included.</summary>
+    /// <returns>The number of orders.</returns>
+    public async Task<int> OrderCountAsync()
+    {
+        var context = _target.CreateContext();
+        await using (context.ConfigureAwait(false))
+        {
+            return await context.Orders.AsNoTracking().IgnoreQueryFilters().CountAsync(TestContext.Current.CancellationToken);
+        }
+    }
 
     /// <summary>
     /// Runs the <c>import</c> verb with extra arguments as the owner would: a dry run goes first (its result is not looked at, so a refusal

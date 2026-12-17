@@ -136,7 +136,7 @@ public sealed class DryRunReceiptTests
             var other = await Csps.Testing.CspsDatabase.CreateAsync();
             await using (other)
             {
-                var seams = harness.Seams with { LocalTargetConnection = other.ConnectionString };
+                var seams = harness.Seams with { LocalTargetConnection = other.ConnectionString, AllowedLocalTarget = other.DatabaseName };
                 using var output = new StringWriter();
                 using var error = new StringWriter();
 

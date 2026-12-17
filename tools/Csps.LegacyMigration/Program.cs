@@ -1,5 +1,7 @@
+using Csps.LegacyMigration.Guards;
 using Csps.LegacyMigration.Hosting;
 using Csps.LegacyMigration.Importing;
+using Csps.LegacyMigration.Reconciliation;
 
 namespace Csps.LegacyMigration;
 
@@ -33,7 +35,8 @@ internal static class Program
     private static readonly IReadOnlyDictionary<string, Verb> Verbs = new Dictionary<string, Verb>(StringComparer.Ordinal)
     {
         ["dry-run"] = new([DryRunOption], static (_, seams, output, error, progress, token) => ImportCommand.RunAsync(seams, dryRun: true, progress, output, error, token)),
-        ["import"] = new([DryRunOption, StopAfterOrdersOption], static (options, seams, output, error, progress, token) => ImportCommand.RunAsync(seams, options.Contains(DryRunOption), progress, output, error, token)),
+        ["import"] = new([DryRunOption, StopAfterOrdersOption], static (options, seams, output, error, progress, token) => ImportCommand.RunAsync(seams, options.Contains(DryRunOption), progress, output, error, token), WritesWithoutDryRun: true),
+        ["reconcile"] = new([], static (_, seams, output, error, _, token) => ReconcileAsync(seams, output, error, token)),
     };
 
     /// <summary>What a verb does with the options it was given.</summary>
@@ -49,7 +52,8 @@ internal static class Program
     /// <summary>One entry of the verb table.</summary>
     /// <param name="AllowedOptions">The options the verb accepts.</param>
     /// <param name="Handler">The verb's work.</param>
-    internal sealed record Verb(IReadOnlyCollection<string> AllowedOptions, VerbHandler Handler);
+    /// <param name="WritesWithoutDryRun">True when the verb writes to the target unless <c>--dry-run</c> is given (the import).</param>
+    internal sealed record Verb(IReadOnlyCollection<string> AllowedOptions, VerbHandler Handler, bool WritesWithoutDryRun = false);
 
     public static async Task<int> Main(string[] args)
     {
@@ -114,9 +118,21 @@ internal static class Program
         }
 
         var progress = new RunProgress();
-        var run = found.StopAfterOrders is { } limit ? seams with { StopAfterOrders = limit } : seams;
         try
         {
+            var target = TargetGuard.Resolve(TargetChoice.Local, seams, realImport: found.Verb.WritesWithoutDryRun && !found.Options.Contains(DryRunOption));
+            if (target.Refusal is { } refusal)
+            {
+                await new RunLog(output, error, dryRun: false).RefusedAsync(refusal).ConfigureAwait(false);
+                return Refused;
+            }
+
+            var run = seams with { LocalTargetConnection = target.Connection! };
+            if (found.StopAfterOrders is { } limit)
+            {
+                run = run with { StopAfterOrders = limit };
+            }
+
             return await found.Verb.Handler(found.Options, run, output, error, progress, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception) when (cancellationToken.IsCancellationRequested)
@@ -132,6 +148,14 @@ internal static class Program
             await new RunLog(output, error, dryRun: false).InterruptedAsync(progress).ConfigureAwait(false);
             return Failed;
         }
+    }
+
+    // Reads both databases again, compares them and writes the private report and the committed summary. The reports are printed as written or as refused.
+    private static async Task<int> ReconcileAsync(MigrationSeams seams, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    {
+        var outcome = await ReconcileCommand.RunAsync(new ReconcileRequest(seams.SourceConnection, seams.LocalTargetConnection, seams.PrivateReportFolder, seams.SummaryPath, seams.Time), cancellationToken).ConfigureAwait(false);
+        await new RunLog(output, error, dryRun: false).ReconciledAsync(outcome).ConfigureAwait(false);
+        return outcome.ExitCode;
     }
 
     // "--dry-run" alone means the dry-run verb. Any option the verb does not accept is a usage error. "--stop-after-orders" takes one whole number above zero.
