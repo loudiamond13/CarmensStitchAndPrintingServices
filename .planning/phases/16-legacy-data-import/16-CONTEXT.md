@@ -1,6 +1,6 @@
 # Phase 16: Legacy Data Import - Context
 
-*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-17T07:07:59-06:00*
+*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-17T09:36:21-06:00*
 
 **Gathered:** 2026-12-12
 **Status:** Ready for planning
@@ -141,6 +141,8 @@ The data rules are fixed by the approved `.planning/LEGACY-MAPPING.md` (15 D-55)
 - **D-91:** **The Manager's email and names never go on a command line** (WR12-01). The first-Manager command also reads them from environment variables set only on its own process. The command line still wins when both are given, and the rehearsal script uses the variables. Plan 16-29 does this. (owner, 2026-12-17)
 - **D-92:** **The rehearsal script waits for the owner to press Enter after it shows the preflight result, before it changes anything** (WR12-02). This is a documented owner prompt. Script tests never run it. (owner, 2026-12-17)
 - **D-93:** **D-37 is widened to `sqlcmd -b -I -i`** (IN12-01): without `-I`, the filtered index fails. A Ctrl+C during `rehearsal-reset` prints: "The reset was stopped. Run rehearsal-reset again before the next step." (IN12-07). (owner, 2026-12-17)
+- **D-94:** **The 16-29 wording is approved as planned.** That covers the usage addition naming `CSPS_BOOTSTRAP_EMAIL`, `CSPS_BOOTSTRAP_FIRST_NAME` and `CSPS_BOOTSTRAP_LAST_NAME`, the prompt "Press Enter to start the rehearsal, or Ctrl+C to stop", and the three commit line forms. The script's "value cannot be used as an argument" check and its sentence are removed, because no value is an argument any more under D-91. The script may run read-only `git rev-parse HEAD` and `git status --porcelain` to record the commit (IN12-02). (owner, 2026-12-17)
+- **D-95:** **A `-StopAfterOrders` value at or above the order count is handled by a rule in the docs and help only** (IN12-03). The script does not check it. The import already fails safe. (owner, 2026-12-17)
 - **Not asked, kept as locked:** `MoneyTransfer.Import` (P4) is built and unit-tested as approved but not called by the tool; any transfer outside the 15 D-36 skip class (LEGACY-MAPPING) is a D-01 rejected row. Note: 16 D-36 above is a different ruling from 15 D-36. Company expense writes go through a small `ImportCompanyExpensesHandler` in Application (Claude's call, research Q8).
 
 ### Claude's Discretion
