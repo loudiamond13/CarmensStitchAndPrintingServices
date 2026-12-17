@@ -1,6 +1,6 @@
 # Roadmap: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-17T06:56:14-06:00*
+*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-17T09:32:12-06:00*
 
 ## Overview
 
@@ -1725,7 +1725,7 @@ Plans:
 - [ ] 16-28-PLAN.md (wave 11): wave 10 review fixes (16 D-83 to D-85): the read-only flag flake found and fixed (diagnostic first, then three clean full runs), a fresh read inside the first-write check, the final audit-entry check tested with the approved sentence, direct test runs covered, the 1700 receipt-test flake and the last review ids removed
 
 **Wave 12** *(blocked on Wave 11 completion)*
-- [ ] 16-29-PLAN.md (wave 12): the first-Manager command may seed `CSPS_Rehearsal` (16 D-89), and the rehearsal steps lose the known-stop paragraph
+- [ ] 16-29-PLAN.md (wave 12): wave 11 review fixes and the rehearsal's Manager step (16 D-89, D-91 to D-93): the first-Manager command may seed `CSPS_Rehearsal` and reads the Manager's email and names from variables set only on its own process, the rehearsal script waits for Enter after the preflight, records the commit and checks every native call, the reset checks its own server and name and has its own cancel sentence, the denied-name tests cannot reach a real database, and the steps and bootstrap runbook are corrected and cross-checked against the tool and the script
 
 **Wave 13** *(blocked on Wave 12 completion)*
 - [ ] 16-22-PLAN.md (wave 13): owner rehearsal runs (two clean plus one interrupted) and sign-off (SC5)
