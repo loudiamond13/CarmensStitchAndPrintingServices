@@ -19,6 +19,22 @@ internal static class ReconcileEntity
     public const string StatusCategories = "Status categories";
 }
 
+/// <summary>The fixed names of the areas an unexplained line can name. They are printed in the reports, so the summary treats each as one of its own words.</summary>
+internal static class ReconcileArea
+{
+    public const string Counts = "Counts";
+    public const string Sums = "Sums";
+    public const string OrderFigures = "Order figures";
+    public const string ExtraOrders = "Extra orders";
+    public const string Attribution = "Attribution";
+    public const string CompanyExpenses = "Company expenses";
+    public const string Text = "Text";
+    public const string OrderTypes = "Order types";
+
+    /// <summary>Gets every area name.</summary>
+    public static IReadOnlyList<string> All { get; } = [Counts, Sums, OrderFigures, ExtraOrders, Attribution, CompanyExpenses, Text, OrderTypes];
+}
+
 /// <summary>The fixed names of the sums the reconciler compares.</summary>
 internal static class ReconcileSum
 {

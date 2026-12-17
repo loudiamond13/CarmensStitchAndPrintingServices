@@ -6,7 +6,7 @@ internal enum ReportRefusal
     /// <summary>Nothing was refused.</summary>
     None,
 
-    /// <summary>The private folder has no <c>_local</c> segment, so the private report would leave the private area (T-16-42).</summary>
+    /// <summary>The private folder is not inside the repository's own <c>_local</c> folder, so the private report would leave the private area (T-16-42).</summary>
     FolderOutsideLocal,
 
     /// <summary>The committed summary held a value the run read, or a peso sign (T-16-41).</summary>

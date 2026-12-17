@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Csps.LegacyMigration.Tests;
 
 /// <summary>
-/// The reconciler shares nothing with the import (16 D-14, T-16-34) and cannot write to either database (T-16-35). Every C# file of the
+/// The reconciler shares nothing with the import, its mapping or its people code (16 D-14, T-16-34) and cannot write to either database (T-16-35). Every C# file of the
 /// Reconciliation folder is scanned, comments included, so even a note cannot name the import's types.
 /// </summary>
 public sealed class ReconcilerIndependenceTests
@@ -30,6 +30,19 @@ public sealed class ReconcilerIndependenceTests
         "LegacyImportSource",
         "LegacyImportSet",
         "LegacyOrderParts",
+        "Csps.Legacy.Shared.Mapping",
+        "Csps.Legacy.Shared.People",
+        "LegacyAttribution",
+        "LegacyDates",
+        "LegacyValues",
+        "LegacyReasons",
+        "NoteLines",
+        "TieOffsets",
+        "LegacyTimeWindow",
+        "LegacyPeople",
+        "LegacyPersonResolver",
+        "PeopleProposal",
+        "LiveStaff",
     ];
 
     private static readonly string[] WriteNames = ["SaveChanges", "ExecuteUpdate", "ExecuteDelete", "CommitAsync", ".Commit("];
@@ -59,6 +72,12 @@ public sealed class ReconcilerIndependenceTests
     [InlineData("var plan = new ImportPlan();", true)]
     [InlineData("// MappedOrder is not used here", true)]
     [InlineData("LegacyImportMapping.MapOrder(order);", true)]
+    [InlineData("using Csps.Legacy.Shared.Mapping;", true)]
+    [InlineData("var day = LegacyDates.ToManilaDate(value);", true)]
+    [InlineData("var text = LegacyValues.Text(raw, 10);", true)]
+    [InlineData("using Csps.Legacy.Shared.People;", true)]
+    [InlineData("var people = LegacyPeople.Build(a, b, c, d);", true)]
+    [InlineData("using Csps.Legacy.Shared.Source;", false)]
     [InlineData("using Csps.LegacyMigration.Reconciliation;", false)]
     [InlineData("var order = new CspsOrder();", false)]
     public void TheScannerFlagsTheImportNamesAnywhereInTheText(string text, bool flagged) =>
@@ -75,11 +94,11 @@ public sealed class ReconcilerIndependenceTests
             .SelectMany(static type => type.GetMembers(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
             .SelectMany(MemberTypes)
             .Select(static type => type.Namespace)
-            .Where(static name => name is not null && name.StartsWith("Csps.LegacyMigration", StringComparison.Ordinal) && name != "Csps.LegacyMigration.Reconciliation")
+            .Where(static name => name is not null && ((name.StartsWith("Csps.LegacyMigration", StringComparison.Ordinal) && name != "Csps.LegacyMigration.Reconciliation") || (name.StartsWith("Csps.Legacy.Shared", StringComparison.Ordinal) && name != "Csps.Legacy.Shared.Source")))
             .Distinct()
             .ToList();
 
-        used.ShouldBeEmpty("Only the Reconciliation namespace may appear in the reconciler's own signatures.");
+        used.ShouldBeEmpty("Only the Reconciliation namespace and the shared row types may appear in the reconciler's own signatures.");
     }
 
     [Fact]

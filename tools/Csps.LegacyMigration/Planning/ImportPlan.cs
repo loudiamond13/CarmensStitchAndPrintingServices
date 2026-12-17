@@ -76,7 +76,7 @@ internal sealed class ImportPlan
         ArgumentNullException.ThrowIfNull(staffNames);
 
         var typeIds = set.OrderTypeIds ?? [];
-        var usedType = typeIds.Count > 0 ? typeIds.Min() : int.MinValue;
+        var usedType = UsedOrderType(set.Orders, typeIds);
         var created = TieOffsets.Assign(set.Orders.Where(static order => order.OrderDate is not null).Select(static order => (order.OrderId, order.OrderDate.GetValueOrDefault())));
         var context = new LegacyMappingContext(people, set.StatusNames, garmentsProductTypeId, staffNames, created, LegacyTimeWindow.ForRun(now), usedType);
         var parts = set.PartsByOrder();
@@ -131,6 +131,18 @@ internal sealed class ImportPlan
         ArgumentNullException.ThrowIfNull(more);
 
         return new ImportPlan(Orders, CompanyExpenses, Transformed, Explained, Listed, Skipped, Sort([.. Rejected, .. more]));
+    }
+
+    // The used order type is the listed type the most orders carry, a tie going to the lowest id (16 D-69). With no such order there is no
+    // used type: the stand-in matches nothing, so every order is refused.
+    private static int UsedOrderType(IReadOnlyList<Legacy.Shared.Source.FullOrdersRow> orders, IReadOnlyList<int> typeIds)
+    {
+        var listed = typeIds.ToHashSet();
+        var carried = orders.Where(order => order.OrderTypeId is { } id && listed.Contains(id))
+            .GroupBy(static order => order.OrderTypeId.GetValueOrDefault())
+            .Select(static group => (Id: group.Key, Count: group.Count()))
+            .ToList();
+        return carried.Count == 0 ? int.MinValue : carried.OrderByDescending(static type => type.Count).ThenBy(static type => type.Id).First().Id;
     }
 
     private static IReadOnlyList<PlanNote> Sort(IEnumerable<PlanNote> notes) =>
@@ -193,7 +205,8 @@ internal sealed class ImportPlan
         return skipped;
     }
 
-    // Images, legacy users, the item done flag, the status category and the unused order type: left out on purpose, each with its ruling.
+    // Images, legacy users, the item done flag, the status category and the unused order types: left out on purpose, each with its ruling.
+    // Only a status that had a category is listed as dropping one.
     private static IEnumerable<SkippedRow> LeftOut(LegacyImportSet set, LegacyPeople people, List<MappedOrder> orders, IReadOnlyList<int> typeIds, int usedType)
     {
         var culture = System.Globalization.CultureInfo.InvariantCulture;
@@ -212,7 +225,7 @@ internal sealed class ImportPlan
             yield return new SkippedRow(note.Entity, note.LegacyId.ToString(culture), note.ReasonKey, "15 D-40");
         }
 
-        foreach (var status in set.StatusNames.Keys.Order())
+        foreach (var status in (set.StatusIdsWithCategory ?? []).Order())
         {
             yield return new SkippedRow(PlanReasons.Statuses, status.ToString(culture), PlanReasons.StatusCategoryDropped, "15 D-18");
         }
