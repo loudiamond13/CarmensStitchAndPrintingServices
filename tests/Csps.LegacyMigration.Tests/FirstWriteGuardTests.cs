@@ -192,8 +192,8 @@ public sealed class FirstWriteGuardTests
             harness.ReadOnlyRetries.ShouldBe(1);
             RetryCounter.SuiteTotal.ShouldBeGreaterThanOrEqualTo(suiteBefore + 1);
             var line = harness.RetryLines.ShouldHaveSingleItem();
-            line.ShouldContain("master read-only=");
-            line.ShouldContain("restore read-only=");
+            line.ShouldContain("master=");
+            line.ShouldContain("own=");
             line.ShouldContain("armed by the test");
             line.ShouldNotContain("Data Source", Case.Insensitive);
 
