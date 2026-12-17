@@ -9,7 +9,8 @@ namespace Csps.LegacyMigration.Reconciliation;
 /// <param name="Quantity">The quantity.</param>
 /// <param name="UnitPrice">The unit price.</param>
 /// <param name="CreatedById">Who created it, or null.</param>
-internal sealed record CspsItem(int Quantity, decimal UnitPrice, Guid? CreatedById);
+/// <param name="Description">The stored description.</param>
+internal sealed record CspsItem(int Quantity, decimal UnitPrice, Guid? CreatedById, string Description = "");
 
 /// <summary>One payment of a legacy-numbered order in the target.</summary>
 /// <param name="Amount">The amount.</param>
@@ -21,13 +22,15 @@ internal sealed record CspsPayment(decimal Amount, Guid ReceivedByUserId, Guid? 
 /// <param name="IsFixed">True for a fixed amount, which is the only kind a legacy discount becomes.</param>
 /// <param name="Value">The value.</param>
 /// <param name="CreatedById">Who created it, or null.</param>
-internal sealed record CspsDiscount(bool IsFixed, decimal Value, Guid? CreatedById);
+/// <param name="Reason">The stored reason.</param>
+internal sealed record CspsDiscount(bool IsFixed, decimal Value, Guid? CreatedById, string Reason = "");
 
 /// <summary>One order expense of a legacy-numbered order in the target.</summary>
 /// <param name="Amount">The amount.</param>
 /// <param name="PaidByUserId">Who paid it.</param>
 /// <param name="CreatedById">Who created it, or null.</param>
-internal sealed record CspsOrderExpense(decimal Amount, Guid PaidByUserId, Guid? CreatedById);
+/// <param name="Description">The stored description, or null when it is blank.</param>
+internal sealed record CspsOrderExpense(decimal Amount, Guid PaidByUserId, Guid? CreatedById, string? Description = "");
 
 /// <summary>One order of the target whose number is in the legacy form, with its stored figures and child rows.</summary>
 /// <param name="Number">The order number.</param>
@@ -71,7 +74,8 @@ internal sealed record CspsOrder(
 /// <param name="CreatedById">Who created it, or null.</param>
 /// <param name="ExpenseDate">The stored expense date; the default date stands for a value that was not read, and never equals a real one.</param>
 /// <param name="CategoryId">The stored category; the empty id stands for a value that was not read, and never equals a real one.</param>
-internal sealed record CspsCompanyExpense(int LegacyId, decimal Amount, Guid PaidByUserId, Guid? CreatedById, DateOnly ExpenseDate = default, Guid CategoryId = default);
+/// <param name="Description">The stored description.</param>
+internal sealed record CspsCompanyExpense(int LegacyId, decimal Amount, Guid PaidByUserId, Guid? CreatedById, DateOnly ExpenseDate = default, Guid CategoryId = default, string Description = "");
 
 /// <summary>The target as the reconciler sees it: what the import is expected to have written, read fresh.</summary>
 /// <param name="Orders">The orders whose number is in the legacy form, soft-deleted ones included.</param>
@@ -128,7 +132,7 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
         var expenses = await target.CompanyExpenses
             .Where(static expense => expense.LegacyId != null)
             .OrderBy(static expense => expense.LegacyId)
-            .Select(static expense => new CspsCompanyExpense(expense.LegacyId.GetValueOrDefault(), expense.Amount, expense.PaidByUserId, expense.CreatedById, expense.ExpenseDate, expense.CategoryId))
+            .Select(static expense => new CspsCompanyExpense(expense.LegacyId.GetValueOrDefault(), expense.Amount, expense.PaidByUserId, expense.CreatedById, expense.ExpenseDate, expense.CategoryId, expense.Description))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
@@ -142,10 +146,14 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
         };
     }
 
-    /// <summary>Gets every text value the run read from the target: order numbers, customer names, note lines, staff emails and names. The committed summary must hold none of them.</summary>
+    /// <summary>Gets every text value the run read from the target: order numbers, customer names, note lines, descriptions, staff emails and names. The committed summary must hold none of them.</summary>
     /// <returns>The values; some may be blank.</returns>
     public IEnumerable<string?> ReadValues() =>
         Orders.SelectMany(static order => new[] { order.Number, order.CustomerName }.Concat(order.Notes?.Split('\n') ?? []))
+            .Concat(Orders.SelectMany(static order => order.Items.Select(static item => item.Description)))
+            .Concat(Orders.SelectMany(static order => order.Discounts.Select(static discount => discount.Reason)))
+            .Concat(Orders.SelectMany(static order => order.Expenses.Select(static expense => expense.Description)))
+            .Concat(CompanyExpenses.Select(static expense => expense.Description))
             .Concat(MalformedLegacyNumbers)
             .Concat(UserNames.Values)
             .Concat(Staff.SelectMany(static staff => new[] { staff.Email, staff.FirstName, staff.LastName }));
@@ -161,10 +169,10 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
             row.DiscountTotal,
             row.ExpensesTotal,
             row.CreatedById,
-            [.. row.Items.Select(static item => new CspsItem(item.Quantity, item.UnitPrice, item.CreatedById))],
+            [.. row.Items.Select(static item => new CspsItem(item.Quantity, item.UnitPrice, item.CreatedById, item.Description))],
             [.. row.Payments.Select(static payment => new CspsPayment(payment.Amount, payment.ReceivedByUserId, payment.CreatedById))],
-            [.. row.Discounts.Select(static discount => new CspsDiscount(discount.Kind == DiscountKind.Fixed, discount.Value, discount.CreatedById))],
-            [.. row.Expenses.Select(static expense => new CspsOrderExpense(expense.Amount, expense.PaidByUserId, expense.CreatedById))],
+            [.. row.Discounts.Select(static discount => new CspsDiscount(discount.Kind == DiscountKind.Fixed, discount.Value, discount.CreatedById, discount.Reason))],
+            [.. row.Expenses.Select(static expense => new CspsOrderExpense(expense.Amount, expense.PaidByUserId, expense.CreatedById, expense.Description))],
             row.Images.Count,
             row.CustomerName,
             row.Notes);

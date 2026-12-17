@@ -1,4 +1,5 @@
 using Csps.Application.Security;
+using Csps.Domain.Expenses;
 using Csps.Domain.Identity;
 using Csps.Legacy.Shared.People;
 using Csps.Legacy.Shared.Source;
@@ -13,6 +14,7 @@ namespace Csps.LegacyMigration.Tests;
 public sealed class RowComparisonTests
 {
     private static readonly Guid StaffId = new("11111111-1111-1111-1111-111111111111");
+    private static readonly TransformedRow LinesAdded = new(ReconcileEntity.Orders, 1, RowComparison.NotesLinesAdded);
 
     [Fact]
     public void TextWithEdgeSpacesThatIsStoredTrimmedIsListedAsTrimmed()
@@ -33,14 +35,15 @@ public sealed class RowComparisonTests
                 new TransformedRow(ReconcileEntity.Discounts, 1, RowComparison.TextTrimmed),
                 new TransformedRow(ReconcileEntity.OrderExpenses, 2, RowComparison.TextTrimmed),
                 new TransformedRow(ReconcileEntity.OrderItems, 1, RowComparison.TextTrimmed),
+                LinesAdded,
                 new TransformedRow(ReconcileEntity.Orders, 1, RowComparison.TextTrimmed),
             ]);
     }
 
     [Fact]
-    public void TextWithNoEdgeSpacesIsNotListed()
+    public void TextWithNoEdgeSpacesListsOnlyTheNoteLinesTheDiscountAdds()
     {
-        new Sides().Rows().Transformed.ShouldBeEmpty();
+        new Sides().Rows().Transformed.ShouldBe([LinesAdded]);
     }
 
     [Fact]
@@ -49,26 +52,24 @@ public sealed class RowComparisonTests
         var side = new Sides();
         side.Csps.Orders[0] = side.Csps.Orders[0] with { CustomerName = "Other" };
 
-        side.Rows().Transformed.ShouldBe([new TransformedRow(ReconcileEntity.Orders, 1, RowComparison.TextChanged)]);
+        side.Rows().Transformed.ShouldBe([LinesAdded, new TransformedRow(ReconcileEntity.Orders, 1, RowComparison.TextChanged)]);
     }
 
     [Theory]
-    [InlineData(null, "Legacy payment removed: x\nLegacy discount \"y\" given by z.", RowComparison.NotesLinesAdded)]
-    [InlineData("n", "n\nLegacy discount \"y\" given by z.", RowComparison.NotesLinesAdded)]
-    [InlineData("n", "n", null)]
-    [InlineData(null, null, null)]
-    [InlineData("  ", null, null)]
+    [InlineData(null, "Legacy discount \"Club\" given by Legacy import.", RowComparison.NotesLinesAdded)]
+    [InlineData("n", "n\nLegacy discount \"Club\" given by Legacy import.", RowComparison.NotesLinesAdded)]
+    [InlineData("  ", "Legacy discount \"Club\" given by Legacy import.", RowComparison.NotesLinesAdded)]
+    [InlineData("n", "n", RowComparison.TextChanged)]
+    [InlineData(null, null, RowComparison.TextChanged)]
     [InlineData("n", "other", RowComparison.TextChanged)]
     [InlineData("n", null, RowComparison.TextChanged)]
-    public void TheStoredNotesAreComparedWithTheLegacyNote(string? legacyNote, string? storedNotes, string? expectedReason)
+    public void TheStoredNotesAreComparedWithTheLegacyNote(string? legacyNote, string? storedNotes, string expectedReason)
     {
         var side = new Sides();
         side.Legacy.Orders[0].Note = legacyNote;
         side.Csps.Orders[0] = side.Csps.Orders[0] with { Notes = storedNotes };
 
-        var rows = side.Rows().Transformed;
-
-        rows.ShouldBe(expectedReason is null ? [] : [new TransformedRow(ReconcileEntity.Orders, 1, expectedReason)]);
+        side.Rows().Transformed.ShouldBe([new TransformedRow(ReconcileEntity.Orders, 1, expectedReason)]);
     }
 
     [Fact]
@@ -76,9 +77,9 @@ public sealed class RowComparisonTests
     {
         var side = new Sides();
         side.Legacy.Orders[0].Note = " n ";
-        side.Csps.Orders[0] = side.Csps.Orders[0] with { Notes = "n" };
+        side.Csps.Orders[0] = side.Csps.Orders[0] with { Notes = "n\n" + ReconcileTestSides.DiscountLine("Club") };
 
-        side.Rows().Transformed.ShouldBe([new TransformedRow(ReconcileEntity.Orders, 1, RowComparison.TextTrimmed)]);
+        side.Rows().Transformed.ShouldBe([LinesAdded, new TransformedRow(ReconcileEntity.Orders, 1, RowComparison.TextTrimmed)]);
     }
 
     [Fact]
@@ -90,7 +91,7 @@ public sealed class RowComparisonTests
 
         var rows = side.Rows(side.Compare()).Transformed;
 
-        rows.ShouldBe([new TransformedRow(ReconcileEntity.OrderItems, 1, RowComparison.MoneyTwoDecimals)]);
+        rows.ShouldBe([new TransformedRow(ReconcileEntity.OrderItems, 1, RowComparison.MoneyTwoDecimals), LinesAdded]);
     }
 
     [Fact]
@@ -100,11 +101,11 @@ public sealed class RowComparisonTests
         side.Legacy.Items.Add(new FullOrderItemsRow { OrderItemId = 0, OrderId = 1, Description = " Cap", Quantity = 1, Price = 1m });
         side.Legacy.Items[0].Description = "Polo ";
         side.Legacy.Orders[0].OrderName = "Team ";
-        side.Csps.Orders[0] = side.Csps.Orders[0] with { CustomerName = "Team" };
+        side.Csps.Orders[0] = side.Csps.Orders[0] with { CustomerName = "Team", Items = [.. side.Csps.Orders[0].Items, new CspsItem(1, 1m, StaffId, "Cap")] };
 
         var rows = side.Rows().Transformed;
 
-        rows.Select(static row => (row.Entity, row.LegacyId)).ShouldBe([(ReconcileEntity.OrderItems, 0), (ReconcileEntity.OrderItems, 1), (ReconcileEntity.Orders, 1)]);
+        rows.Select(static row => (row.Entity, row.LegacyId)).ShouldBe([(ReconcileEntity.OrderItems, 0), (ReconcileEntity.OrderItems, 1), (ReconcileEntity.Orders, 1), (ReconcileEntity.Orders, 1)]);
     }
 
     [Fact]
@@ -188,19 +189,19 @@ public sealed class RowComparisonTests
             Legacy.Items.Add(new FullOrderItemsRow { OrderItemId = 1, OrderId = 1, Description = "Polo", Quantity = 10, Price = 10m });
             Legacy.Payments.Add(new FullPaymentsRow { PaymentId = 1, OrderId = 1, Amount = 10m, IsDeleted = false });
             Legacy.Discounts.Add(new FullDiscountsRow { OrderDiscountId = 1, OrderId = 1, Description = "Club", Amount = 10m });
-            Legacy.Expenses.Add(new FullExpensesRow { ExpenseId = 1, IsCompanyExpenses = true, Description = "Rent", Amount = 3m });
+            Legacy.Expenses.Add(new FullExpensesRow { ExpenseId = 1, IsCompanyExpenses = true, Description = "Rent", Amount = 3m, SpentDate = date });
             Legacy.Expenses.Add(new FullExpensesRow { ExpenseId = 2, OrderId = 1, Description = "Thread", Amount = 5m });
             Legacy.OrderTypeIds.Add(1);
             Csps.Orders.Add(new CspsOrder(
                 "ORD-2025-L0001", 1, false, 90m, 10m, 80m, 10m, 5m, StaffId,
-                [new CspsItem(10, 10m, StaffId)],
+                [new CspsItem(10, 10m, StaffId, "Polo")],
                 [new CspsPayment(10m, LegacyHolder.Id, StaffId)],
-                [new CspsDiscount(true, 10m, StaffId)],
-                [new CspsOrderExpense(5m, LegacyHolder.Id, StaffId)],
+                [new CspsDiscount(true, 10m, StaffId, "Club")],
+                [new CspsOrderExpense(5m, LegacyHolder.Id, StaffId, "Thread")],
                 0,
                 "Team",
-                null));
-            Csps.CompanyExpenses.Add(new CspsCompanyExpense(1, 3m, LegacyHolder.Id, StaffId));
+                ReconcileTestSides.DiscountLine("Club")));
+            Csps.CompanyExpenses.Add(new CspsCompanyExpense(1, 3m, LegacyHolder.Id, StaffId, new DateOnly(2025, 3, 4), ExpenseCategory.OthersId, "Rent"));
         }
 
         public LegacyLists Legacy { get; } = new();

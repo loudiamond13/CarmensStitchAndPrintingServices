@@ -55,8 +55,8 @@ internal sealed record RowComparisonResult(
 
 /// <summary>
 /// Compares raw legacy text and money with the stored CSPS values, row by row, for the transformed list (MIG-07), and lists the images and
-/// users (MIG-05, MIG-06). It reads only the two snapshots and the reconciliation result, and shares nothing with the import. A later
-/// check adds its rows by adding a reason key and a private method that appends <see cref="TransformedRow"/> values in <see cref="Compare"/>.
+/// users (MIG-05, MIG-06). It reads only the two snapshots and the reconciliation result, and shares nothing with the import. The text rows
+/// come from <see cref="TextComparison"/>, the money rows from the rounding counts, and the skipped, image and user lists from the raw rows.
 /// </summary>
 internal static class RowComparison
 {
@@ -71,8 +71,6 @@ internal static class RowComparison
 
     /// <summary>A money value changed when it was rounded to two decimals (16 D-47).</summary>
     public const string MoneyTwoDecimals = "money.two-decimals";
-
-    private const char LineBreak = '\n';
 
     /// <summary>Gets the plain-English meaning of a reason key. An unknown key is returned as it is.</summary>
     /// <param name="key">The reason key.</param>
@@ -100,8 +98,7 @@ internal static class RowComparison
 
         var numbers = result.Orders.Where(static row => row.Number is not null).ToDictionary(static row => row.LegacyId, static row => row.Number!);
         var transformed = new List<TransformedRow>();
-        OrderText(transformed, legacy, csps, numbers);
-        ChildText(transformed, legacy);
+        transformed.AddRange(TextComparison.Compare(legacy, csps).Transformed);
         Money(transformed, result);
 
         return new RowComparisonResult(
@@ -109,69 +106,6 @@ internal static class RowComparison
             Skipped(legacy, numbers),
             [.. legacy.Images.OrderBy(static image => image.ImageId).Select(image => new ImageRow(image.ImageId, image.OrderId, numbers.GetValueOrDefault(image.OrderId)))],
             Users(legacy, csps));
-    }
-
-    private static void OrderText(List<TransformedRow> rows, LegacySide legacy, CspsSide csps, Dictionary<int, string> numbers)
-    {
-        var byNumber = csps.Orders.ToDictionary(static order => order.Number, StringComparer.Ordinal);
-        foreach (var order in legacy.Orders)
-        {
-            if (!numbers.TryGetValue(order.OrderId, out var number) || !byNumber.TryGetValue(number, out var target))
-            {
-                continue;
-            }
-
-            var name = order.OrderName?.Trim() ?? string.Empty;
-            if (target.CustomerName != name)
-            {
-                rows.Add(new TransformedRow(ReconcileEntity.Orders, order.OrderId, TextChanged));
-            }
-            else if (HasEdgeSpace(order.OrderName))
-            {
-                rows.Add(new TransformedRow(ReconcileEntity.Orders, order.OrderId, TextTrimmed));
-            }
-
-            Notes(rows, order, target);
-        }
-    }
-
-    // The stored notes are the trimmed legacy note, then one line per removed payment and discount giver.
-    private static void Notes(List<TransformedRow> rows, FullOrdersRow order, CspsOrder target)
-    {
-        var note = string.IsNullOrWhiteSpace(order.Note) ? null : order.Note.Trim();
-        var stored = string.IsNullOrWhiteSpace(target.Notes) ? null : target.Notes;
-
-        if (stored == note)
-        {
-            if (note is not null && HasEdgeSpace(order.Note))
-            {
-                rows.Add(new TransformedRow(ReconcileEntity.Orders, order.OrderId, TextTrimmed));
-            }
-
-            return;
-        }
-
-        if (stored is not null && (note is null || stored.StartsWith(note + LineBreak, StringComparison.Ordinal)))
-        {
-            rows.Add(new TransformedRow(ReconcileEntity.Orders, order.OrderId, NotesLinesAdded));
-            if (note is not null && HasEdgeSpace(order.Note))
-            {
-                rows.Add(new TransformedRow(ReconcileEntity.Orders, order.OrderId, TextTrimmed));
-            }
-
-            return;
-        }
-
-        rows.Add(new TransformedRow(ReconcileEntity.Orders, order.OrderId, TextChanged));
-    }
-
-    // The import trims item, discount and expense text; the legacy rows that carry edge spaces are the ones it changed.
-    private static void ChildText(List<TransformedRow> rows, LegacySide legacy)
-    {
-        rows.AddRange(legacy.Items.Where(static item => HasEdgeSpace(item.Description)).Select(static item => new TransformedRow(ReconcileEntity.OrderItems, item.OrderItemId, TextTrimmed)));
-        rows.AddRange(legacy.Discounts.Where(static discount => HasEdgeSpace(discount.Description)).Select(static discount => new TransformedRow(ReconcileEntity.Discounts, discount.OrderDiscountId, TextTrimmed)));
-        rows.AddRange(legacy.Expenses.Where(static expense => HasEdgeSpace(expense.Description))
-            .Select(static expense => new TransformedRow(expense.IsCompanyExpenses ? ReconcileEntity.CompanyExpenses : ReconcileEntity.OrderExpenses, expense.ExpenseId, TextTrimmed)));
     }
 
     // 16 D-47 item 1: a value is listed alone only when rounding to two decimals changed it. The rest are counted in the result.

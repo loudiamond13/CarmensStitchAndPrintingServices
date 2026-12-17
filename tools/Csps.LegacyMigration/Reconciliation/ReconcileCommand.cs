@@ -49,11 +49,24 @@ internal static class ReconcileCommand
             csps = await CspsSide.ReadAsync(target, cancellationToken).ConfigureAwait(false);
         }
 
+        return Finish(request, legacy, csps);
+    }
+
+    /// <summary>Does everything after the two reads: compares, builds the row lists, writes the reports the request asks for and picks the exit code.</summary>
+    /// <param name="request">The report paths and connections.</param>
+    /// <param name="legacy">The legacy side.</param>
+    /// <param name="csps">The target side.</param>
+    /// <param name="plantedRows">Row lists to use instead of the compared ones, for tests; null builds them from the two sides.</param>
+    /// <returns>The exit code and the result.</returns>
+    internal static ReconcileOutcome Finish(ReconcileRequest request, LegacySide legacy, CspsSide csps, RowComparisonResult? plantedRows = null)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(legacy);
+        ArgumentNullException.ThrowIfNull(csps);
+
         var result = Reconciler.Compare(legacy, csps);
         var now = (request.Clock ?? TimeProvider.System).GetLocalNow();
-
-        var rows = RowComparison.Compare(legacy, csps, result);
-        var readValues = legacy.ReadValues().Concat(csps.ReadValues()).Concat(ConnectionFacts(request));
+        var rows = plantedRows ?? RowComparison.Compare(legacy, csps, result);
 
         ReportWriteResult? privateReport = null;
         if (request.PrivateReportFolder is { } folder)
@@ -64,13 +77,21 @@ internal static class ReconcileCommand
         ReportWriteResult? summary = null;
         if (request.SummaryPath is { } summaryPath)
         {
-            summary = CommittedSummary.Save(summaryPath, result, rows, readValues, now);
+            summary = CommittedSummary.Save(summaryPath, result, rows, ReadValues(legacy, csps, request), now);
         }
 
         var refused = privateReport is { Written: false } || summary is { Written: false };
         var exit = refused ? ReportRefused : result.Passed ? Passed : Unexplained;
         return new ReconcileOutcome(exit, result, summary, privateReport);
     }
+
+    /// <summary>Builds every value the run read: the legacy side, the target side and the server and database of both connections.</summary>
+    /// <param name="legacy">The legacy side.</param>
+    /// <param name="csps">The target side.</param>
+    /// <param name="request">The request that holds the two connection strings.</param>
+    /// <returns>The values; some may be blank.</returns>
+    internal static IEnumerable<string?> ReadValues(LegacySide legacy, CspsSide csps, ReconcileRequest request) =>
+        legacy.ReadValues().Concat(csps.ReadValues()).Concat(ConnectionFacts(request));
 
     // The server and database names of both connections are read values too: the summary must never name them.
     private static IEnumerable<string> ConnectionFacts(ReconcileRequest request) =>

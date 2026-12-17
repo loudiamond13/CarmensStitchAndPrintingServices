@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Csps.Application.Security;
 using Csps.Domain.Orders;
 using Csps.Infrastructure.Identity;
+using Csps.Legacy.Shared.Findings;
 using Csps.Legacy.Shared.People;
 using Csps.LegacyMigration.Importing;
 using Csps.LegacyMigration.Reconciliation;
@@ -389,7 +390,7 @@ public sealed partial class ReportTests
     }
 
     [Fact]
-    public async Task AReconcileRunRefusesTheSummaryWhenALegacyValueIsInItButStillWritesThePrivateReport()
+    public async Task ADigitOnlyLegacyValueDoesNotBlockTheCommittedSummary()
     {
         var harness = await ToolHarness.CreateAsync();
         await using (harness)
@@ -400,12 +401,69 @@ public sealed partial class ReportTests
 
             var outcome = await ReconcileAsync(harness, folder, FirstRun);
 
-            outcome.ExitCode.ShouldBe(ReconcileCommand.ReportRefused);
-            outcome.Summary.ShouldNotBeNull().Refusal.ShouldBe(ReportRefusal.HeldPersonalValue);
-            outcome.Summary.Section.ShouldBe("Legacy reconciliation summary");
-            File.Exists(folder.SummaryPath).ShouldBeFalse();
-            outcome.PrivateReport.ShouldNotBeNull().Written.ShouldBeTrue();
+            outcome.Summary.ShouldNotBeNull().Written.ShouldBeTrue();
+            File.Exists(folder.SummaryPath).ShouldBeTrue();
         }
+    }
+
+    [Fact]
+    public void ARunRefusesTheSummaryWhenALegacyValueIsInItButStillWritesThePrivateReport()
+    {
+        using var folder = new ReportTempFolder();
+        var sides = ReconcileTestSides.Clean();
+        sides.Orders[0].OrderName = "Zzyx Quibble";
+        var rows = new RowComparisonResult([new TransformedRow(ReconcileEntity.Orders, 1, "text.trimmed Zzyx Quibble")], [], [], []);
+
+        var outcome = ReconcileCommand.Finish(folder.RequestFor("Data Source=a;Initial Catalog=b", "Data Source=c;Initial Catalog=d", FirstRun), sides.BuildLegacy(), sides.BuildCsps(), rows);
+
+        outcome.ExitCode.ShouldBe(ReconcileCommand.ReportRefused);
+        outcome.Summary.ShouldNotBeNull().Refusal.ShouldBe(ReportRefusal.HeldPersonalValue);
+        outcome.Summary.Section.ShouldBe("Transformed by reason");
+        File.Exists(folder.SummaryPath).ShouldBeFalse();
+        outcome.PrivateReport.ShouldNotBeNull().Written.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("2026")]
+    [InlineData("189")]
+    [InlineData(" 2026 ")]
+    [InlineData("\u0662\u0660\u0662\u0666")]
+    public void ADigitOnlyReadValueIsSkippedBeforeThePrivacyCheck(string planted)
+    {
+        using var folder = new ReportTempFolder();
+        var rows = new RowComparisonResult([new TransformedRow(ReconcileEntity.Orders, 1, $"text.trimmed {planted.Trim()}")], [], [], []);
+
+        var outcome = CommittedSummary.Save(folder.SummaryPath, EmptyResult(), rows, [planted], FirstRun);
+
+        outcome.Written.ShouldBeTrue();
+        File.Exists(folder.SummaryPath).ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("ORD-2025-L0001")]
+    [InlineData("Zzyx Quibble")]
+    [InlineData("zzyx@example.invalid")]
+    [InlineData("0917 123 4567")]
+    [InlineData("0917-123-4567")]
+    [InlineData("U1234")]
+    public void AValueThatIsNotOnlyDigitsIsStillRefused(string planted)
+    {
+        using var folder = new ReportTempFolder();
+        var rows = new RowComparisonResult([new TransformedRow(ReconcileEntity.Orders, 1, $"text.trimmed {planted}")], [], [], []);
+
+        var outcome = CommittedSummary.Save(folder.SummaryPath, EmptyResult(), rows, [planted], FirstRun);
+
+        outcome.Refusal.ShouldBe(ReportRefusal.HeldPersonalValue);
+        File.Exists(folder.SummaryPath).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void TheSharedPrivacyCheckStillRefusesADigitOnlyValue()
+    {
+        var verdict = PrivacySelfCheck.Examine("# Title\n\n## Section\n\nrow 2026 here\n", ["2026"], []);
+
+        verdict.Verdict.ShouldBe(PrivacyVerdict.HeldPersonalValue);
+        verdict.Section.ShouldBe("Section");
     }
 
     [Fact]

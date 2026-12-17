@@ -1,6 +1,7 @@
 using System.Globalization;
 using Csps.Domain.Expenses;
 using Csps.Domain.Identity;
+using Csps.Legacy.Shared.People;
 using Csps.Legacy.Shared.Source;
 using Csps.LegacyMigration.Reconciliation;
 using Microsoft.Extensions.Time.Testing;
@@ -33,6 +34,17 @@ internal sealed class ReconcileTestSides
 
     public List<string> MalformedLegacyNumbers { get; } = [];
 
+    public List<FullAspNetUsersRow> Users { get; } = [];
+
+    public List<LiveStaff> StaffAccounts { get; } = [];
+
+    public Dictionary<Guid, string> UserNames { get; } = [];
+
+    public static string RemovedLine(string date, string amount, string receiver = "Legacy import", string remover = "Legacy import") =>
+        $"Legacy payment removed: {date}, \u20b1{amount}, received by {receiver}, removed by {remover}.";
+
+    public static string DiscountLine(string reason, string giver = "Legacy import") => $"Legacy discount \"{reason}\" given by {giver}.";
+
     public static ReconcileTestSides Clean()
     {
         var date = new DateTime(2025, 3, 4, 2, 30, 0, DateTimeKind.Unspecified);
@@ -41,42 +53,48 @@ internal sealed class ReconcileTestSides
             new FullOrdersRow { OrderId = 1, OrderName = "A", OrderDate = date, TotalAmount = 1600m, PaidAmount = 800m, TotalDiscount = 100m, TotalBalance = 800m, TotalExpenses = 200m, OrderTypeId = 1, IsDeleted = false },
             new FullOrdersRow { OrderId = 2, OrderName = "B", OrderDate = date, TotalAmount = 550m, PaidAmount = 100m, TotalDiscount = 50m, TotalBalance = 450m, TotalExpenses = 55.25m, OrderTypeId = 1, IsDeleted = false });
         sides.Items.AddRange(
-            new FullOrderItemsRow { OrderItemId = 1, OrderId = 1, Quantity = 10, Price = 150m },
-            new FullOrderItemsRow { OrderItemId = 2, OrderId = 1, Quantity = 5, Price = 40m, IsDone = true },
-            new FullOrderItemsRow { OrderItemId = 3, OrderId = 2, Quantity = 3, Price = 200m });
+            new FullOrderItemsRow { OrderItemId = 1, OrderId = 1, Description = "Polo", Quantity = 10, Price = 150m },
+            new FullOrderItemsRow { OrderItemId = 2, OrderId = 1, Description = "Cap", Quantity = 5, Price = 40m, IsDone = true },
+            new FullOrderItemsRow { OrderItemId = 3, OrderId = 2, Description = "Shirt", Quantity = 3, Price = 200m });
         sides.Payments.AddRange(
             new FullPaymentsRow { PaymentId = 1, OrderId = 1, Amount = 800m, IsDeleted = false },
             new FullPaymentsRow { PaymentId = 2, OrderId = 1, Amount = 400m, IsDeleted = true, PaymentDate = date },
             new FullPaymentsRow { PaymentId = 3, OrderId = 2, Amount = 100m, IsDeleted = false });
         sides.Discounts.AddRange(
-            new FullDiscountsRow { OrderDiscountId = 1, OrderId = 1, Amount = 100m },
-            new FullDiscountsRow { OrderDiscountId = 2, OrderId = 2, Amount = 50m });
+            new FullDiscountsRow { OrderDiscountId = 1, OrderId = 1, Description = "Club", Amount = 100m },
+            new FullDiscountsRow { OrderDiscountId = 2, OrderId = 2, Description = "Promo", Amount = 50m });
         sides.Expenses.AddRange(
-            new FullExpensesRow { ExpenseId = 1, IsCompanyExpenses = true, Amount = 120m, SpentDate = date },
-            new FullExpensesRow { ExpenseId = 2, OrderId = 1, Amount = 200m },
-            new FullExpensesRow { ExpenseId = 3, OrderId = 2, Amount = 55.25m });
+            new FullExpensesRow { ExpenseId = 1, IsCompanyExpenses = true, Description = "Rent", Amount = 120m, SpentDate = date },
+            new FullExpensesRow { ExpenseId = 2, OrderId = 1, Description = "Thread", Amount = 200m },
+            new FullExpensesRow { ExpenseId = 3, OrderId = 2, Description = "Ink", Amount = 55.25m });
         sides.Csps.AddRange(
             new CspsOrder(
                 "ORD-2025-L0001", 1, false, 1600m, 800m, 800m, 100m, 200m, Staff,
-                [new CspsItem(10, 150m, Staff), new CspsItem(5, 40m, Staff)],
+                [new CspsItem(10, 150m, Staff, "Polo"), new CspsItem(5, 40m, Staff, "Cap")],
                 [new CspsPayment(800m, LegacyHolder.Id, Staff)],
-                [new CspsDiscount(true, 100m, Staff)],
-                [new CspsOrderExpense(200m, LegacyHolder.Id, Staff)],
-                0),
+                [new CspsDiscount(true, 100m, Staff, "Club")],
+                [new CspsOrderExpense(200m, LegacyHolder.Id, Staff, "Thread")],
+                0,
+                "A",
+                RemovedLine("Mar 4, 2025", "400.00") + "\n" + DiscountLine("Club")),
             new CspsOrder(
                 "ORD-2025-L0002", 2, false, 550m, 100m, 450m, 50m, 55.25m, Staff,
-                [new CspsItem(3, 200m, Staff)],
+                [new CspsItem(3, 200m, Staff, "Shirt")],
                 [new CspsPayment(100m, LegacyHolder.Id, Staff)],
-                [new CspsDiscount(true, 50m, Staff)],
-                [new CspsOrderExpense(55.25m, LegacyHolder.Id, Staff)],
-                0));
-        sides.Company.Add(new CspsCompanyExpense(1, 120m, LegacyHolder.Id, Staff, new DateOnly(2025, 3, 4), ExpenseCategory.OthersId));
+                [new CspsDiscount(true, 50m, Staff, "Promo")],
+                [new CspsOrderExpense(55.25m, LegacyHolder.Id, Staff, "Ink")],
+                0,
+                "B",
+                DiscountLine("Promo")));
+        sides.Company.Add(new CspsCompanyExpense(1, 120m, LegacyHolder.Id, Staff, new DateOnly(2025, 3, 4), ExpenseCategory.OthersId, "Rent"));
         return sides;
     }
 
-    public LegacySide BuildLegacy() => new(Orders, Items, Payments, Discounts, Expenses, OrderTypeIds, 2, 1, 3, 3);
+    public LegacySide BuildLegacy() => new(Orders, Items, Payments, Discounts, Expenses, OrderTypeIds, 2, 1, 3, 3) { Users = Users };
 
-    public CspsSide BuildCsps() => new(Csps, Company, 1) { MalformedLegacyNumbers = MalformedLegacyNumbers };
+    public CspsSide BuildCsps() => new(Csps, Company, 1) { MalformedLegacyNumbers = MalformedLegacyNumbers, Staff = StaffAccounts, UserNames = UserNames };
+
+    public RowComparisonResult Rows() => RowComparison.Compare(BuildLegacy(), BuildCsps(), Compare());
 
     public ReconciliationResult Compare() => Reconciler.Compare(BuildLegacy(), BuildCsps());
 }

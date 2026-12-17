@@ -34,6 +34,7 @@ internal static class Reconciler
         unexplained.AddRange(rows.Where(static row => !row.Matches).Select(static row => new UnexplainedLine(ReconcileArea.OrderFigures, row.Number ?? Text($"legacy order {row.LegacyId}"), string.Join(", ", row.Differences))));
         unexplained.AddRange(extras.Select(static number => new UnexplainedLine(ReconcileArea.ExtraOrders, number, "no legacy order has this number")));
         unexplained.AddRange(CompanyExpenseRows.Compare(legacy, csps));
+        unexplained.AddRange(TextComparison.Compare(legacy, csps).Unexplained);
         unexplained.AddRange(gaps.Select(static gap => new UnexplainedLine(ReconcileArea.Attribution, gap.Record, gap.Kind)));
 
         return new ReconciliationResult(entities, sums, rows, extras, missingStored, gaps, PersonMoneyOf(csps), Rounding(legacy), unexplained);
