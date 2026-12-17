@@ -30,6 +30,10 @@ public sealed class BootstrapManagerTests
     [InlineData(@"Server=np:\\db.example.com\pipe\sql\query;Database=Other_Db;Integrated Security=true", "Other_Db")]
     [InlineData("Server=tcp:[::1],1433;Database=CSPS_Dev;User ID=sa;Password=NotARealSecret1", "CSPS_Dev")]
     [InlineData(@"Server=np:\\.\pipe\LOCALDB#ABC123\tsql\query;Database=CSPS_E2E;Integrated Security=true", "CSPS_E2E")]
+    [InlineData(@"Server=(localdb)\MSSQLLocalDB;Database=CSPS_Rehearsal;Integrated Security=true", "CSPS_Rehearsal")]
+    [InlineData(@"Server=(localdb)\MSSQLLocalDB;Database=csps_rehearsal;Integrated Security=true", "csps_rehearsal")]
+    [InlineData("Server=127.0.0.1,1433;Database=CSPS_Rehearsal;User ID=sa;Password=NotARealSecret1", "CSPS_Rehearsal")]
+    [InlineData(@"Server=np:\\.\pipe\LOCALDB#ABC123\tsql\query;Database=CSPS_Rehearsal;Integrated Security=true", "CSPS_Rehearsal")]
     public void GuardAllowsAConfirmedDatabase(string connectionString, string database)
     {
         var check = BootstrapTargetGuard.Check(connectionString, database);
@@ -59,6 +63,9 @@ public sealed class BootstrapManagerTests
     [InlineData("Server=localhost,1433;Database=Anything;User ID=sa;Password=NotARealSecret1", "Anything")]
     [InlineData("Server=tcp:[::1],1433;Database=Other_Db;User ID=sa;Password=NotARealSecret1", "Other_Db")]
     [InlineData("Server=[::1],1433;Database=Other_Db;User ID=sa;Password=NotARealSecret1", "Other_Db")]
+    [InlineData(@"Server=(localdb)\MSSQLLocalDB;Database=CSPS_Rehearsal_Old;Integrated Security=true", "CSPS_Rehearsal_Old")]
+    [InlineData(@"Server=(localdb)\MSSQLLocalDB;Database=CSPS_RehearsalX;Integrated Security=true", "CSPS_RehearsalX")]
+    [InlineData("Server=127.0.0.1,1433;Database=CSPS_Rehearsal2;User ID=sa;Password=NotARealSecret1", "CSPS_Rehearsal2")]
     [InlineData(@"Server=np:\\.\pipe\LOCALDB#ABC123\tsql\query;Database=Other_Db;Integrated Security=true", "Other_Db")]
     [InlineData(@"Server=np:\\localhost\pipe\sql\query;Database=Other_Db;Integrated Security=true", "Other_Db")]
     public void GuardAllowsOnlyTheCspsDatabasesOnThisMachine(string connectionString, string database)
@@ -129,6 +136,31 @@ public sealed class BootstrapManagerTests
 
         check.Allowed.ShouldBeFalse();
         AssertSafeReason(check, connectionString);
+    }
+
+    [Fact]
+    public void GuardNamesTheRehearsalDatabaseAmongTheAllowedLocalNames()
+    {
+        var check = BootstrapTargetGuard.Check(@"Server=(localdb)\MSSQLLocalDB;Database=SomethingElse;Integrated Security=true", "SomethingElse");
+
+        check.Allowed.ShouldBeFalse();
+        check.Reason.ShouldBe("On this machine the command touches only CSPS_Dev, CSPS_E2E, CSPS_Rehearsal or CSPS_Test_<guid>, not 'SomethingElse'.");
+    }
+
+    [Theory]
+    [InlineData("CspsOther")]
+    [InlineData("CSPS_Dev")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void GuardRefusesTheRehearsalDatabaseWithoutAMatchingConfirmation(string? confirmed)
+    {
+        const string connection = @"Server=(localdb)\MSSQLLocalDB;Database=CSPS_Rehearsal;Integrated Security=true";
+
+        var check = BootstrapTargetGuard.Check(connection, confirmed);
+
+        check.Allowed.ShouldBeFalse();
+        check.Reason.ShouldContain("--confirm-database");
+        AssertSafeReason(check, connection);
     }
 
     [Theory]
