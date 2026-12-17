@@ -87,7 +87,7 @@ public static class DependencyInjection
         services.AddScoped<IBusinessCalendar, BusinessCalendar>();
 
         // Needs IRequestContext, which the host registers (the Server reads it from HttpContext, plan 07).
-        services.AddScoped<IAuditTrail, AuditTrail>();
+        services.AddCspsAuditTrail();
         services.AddScoped<IAuditLogReader, AuditLogReader>();
         services.AddScoped<IUnitOfWork, CspsUnitOfWork>();
 

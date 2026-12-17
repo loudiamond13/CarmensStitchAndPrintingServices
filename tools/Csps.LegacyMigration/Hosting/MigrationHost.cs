@@ -2,6 +2,7 @@ using Csps.Application.Expenses;
 using Csps.Application.Orders;
 using Csps.Application.Ports;
 using Csps.Infrastructure;
+using Csps.Infrastructure.Auditing;
 using Csps.Infrastructure.Expenses;
 using Csps.Infrastructure.Money;
 using Csps.Infrastructure.Orders;
@@ -50,6 +51,7 @@ internal static class MigrationHost
         services.AddCspsOrders();
         services.AddCspsExpenses();
         services.AddCspsMoney();
+        services.AddCspsAuditTrail();
         services.AddScoped<IUnitOfWork, CspsUnitOfWork>();
         services.AddScoped<IBusinessCalendar>(_ => new ToolCalendar(time));
         services.AddScoped<ImportOrderHandler>();

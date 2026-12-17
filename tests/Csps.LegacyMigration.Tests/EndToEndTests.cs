@@ -1,6 +1,7 @@
 using Csps.Application.Expenses;
 using Csps.Application.Orders;
 using Csps.Application.Ports;
+using Csps.Domain.Auditing;
 using Csps.Domain.Expenses;
 using Csps.Domain.Identity;
 using Csps.Domain.OrderLists;
@@ -102,7 +103,7 @@ public sealed class EndToEndTests
     }
 
     [Fact]
-    public async Task GarmentsIsCreatedRetiredByTheHolderAndWritesNoAuditRow()
+    public async Task GarmentsIsCreatedRetiredByTheHolderAndWritesNoAuditRowOfItsOwn()
     {
         var harness = await ToolHarness.CreateAsync();
         await using (harness)
@@ -119,7 +120,8 @@ public sealed class EndToEndTests
                 garments.IsRetired.ShouldBeTrue();
                 garments.CreatedById.ShouldBe(LegacyHolder.Id);
                 (await CountsAsync(harness)).ProductTypes.ShouldBe(before.ProductTypes + 1);
-                (await CountsAsync(harness)).AuditEntries.ShouldBe(before.AuditEntries);
+                (await CountsAsync(harness)).AuditEntries.ShouldBe(before.AuditEntries + 1, "Only the one summary entry of the run (16 D-29).");
+                (await context.AuditLog.AsNoTracking().SingleAsync(token)).Action.ShouldBe(AuditActions.LegacyImportCompleted);
                 var itemTypes = await context.Set<OrderItem>().AsNoTracking().Select(static item => item.ProductTypeId).Distinct().ToListAsync(token);
                 itemTypes.ShouldBe([garments.Id]);
             }

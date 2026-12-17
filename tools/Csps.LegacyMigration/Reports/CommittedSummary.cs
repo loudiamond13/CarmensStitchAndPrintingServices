@@ -8,7 +8,9 @@ namespace Csps.LegacyMigration.Reports;
 /// <summary>
 /// The counts-only summary that is committed (16 D-09, D-11). It is written from a fixed template: counts, class keys, 15 D-numbers and the
 /// words match, differ, pass and fail. A sum is never shown as a figure. Before it is written, the privacy self-check looks for every value
-/// the run read and for a peso sign, and a clash means no file is written (T-16-41).
+/// the run read and for a peso sign, and a clash means no file is written (T-16-41). A read value made only of digits, such as an order named
+/// "2026", cannot identify a person, so it is skipped before the check (16 D-66). The skip is only here (16 D-70): the shared check and the
+/// Phase 15 fit-check still search such values.
 /// </summary>
 internal static partial class CommittedSummary
 {
@@ -33,7 +35,7 @@ internal static partial class CommittedSummary
         var created = KeptCreated(path) ?? ReportFormat.Stamp(now);
         var text = Render(result, rows, created, ReportFormat.Stamp(now));
 
-        var privacy = PrivacySelfCheck.Examine(text, readValues, OwnWords.Value);
+        var privacy = PrivacySelfCheck.Examine(text, readValues.Where(static value => !DigitsOnly(value)), OwnWords.Value);
         if (privacy.Verdict != PrivacyVerdict.Clean)
         {
             return ReportWriteResult.Refused(ReportRefusal.HeldPersonalValue, privacy.Section);
@@ -148,6 +150,7 @@ internal static partial class CommittedSummary
                 .Concat(reasons.SelectMany(static key => Letters().Matches(key).Select(static match => match.Value)))
                 .Concat(empty.Entities.Select(static entity => entity.Entity))
                 .Concat(empty.Sums.Select(static sum => sum.Name))
+                .Concat(ReconcileArea.All)
                 .Distinct(StringComparer.OrdinalIgnoreCase),
         ];
     }
@@ -162,6 +165,10 @@ internal static partial class CommittedSummary
         var match = CreatedStamp().Match(File.ReadAllText(path));
         return match.Success ? match.Groups["created"].Value : null;
     }
+
+    // True for a value that, trimmed, is not empty and holds digits only.
+    private static bool DigitsOnly(string? value) =>
+        value?.Trim() is { Length: > 0 } trimmed && trimmed.All(char.IsDigit);
 
     private static string Count(int value) => ReportFormat.Count(value);
 

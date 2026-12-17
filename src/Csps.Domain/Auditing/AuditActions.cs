@@ -237,6 +237,9 @@ public static class AuditActions
     /// <summary>Staff saved an order made from a quote request, which became Converted (D-20). The detail holds the order id only.</summary>
     public const string QuoteRequestConverted = "quote-request.converted";
 
+    /// <summary>The legacy import tool finished a real run that saved records (16 D-29). The actor is the Legacy holder; the detail holds the run start time and counts only, never a name or amount.</summary>
+    public const string LegacyImportCompleted = "legacy.import-completed";
+
     /// <summary>Staff recorded that the customer said OK to show an order on the website (D-11). The detail names the order, never the customer.</summary>
     public const string OrderPublicConsentRecorded = "order.public-consent-recorded";
 
@@ -670,5 +673,6 @@ public static class AuditActions
         QuoteRequestNoteAdded,
         QuoteRequestDeleted,
         QuoteRequestConverted,
+        LegacyImportCompleted,
     ];
 }
