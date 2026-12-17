@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Csps.ArchitectureTests;
 
 /// <summary>
-/// Pins the exact list of assemblies that may see Infrastructure's internal types (16 review WR4-01, T-16-62). Each entry opens every
+/// Pins the exact list of assemblies that may see Infrastructure's internal types (T-16-62). Each entry opens every
 /// internal store, interceptor and reader, so a new one needs a deliberate change here and the owner's look.
 /// </summary>
 public sealed class InfrastructureInternalsTests

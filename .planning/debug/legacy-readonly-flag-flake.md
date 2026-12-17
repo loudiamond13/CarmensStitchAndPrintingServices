@@ -1,7 +1,7 @@
 ---
-status: recorded-flake
+status: fixed
 created: 2026-12-16T17:28:30-06:00
-updated: 2026-12-17T10:01:58-06:00
+updated: 2026-12-17T10:39:15-06:00
 ---
 
 # Flake: the fake legacy restore reads as not read-only under load
@@ -73,3 +73,15 @@ The fix stays inside the test harness and uses no raw SQL: keep one unpooled con
 - **Direct runs covered.** The cancel theory, the clock fact and the unreachable-database fact go through `RunDirectAsync`, which confirms the flag right before the call and runs the tool once.
 - **Why a repeated switch is not a hidden retry.** The tool has not started yet when it happens, the line is always shown and counted, and the run summary prints the number. The tool still refuses any restore that reads as writable.
 - **First full run after the fix:** 707 tests, 0 failed, 4 min. Waits shown 264 over 28 switches that needed them (33 of those switches were repeated), 0 losses no test armed, 2 losses armed by tests. After every repeat all three views agreed before the tool ran.
+
+### The D-85 bar: three full runs in a row (final tree, each alone on the instance)
+
+| Run | Tests | Failed | Read-only losses no test armed | Shown waits | Switches repeated | Time |
+|-----|-------|--------|-------------------------------|-------------|-------------------|------|
+| 1 | 714 | 0 | 0 | 294 | 38 | 4 min 17 s |
+| 2 | 714 | 0 | 0 | 204 | 28 | 4 min 34 s |
+| 3 | 714 | 0 | 0 | 273 | 36 | 4 min 47 s |
+
+Each run also shows 2 losses the tests armed on purpose and 1 lag a test armed (3 waits). Before the fix the same suite had 14 to 21 lines per run that no test armed, and 2 failed tests per run. The flake is fixed at its cause: the fake restore is kept open while it is read-only. The status is `fixed`.
+
+One thing stays visible and is not hidden: a read-only switch is lost in its first moments in about 4 percent of the switches (28 to 38 per run), and the harness repeats that switch before the tool runs and shows it. If that rate matters to the owner, the next step is a change to the shared test kit (create the fake restore with AUTO_CLOSE off), which this plan may not make.

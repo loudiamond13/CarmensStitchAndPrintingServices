@@ -10,7 +10,7 @@ namespace Csps.ArchitectureTests;
 /// every other type declared inside an <c>#if CSPS_TESTING</c> branch in src) exist only in Debug builds. Each test file that
 /// names one in code a Release build compiles (not in a comment, a string or an <c>#if DEBUG</c> branch) is left out of Release
 /// builds through its project file, and only there. CI builds no Release tests (14 D-119), so this guard is the check.
-/// 16 WR7-03: the Testing host cannot start in a Release build, and only its Debug-only registration adds the import handlers, so a
+/// The Testing host cannot start in a Release build, and only its Debug-only registration adds the import handlers, so a
 /// Server test class that starts that host (<c>CspsApiFactory</c>) and names an import handler is Debug only too. The convention is the
 /// same two ways out: wrap the class in <c>#if DEBUG</c> when it names no Testing-only type (as <c>ImportOrderEndToEndTests</c> does), or
 /// list it in the project's Release <c>Compile Remove</c> group.

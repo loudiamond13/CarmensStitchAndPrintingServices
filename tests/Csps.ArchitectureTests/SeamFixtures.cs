@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Csps.ArchitectureTests.SeamFixtures;
 
-// 16 D-48 (IN5-03): each type below breaks one seam rule on purpose. The fixture facts in ImportStampSeamTests run the real rule over it and
+// 16 D-48: each type below breaks one seam rule on purpose. The fixture facts in ImportStampSeamTests run the real rule over it and
 // expect the rule to fail, so a rule that stops seeing the violation (a library upgrade, a refactor) fails a test. No production code uses these.
 
 /// <summary>A scope that is always on: the shape the scope rules exist to refuse.</summary>
