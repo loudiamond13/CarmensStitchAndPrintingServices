@@ -17,6 +17,7 @@ public sealed class BootstrapManagerTests
 {
     private const string Password = "NotARealSecret1";
     private const string PublicBaseUrl = "https://csps.example.test";
+    private const string VariableEmail = "vera@csps.test";
 
     // The protected name is kept but the host cannot resolve, so a guard regression fails to connect instead of reaching the shared instance.
     private const string UnreachableBetsConnection = "Server=db.invalid.example;Database=BetsLLC_Dev;Integrated Security=true;Connect Timeout=1";
@@ -219,6 +220,114 @@ public sealed class BootstrapManagerTests
         options.ConfirmDatabase.ShouldBe("CspsLive");
         options.PublicBaseUrl.ShouldBe(PublicBaseUrl);
         options.ConnectionString.ShouldBe(Connection("CspsLive"));
+    }
+
+    [Fact]
+    public void OptionsTakeTheManagerValuesFromTheVariablesWhenTheFlagsAreLeftOut()
+    {
+        var options = BootstrapManagerOptions.Parse(
+            ["--confirm-database", "CspsLive", "--public-base-url", PublicBaseUrl],
+            EnvironmentOf(ManagerVariables()));
+
+        options.Email.ShouldBe(VariableEmail);
+        options.FirstName.ShouldBe("Vera");
+        options.LastName.ShouldBe("Lopez");
+        options.ConfirmDatabase.ShouldBe("CspsLive");
+    }
+
+    [Fact]
+    public void OptionsLetAnArgumentWinOverItsVariable()
+    {
+        var options = BootstrapManagerOptions.Parse(
+            ["--email", "carmen@csps.test", "--first-name", "Carmen", "--confirm-database", "CspsLive"],
+            EnvironmentOf(ManagerVariables()));
+
+        options.Email.ShouldBe("carmen@csps.test");
+        options.FirstName.ShouldBe("Carmen");
+        options.LastName.ShouldBe("Lopez");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void OptionsTreatABlankVariableAsNotSet(string blank)
+    {
+        var variables = ManagerVariables();
+        variables[BootstrapManagerOptions.FirstNameVariable] = blank;
+
+        var error = Should.Throw<ArgumentException>(() => BootstrapManagerOptions.Parse(["--confirm-database", "CspsLive"], EnvironmentOf(variables)));
+
+        error.Message.ShouldContain("--first-name is required.");
+        error.Message.ShouldContain("Usage:");
+    }
+
+    [Fact]
+    public void OptionsKeepTheConfirmFlagOnTheCommandLineOnly()
+    {
+        var variables = ManagerVariables();
+        variables["CSPS_BOOTSTRAP_CONFIRM_DATABASE"] = "CspsLive";
+
+        var error = Should.Throw<ArgumentException>(() => BootstrapManagerOptions.Parse([], EnvironmentOf(variables)));
+
+        error.Message.ShouldContain("--confirm-database is required.");
+    }
+
+    [Fact]
+    public void TheUsageNamesTheThreeVariablesAndSaysAnArgumentWins()
+    {
+        BootstrapManagerOptions.EmailVariable.ShouldBe("CSPS_BOOTSTRAP_EMAIL");
+        BootstrapManagerOptions.FirstNameVariable.ShouldBe("CSPS_BOOTSTRAP_FIRST_NAME");
+        BootstrapManagerOptions.LastNameVariable.ShouldBe("CSPS_BOOTSTRAP_LAST_NAME");
+        BootstrapManagerOptions.Usage.ShouldEndWith(
+            "Instead of --email, --first-name and --last-name you may set CSPS_BOOTSTRAP_EMAIL, CSPS_BOOTSTRAP_FIRST_NAME and CSPS_BOOTSTRAP_LAST_NAME for this process only; an argument wins over its variable.");
+    }
+
+    [Fact]
+    public void NoMessageRepeatsAValueTakenFromAVariable()
+    {
+        var variables = ManagerVariables();
+        variables[BootstrapManagerOptions.EmailVariable] = "sentinel-email-9x@csps.test";
+        variables[BootstrapManagerOptions.FirstNameVariable] = "SentinelFirst9x";
+        variables[BootstrapManagerOptions.LastNameVariable] = "SentinelLast9x";
+        string[][] badRuns =
+        [
+            ["--unknown=SentinelFirst9x"],
+            ["--confirm-database", "CspsLive", "--email", "x@csps.test", "--email", "y@csps.test"],
+            ["--confirm-database"],
+            [],
+        ];
+
+        foreach (var args in badRuns)
+        {
+            var error = Should.Throw<ArgumentException>(() => BootstrapManagerOptions.Parse(args, EnvironmentOf(variables)));
+
+            error.Message.ShouldNotContain("sentinel-email-9x");
+            error.Message.ShouldNotContain("SentinelFirst9x");
+            error.Message.ShouldNotContain("SentinelLast9x");
+        }
+    }
+
+    [Fact]
+    public async Task ARunWithTheManagerValuesInTheEnvironmentCreatesTheFirstManager()
+    {
+        await using var database = await CspsDatabase.CreateAsync();
+        var variables = ManagerVariables();
+        variables[BootstrapManagerOptions.ConnectionVariable] = database.ConnectionString;
+
+        var run = await RunCommandAsync(
+            ["--confirm-database", database.DatabaseName, "--public-base-url", PublicBaseUrl],
+            EnvironmentOf(variables),
+            prompt: null);
+
+        run.ExitCode.ShouldBe(0, run.Error);
+        run.Output.ShouldContain($"Invite queued for {VariableEmail}. The running CSPS site sends it within a minute.");
+        run.Error.ShouldBeEmpty();
+        await using var context = database.CreateContext();
+        var user = await context.Users.AsNoTracking().SingleAsync(user => user.Id != LegacyHolder.Id, TestContext.Current.CancellationToken);
+        user.Email.ShouldBe(VariableEmail);
+        user.FirstName.ShouldBe("Vera");
+        user.LastName.ShouldBe("Lopez");
+        (await context.EmailOutbox.AsNoTracking().CountAsync(TestContext.Current.CancellationToken)).ShouldBe(1);
     }
 
     [Fact]
@@ -480,6 +589,17 @@ public sealed class BootstrapManagerTests
 
     private static Func<string, string?> Environment(string connection) =>
         name => name == BootstrapManagerOptions.ConnectionVariable ? connection : null;
+
+    private static Func<string, string?> EnvironmentOf(Dictionary<string, string> variables) =>
+        name => variables.GetValueOrDefault(name);
+
+    private static Dictionary<string, string> ManagerVariables() =>
+        new(StringComparer.Ordinal)
+        {
+            [BootstrapManagerOptions.EmailVariable] = VariableEmail,
+            [BootstrapManagerOptions.FirstNameVariable] = "Vera",
+            [BootstrapManagerOptions.LastNameVariable] = "Lopez",
+        };
 
     private static string[] RequiredArguments() =>
         ["--email", "carmen@csps.test", "--first-name", "Carmen", "--last-name", "Reyes", "--confirm-database", "CspsLive"];
