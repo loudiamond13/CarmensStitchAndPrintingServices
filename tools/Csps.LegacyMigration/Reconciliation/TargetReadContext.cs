@@ -5,7 +5,6 @@ using Csps.Domain.Identity;
 using Csps.Domain.OrderLists;
 using Csps.Domain.Orders;
 using Csps.Infrastructure.Persistence;
-using Csps.Legacy.Shared.People;
 using Csps.Legacy.Shared.Source;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -44,7 +43,7 @@ internal sealed class TargetReadContext : IAsyncDisposable
     /// </summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The staff accounts, in id order.</returns>
-    public async Task<IReadOnlyList<LiveStaff>> ReadStaffAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<StaffAccount>> ReadStaffAsync(CancellationToken cancellationToken)
     {
         var rows = await Context.Users
             .Where(static user => user.Id != LegacyHolder.Id)
@@ -67,7 +66,7 @@ internal sealed class TargetReadContext : IAsyncDisposable
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        return [.. rows.Select(static row => new LiveStaff(row.Id, row.Email, row.FirstName, row.LastName, row.Role ?? string.Empty, row.IsActive, row.Deleted))];
+        return [.. rows.Select(static row => new StaffAccount(row.Id, row.Email, row.FirstName, row.LastName, row.IsActive, row.Deleted))];
     }
 
     /// <summary>Reads the display name ("First Last") of every account except the Legacy holder.</summary>

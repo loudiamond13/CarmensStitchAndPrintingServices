@@ -1,6 +1,5 @@
 using Csps.Domain.OrderLists;
 using Csps.Domain.Orders;
-using Csps.Legacy.Shared.People;
 using Microsoft.EntityFrameworkCore;
 
 namespace Csps.LegacyMigration.Reconciliation;
@@ -87,7 +86,7 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
     public static CspsSide Empty { get; } = new([], [], 0);
 
     /// <summary>Gets the Admin and Manager accounts, for the people list of the private report.</summary>
-    public IReadOnlyList<LiveStaff> Staff { get; init; } = [];
+    public IReadOnlyList<StaffAccount> Staff { get; init; } = [];
 
     /// <summary>Gets the order numbers that hold the legacy marker but are not a valid legacy number. Each counts as an extra order.</summary>
     public IReadOnlyList<string> MalformedLegacyNumbers { get; init; } = [];

@@ -304,7 +304,7 @@ public sealed partial class ReportTests
             var outside = Path.Combine(folder.Root, "reports");
 
             var outcome = await ReconcileCommand.RunAsync(
-                new ReconcileRequest(harness.Restore.ConnectionString, harness.Target.ConnectionString, outside, folder.SummaryPath, Clock(FirstRun)),
+                new ReconcileRequest(harness.Restore.ConnectionString, harness.Target.ConnectionString, outside, folder.SummaryPath, Clock(FirstRun), folder.Root),
                 TestContext.Current.CancellationToken);
 
             outcome.ExitCode.ShouldBe(ReconcileCommand.ReportRefused);
@@ -312,17 +312,6 @@ public sealed partial class ReportTests
             Directory.Exists(outside).ShouldBeFalse();
         }
     }
-
-    [Theory]
-    [InlineData("_local", true)]
-    [InlineData("_local/legacy-migration", true)]
-    [InlineData("work/_LOCAL/reports", true)]
-    [InlineData("work/_local/../reports", false)]
-    [InlineData("work/_locals/reports", false)]
-    [InlineData("work/local/reports", false)]
-    [InlineData("work/reports", false)]
-    public void OnlyAWholeLocalSegmentCounts(string relative, bool inside) =>
-        PrivateReport.IsInsideLocal(Path.Combine(Path.GetTempPath(), relative)).ShouldBe(inside);
 
     [Fact]
     public async Task TheSummaryCountsTheTransformedRowsByReason()
@@ -412,6 +401,7 @@ public sealed partial class ReportTests
         using var folder = new ReportTempFolder();
         var sides = ReconcileTestSides.Clean();
         sides.Orders[0].OrderName = "Zzyx Quibble";
+        sides.Csps[0] = sides.Csps[0] with { CustomerName = "Zzyx Quibble" };
         var rows = new RowComparisonResult([new TransformedRow(ReconcileEntity.Orders, 1, "text.trimmed Zzyx Quibble")], [], [], []);
 
         var outcome = ReconcileCommand.Finish(folder.RequestFor("Data Source=a;Initial Catalog=b", "Data Source=c;Initial Catalog=d", FirstRun), sides.BuildLegacy(), sides.BuildCsps(), rows);
@@ -503,13 +493,40 @@ public sealed partial class ReportTests
         }
     }
 
+    [Theory]
+    [InlineData(true, true, ReconcileCommand.Unexplained, true)]
+    [InlineData(false, true, ReconcileCommand.ReportRefused, true)]
+    [InlineData(true, false, ReconcileCommand.Unexplained, false)]
+    [InlineData(false, false, ReconcileCommand.Passed, false)]
+    public void AnUnexplainedResultAlwaysExitsTwoAndARefusedReportIsStillReported(bool unexplained, bool refuseReport, int exit, bool refused)
+    {
+        using var folder = new ReportTempFolder();
+        var sides = ReconcileTestSides.Clean();
+        if (unexplained)
+        {
+            sides.Csps[0] = sides.Csps[0] with { Total = 5555.55m };
+        }
+
+        var rows = refuseReport ? new RowComparisonResult([new TransformedRow(ReconcileEntity.Orders, 1, "text.trimmed Zzyx Quibble")], [], [], []) : RowComparisonResult.Empty;
+        var name = refuseReport ? "Zzyx Quibble" : "A";
+        sides.Orders[0].OrderName = name;
+        sides.Csps[0] = sides.Csps[0] with { CustomerName = name };
+        var request = folder.RequestFor("Data Source=a;Initial Catalog=b", "Data Source=c;Initial Catalog=d", FirstRun);
+
+        var outcome = ReconcileCommand.Finish(request, sides.BuildLegacy(), sides.BuildCsps(), rows);
+
+        outcome.ExitCode.ShouldBe(exit);
+        outcome.Result.Passed.ShouldBe(!unexplained);
+        outcome.ReportsRefused.ShouldBe(refused);
+    }
+
     private static ReconciliationResult EmptyResult() => Reconciler.Compare(LegacySide.Empty, CspsSide.Empty);
 
     private static Regex AsAmount(string amount) => new($@"(?<![\d.,]){Regex.Escape(amount)}(?![\d])", RegexOptions.CultureInvariant);
 
     private static Task<ReconcileOutcome> ReconcileAsync(ToolHarness harness, ReportTempFolder folder, DateTimeOffset now) =>
         ReconcileCommand.RunAsync(
-            new ReconcileRequest(harness.Restore.ConnectionString, harness.Target.ConnectionString, folder.PrivateFolder, folder.SummaryPath, Clock(now)),
+            new ReconcileRequest(harness.Restore.ConnectionString, harness.Target.ConnectionString, folder.PrivateFolder, folder.SummaryPath, Clock(now), folder.Root),
             TestContext.Current.CancellationToken);
 
     // A clock that reads the given instant and shows it at -06:00, so the report timestamps are fixed.

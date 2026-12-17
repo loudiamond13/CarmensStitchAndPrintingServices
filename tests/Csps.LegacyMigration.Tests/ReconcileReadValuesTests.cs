@@ -1,5 +1,3 @@
-using Csps.Application.Security;
-using Csps.Legacy.Shared.People;
 using Csps.Legacy.Shared.Source;
 using Csps.LegacyMigration.Reconciliation;
 using Csps.LegacyMigration.Reports;
@@ -89,7 +87,7 @@ public sealed class ReconcileReadValuesTests
         values.ShouldContain("Polo");
     }
 
-    private static LiveStaff Staff(string email, string first, string last) => new(Guid.NewGuid(), email, first, last, Roles.Admin, true, false);
+    private static StaffAccount Staff(string email, string first, string last) => new(Guid.NewGuid(), email, first, last, true, false);
 
     private static RowComparisonResult PlantedRows() =>
         new([new TransformedRow(ReconcileEntity.Orders, 1, $"text.trimmed {Planted}")], [], [], []);

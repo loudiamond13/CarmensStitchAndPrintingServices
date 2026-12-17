@@ -1,43 +1,32 @@
 using System.Globalization;
 using System.Text;
-using Csps.Legacy.Shared.People;
 using Csps.LegacyMigration.Reconciliation;
 
 namespace Csps.LegacyMigration.Reports;
 
 /// <summary>
 /// The private reconciliation report (16 D-10): one Markdown file with the sections Summary, Per entity, Per order, Transformed, Skipped,
-/// Rejected and Money on hand. It holds names and amounts, so it is written only inside a <c>_local</c> folder, which is never committed.
+/// Rejected and Money on hand. It holds names and amounts, so it is written only inside the repository's own <c>_local</c> folder, which is never committed.
 /// Every list is sorted, so two runs over the same data give the same text apart from the timestamp line.
 /// </summary>
 internal static class PrivateReport
 {
-    private const string LocalSegment = "_local";
-
-    /// <summary>Tells whether a folder has a whole <c>_local</c> segment in its full path.</summary>
-    /// <param name="folder">The folder.</param>
-    /// <returns>True when a path segment is exactly <c>_local</c>, in any letter case.</returns>
-    public static bool IsInsideLocal(string folder)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
-
-        return Path.GetFullPath(folder).Split('\\', '/').Any(static segment => segment.Equals(LocalSegment, StringComparison.OrdinalIgnoreCase));
-    }
-
-    /// <summary>Writes <c>reconciliation-{yyyyMMddTHHmmssZ}.md</c> in the folder, or refuses a folder outside <c>_local</c>.</summary>
+    /// <summary>Writes <c>reconciliation-{yyyyMMddTHHmmssZ}.md</c> in the folder, or refuses a folder that is not inside the repository's <c>_local</c>.</summary>
     /// <param name="folder">The private folder.</param>
     /// <param name="result">The reconciliation result.</param>
     /// <param name="rows">The transformed, skipped, image and user lists.</param>
     /// <param name="names">The display name of each CSPS account, by id.</param>
     /// <param name="now">The local time, with the PC's offset.</param>
+    /// <param name="repositoryRoot">The repository root that holds <c>_local</c>, or null to find the folder with the solution file.</param>
     /// <returns>The file written, or the refusal.</returns>
-    public static ReportWriteResult Save(string folder, ReconciliationResult result, RowComparisonResult rows, IReadOnlyDictionary<Guid, string> names, DateTimeOffset now)
+    public static ReportWriteResult Save(string folder, ReconciliationResult result, RowComparisonResult rows, IReadOnlyDictionary<Guid, string> names, DateTimeOffset now, string? repositoryRoot = null)
     {
         ArgumentNullException.ThrowIfNull(result);
         ArgumentNullException.ThrowIfNull(rows);
         ArgumentNullException.ThrowIfNull(names);
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
 
-        if (!IsInsideLocal(folder))
+        if (!LocalFolder.IsInside(folder, repositoryRoot))
         {
             return ReportWriteResult.Refused(ReportRefusal.FolderOutsideLocal);
         }
@@ -239,10 +228,9 @@ internal static class PrivateReport
         {
             return user.MatchedBy switch
             {
-                PeopleMatchedBy.Email => "by email",
-                PeopleMatchedBy.UserName => "by user name",
-                PeopleMatchedBy.DisplayName => "by display name",
-                PeopleMatchedBy.OwnerOverride => "by the owner's choice",
+                StaffMatchedBy.Email => "by email",
+                StaffMatchedBy.UserName => "by user name",
+                StaffMatchedBy.DisplayName => "by display name",
                 _ => "matched",
             };
         }
@@ -252,7 +240,7 @@ internal static class PrivateReport
             return "more than one account fits, so the owner must choose";
         }
 
-        return user.ReasonKey == LegacyPeople.DeletedAccount ? "the only account that fits is deleted" : "no staff account matched";
+        return user.DeletedAccountOnly ? "the only account that fits is deleted" : "no staff account matched";
     }
 
     private static void SkippedRows(StringBuilder text, List<SkippedRow> skipped)

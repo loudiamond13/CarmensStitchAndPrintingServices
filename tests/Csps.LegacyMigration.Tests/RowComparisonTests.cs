@@ -1,7 +1,5 @@
-using Csps.Application.Security;
 using Csps.Domain.Expenses;
 using Csps.Domain.Identity;
-using Csps.Legacy.Shared.People;
 using Csps.Legacy.Shared.Source;
 using Csps.LegacyMigration.Reconciliation;
 
@@ -155,13 +153,13 @@ public sealed class RowComparisonTests
                 new FullAspNetUsersRow { Id = "U2", UserName = "b-user", Email = "b@example.invalid", FirstName = "Bea", LastName = "Example" },
                 new FullAspNetUsersRow { Id = "U1", UserName = "a-user", Email = "a@example.invalid", FirstName = "Ada", LastName = "Example" },
             ]);
-        side.Staff.Add(new LiveStaff(StaffId, "b@example.invalid", "Bea", "Example", Roles.Admin, true, false));
+        side.Staff.Add(new StaffAccount(StaffId, "b@example.invalid", "Bea", "Example", true, false));
 
         var users = side.Rows().Users;
 
         users.Select(static user => (user.Pseudonym, user.LegacyUserName, user.StaffId)).ShouldBe(
             [("Legacy staff 1", "a-user", (Guid?)null), ("Legacy staff 2", "b-user", StaffId)]);
-        users[1].MatchedBy.ShouldBe(PeopleMatchedBy.Email);
+        users[1].MatchedBy.ShouldBe(StaffMatchedBy.Email);
         users[0].LegacyName.ShouldBe("Ada Example");
     }
 
@@ -171,7 +169,7 @@ public sealed class RowComparisonTests
         var side = new Sides();
         side.Legacy.Users.Add(new FullAspNetUsersRow { Id = "U1", UserName = "a-user", Email = "a@example.invalid", FirstName = "Ada", LastName = "Example" });
         side.Legacy.Users.Add(new FullAspNetUsersRow { Id = "U2", UserName = "b-user", Email = "b@example.invalid", FirstName = "Bea", LastName = "Example" });
-        side.Staff.Add(new LiveStaff(StaffId, "a@example.invalid", "Ada", "Example", Roles.Admin, true, true));
+        side.Staff.Add(new StaffAccount(StaffId, "a@example.invalid", "Ada", "Example", true, true));
 
         var rows = side.Rows();
 
@@ -208,7 +206,7 @@ public sealed class RowComparisonTests
 
         public CspsLists Csps { get; } = new();
 
-        public List<LiveStaff> Staff { get; } = [];
+        public List<StaffAccount> Staff { get; } = [];
 
         public ReconciliationResult Compare() => Reconciler.Compare(BuildLegacy(), BuildCsps());
 

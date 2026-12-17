@@ -1,7 +1,6 @@
 using System.Globalization;
 using Csps.Domain.Expenses;
 using Csps.Domain.Identity;
-using Csps.Legacy.Shared.People;
 using Csps.Legacy.Shared.Source;
 using Csps.LegacyMigration.Reconciliation;
 using Microsoft.Extensions.Time.Testing;
@@ -36,7 +35,7 @@ internal sealed class ReconcileTestSides
 
     public List<FullAspNetUsersRow> Users { get; } = [];
 
-    public List<LiveStaff> StaffAccounts { get; } = [];
+    public List<StaffAccount> StaffAccounts { get; } = [];
 
     public Dictionary<Guid, string> UserNames { get; } = [];
 
@@ -117,7 +116,7 @@ internal sealed class ReportTempFolder : IDisposable
     }
 
     public ReconcileRequest RequestFor(string source, string target, DateTimeOffset now) =>
-        new(source, target, PrivateFolder, SummaryPath, Clock(now));
+        new(source, target, PrivateFolder, SummaryPath, Clock(now), Root);
 
     public async Task<string> ReadPrivateAsync()
     {
@@ -138,7 +137,24 @@ internal sealed class ReportTempFolder : IDisposable
     {
         if (Directory.Exists(Root))
         {
+            RemoveLinks(Root);
             Directory.Delete(Root, recursive: true);
+        }
+    }
+
+    // A directory link is removed on its own, so deleting the folder never follows it.
+    private static void RemoveLinks(string folder)
+    {
+        foreach (var directory in Directory.GetDirectories(folder))
+        {
+            if (new DirectoryInfo(directory).LinkTarget is not null)
+            {
+                Directory.Delete(directory);
+            }
+            else
+            {
+                RemoveLinks(directory);
+            }
         }
     }
 }

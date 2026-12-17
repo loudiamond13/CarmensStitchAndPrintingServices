@@ -1,4 +1,3 @@
-using Csps.Legacy.Shared.People;
 using Csps.Legacy.Shared.Source;
 
 namespace Csps.LegacyMigration.Reconciliation;
@@ -32,8 +31,8 @@ internal sealed record ImageRow(int ImageLegacyId, int LegacyOrderId, string? Cs
 /// <param name="StaffId">The matched staff account, or null.</param>
 /// <param name="MatchedBy">Which rule found the account.</param>
 /// <param name="Ambiguous">True when the owner would have to choose.</param>
-/// <param name="ReasonKey">The people reason key of this user's name, such as <see cref="LegacyPeople.Matched"/>.</param>
-internal sealed record UserRow(string Pseudonym, string LegacyName, string LegacyUserName, Guid? StaffId, PeopleMatchedBy MatchedBy, bool Ambiguous, string ReasonKey);
+/// <param name="DeletedAccountOnly">True when the user has no match only because the account that fits is deleted.</param>
+internal sealed record UserRow(string Pseudonym, string LegacyName, string LegacyUserName, Guid? StaffId, StaffMatchedBy MatchedBy, bool Ambiguous, bool DeletedAccountOnly);
 
 /// <summary>The row-level lists the reports print.</summary>
 /// <param name="Transformed">Rows whose stored value is not the raw legacy value, by entity then legacy id.</param>
@@ -50,7 +49,7 @@ internal sealed record RowComparisonResult(
     public static RowComparisonResult Empty { get; } = new([], [], [], []);
 
     /// <summary>Gets how many legacy users have no staff match only because the account they would match is deleted (15 D-58).</summary>
-    public int DeletedAccountUsers => Users.Count(static user => user.ReasonKey == LegacyPeople.DeletedAccount);
+    public int DeletedAccountUsers => Users.Count(static user => user.DeletedAccountOnly);
 }
 
 /// <summary>
@@ -128,22 +127,18 @@ internal static class RowComparison
         return [.. rows.OrderBy(row => order[row.Class.Key]).ThenBy(static row => row.LegacyId)];
     }
 
-    // The same people matcher the import uses, over the legacy users and the staff of the target. It only reads and creates no account (15 D-09).
+    // The reconciler's own matcher over the legacy users and the staff of the target. It only reads and creates no account (15 D-09).
     private static List<UserRow> Users(LegacySide legacy, CspsSide csps)
     {
-        var people = LegacyPeople.Build(legacy.Users, legacy.Roles, legacy.UserRoles, csps.Staff);
         var byId = legacy.Users.ToDictionary(static user => user.Id, StringComparer.Ordinal);
         var rows = new List<UserRow>();
-        foreach (var pair in people.Pairs)
+        foreach (var match in UserMatcher.Match(legacy.Users, csps.Staff))
         {
-            var user = byId[pair.LegacyUserId];
+            var user = byId[match.UserId];
             var name = $"{user.FirstName} {user.LastName}".Trim();
-            var asked = new[] { user.UserName, name, user.Email }.FirstOrDefault(static text => !string.IsNullOrWhiteSpace(text));
-            rows.Add(new UserRow(pair.Pseudonym, name, user.UserName ?? string.Empty, pair.MatchedStaffId, pair.MatchedBy, pair.Ambiguous, people.Resolve(asked).ReasonKey));
+            rows.Add(new UserRow(match.Pseudonym, name, user.UserName ?? string.Empty, match.StaffId, match.MatchedBy, match.Ambiguous, match.DeletedAccountOnly));
         }
 
         return rows;
     }
-
-    private static bool HasEdgeSpace(string? text) => !string.IsNullOrWhiteSpace(text) && text != text.Trim();
 }
