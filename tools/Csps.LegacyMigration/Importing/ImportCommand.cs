@@ -19,8 +19,8 @@ namespace Csps.LegacyMigration.Importing;
 /// order and company expense (16 D-34). The dry run then counts. The import lists the staff orders in the target (16 D-08) and writes: Garments
 /// first, then each order in its own transaction in legacy id order, then the company expenses in batches. Before anything is read, the backup
 /// file, the restore and its read-only flag are checked (16 D-07, P10). A real run also needs a passing dry run from the last hour on the same
-/// backup, target and rows (16 D-06); a passing dry run saves that receipt. A real run that saved at least one record ends with one summary audit
-/// entry of counts only (16 D-29).
+/// backup, target and rows (16 D-06); a passing dry run saves that receipt. A real run that saves at least one record writes one summary audit
+/// entry of counts only (16 D-29), saved in the transaction of its last order or batch (16 D-72).
 /// </summary>
 internal static class ImportCommand
 {
@@ -111,7 +111,7 @@ internal static class ImportCommand
             await run.Log.StaffOrdersAsync(facts.StaffOrderNumbers).ConfigureAwait(false);
         }
 
-        return new Prepared(plan, people, names, runFacts, facts.LegacyOrderNumbers, null);
+        return new Prepared(plan, people, names, runFacts, facts, null);
     }
 
     // The writes of a real run, or the counts of a dry run: orders in legacy id order, then the company expenses.
@@ -131,8 +131,9 @@ internal static class ImportCommand
             plan = ImportPlan.Build(run.Set, prepared.People, prepared.StaffNames, garments, run.Clock.UtcNow, run.Clock.Today);
         }
 
+        var closing = run.DryRun ? null : ClosingEntry.For(plan, prepared.Existing, run.Clock.UtcNow, run.Seams.StopAfterOrders, run.Seams.BeforeAuditSave);
         run.Progress.Enter(RunStep.SavingOrders);
-        var orders = await OrderImporter.RunAsync(run.Provider, plan.Orders, run.DryRun, run.Progress, cancellationToken, run.Seams.StopAfterOrders).ConfigureAwait(false);
+        var orders = await OrderImporter.RunAsync(run.Provider, plan.Orders, run.DryRun, run.Progress, cancellationToken, run.Seams.StopAfterOrders, closing: closing).ConfigureAwait(false);
         await run.Log.OrdersAsync(orders).ConfigureAwait(false);
         if (orders.Failure is { } failure)
         {
@@ -143,12 +144,12 @@ internal static class ImportCommand
         if (orders.StoppedEarly)
         {
             await run.Log.StoppedAfterAsync(orders.Imported).ConfigureAwait(false);
-            await RecordRunAsync(run, plan, prepared, orders, new ImportCounts(0, 0), cancellationToken).ConfigureAwait(false);
+            EnsureEntryWasSaved(closing, orders, new ImportCounts(0, 0));
             return Program.Succeeded;
         }
 
         run.Progress.Enter(RunStep.SavingCompanyExpenses);
-        var expenses = await CompanyExpenseImporter.RunAsync(run.Provider, plan.CompanyExpenses, run.DryRun, run.Progress, cancellationToken).ConfigureAwait(false);
+        var expenses = await CompanyExpenseImporter.RunAsync(run.Provider, plan.CompanyExpenses, run.DryRun, run.Progress, cancellationToken, closing: closing, ordersSaved: orders.Imported).ConfigureAwait(false);
         await run.Log.CompanyExpensesAsync(expenses).ConfigureAwait(false);
         if (expenses.Failure is { } expenseFailure)
         {
@@ -162,27 +163,19 @@ internal static class ImportCommand
             return Program.Failed;
         }
 
-        await RecordRunAsync(run, plan, prepared, orders, expenses, cancellationToken).ConfigureAwait(false);
+        EnsureEntryWasSaved(closing, orders, expenses);
         run.Progress.Enter(RunStep.Finished);
         return Program.Succeeded;
     }
 
-    // One summary audit entry for a real run that saved at least one record (16 D-29). A dry run, and a run that saved nothing, write none.
-    private static async Task RecordRunAsync(RunContext run, ImportPlan plan, Prepared prepared, ImportCounts orders, ImportCounts expenses, CancellationToken cancellationToken)
+    // The summary entry (16 D-29) is saved with the last unit chosen at the start of the write. A run that saved records and ended without it
+    // found the target changed under it, so it fails closed.
+    private static void EnsureEntryWasSaved(ClosingEntry? closing, ImportCounts orders, ImportCounts expenses)
     {
-        if (run.DryRun)
+        if (closing is { Recorded: false } && orders.Imported + expenses.Imported > 0)
         {
-            return;
+            throw new InvalidOperationException("The run saved records but not its audit entry.");
         }
-
-        var counts = RunCounts.Of(plan, prepared.ExistingOrderNumbers, orders.Imported, expenses.Imported);
-        if (!counts.WroteRecords)
-        {
-            return;
-        }
-
-        run.Progress.Enter(RunStep.WritingAuditEntry);
-        await RunAuditEntry.RecordAsync(run.Provider, counts, run.Clock.UtcNow, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<LegacyImportSet> ReadSourceAsync(string connection, CancellationToken cancellationToken)
@@ -218,7 +211,7 @@ internal static class ImportCommand
 
     private sealed record RunContext(ServiceProvider Provider, MigrationSeams Seams, LegacyImportSet Set, BusinessClock Clock, bool DryRun, RunLog Log, RunProgress Progress, RunGuard Guard);
 
-    private sealed record Prepared(ImportPlan Plan, LegacyPeople People, IReadOnlyDictionary<Guid, string> StaffNames, RunFacts Facts, IReadOnlySet<string> ExistingOrderNumbers, int? ExitCode)
+    private sealed record Prepared(ImportPlan Plan, LegacyPeople People, IReadOnlyDictionary<Guid, string> StaffNames, RunFacts Facts, TargetFacts Existing, int? ExitCode)
     {
         public static Prepared Stop(int exitCode) => new(null!, null!, null!, null!, null!, exitCode);
     }

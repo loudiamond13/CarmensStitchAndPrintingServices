@@ -42,7 +42,8 @@ internal static class OrderImporter
     /// <param name="progress">Where the run notes the order it reached.</param>
     /// <param name="cancellationToken">Cancels the run between and during orders.</param>
     /// <param name="stopAfter">Stops cleanly after this many orders were saved; null for no limit.</param>
-    /// <param name="writer">How one order is written; the handler call when null.</param>
+    /// <param name="writer">How one order is written; the handler call when null. A writer given here ignores <paramref name="closing"/>.</param>
+    /// <param name="closing">The audit entry saved in the transaction of the order that closes the run; null for none.</param>
     /// <returns>The counts, and the failure when the run stopped.</returns>
     public static async Task<ImportCounts> RunAsync(
         IServiceProvider provider,
@@ -51,7 +52,8 @@ internal static class OrderImporter
         RunProgress progress,
         CancellationToken cancellationToken,
         int? stopAfter = null,
-        OrderWriter? writer = null)
+        OrderWriter? writer = null,
+        ClosingEntry? closing = null)
     {
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(orders);
@@ -61,7 +63,6 @@ internal static class OrderImporter
             .OrderBy(static order => order.LegacyId)
             .Select(static order => (order.LegacyId, Snapshot: order.Snapshot ?? throw new InvalidOperationException("A rejected order reached the import.")))
             .ToList();
-        var write = writer ?? AttemptAsync;
         var imported = 0;
         var skipped = 0;
         foreach (var (legacyId, snapshot) in rows)
@@ -80,6 +81,7 @@ internal static class OrderImporter
                 continue;
             }
 
+            var write = writer ?? WriterFor(closing, legacyId, imported + 1);
             var result = await ImportOneAsync(provider, snapshot, write, cancellationToken).ConfigureAwait(false);
             if (result.IsSuccess)
             {
@@ -112,13 +114,25 @@ internal static class OrderImporter
             : result;
     }
 
-    private static async Task<Result<Guid>> AttemptAsync(IServiceProvider provider, OrderImportSnapshot snapshot, CancellationToken cancellationToken)
+    // The closing order saves its audit entry in its own transaction; every other order is a plain handler call.
+    private static OrderWriter WriterFor(ClosingEntry? closing, int legacyId, int ordersSavedWithThisOne) =>
+        closing is not null && closing.ClosesOrder(legacyId)
+            ? (provider, snapshot, cancellationToken) => AttemptAsync(provider, snapshot, closing, ordersSavedWithThisOne, cancellationToken)
+            : (provider, snapshot, cancellationToken) => AttemptAsync(provider, snapshot, null, 0, cancellationToken);
+
+    private static async Task<Result<Guid>> AttemptAsync(IServiceProvider provider, OrderImportSnapshot snapshot, ClosingEntry? closing, int ordersSavedWithThisOne, CancellationToken cancellationToken)
     {
         var scope = provider.CreateAsyncScope();
         await using (scope.ConfigureAwait(false))
         {
             var handler = scope.ServiceProvider.GetRequiredService<ImportOrderHandler>();
-            return await handler.HandleAsync(snapshot, OrderImportRules.Default, cancellationToken).ConfigureAwait(false);
+            return closing is null
+                ? await handler.HandleAsync(snapshot, OrderImportRules.Default, cancellationToken).ConfigureAwait(false)
+                : await closing.SaveWithEntryAsync(
+                    scope.ServiceProvider,
+                    token => handler.HandleAsync(snapshot, OrderImportRules.Default, token),
+                    _ => (ordersSavedWithThisOne, 0),
+                    cancellationToken).ConfigureAwait(false);
         }
     }
 

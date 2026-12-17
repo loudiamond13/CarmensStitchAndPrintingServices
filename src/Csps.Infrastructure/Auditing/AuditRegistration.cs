@@ -7,7 +7,7 @@ namespace Csps.Infrastructure.Auditing;
 public static class AuditRegistration
 {
     /// <summary>
-    /// Adds the scoped <see cref="IAuditTrail"/>. The host registers <see cref="IRequestContext"/>, the persistence services and the clock first.
+    /// Adds the scoped <see cref="IAuditTrail"/>. The host must also register <see cref="IRequestContext"/>, the persistence services and a <see cref="TimeProvider"/>.
     /// </summary>
     /// <param name="services">The service collection.</param>
     /// <returns>The same service collection.</returns>

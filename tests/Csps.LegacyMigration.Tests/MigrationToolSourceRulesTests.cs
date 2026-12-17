@@ -36,7 +36,7 @@ public sealed partial class MigrationToolSourceRulesTests
         "Host.CreateApplicationBuilder",
     ];
 
-    private const string AllowedInternal = "CspsUnitOfWork";
+    private const string UnitOfWorkInternal = "CspsUnitOfWork";
     private const string ProgramFile = "tools/Csps.LegacyMigration/Program.cs";
     private const string LogFile = "tools/Csps.LegacyMigration/RunLog.cs";
     private const string LogTargetsFile = "tools/Csps.LegacyMigration/RunLog.Targets.cs";
@@ -82,27 +82,27 @@ public sealed partial class MigrationToolSourceRulesTests
     }
 
     [Fact]
-    public void TheToolNamesNoInfrastructureInternalExceptTheUnitOfWork()
+    public void TheToolNamesNoInfrastructureInternalType()
     {
         var root = FindRepoRoot();
         var internals = InfrastructureInternalNames();
-        internals.ShouldContain(AllowedInternal);
+        internals.ShouldContain(UnitOfWorkInternal);
 
         var offenders = ToolFiles()
             .SelectMany(relative => NamedInternals(File.ReadLines(Path.Combine(root, relative)), internals).Select(name => $"{relative}: {name}"))
             .ToList();
 
-        offenders.ShouldBeEmpty($"The Infrastructure grant is for {AllowedInternal} only: the tool names no other internal Infrastructure type.");
+        offenders.ShouldBeEmpty("The tool holds no Infrastructure grant: it names no internal Infrastructure type.");
     }
 
     [Theory]
     [InlineData("services.AddScoped<IAuditTrail, AuditTrail>();", true)]
     [InlineData("var store = new OrderStore(context);", true)]
-    [InlineData("services.AddScoped<IUnitOfWork, CspsUnitOfWork>();", false)]
+    [InlineData("services.AddScoped<IUnitOfWork, CspsUnitOfWork>();", true)]
     [InlineData("// AuditTrail is not used here", false)]
     [InlineData("var auditTrailCount = 1;", false)]
     public void TheInternalNameScannerFlagsAWholeWordOnly(string line, bool flagged) =>
-        NamedInternals([line], ["AuditTrail", "OrderStore", AllowedInternal]).Count.ShouldBe(flagged ? 1 : 0);
+        NamedInternals([line], ["AuditTrail", "OrderStore", UnitOfWorkInternal]).Count.ShouldBe(flagged ? 1 : 0);
 
     [Fact]
     public void TheHostClearsEveryLoggerProvider()
@@ -360,7 +360,7 @@ public sealed partial class MigrationToolSourceRulesTests
 
     private static bool ClearsProviders(IEnumerable<string> lines) => ScanCode(lines, static code => code.Contains("ClearProviders()", StringComparison.Ordinal) ? ["ClearProviders"] : []).Count > 0;
 
-    // The internal types of Csps.Infrastructure that a tool granted its internals could name, less the one allowed.
+    // The internal types of Csps.Infrastructure.
     private static HashSet<string> InfrastructureInternalNames() =>
         [
             .. typeof(Csps.Infrastructure.AssemblyMarker).Assembly.GetTypes()
@@ -369,7 +369,7 @@ public sealed partial class MigrationToolSourceRulesTests
         ];
 
     private static List<string> NamedInternals(IEnumerable<string> lines, IReadOnlyCollection<string> internals) =>
-        ScanCode(lines, code => [.. internals.Where(name => name != AllowedInternal && WholeWord(code, name))]);
+        ScanCode(lines, code => [.. internals.Where(name => WholeWord(code, name))]);
 
     private static bool WholeWord(string code, string name) =>
         Regex.IsMatch(code, $@"\b{Regex.Escape(name)}\b", RegexOptions.CultureInvariant);

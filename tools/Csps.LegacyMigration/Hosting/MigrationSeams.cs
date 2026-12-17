@@ -49,6 +49,9 @@ internal sealed record MigrationSeams(string SourceConnection, string LocalTarge
     /// <summary>Gets how many orders a real import saves before it stops cleanly; null for no limit (<c>--stop-after-orders</c>).</summary>
     public int? StopAfterOrders { get; init; }
 
+    /// <summary>Gets what runs inside the closing unit of a real run, after its records are saved and before the audit entry is saved. Only tests set it.</summary>
+    public Func<Task> BeforeAuditSave { get; init; } = static () => Task.CompletedTask;
+
     /// <summary>The defaults on the owner's PC: the legacy restore and the rehearsal database on the default LocalDB instance, the files in <c>_local</c>, and the hidden prompt.</summary>
     /// <returns>The seams <c>Main</c> uses.</returns>
     public static MigrationSeams ForOwnerPc()

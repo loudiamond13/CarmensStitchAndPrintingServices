@@ -1,5 +1,6 @@
 using Csps.Application.Expenses;
 using Csps.Application.Orders;
+using Csps.Domain.Auditing;
 using Csps.Domain.Common;
 using Csps.Domain.Expenses;
 using Csps.Domain.Identity;
@@ -9,13 +10,14 @@ using Csps.Legacy.Shared.Mapping;
 using Csps.LegacyMigration.Hosting;
 using Csps.LegacyMigration.Importing;
 using Csps.LegacyMigration.Planning;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Csps.LegacyMigration.Tests;
 
 /// <summary>
-/// WR6-03, WR7-01, IN6-04, IN6-07 and 16 D-53: the importers stop on the first refused order or batch, retry a busy order once, skip a taken
-/// number, check for a missing snapshot before the first write, and the stop line holds ids, codes and approved sentences only.
+/// 16 D-53 and D-72: the importers stop on the first refused order or batch, retry a busy order once, skip a taken
+/// number, check for a missing snapshot before the first write, carry the closing audit entry in the transaction of the last batch, and the stop line holds ids, codes and approved sentences only.
 /// </summary>
 public sealed class ImporterTests
 {
@@ -231,6 +233,96 @@ public sealed class ImporterTests
     }
 
     [Fact]
+    public async Task TheClosingEntryRidesOnlyInTheBatchThatHoldsTheHighestIdLeft()
+    {
+        await using var run = await Provider.CreateAsync();
+        var rows = Enumerable.Range(1, 120).Select(id => Expense(id)).ToList();
+        var seen = new List<int>();
+        var closing = Closing(null, 120, () =>
+        {
+            seen.Add(1);
+            return Task.CompletedTask;
+        });
+
+        var counts = await CompanyExpenseImporter.RunAsync(
+            run.Services,
+            rows.Select(static row => new MappedCompanyExpense(row.LegacyId, row, [], [])),
+            dryRun: false,
+            new RunProgress(),
+            TestContext.Current.CancellationToken,
+            closing: closing,
+            ordersSaved: 3);
+
+        counts.Imported.ShouldBe(120);
+        closing.Recorded.ShouldBeTrue();
+        seen.Count.ShouldBe(1);
+        var entry = (await run.AuditRowsAsync()).ShouldHaveSingleItem();
+        entry.Detail.ShouldNotBeNull().ShouldContain("orders=3; ");
+        entry.Detail.ShouldContain("company-expenses=120;");
+        (await run.CompanyExpenseCountAsync()).ShouldBe(120);
+    }
+
+    [Fact]
+    public async Task AClosingEntryWhoseMarkerIsNeverReachedIsNotRecorded()
+    {
+        await using var run = await Provider.CreateAsync();
+        var rows = Enumerable.Range(1, 60).Select(id => Expense(id)).ToList();
+        var closing = Closing(null, 999, static () => Task.CompletedTask);
+
+        var counts = await CompanyExpenseImporter.RunAsync(
+            run.Services,
+            rows.Select(static row => new MappedCompanyExpense(row.LegacyId, row, [], [])),
+            dryRun: false,
+            new RunProgress(),
+            TestContext.Current.CancellationToken,
+            closing: closing);
+
+        counts.Imported.ShouldBe(60);
+        closing.Recorded.ShouldBeFalse();
+        (await run.AuditRowsAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task AClosingBatchThatTheApplicationRefusesRecordsNothing()
+    {
+        await using var run = await Provider.CreateAsync();
+        var rows = Enumerable.Range(1, 3).Select(id => id == 2 ? Expense(id) with { CategoryId = Guid.NewGuid() } : Expense(id)).ToList();
+        var closing = Closing(null, 3, static () => Task.CompletedTask);
+
+        var counts = await CompanyExpenseImporter.RunAsync(
+            run.Services,
+            rows.Select(static row => new MappedCompanyExpense(row.LegacyId, row, [], [])),
+            dryRun: false,
+            new RunProgress(),
+            TestContext.Current.CancellationToken,
+            closing: closing);
+
+        counts.Failure.ShouldNotBeNull();
+        closing.Recorded.ShouldBeFalse();
+        (await run.AuditRowsAsync()).ShouldBeEmpty();
+        (await run.CompanyExpenseCountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task AClosingBatchWhoseAuditSaveFailsLeavesNoExpenses()
+    {
+        await using var run = await Provider.CreateAsync();
+        var rows = Enumerable.Range(1, 3).Select(id => Expense(id)).ToList();
+        var closing = Closing(null, 3, static () => throw new InvalidOperationException("The audit save was refused by the test."));
+
+        await Should.ThrowAsync<InvalidOperationException>(() => CompanyExpenseImporter.RunAsync(
+            run.Services,
+            rows.Select(static row => new MappedCompanyExpense(row.LegacyId, row, [], [])),
+            dryRun: false,
+            new RunProgress(),
+            TestContext.Current.CancellationToken,
+            closing: closing));
+
+        (await run.CompanyExpenseCountAsync()).ShouldBe(0);
+        (await run.AuditRowsAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task TheReferenceLookupsFindAnUnknownPaymentMethodAndAnUnknownPersonWithoutWriting()
     {
         await using var run = await Provider.CreateAsync();
@@ -332,6 +424,9 @@ public sealed class ImporterTests
     private static CompanyExpenseImport Expense(int legacyId) =>
         new(legacyId, new DateOnly(2025, 3, 1), ExpenseCategorySeed.OthersId, "Thread", 10m, LegacyHolder.Id, null, new ImportedAttribution(LegacyHolder.Id, new DateTimeOffset(2025, 3, 1, 0, 0, 0, TimeSpan.Zero), null, null));
 
+    private static ClosingEntry Closing(int? closingOrder, int? closingExpense, Func<Task> beforeSave) =>
+        new(closingOrder, closingExpense, static (orders, expenses) => new RunCounts(orders, 0, 0, 0, 0, expenses, 0, 0), new DateTimeOffset(2026, 12, 20, 10, 0, 0, TimeSpan.Zero), beforeSave);
+
     // A throwaway migrated target and the tool's service provider over it; both go when the test ends.
     private sealed class Provider : IAsyncDisposable
     {
@@ -346,10 +441,28 @@ public sealed class ImporterTests
 
         public IServiceProvider Services => _services;
 
+        public async Task<List<AuditEntry>> AuditRowsAsync()
+        {
+            var context = _harness.Target.CreateContext();
+            await using (context.ConfigureAwait(false))
+            {
+                return await context.AuditLog.AsNoTracking().OrderBy(static row => row.Id).ToListAsync(TestContext.Current.CancellationToken);
+            }
+        }
+
+        public async Task<int> CompanyExpenseCountAsync()
+        {
+            var context = _harness.Target.CreateContext();
+            await using (context.ConfigureAwait(false))
+            {
+                return await context.CompanyExpenses.AsNoTracking().IgnoreQueryFilters().CountAsync(TestContext.Current.CancellationToken);
+            }
+        }
+
         public static async Task<Provider> CreateAsync()
         {
             var harness = await ToolHarness.CreateAsync();
-            return new Provider(harness, MigrationHost.Build(harness.Seams.LocalTargetConnection, TimeProvider.System, "importer-test", dryRun: false));
+            return new Provider(harness, MigrationHost.Build(harness.Seams.LocalTargetConnection, TimeProvider.System, Guid.NewGuid().ToString("N"), dryRun: false));
         }
 
         public async ValueTask DisposeAsync()

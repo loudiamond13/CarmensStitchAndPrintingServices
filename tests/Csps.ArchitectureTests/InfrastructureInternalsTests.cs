@@ -1,6 +1,9 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Xml.Linq;
+using Csps.Application.Ports;
+using Csps.Infrastructure.Persistence;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Csps.ArchitectureTests;
 
@@ -23,9 +26,6 @@ public sealed class InfrastructureInternalsTests
 
         // The fit check registers the internal unit of work for its trial import (07.1 D-07) and builds the internal staff money reader.
         "Csps.LegacyFitCheck",
-
-        // The import tool registers the internal unit of work for its per-order transactions (16 D-33, plan 16-14, WR5-07). The tool's source rules allow it no other internal type.
-        "Csps.LegacyMigration",
     ];
 
     [Fact]
@@ -49,5 +49,18 @@ public sealed class InfrastructureInternalsTests
             .ToList();
 
         granted.ShouldBe([.. AllowedGrants.Order(StringComparer.Ordinal)]);
+    }
+
+    [Fact]
+    public void TheUnitOfWorkStepRegistersAScopedUnitOfWorkWhoseTypeIsNotPublic()
+    {
+        var services = new ServiceCollection();
+
+        services.AddCspsUnitOfWork().ShouldBeSameAs(services);
+
+        var descriptor = services.ShouldHaveSingleItem();
+        descriptor.ServiceType.ShouldBe(typeof(IUnitOfWork));
+        descriptor.Lifetime.ShouldBe(ServiceLifetime.Scoped);
+        descriptor.ImplementationType.ShouldNotBeNull().IsPublic.ShouldBeFalse();
     }
 }

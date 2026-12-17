@@ -20,7 +20,7 @@ internal delegate Task<Result<CompanyExpenseImportResult>> ExpenseWriter(IServic
 /// Imports the mapped company expenses in batches of 50 (16 D-04), in legacy id order. Each batch has its own scope, so a failed save cannot
 /// leave tracked rows for the next batch. A legacy id already in the target is skipped by the handler, so a second run changes nothing.
 /// A dry run only counts. When the handler refuses a batch, the failure names the first bad row by its own legacy id and carries the approved
-/// "Legacy expense {id}: " messages (WR7-01).
+/// "Legacy expense {id}: " messages.
 /// </summary>
 internal static partial class CompanyExpenseImporter
 {
@@ -42,7 +42,9 @@ internal static partial class CompanyExpenseImporter
     /// <param name="dryRun">True to write nothing.</param>
     /// <param name="progress">Where the run notes the batch it reached.</param>
     /// <param name="cancellationToken">Cancels the run between and during batches.</param>
-    /// <param name="writer">How one batch is written; the handler call when null.</param>
+    /// <param name="writer">How one batch is written; the handler call when null. A writer given here ignores <paramref name="closing"/>.</param>
+    /// <param name="closing">The audit entry saved in the transaction of the batch that closes the run; null for none.</param>
+    /// <param name="ordersSaved">How many orders the run saved before the expenses, for the counts of the audit entry.</param>
     /// <returns>The counts, and the failure when the run stopped.</returns>
     public static async Task<ImportCounts> RunAsync(
         IServiceProvider provider,
@@ -50,7 +52,9 @@ internal static partial class CompanyExpenseImporter
         bool dryRun,
         RunProgress progress,
         CancellationToken cancellationToken,
-        ExpenseWriter? writer = null)
+        ExpenseWriter? writer = null,
+        ClosingEntry? closing = null,
+        int ordersSaved = 0)
     {
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(expenses);
@@ -60,7 +64,6 @@ internal static partial class CompanyExpenseImporter
             .OrderBy(static expense => expense.LegacyId)
             .Select(static expense => expense.Import ?? throw new InvalidOperationException("A rejected company expense reached the import."))
             .ToList();
-        var write = writer ?? WriteAsync;
         var imported = 0;
         var skipped = 0;
         foreach (var batch in Batches(rows))
@@ -75,6 +78,7 @@ internal static partial class CompanyExpenseImporter
                 continue;
             }
 
+            var write = writer ?? WriterFor(closing, batch, ordersSaved, imported);
             var result = await write(provider, batch, cancellationToken).ConfigureAwait(false);
             if (result.IsFailure)
             {
@@ -111,12 +115,31 @@ internal static partial class CompanyExpenseImporter
         }
     }
 
-    private static async Task<Result<CompanyExpenseImportResult>> WriteAsync(IServiceProvider provider, IReadOnlyList<CompanyExpenseImport> batch, CancellationToken cancellationToken)
+    // The closing batch saves its audit entry in its own transaction; every other batch is a plain handler call.
+    private static ExpenseWriter WriterFor(ClosingEntry? closing, IReadOnlyList<CompanyExpenseImport> batch, int ordersSaved, int expensesSavedBefore) =>
+        closing is not null && closing.ClosesBatch(batch)
+            ? (provider, rows, cancellationToken) => WriteAsync(provider, rows, closing, ordersSaved, expensesSavedBefore, cancellationToken)
+            : (provider, rows, cancellationToken) => WriteAsync(provider, rows, null, 0, 0, cancellationToken);
+
+    private static async Task<Result<CompanyExpenseImportResult>> WriteAsync(
+        IServiceProvider provider,
+        IReadOnlyList<CompanyExpenseImport> batch,
+        ClosingEntry? closing,
+        int ordersSaved,
+        int expensesSavedBefore,
+        CancellationToken cancellationToken)
     {
         var scope = provider.CreateAsyncScope();
         await using (scope.ConfigureAwait(false))
         {
-            return await scope.ServiceProvider.GetRequiredService<ImportCompanyExpensesHandler>().HandleAsync(batch, cancellationToken).ConfigureAwait(false);
+            var handler = scope.ServiceProvider.GetRequiredService<ImportCompanyExpensesHandler>();
+            return closing is null
+                ? await handler.HandleAsync(batch, cancellationToken).ConfigureAwait(false)
+                : await closing.SaveWithEntryAsync(
+                    scope.ServiceProvider,
+                    token => handler.HandleAsync(batch, token),
+                    saved => (ordersSaved, expensesSavedBefore + saved.Saved),
+                    cancellationToken).ConfigureAwait(false);
         }
     }
 
