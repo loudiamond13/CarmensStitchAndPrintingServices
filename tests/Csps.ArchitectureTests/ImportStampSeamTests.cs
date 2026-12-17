@@ -20,7 +20,7 @@ namespace Csps.ArchitectureTests;
 /// so no syntax can hide an implementer (owner D-45, P2-03). A source scan over <c>src/</c> and <c>tools/</c> is the second check: it finds a
 /// type that lists the interface among its bases by shape, whatever it is called, so a fit-check or shared tool cannot carry one. The marker
 /// <c>IImportStamped</c> is pinned to the eight approved types. Each seam rule also has fixture types that break it, and the fixture facts
-/// expect the rule to fail on them, so a rule that goes blind fails a test (IN5-03).
+/// expect the rule to fail on them, so a rule that goes blind fails a test.
 /// </summary>
 public sealed partial class ImportStampSeamTests
 {
@@ -68,7 +68,7 @@ public sealed partial class ImportStampSeamTests
         implementers.ShouldBe([AllowedType]);
     }
 
-    // 16 WR3-03 (owner D-48): a ninth marked type needs a deliberate edit here and a seam test, not just a new class.
+    // 16 D-48: a ninth marked type needs a deliberate edit here and a seam test, not just a new class.
     [Fact]
     public void TheImportMarkerIsCarriedByExactlyTheEightApprovedTypes()
     {
@@ -94,7 +94,7 @@ public sealed partial class ImportStampSeamTests
         services.Select(static descriptor => descriptor.ServiceType).ShouldContain(typeof(CreateOrderHandler), "the check can see a registered order handler");
     }
 
-    // 16 WR5-05 (owner D-48): the source scan, by shape and not by name, over every .cs file of src and tools.
+    // 16 D-48: the source scan, by shape and not by name, over every .cs file of src and tools.
     [Fact]
     public void OnlyTheInactiveScopeAndTheImportToolsOwnScopeImplementThePortInSource()
     {
@@ -141,7 +141,7 @@ public sealed partial class ImportStampSeamTests
     public void OnlyTheInactiveScopeFileAndTheImportToolsFolderAreAllowed(string path, bool allowed) =>
         IsAllowedScopeFile(path).ShouldBe(allowed, path);
 
-    // 16 IN5-03 (owner D-48): each rule fails on the fixture that breaks it and passes on one that does not.
+    // 16 D-48: each rule fails on the fixture that breaks it and passes on one that does not.
     [Theory]
     [InlineData(nameof(SeamFixtures.AlwaysOnScope), true, true, false, false, false)]
     [InlineData(nameof(SeamFixtures.TakesTheOrderImportHandlerAndSnapshot), false, false, true, true, false)]

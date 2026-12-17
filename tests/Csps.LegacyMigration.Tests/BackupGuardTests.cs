@@ -203,7 +203,7 @@ public sealed partial class BackupGuardTests
             var token = TestContext.Current.CancellationToken;
 
             var before = await RestoreFacts.ReadAsync(harness.Seams.SourceConnection, token);
-            await harness.Restore.MakeReadOnlyAsync(token);
+            await harness.SwitchRestoreReadOnlyAsync(token);
             var after = await RestoreFacts.ReadAsync(harness.Seams.SourceConnection, token);
 
             before.IsReadOnly.ShouldBeFalse();

@@ -13,7 +13,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace Csps.Infrastructure.IntegrationTests.Persistence;
 
 /// <summary>
-/// SEC-08, MIG-10, 16 D-40, D-48 (WR2-03): an imported order graph goes through the real stamp interceptor. With the import scope off
+/// SEC-08, MIG-10, 16 D-40, D-48: an imported order graph goes through the real stamp interceptor. With the import scope off
 /// the whole graph is refused and nothing is written. With it on, the order and each of the five part kinds keep their legacy
 /// stamps, and a part added by staff code in the same save is stamped from the actor and the clock.
 /// </summary>

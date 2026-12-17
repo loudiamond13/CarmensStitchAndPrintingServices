@@ -49,8 +49,11 @@ internal sealed record MigrationSeams(string SourceConnection, string LocalTarge
     /// <summary>Gets how many orders a real import saves before it stops cleanly; null for no limit (<c>--stop-after-orders</c>).</summary>
     public int? StopAfterOrders { get; init; }
 
-    /// <summary>Gets what runs at the start of the write side of a real run, before the fresh read of the restore, the people and the target. Only tests set it.</summary>
+    /// <summary>Gets what runs inside the check before the first write of a real run, after the guard's own source checks and right before the fresh read of the restore, the people and the target. Only tests set it.</summary>
     public Func<Task> AfterPrepare { get; init; } = static () => Task.CompletedTask;
+
+    /// <summary>Gets what runs in a real run after the closing unit is chosen and before the first record is saved. Only tests set it.</summary>
+    public Func<Task> BeforeFirstSave { get; init; } = static () => Task.CompletedTask;
 
     /// <summary>Gets what runs inside the closing unit of a real run, after its records are saved and before the audit entry is saved. Only tests set it.</summary>
     public Func<Task> BeforeAuditSave { get; init; } = static () => Task.CompletedTask;

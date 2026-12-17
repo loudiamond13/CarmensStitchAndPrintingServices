@@ -401,6 +401,7 @@ public sealed class LegacyDocsTests
             "The run was cancelled. Nothing partial was written: an order or batch being saved was rolled back, and a second run skips what is already saved.",
             "orders, as asked. Run import again to finish the rest.",
             "Reconciliation: passed. Every difference is explained.",
+            "The import stopped before its summary entry was saved. Records saved before this stay saved. Ask for help before running it again.",
             "--stop-after-orders works only on the local rehearsal database, not with --live.",
         })
         {
@@ -408,7 +409,6 @@ public sealed class LegacyDocsTests
             tool.ShouldContain(sentence.TrimEnd(), Case.Sensitive, $"The tool no longer prints: {sentence}");
         }
 
-        doc.ShouldContain("The import stopped before its summary entry was saved. Records saved before this stay saved. Ask for help before running it again.", Case.Sensitive, "16 D-86 wording.");
         doc.ShouldNotContain("The import was undone", Case.Sensitive, "The D-84 wording was replaced by D-86.");
         doc.ShouldContain("Legacy data imported", Case.Sensitive, "The audit entry's label.");
         doc.ShouldContain("D-62", Case.Sensitive);

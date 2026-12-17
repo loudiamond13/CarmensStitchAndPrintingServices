@@ -141,16 +141,14 @@ public sealed class ProgramTests
                 LocalTargetConnection = harness.Seams.LocalTargetConnection.Replace(harness.TargetDatabaseName, MissingName, StringComparison.Ordinal),
                 AllowedLocalTarget = MissingName,
             };
-            using var output = new StringWriter();
-            using var error = new StringWriter();
 
-            var exit = await Program.RunAsync(["import"], missing, output, error, TestContext.Current.CancellationToken);
+            var run = await harness.RunDirectAsync(() => missing, ["import"], TestContext.Current.CancellationToken);
 
-            exit.ShouldBe(Program.Failed);
-            output.ToString().ShouldBeEmpty();
-            error.ToString().ShouldNotContain("CSPS_Test_");
-            error.ToString().ShouldNotContain(harness.RestoreDatabaseName);
-            error.ToString().ShouldNotContain("MSSQLLocalDB");
+            run.ExitCode.ShouldBe(Program.Failed);
+            run.Output.ShouldBeEmpty();
+            run.Error.ShouldNotContain("CSPS_Test_");
+            run.Error.ShouldNotContain(harness.RestoreDatabaseName);
+            run.Error.ShouldNotContain("MSSQLLocalDB");
         }
     }
 

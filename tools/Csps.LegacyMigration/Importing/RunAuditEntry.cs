@@ -105,7 +105,7 @@ internal sealed class ClosingEntry
         _beforeSave = beforeSave;
     }
 
-    /// <summary>Gets a value indicating whether the entry was saved.</summary>
+    /// <summary>Gets a value indicating whether the entry was saved and its transaction committed.</summary>
     public bool Recorded { get; private set; }
 
     /// <summary>Chooses the closing unit of a run: the n-th order left when the stop limit is not above the orders left, else the batch holding the highest company expense left, else the last order left.</summary>
@@ -195,7 +195,7 @@ internal sealed class ClosingEntry
 
         try
         {
-            return await scoped.GetRequiredService<IUnitOfWork>().InTransactionAsync(
+            var saved = await scoped.GetRequiredService<IUnitOfWork>().InTransactionAsync(
                 async token =>
                 {
                     var result = await save(token).ConfigureAwait(false);
@@ -209,6 +209,8 @@ internal sealed class ClosingEntry
                     return result;
                 },
                 cancellationToken).ConfigureAwait(false);
+            Recorded = true;
+            return saved;
         }
         catch (RefusedUnitException<T> refused)
         {
@@ -222,7 +224,6 @@ internal sealed class ClosingEntry
         await _beforeSave().ConfigureAwait(false);
         scoped.GetRequiredService<IAuditTrail>().Record(AuditActions.LegacyImportCompleted, null, null, RunAuditEntry.Detail(counts, _startedAtUtc));
         await scoped.GetRequiredService<IUnitOfWork>().SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        Recorded = true;
     }
 
     // Carries a refused result out of the outer transaction so it rolls back instead of committing.

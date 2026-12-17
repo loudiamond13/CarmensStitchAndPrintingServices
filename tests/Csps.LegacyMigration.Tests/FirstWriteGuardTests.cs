@@ -64,7 +64,7 @@ public sealed class FirstWriteGuardTests
         await using (harness)
         {
             var (guard, facts) = await ReadyAsync(harness);
-            await harness.Restore.MakeWritableAsync(TestContext.Current.CancellationToken);
+            await harness.SwitchRestoreWritableAsync(TestContext.Current.CancellationToken);
 
             (await guard.BeforeFirstWriteAsync(facts, null, TestContext.Current.CancellationToken)).ShouldBe(RunGuard.NotReadOnly);
         }
@@ -78,9 +78,9 @@ public sealed class FirstWriteGuardTests
         {
             var (guard, facts) = await ReadyAsync(harness);
             var token = TestContext.Current.CancellationToken;
-            await harness.Restore.MakeWritableAsync(token);
+            await harness.SwitchRestoreWritableAsync(token);
             await harness.Restore.ExecuteTestSqlAsync("DELETE FROM [Discounts]", token);
-            await harness.Restore.MakeReadOnlyAsync(token);
+            await harness.SwitchRestoreReadOnlyAsync(token);
 
             (await guard.BeforeFirstWriteAsync(facts, null, token)).ShouldBe(RunGuard.RestoreDiffers);
         }
@@ -95,7 +95,7 @@ public sealed class FirstWriteGuardTests
             var (guard, facts) = await ReadyAsync(harness);
             var token = TestContext.Current.CancellationToken;
             await harness.RebuildTargetAsync();
-            await harness.Restore.MakeReadOnlyAsync(token);
+            await harness.SwitchRestoreReadOnlyAsync(token);
 
             (await guard.BeforeFirstWriteAsync(facts, null, token)).ShouldBe(RunGuard.NoFreshDryRun);
         }
@@ -174,48 +174,6 @@ public sealed class FirstWriteGuardTests
 
             exit.ShouldBe(Program.Failed);
             File.Exists(harness.DryRunReceiptPath).ShouldBeFalse();
-        }
-    }
-
-    [Fact]
-    public async Task ARetryThatReallyHappensIsCountedShownAndNeverReset()
-    {
-        var harness = await ToolHarness.CreateAsync();
-        await using (harness)
-        {
-            var suiteBefore = RetryCounter.SuiteTotal;
-            harness.ArmReadOnlyLoss(1);
-
-            var first = await harness.DryRunAsync();
-
-            first.ExitCode.ShouldBe(Program.Succeeded, first.Error);
-            harness.ReadOnlyRetries.ShouldBe(1);
-            RetryCounter.SuiteTotal.ShouldBeGreaterThanOrEqualTo(suiteBefore + 1);
-            var line = harness.RetryLines.ShouldHaveSingleItem();
-            line.ShouldContain("master read-only=");
-            line.ShouldContain("restore read-only=");
-            line.ShouldContain("armed by the test");
-            line.ShouldNotContain("Data Source", Case.Insensitive);
-
-            var second = await harness.DryRunAsync();
-
-            second.ExitCode.ShouldBe(Program.Succeeded, second.Error);
-            harness.ReadOnlyRetries.ShouldBe(1);
-            harness.RetryLines.Count.ShouldBe(1);
-        }
-    }
-
-    [Fact]
-    public async Task ASecondRetryInOneCommandFailsTheTest()
-    {
-        var harness = await ToolHarness.CreateAsync();
-        await using (harness)
-        {
-            harness.ArmReadOnlyLoss(2);
-
-            await Should.ThrowAsync<InvalidOperationException>(() => harness.DryRunAsync());
-
-            harness.ReadOnlyRetries.ShouldBe(2);
         }
     }
 

@@ -7,7 +7,7 @@ using static Csps.Legacy.SharedTests.MappingTestData;
 namespace Csps.Legacy.SharedTests;
 
 /// <summary>
-/// 16 D-47 (5, 6), D-52, 15 D-41, IN5-01 and IN5-05: the map refuses implausible times, an update before its creation, an order of another type
+/// 16 D-47 (5, 6), D-52, 15 D-41: the map refuses implausible times, an update before its creation, an order of another type
 /// and a part of another order, and never re-dates or moves a row. Made-up rows only.
 /// </summary>
 public sealed class LegacyTimeRulesTests
