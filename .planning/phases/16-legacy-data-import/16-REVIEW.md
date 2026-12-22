@@ -1,10 +1,10 @@
 ---
 phase: 16-legacy-data-import
 created: 2026-12-15T19:30:00-06:00
-updated: 2026-12-22T06:13:32-06:00
+updated: 2026-12-22T07:43:17-06:00
 reviewed: 2026-12-15T19:45:53-06:00
 depth: standard
-files_reviewed: 93
+files_reviewed: 97
 files_reviewed_list:
   - src/Csps.Application/Audit/AuditChangeLines.cs
   - src/Csps.Domain/Common/IImportStamped.cs
@@ -99,11 +99,15 @@ files_reviewed_list:
   - tests/Csps.Infrastructure.IntegrationTests/Seeding/BootstrapManagerTests.cs
   - tests/Csps.LegacyMigration.Tests/RehearsalDatabaseTests.cs
   - tests/Csps.ArchitectureTests/RehearsalScriptTests.cs
+  - tools/Csps.LegacyMigration/Importing/CompanyExpenseImporter.cs
+  - tools/Csps.LegacyMigration/Importing/OrderImporter.cs
+  - src/Csps.Server/Testing/TestingHostRegistration.cs
+  - tests/Csps.Infrastructure.IntegrationTests/Persistence/ImportSavesOnceTests.cs
 findings:
   critical: 1
-  warning: 57
-  info: 98
-  total: 156
+  warning: 59
+  info: 104
+  total: 164
   wave1: 9
   wave2: 9
   wave3: 11
@@ -117,6 +121,7 @@ findings:
   wave11: 12
   wave11_16_28: 9
   wave12_16_29: 11
+  wave13_16_30: 8
 status: issues_found
 ---
 
@@ -2120,3 +2125,128 @@ _Depth: standard_
 | IN14-07 | Deferred to 16-31 (D-102). |
 
 Owner rulings: D-102, D-103 and D-104.
+
+## Wave 13 review (16-30)
+
+*Created: 2026-12-22T07:09:30-06:00 · Updated: 2026-12-22T07:09:30-06:00*
+
+**Reviewed:** 2026-12-22
+**Depth:** standard, with extra depth on the focus points (the stop limit under Rule S, the lost-entry check on the stop path, when `Recorded` is set, the new harness facts, the source rule, `FakeAmounts`)
+**Plans:** 16-30 (the Wave 12 review fixes for the import tool and the harness: D-100 and D-101).
+**Files Reviewed:** the 15 files of `git diff --name-only 59dfe734 f897bf77 -- src tools tests docs`: `TestingHostRegistration`, `ImportStampSeamTests`, `LayerTests`, `ImportSavesOnceTests`, `DryRunReceiptTests`, `EndToEndTests`, `ImporterTests`, `ReadOnlyFlagTests`, `RunAuditEntryTests`, `ToolHarness`, `CompanyExpenseImporter`, `ImportCommand`, `OrderImporter`, `RunAuditEntry` and `tools/Csps.LegacyMigration/Program.cs`. To trace behavior I also read `TargetFacts`, `OrderStore.NumberTakenAsync`, `RunLog`, `ReportFormat`, `MigrationSeams`, the protected fake restore kit (read only), the plan and its summary. I did not build or run anything, I did not open a database, and I did not read `_local/`.
+**Findings:** 0 Critical, 2 Warning, 6 Info (16-30 only). No necessity finding: the new guards (the lost-entry check on the stop path, the switch-back catch) defend real states that the facts reach.
+
+### Summary
+
+**No blocker.** The product change is correct. Rule S holds on a clean target and on a target that already holds some orders. The entry counts only the orders that were saved. The stop path checks for a lost entry before it prints the stop line. `Recorded` is set only after the commit.
+
+The two warnings are both test gaps that would let a real regression through. One branch of Rule S has no fact: a closing order that the save itself reports as taken (WR15-01). And the shared amount check misses the money format the tool really prints, so `₱1,600.00` would pass it (WR15-02).
+
+**Each focus point.**
+
+| Focus point | Verdict |
+|---|---|
+| Rule S (D-100): a stop-limit run ends at the limit-th order left, saved or skipped | Holds in the code. `ClosingEntry.For` builds the orders left by legacy id without the numbers the target already holds, and `StopLimitApplies` sets the flag only when the limit is at least 1 and not above the orders left (`RunAuditEntry.cs:123`, `:164-188`). `OrderImporter.RunAsync` ends on `EndsRunAfterOrder` on all three paths: the pre-check skip (`OrderImporter.cs:72-81`), a save (`:91-100`) and a save answered with "number taken" (`:101-108`). The third path has no fact (WR15-01). |
+| Nothing is saved after the entry | Holds. The entry is saved in the closing order's own transaction (D-72, D-79), and every path that reaches the closing order returns `StoppedEarly` at once. On a clean target `imported >= limit` cannot fire before the closing order, because the closing order is the limit-th one. |
+| The entry counts exactly the orders saved | Holds. `OrderWasSaved` collects the saved ids, `RecordAsync` adds its own id, and `RunCounts.Of` sums the parts over those ids only (`RunAuditEntry.cs:31-50`, `:250-262`). The tracer `AnOrderSkippedBeforeTheClosingOrderLeavesAnEntryThatCountsEveryOrderTheRunSaved` tells "saved" apart from "first N" through the item count. |
+| A clean target behaves as before (D-27, D-55, D-62) | Holds. With no planted order the orders left are every order, so the closing order is the limit-th order, as before. The stop line is unchanged (D-101). |
+| Lost entry: the check comes before the stop line; the D-86 sentence and exit 1 on both paths | Holds. The stop branch calls `EntryWasLostAsync` first and returns `Program.Failed` before `StoppedAfterAsync` (`ImportCommand.cs:149-156`). The end path checks after the expense step (`:175`). Both print `RunLog.EntryNotSaved` exactly. The facts cover a skipped closing order on a stop-limit run and on a full run. A run that saved nothing exits 0 with no entry (IN15-04). |
+| `Recorded` is set only after the commit | Holds. `Recorded = true` follows `InTransactionAsync` (`RunAuditEntry.cs:241`). A refused unit rolls back and leaves it false. |
+| New harness facts exercise the repeat, gap, confirm and error paths | Mostly holds. The repeat fact needs a real repeat (armed lag of 8 against a 200 ms repeat time). The confirm facts need two agreeing reads and a real loss after the confirm. Two are weaker than their names: the gap fact measures read start to read start (IN15-03), and the view-read error fact only reaches "views=none" (IN15-05). The armed switch-back failure never runs the real switch back (IN15-06). |
+| Source rule: no blind spots | Holds for what it states. It scans every `*.cs` file under the test project, skips only `bin` and `obj`, allows only the top-level `ToolHarness.cs`, matches case-insensitively, and has a positive control. It cannot see words built from parts, which its own file does (IN15-02). |
+| `FakeAmounts` is correct | **Partly.** The constants match the totals the harness writes, the hash strip is sound, and the regex is right for plain numbers. But it misses the tool's own money format with a thousands comma (WR15-02), and the list leaves out other amounts the fake restore carries (IN15-01). |
+| No new raw SQL reads in tests (D-80); protected folders untouched; no review ids, long dashes or secrets | Holds. The only raw SQL in the added lines is the 2 existing `UPDATE` total edits, now using the constants. No `SELECT`, `FromSql` or `SqlCommand` was added. The protected kit, `RunLog`, the guards and the rehearsal files show no diff. 0 em or en dashes in added lines. The 16-style review id search finds nothing. No paths, emails or connection strings were added. |
+
+### Warnings
+
+#### WR15-01: The "number taken at save" branch of Rule S has no fact, so deleting it keeps the suite green
+
+**File:** `tools/Csps.LegacyMigration/Importing/OrderImporter.cs:101-108`; `tests/Csps.LegacyMigration.Tests/RunAuditEntryTests.cs` (`PlantingOrder`); `tests/Csps.LegacyMigration.Tests/ImporterTests.cs:68`
+**Issue:** Rule S must end the run at the closing order on every path. The code does that in three places. Two have facts: the pre-check skip (every `PlantingOrder` plant runs at `BeforeFirstSave`, so the planted order is always found by the pre-check) and a save (the tracer). The third place is the handler answering "number taken" for the closing order. That happens when another writer takes the number between the pre-check and the save. No fact reaches it. `ANumberTakenAtSaveIsSkippedAndTheRunGoesOn` uses a writer that returns "number taken", but with no closing entry, so `EndsRunAfterOrder` is never true there.
+**Failure scenario:** A later edit drops the `EndsRunAfterOrder` check after the "number taken" answer, or moves it. Every test stays green. On a real run where the closing order's number is taken at save, the order step goes on and saves the next orders. They are saved after the point where the entry should have closed the run, with no entry for them, which is the exact state D-100 rules out.
+**Fix:** Add a pure fact in `ImporterTests` with a writer that returns `OrderErrors.NumberTaken` for the closing id only, and a `ClosingEntry` built by `For` with a stop limit so that `EndsRunAfterOrder(closingId)` is true. Expect `StoppedEarly`, `skipped` of 1, and no write call for any later id:
+```csharp
+var written = new List<int>();
+var counts = await OrderImporter.RunAsync(provider, plan.Orders, dryRun: false, progress, token, stopAfter: 2, closing: closing,
+    writer: id => { written.Add(id); return id == closingId ? NumberTaken : Saved; });
+counts.StoppedEarly.ShouldBeTrue();
+written.ShouldNotContain(id => id > closingId);
+```
+Check it goes red when lines 104-107 are removed.
+
+#### WR15-02: `FakeAmounts.HoldsWholeNumber` misses the tool's own money format, so `₱1,600.00` passes the check
+
+**File:** `tests/Csps.LegacyMigration.Tests/ToolHarness.cs:44-51`; `tools/Csps.LegacyMigration/Reports/ReportFormat.cs:25`; `tests/Csps.LegacyMigration.Tests/DryRunReceiptTests.cs:33-36`, `:261`; `tests/Csps.LegacyMigration.Tests/EndToEndTests.cs:415-418`
+**Issue:** The check looks for `(?<![0-9.])1600(?![0-9])`. The tool formats money with `ReportFormat.Money`, which uses `N2` with a thousands comma: `₱1,600.00` and `₱1,700.00`. Neither text holds the digits `1600` or `1700` in a row, so a leak of either total in the tool's own format is not caught. The two amounts under 1,000 (550 and 250) and 55.25 are still caught, because `550.00` holds `550`. The plan's T-16-110 mitigation says the amounts are "checked as whole numbers in both places". That claim fails for the one format the tool would really use to print them. The new fact `EveryAmountTheHarnessWritesIsCaughtAsAWholeNumberAndIgnoredInsideAHashOrATime` tests only `amount=N` forms, so it cannot show the gap.
+**Failure scenario:** A later change adds a total to the receipt or to a printed line through `ReportFormat.Money`. The receipt then holds `₱1,600.00`, a real order total in the production run. Both leak checks stay green.
+**Fix:** Compare against the text with group commas removed, or look for the formatted form too:
+```csharp
+public static bool HoldsWholeNumber(string text, string number)
+{
+    var plain = GroupComma().Replace(text, string.Empty); // "1,600.00" -> "1600.00"
+    return Regex.IsMatch(plain, "(?<![0-9.])" + Regex.Escape(number) + "(?![0-9])", RegexOptions.None, TimeSpan.FromSeconds(2));
+}
+
+[GeneratedRegex("(?<=[0-9]),(?=[0-9]{3})", RegexOptions.None, 2000)]
+private static partial Regex GroupComma();
+```
+Add a case per amount to the fact using `ReportFormat.Money(amount)`, and check each is caught.
+
+### Info
+
+#### IN15-01: The amount list leaves out amounts the fake restore carries
+
+**File:** `tests/Csps.LegacyMigration.Tests/ToolHarness.cs:31-38`
+**Issue:** `All` holds 1700, 1600, 550, 250 and 55.25. The fake restore also carries the payment 800 (also a balance), the company expense 120, the order expense 200, the discounts 100 and 50, the item prices 150 and 40, the balance 450 and the transfers 500 and 125.5. A leak of any of these, such as the company expense amount, passes both checks. Some are small numbers that also appear as counts or times, which is probably why they were left out, but 800, 120, 450 and 125.5 are distinctive.
+**Fix:** Add the distinctive ones (800, 450, 120, 125.5, 200) with a short note on why the very small ones stay out, and extend the per-amount fact.
+
+#### IN15-02: The source rule cannot see switch words built from parts
+
+**File:** `tests/Csps.LegacyMigration.Tests/ReadOnlyFlagTests.cs:363-411`
+**Issue:** The rule matches the switch words line by line in source text. Its own file builds those words with `string.Concat` so that it does not trip itself. Any other test can do the same, or send `ALTER DATABASE ... SET READ_WRITE` through `ExecuteTestSqlAsync`, or call the kit by reflection, and the rule stays green. It also covers only this one test project. This is a guard against honest mistakes, not a wall, and the summary should say so.
+**Fix:** State the limit in the rule's comment. Optionally also flag the text `ALTER DATABASE` and `READ_WRITE` in any test file except the harness.
+
+#### IN15-03: The gap fact measures read start to read start, so it can pass with no gap
+
+**File:** `tests/Csps.LegacyMigration.Tests/ReadOnlyFlagTests.cs:258-271`; `tests/Csps.LegacyMigration.Tests/ToolHarness.cs` (`WaitForAgreementAsync`, `_readTimes.Add` before `ReadOnceAsync`)
+**Issue:** `ReadTimes` are taken at the start of each read. The last two starts are apart by one full read (three views, each on a new unpooled connection) plus the gap. The fact asks for 300 ms against a 400 ms gap. On a slow CI container one read can take 300 ms on its own, so removing the gap could still pass.
+**Fix:** Keep the end time of each read as well, and check the time from the end of the first agreeing read to the start of the second against the gap.
+
+#### IN15-04: A stop-limit run whose closing order is skipped with nothing saved prints "after 0 orders, as asked" and exits 0
+
+**File:** `tools/Csps.LegacyMigration/Importing/ImportCommand.cs:149-156`; `tools/Csps.LegacyMigration/Importing/RunAuditEntry.cs` (`EntryWasLost`)
+**Issue:** `EntryWasLost` is true only when something was saved. If every order up to the closing one is already in the target and the closing one is skipped too, the run saves nothing, writes no entry and prints "The run stopped after 0 orders, as asked. Run import again to finish the rest." with exit 0. That is consistent (nothing saved, so no entry is owed), and the owner kept the stop wording (D-101). No fact pins it, so a later change to `EntryWasLost` could flip it either way unnoticed.
+**Fix:** Add a fact that plants orders 1 and 2 and runs `--stop-after-orders 2`, expecting exit 0, the stop line with 0, no audit row and no new order.
+
+#### IN15-05: The view-read error fact never shows real last views, and the line's label is wrong for other errors
+
+**File:** `tests/Csps.LegacyMigration.Tests/ReadOnlyFlagTests.cs:342-360`; `tests/Csps.LegacyMigration.Tests/ToolHarness.cs` (`WaitForAgreementAsync` catch, `ReadErrorLine`)
+**Issue:** The fact is named "with the last views", but it arms the failure on the first read, so the line can only say `views=none`. The branch that prints `master=... own=... fresh=...` has no fact. The same catch also wraps `MakeReadOnlyAndPinAsync`, so a failed switch or pin open is shown as "Read-only flag read failed". And `NoteWaits` is skipped on this path, so the class summary's wait count leaves out a run that failed after some waits.
+**Fix:** Arm the failure on the second read (after one lagging read) and check the line holds real views and `waits=1`. Label the line by what failed ("switch failed" or "read failed"), and call `NoteWaits` in the catch.
+
+#### IN15-06: The armed switch-back failure skips the real switch back, and two doc claims overstate the stop limit
+
+**File:** `tests/Csps.LegacyMigration.Tests/ToolHarness.cs` (`SwitchBackAsync`); `tools/Csps.LegacyMigration/Importing/OrderImporter.cs:44`, `:83-87`, `:96`
+**Issue:** `SwitchBackAsync` throws the armed failure before it calls `SwitchRestoreWritableAsync`, so the restore stays read-only and pinned, and a real failure inside the switch back is never exercised. The fact then opens a second harness to show the next test still works, which covers the state but not the real path. Separately, the `stopAfter` doc says the run "stops cleanly after this many orders were saved". The dry run never checks the limit (`imported++; continue` at `:83-87`), and on a real run with a closing entry `imported >= limit` is only a fallback, because `EndsRunAfterOrder` fires first.
+**Fix:** Arm the failure inside `SwitchRestoreWritableAsync` after the real switch is sent, or record the limit in the harness comment. Reword the doc: "Stops at the closing order of a stop-limit run. Without a closing entry, stops after this many orders were saved. The dry run ignores it."
+
+---
+
+_Wave 13 (16-30) reviewed: 2026-12-22T07:09:30-06:00_
+_Reviewer: Claude (gsd-code-reviewer)_
+_Depth: standard_
+
+## Wave 13 outcomes (16-30, orchestrator, 2026-12-22)
+
+| Finding | Outcome |
+|---|---|
+| WR15-01 | Deferred to the post-rehearsal follow-up (D-108): a test-only gap, the import's behavior is correct. Listed in deferred-items.md. |
+| WR15-02 | Deferred to the post-rehearsal follow-up (D-108): a test-only gap, the import's behavior is correct. Listed in deferred-items.md. |
+| IN15-01 | Deferred to the post-rehearsal follow-up (D-108): a test-only gap, the import's behavior is correct. Listed in deferred-items.md. |
+| IN15-02 | Deferred to the post-rehearsal follow-up (D-108): a test-only gap, the import's behavior is correct. Listed in deferred-items.md. |
+| IN15-03 | Deferred to the post-rehearsal follow-up (D-108): a test-only gap, the import's behavior is correct. Listed in deferred-items.md. |
+| IN15-04 | Deferred to the post-rehearsal follow-up (D-108): a test-only gap, the import's behavior is correct. Listed in deferred-items.md. |
+| IN15-05 | Deferred to the post-rehearsal follow-up (D-108): a test-only gap, the import's behavior is correct. Listed in deferred-items.md. |
+| IN15-06 | Deferred to the post-rehearsal follow-up (D-108): a test-only gap, the import's behavior is correct. Listed in deferred-items.md. |
+
+Owner rulings: D-108 and D-109.

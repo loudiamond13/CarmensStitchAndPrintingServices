@@ -1,0 +1,18 @@
+# Phase 16 deferred items
+*Created: 2026-12-22T07:43:17-06:00 · Updated: 2026-12-22T07:43:17-06:00*
+
+Work the owner chose to do after the practice import (16-22). Each item names its ruling.
+
+## Post-rehearsal test follow-up (D-108, D-109)
+
+- **Test kit AUTO_CLOSE off (D-96, D-109).** Turn AUTO_CLOSE off on the CSPS_Test_ databases in the shared test kit, so the read-only switch no longer needs a repeat. The 16-30 run showed 50 repeats over 42 switches. The kit is in a protected folder, so the plan must name that change and get it approved.
+- **WR15-01.** Add a pure ImporterTests fact for the closing order whose save reports the number as taken (OrderImporter.cs, the second stop place). Expect StoppedEarly and no later writes.
+- **WR15-02.** FakeAmounts.HoldsWholeNumber must catch the printed money format with a thousands comma (ReportFormat.Money). Add one case per amount.
+- **IN15-01.** Add the other fake-restore amounts (800, 450, 120, 125.5, 200) to the amount list.
+- **IN15-02.** The direct-switch source rule's comment states its limits (built-up words, raw SQL text, this project only).
+- **IN15-03.** The gap test measures from the end of one read to the start of the next.
+- **IN15-04.** Pin a stop-limit run that saves nothing: "after 0 orders, as asked", exit 0, no entry (D-101).
+- **IN15-05.** Cover the "last views" branch of the view-read error line, and name the step that failed.
+- **IN15-06.** Exercise a real switch-back failure, and correct the stopAfter doc comment.
+
+Full text of each finding: 16-REVIEW.md, "Wave 13 review (16-30)".

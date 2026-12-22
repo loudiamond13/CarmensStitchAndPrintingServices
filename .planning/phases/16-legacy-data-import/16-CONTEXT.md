@@ -1,6 +1,6 @@
 # Phase 16: Legacy Data Import - Context
 
-*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-22T06:39:26-06:00*
+*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-22T07:43:17-06:00*
 
 **Gathered:** 2026-12-12
 **Status:** Ready for planning
@@ -155,6 +155,8 @@ The data rules are fixed by the approved `.planning/LEGACY-MAPPING.md` (15 D-55)
 - **D-105:** **Plan 16-31 wording N1 to N8 is approved as written** in 16-31-PLAN.md's "New wording" section. This includes N2 as its own auto close failure sentence and N6 with `-ErrorAction SilentlyContinue`. (owner, 2026-12-22)
 - **D-106:** **16-31 keeps behavior and fixes tests and docs only:** the work-folder step stays before the Enter prompt and gets a test (IN14-01), and the Total row keeps measuring from Enter, with the guide saying it includes the LocalDB start and builds (IN14-06). (owner, 2026-12-22)
 - **D-107:** **Linux proof of the CR14-01 fix** comes from the CI run on the phase branch, pushed after 16-31 runs and before 16-22. The push still needs the owner's yes at that time. (owner, 2026-12-22)
+- **D-108:** **The 16-30 review findings (WR15-01, WR15-02, IN15-01..06) are test-only gaps and are fixed after the practice import (16-22)** in a follow-up plan, not before it. The import's behavior is correct. (owner, 2026-12-22)
+- **D-109:** **The D-96 test-kit change (AUTO_CLOSE off on the test databases) joins the same follow-up.** The 16-30 run showed 50 repeats over 42 switches, far above the about 4% accepted in D-96; it only slows the tests. (owner, 2026-12-22)
 - **Not asked, kept as locked:** `MoneyTransfer.Import` (P4) is built and unit-tested as approved but not called by the tool; any transfer outside the 15 D-36 skip class (LEGACY-MAPPING) is a D-01 rejected row. Note: 16 D-36 above is a different ruling from 15 D-36. Company expense writes go through a small `ImportCompanyExpensesHandler` in Application (Claude's call, research Q8).
 
 ### Claude's Discretion
