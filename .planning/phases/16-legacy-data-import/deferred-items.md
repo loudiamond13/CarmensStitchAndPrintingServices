@@ -1,5 +1,5 @@
 # Phase 16 deferred items
-*Created: 2026-12-22T07:43:17-06:00 · Updated: 2026-12-22T12:37:00-06:00*
+*Created: 2026-12-22T07:43:17-06:00 · Updated: 2026-12-22T13:33:08-06:00*
 
 Work the owner chose to do after the practice import (16-22). Each item names its ruling.
 
@@ -35,3 +35,4 @@ Full text of each finding: 16-REVIEW.md, "Wave 13 review (16-30)" and "Wave 14 r
 - **IN17-01:** give the `legacy` job its own NuGet cache key (restore-keys falling back to the gate's), so the gate's runtime packs and tools stay cached.
 - **IN17-02:** merge-gate tests for the ship-note parent rule with a failed, cancelled or running `legacy tests` check.
 - **IN17-03:** make `OnlyTheGateJobHasAGateCheckName` handle a job with a second `name:` line with a clear message.
+- **Guide sentence (D-123):** `docs/operations/ci.md` ("Pushes to main") and `docs/operations/branch-rules.md` should say that `gate (full)` and `legacy tests` must pass in the same CI run (one check suite) for main to skip the heavy suite (16-33).
