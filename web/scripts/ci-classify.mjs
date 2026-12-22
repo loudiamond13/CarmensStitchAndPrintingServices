@@ -3,8 +3,8 @@
 //   fast     a draft pull request
 //   docs     a ready pull request whose changed files are all documentation
 //   full     every other ready pull request, and any run this script cannot be sure about
-//   package  a push to main whose tree already passed `gate (full)` and `legacy tests` on its pull request
-//            (research Pattern 9)
+//   package  a push to main whose tree already passed `gate (full)` and `legacy tests` on its pull request, both in
+//            one check suite (one CI run), so a skipped or cancelled run of another CI run cannot block it (research Pattern 9)
 // Every rule fails toward `full`, because a wrong `docs` answer would skip real checks. Node built-ins only: the classify
 // job runs this file without `npm ci`. Inputs arrive through env (never inline in the workflow): GITHUB_EVENT_NAME,
 // PR_DRAFT, BASE_SHA, HEAD_SHA, GITHUB_SHA, GITHUB_REPOSITORY, GH_TOKEN, GITHUB_OUTPUT.
@@ -130,6 +130,37 @@ function treeOf(gh, repo, commit) {
 }
 
 /**
+ * @param {unknown[]} runs
+ * @param {string} name
+ * @returns {Record<string, unknown>[]}
+ */
+function namedRuns(runs, name) {
+  return runs.filter((run) => isRecord(run) && run.name === name).filter(isRecord);
+}
+
+/** @param {Record<string, unknown>} run */
+function isSuccess(run) {
+  return run.status === 'completed' && run.conclusion === 'success';
+}
+
+/**
+ * Groups check runs by check suite id. A run with no usable suite id belongs to no suite, so it can never prove anything.
+ * @param {Record<string, unknown>[]} runs
+ * @returns {Map<number, Record<string, unknown>[]>}
+ */
+function suitesOf(runs) {
+  /** @type {Map<number, Record<string, unknown>[]>} */
+  const suites = new Map();
+  for (const run of runs) {
+    const id = isRecord(run.check_suite) ? run.check_suite.id : undefined;
+    if (typeof id === 'number' && Number.isSafeInteger(id)) {
+      suites.set(id, [...(suites.get(id) ?? []), run]);
+    }
+  }
+  return suites;
+}
+
+/**
  * Pattern 9: a commit pushed to main may skip the heavy suite only when the pull request that produced it already passed
  * it on the identical tree. Proven means all of: exactly one merged PR claims the commit as its merge commit, that PR's
  * head commit has the same git tree id, and the head has a completed, successful `gate (full)` run and a completed,
@@ -193,15 +224,32 @@ export function findProvenTree({ sha, repo, gh }) {
   }
   /** @type {unknown[]} */
   const runs = runList;
-  for (const check of [GATE_CHECK, LEGACY_CHECK]) {
-    const named = runs.filter((run) => isRecord(run) && run.name === check);
-    if (named.length === 0) {
-      return unproven(`the pull request head has no ${check} run`);
-    }
-    const allPassed = named.every((run) => isRecord(run) && run.status === 'completed' && run.conclusion === 'success');
-    if (!allPassed) {
-      return unproven(`the ${check} run on the pull request head did not succeed`);
-    }
+
+  // One CI run's jobs share a check suite, and a head can hold several CI runs (draft then ready, or a cancelled run)
+  // with the same job names, so `legacy tests` only counts next to the green `gate (full)` of its own check suite.
+  const gates = namedRuns(runs, GATE_CHECK);
+  if (gates.length === 0) {
+    return unproven(`the pull request head has no ${GATE_CHECK} run`);
+  }
+  const gateSuites = suitesOf(gates);
+  const greenSuites = [...gateSuites].filter(([, group]) => group.every(isSuccess)).map(([id]) => id);
+  if (greenSuites.length === 0) {
+    return unproven(
+      gateSuites.size === 0 && gates.some(isSuccess)
+        ? `the ${GATE_CHECK} run on the pull request head has no check suite id`
+        : `the ${GATE_CHECK} run on the pull request head did not succeed`,
+    );
+  }
+  const legacySuites = suitesOf(namedRuns(runs, LEGACY_CHECK));
+  const legacyGroups = greenSuites.flatMap((id) => {
+    const group = legacySuites.get(id);
+    return group === undefined ? [] : [group];
+  });
+  if (legacyGroups.length === 0) {
+    return unproven(`the pull request head has no ${LEGACY_CHECK} run`);
+  }
+  if (!legacyGroups.some((group) => group.every(isSuccess))) {
+    return unproven(`the ${LEGACY_CHECK} run on the pull request head did not succeed`);
   }
   return {
     proven: true,
