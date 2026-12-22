@@ -20,10 +20,11 @@ public sealed class RehearsalDatabaseTests
     private const string Verb = "rehearsal-reset";
     private const string Ready = "Rehearsal database ready.";
     private const string WrongLevel = "The rehearsal database's compatibility level is not 170.";
+    private const string Refusal = "The database is not one the rehearsal may drop.";
     private const string ResetStopped = "The reset was stopped. Run rehearsal-reset again before the next step.";
 
-    // An instance that does not exist: opening it always fails, so a test aimed at it can never reach a real database.
-    private const string NoSuchInstance = @"(localdb)\CSPS_NoSuchInstance";
+    // A reserved address that never resolves: opening it fails the same way on every platform, so a test aimed at it can never reach a real database.
+    private const string UnreachableServer = "tcp:db.invalid.example,1433";
 
     [Fact]
     public void TheVerbIsRegisteredAndWritesWithoutADryRun()
@@ -91,7 +92,18 @@ public sealed class RehearsalDatabaseTests
     }
 
     [Fact]
-    public async Task TheUnreachableInstanceCannotBeOpened()
+    public void TheUnreachableServerIsAReservedTcpAddressWithAShortTimeout()
+    {
+        UnreachableServer.ShouldStartWith("tcp:");
+        UnreachableServer.Split(':', ',')[1].ShouldEndWith(".example");
+        var connection = new SqlConnectionStringBuilder(UnreachableConnection("CSPS_Rehearsal"));
+        connection.DataSource.ShouldBe(UnreachableServer);
+        connection.ConnectTimeout.ShouldBe(1);
+        UnreachableSeams("CSPS_Rehearsal").LocalDataSource.ShouldBe(UnreachableServer);
+    }
+
+    [Fact]
+    public async Task TheUnreachableServerCannotBeOpened()
     {
         var connection = new SqlConnection(UnreachableConnection(TestDatabaseName.NewName()));
         await using (connection.ConfigureAwait(false))
@@ -166,7 +178,7 @@ public sealed class RehearsalDatabaseTests
         }.ConnectionString;
         var reads = 0;
 
-        await Should.ThrowAsync<InvalidOperationException>(() => RehearsalDatabase.ResetAsync(connection, Allowed, NoSuchInstance, CountLevelReads(() => reads++), TestContext.Current.CancellationToken));
+        await ShouldBeRefusedAsync(() => RehearsalDatabase.ResetAsync(connection, Allowed, UnreachableServer, CountLevelReads(() => reads++), TestContext.Current.CancellationToken));
 
         reads.ShouldBe(0);
     }
@@ -177,7 +189,7 @@ public sealed class RehearsalDatabaseTests
         var name = TestDatabaseName.NewName();
         var reads = 0;
 
-        await Should.ThrowAsync<InvalidOperationException>(() => RehearsalDatabase.ResetAsync(UnreachableConnection(name), "CSPS_Rehearsal", NoSuchInstance, CountLevelReads(() => reads++), TestContext.Current.CancellationToken));
+        await ShouldBeRefusedAsync(() => RehearsalDatabase.ResetAsync(UnreachableConnection(name), "CSPS_Rehearsal", UnreachableServer, CountLevelReads(() => reads++), TestContext.Current.CancellationToken));
 
         reads.ShouldBe(0);
     }
@@ -190,7 +202,21 @@ public sealed class RehearsalDatabaseTests
     {
         var reads = 0;
 
-        await Should.ThrowAsync<InvalidOperationException>(() => RehearsalDatabase.ResetAsync(UnreachableConnection(denied), denied, NoSuchInstance, CountLevelReads(() => reads++), TestContext.Current.CancellationToken));
+        await ShouldBeRefusedAsync(() => RehearsalDatabase.ResetAsync(UnreachableConnection(denied), denied, UnreachableServer, CountLevelReads(() => reads++), TestContext.Current.CancellationToken));
+
+        reads.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData("AttachDBFilename", "example-database.mdf")]
+    [InlineData("Failover Partner", "partner.invalid.example")]
+    public async Task AnAttachedFileOrAFailoverPartnerIsRefusedBeforeAnyConnection(string key, string value)
+    {
+        var name = TestDatabaseName.NewName();
+        var builder = new SqlConnectionStringBuilder(UnreachableConnection(name)) { [key] = value };
+        var reads = 0;
+
+        await ShouldBeRefusedAsync(() => RehearsalDatabase.ResetAsync(builder.ConnectionString, name, UnreachableServer, CountLevelReads(() => reads++), TestContext.Current.CancellationToken));
 
         reads.ShouldBe(0);
     }
@@ -200,10 +226,10 @@ public sealed class RehearsalDatabaseTests
     {
         var name = TestDatabaseName.NewName();
 
-        var error = await Should.ThrowAsync<InvalidOperationException>(() => RehearsalDatabase.ResetAsync(UnreachableConnection(name), "CSPS_Rehearsal", NoSuchInstance, CountLevelReads(static () => { }), TestContext.Current.CancellationToken));
+        var error = await ShouldBeRefusedAsync(() => RehearsalDatabase.ResetAsync(UnreachableConnection(name), "CSPS_Rehearsal", UnreachableServer, CountLevelReads(static () => { }), TestContext.Current.CancellationToken));
 
         error.Message.ShouldNotContain(name);
-        error.Message.ShouldNotContain(NoSuchInstance);
+        error.Message.ShouldNotContain(UnreachableServer);
     }
 
     [Fact]
@@ -211,7 +237,10 @@ public sealed class RehearsalDatabaseTests
     {
         var name = TestDatabaseName.NewName();
 
-        await Should.ThrowAsync<SqlException>(() => RehearsalDatabase.ResetAsync(UnreachableConnection(name), name, NoSuchInstance.ToUpperInvariant(), CountLevelReads(static () => { }), TestContext.Current.CancellationToken));
+        var error = await Should.ThrowAsync<Exception>(() => RehearsalDatabase.ResetAsync(UnreachableConnection(name), name, UnreachableServer.ToUpperInvariant(), CountLevelReads(static () => { }), TestContext.Current.CancellationToken));
+
+        error.Message.ShouldNotBe(Refusal, "The checks passed, so the failure is the connection's.");
+        HoldsASqlException(error).ShouldBeTrue("The reset got as far as opening the connection.");
     }
 
     [Fact]
@@ -329,6 +358,27 @@ public sealed class RehearsalDatabaseTests
         }
     }
 
+    // A failed connection can surface as a wrapped InvalidOperationException, so a refusal is told apart by its fixed message.
+    private static async Task<InvalidOperationException> ShouldBeRefusedAsync(Func<Task> reset)
+    {
+        var error = await Should.ThrowAsync<InvalidOperationException>(reset);
+        error.Message.ShouldBe(Refusal);
+        return error;
+    }
+
+    private static bool HoldsASqlException(Exception? error)
+    {
+        for (; error is not null; error = error.InnerException)
+        {
+            if (error is SqlException)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static Task<int?> CancelThenThrow(CancellationTokenSource cancel)
     {
         cancel.Cancel();
@@ -346,14 +396,14 @@ public sealed class RehearsalDatabaseTests
     private static MigrationSeams SeamsFor(CspsDatabase database) =>
         SeamsAt(database.ConnectionString) with { AllowedLocalTarget = database.DatabaseName };
 
-    // Seams whose target and local data source are an instance that does not exist, so a broken deny list fails to connect.
+    // Seams whose target and local data source are the unreachable server, so a broken deny list fails to connect.
     private static MigrationSeams UnreachableSeams(string name) =>
         SeamsAt(UnreachableConnection(name)) with { AllowedLocalTarget = name };
 
     private static string UnreachableConnection(string name) =>
         new SqlConnectionStringBuilder
         {
-            DataSource = NoSuchInstance,
+            DataSource = UnreachableServer,
             InitialCatalog = name,
             IntegratedSecurity = true,
             ConnectTimeout = 1,
@@ -362,7 +412,7 @@ public sealed class RehearsalDatabaseTests
     private static MigrationSeams SeamsAt(string target)
     {
         return new MigrationSeams(
-            @"Data Source=(localdb)\MSSQLLocalDB;Initial Catalog=dummy-source",
+            $"Data Source={UnreachableServer};Initial Catalog=dummy-source",
             target,
             TimeProvider.System,
             new RunFiles("dummy.bak", "dummy-receipt.md", "0000000000000000", "dummy-dry-run.txt"))

@@ -10,8 +10,8 @@ namespace Csps.LegacyMigration.Rehearsal;
 
 /// <summary>
 /// Drops and creates the empty rehearsal database through EF (16 D-24). The tables come afterwards from the reviewed idempotent script, run by
-/// the rehearsal script (16 D-37). The caller passes the allowed name and the local data source it gave the target guard; the guard's checks are
-/// repeated here, before any connection, so a denied name, another server or another name is never dropped.
+/// the rehearsal script (16 D-37). The caller passes the allowed name and the local data source it gave the target guard. Before any connection this
+/// repeats the name, the deny list, the server, the allowed name, an attached file and a failover partner, so none of them is ever dropped.
 /// </summary>
 internal static class RehearsalDatabase
 {
@@ -45,7 +45,7 @@ internal static class RehearsalDatabase
     /// <param name="readLevel">Reads the level of the new database. Tests replace it.</param>
     /// <param name="cancellationToken">Cancels the reset.</param>
     /// <returns>True when the new database has the required level.</returns>
-    /// <exception cref="InvalidOperationException">The name is empty or denied, the allowed name is denied, the server is not the local one, or the name is not the allowed one. Nothing is opened first.</exception>
+    /// <exception cref="InvalidOperationException">The name is empty or denied, the allowed name is denied, the server is not the local one, the name is not the allowed one, or the connection sets an attached file or a failover partner. Nothing is opened first.</exception>
     public static async Task<bool> ResetAsync(string connectionString, string allowedName, string localDataSource, Func<string, CancellationToken, Task<int?>> readLevel, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
@@ -59,7 +59,9 @@ internal static class RehearsalDatabase
             || TargetGuard.IsDenied(name)
             || TargetGuard.IsDenied(allowedName)
             || !string.Equals(target.DataSource, localDataSource, StringComparison.OrdinalIgnoreCase)
-            || !string.Equals(name, allowedName, StringComparison.OrdinalIgnoreCase))
+            || !string.Equals(name, allowedName, StringComparison.OrdinalIgnoreCase)
+            || target.AttachDBFilename.Length > 0
+            || target.FailoverPartner.Length > 0)
         {
             throw new InvalidOperationException("The database is not one the rehearsal may drop.");
         }
