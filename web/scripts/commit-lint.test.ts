@@ -8,6 +8,7 @@ import { checkSubject, CONVENTIONAL_TYPES, LISTED_COMMITS, main } from './commit
 const BASE = 'a'.repeat(40);
 const HEAD = 'b'.repeat(40);
 const LISTED_ID = 'd1bbe4ae895894f7bcb10dfbe858585e494d02e9';
+const SECOND_LISTED_ID = '9f50116d6f2dd4c7074e5ba737729d2d238e1a6a';
 const LISTED_SUBJECT = 'wip(14-26): rescue the keyboard pass spec and the parked owner questions';
 
 /** Builds `git log --format="%H %s"` output: a distinct 40-character id, one space, then each subject. */
@@ -157,13 +158,15 @@ describe('main', () => {
   });
 });
 
-describe('the owner-listed commit (14 D-159)', () => {
-  it('lists exactly one frozen commit with its reason', () => {
-    expect(LISTED_COMMITS).toHaveLength(1);
+describe('the owner-listed commits (14 D-159, 16 D-114)', () => {
+  it('lists exactly two frozen commits with their reasons', () => {
+    expect(LISTED_COMMITS).toHaveLength(2);
     expect(LISTED_COMMITS[0]?.sha).toBe(LISTED_ID);
     expect(LISTED_COMMITS[0]?.reason).toContain('14 D-159');
+    expect(LISTED_COMMITS[1]?.sha).toBe(SECOND_LISTED_ID);
+    expect(LISTED_COMMITS[1]?.reason).toContain('16 D-114');
     expect(Object.isFrozen(LISTED_COMMITS)).toBe(true);
-    expect(Object.isFrozen(LISTED_COMMITS[0])).toBe(true);
+    expect(LISTED_COMMITS.every((c) => Object.isFrozen(c))).toBe(true);
   });
 
   it('skips that commit by its full id, logs the skip and exits 0', () => {

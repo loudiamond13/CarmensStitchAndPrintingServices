@@ -1,6 +1,6 @@
 # Phase 16: Legacy Data Import - Context
 
-*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-22T08:12:32-06:00*
+*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-22T08:31:16-06:00*
 
 **Gathered:** 2026-12-12
 **Status:** Ready for planning
@@ -159,6 +159,10 @@ The data rules are fixed by the approved `.planning/LEGACY-MAPPING.md` (15 D-55)
 - **D-109:** **The D-96 test-kit change (AUTO_CLOSE off on the test databases) joins the same follow-up.** The 16-30 run showed 50 repeats over 42 switches, far above the about 4% accepted in D-96; it only slows the tests. (owner, 2026-12-22)
 - **D-110:** **The 16-31 review findings (WR16-01, IN16-01..05) join the post-rehearsal test follow-up (D-108).** The scripts behave correctly; these are test and help gaps. IN16-04 gets a note in the 16-22 handoff: N1 on the restore path would only show for a read-only backup with auto close on, which the legacy backup is not. (owner, 2026-12-22)
 - **D-111:** **The restore script's failure lines show only the database's own message** (`GetBaseException().Message`), not PowerShell's wrapper text, for the auto close (N2) and read-only failure lines. Done in the follow-up. (owner, 2026-12-22)
+- **D-112:** **PR #49 is marked ready for review after the quick-check fixes**, so CI runs the full gate, including the Linux integration tests that prove CR14-01. Ready is not a merge: merging still needs the owner's word through the merge script. (owner, 2026-12-22)
+- **D-113:** **The new npm advisories are fixed by lock-file-only updates:** parse5 8.0.1 to 8.1.1 (GHSA-wp8c-jm64-5g84, high, via jsdom, test only) and semver 7.8.5 to 7.8.6 and 6.3.1 to 6.3.2 (GHSA-rfgr-cjwv-66j6, moderate, build tools only). Both are past the 14-day cool-down, MIT and ISC. The stale exception GHSA-c6wh-w8c3-cv3g (glob), which matches no advisory now, is removed. (owner, 2026-12-22)
+- **D-114:** **The PR title becomes `feat(16): legacy data import`, and commit 9f50116d (`docs(16-24,16-25): ...`, a comma in the scope) is added to the commit-lint skip list**, the same case as 14 D-159: the PR is squash-merged, so only its title lands on main, and the branch history is not rewritten. (owner, 2026-12-22)
+- **D-115:** **entities 8.1.0 to 9.0.0 is allowed** (BSD-2-Clause, released 2026-10-29, test only through jsdom and parse5). parse5 8.1.1 (D-113) requires it. The web suite passed with it: 483 files, 12,828 tests. (owner, 2026-12-22)
 - **Not asked, kept as locked:** `MoneyTransfer.Import` (P4) is built and unit-tested as approved but not called by the tool; any transfer outside the 15 D-36 skip class (LEGACY-MAPPING) is a D-01 rejected row. Note: 16 D-36 above is a different ruling from 15 D-36. Company expense writes go through a small `ImportCompanyExpensesHandler` in Application (Claude's call, research Q8).
 
 ### Claude's Discretion

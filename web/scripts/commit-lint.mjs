@@ -32,6 +32,11 @@ export const LISTED_COMMITS = Object.freeze(
       reason:
         '14 D-159 (owner, 2026-12-05): the pull request is squash-merged, so only its title lands on main, and the branch history is not rewritten.',
     }),
+    Object.freeze({
+      sha: '9f50116d6f2dd4c7074e5ba737729d2d238e1a6a',
+      reason:
+        '16 D-114 (owner, 2026-12-22): a comma in the scope; the pull request is squash-merged, so only its title lands on main, and the branch history is not rewritten.',
+    }),
   ]),
 );
 
