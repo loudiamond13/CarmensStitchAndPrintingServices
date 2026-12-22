@@ -66,7 +66,8 @@ public sealed record ImportedAttribution(Guid CreatedById, DateTimeOffset Create
             return Reject(UpdatedAtField, UpdateTimeRequired);
         }
 
-        if (attribution.UpdatedAtUtc is not null && (attribution.UpdatedById is null || attribution.UpdatedById == Guid.Empty))
+        // A missing updater reads as Guid.Empty, so one comparison refuses both null and all-zero.
+        if (attribution.UpdatedAtUtc is not null && attribution.UpdatedById.GetValueOrDefault() == Guid.Empty)
         {
             return Reject(UpdatedByField, UpdaterRequired);
         }
