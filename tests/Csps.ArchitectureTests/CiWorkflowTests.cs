@@ -12,6 +12,9 @@ public sealed partial class CiWorkflowTests
     private const string WeeklyPath = ".github/workflows/weekly.yml";
     private const string DeployPath = ".github/workflows/deploy.yml";
     private const string MaintenancePath = ".github/workflows/maintenance.yml";
+    private const string CiGuide = "docs/operations/ci.md";
+    private const string BranchRulesGuide = "docs/operations/branch-rules.md";
+    private const string DevelopmentGuide = "docs/development.md";
 
     // The one secret reference allowed outside deploy.yml, as the exact env line (owner rulings 01 D-10 and 09 D-21, 2026-10-31).
     private const string MaintenanceKeyLine = "MAINTENANCE_KEY: ${{ secrets.MAINTENANCE_KEY }}";
@@ -290,7 +293,8 @@ public sealed partial class CiWorkflowTests
     }
 
     // The ruleset requires this one name. It must pass for a full or docs run (and the package run on main) only, so a
-    // docs-only pull request can merge, a draft cannot, and a skipped or failed gate never counts as success.
+    // docs-only pull request can merge, a draft cannot, and a skipped or failed gate never counts as success. A full run
+    // also needs the legacy tests job to succeed (16 D-116).
     [Fact]
     public void GateResultJobIsTheRequiredCheck()
     {
@@ -298,7 +302,7 @@ public sealed partial class CiWorkflowTests
         var lines = result.Lines.Select(line => line.Trim()).ToList();
 
         lines.ShouldContain("name: gate result");
-        lines.ShouldContain("needs: [classify, gate]");
+        lines.ShouldContain("needs: [classify, gate, legacy]");
         lines.ShouldContain("if: ${{ always() }}", "The result runs even when the gate failed or was skipped, so it can report that.");
         lines.ShouldContain("runs-on: ubuntu-24.04");
         lines.ShouldContain("permissions: {}");
@@ -307,10 +311,13 @@ public sealed partial class CiWorkflowTests
         var step = WorkflowText.Steps(result.Lines).Single().Select(line => line.Trim()).ToList();
         step.ShouldContain("MODE: ${{ needs.classify.outputs.mode }}", "Event and job data reach the script through env only (CWE-77).");
         step.ShouldContain("GATE: ${{ needs.gate.result }}");
+        step.ShouldContain("LEGACY: ${{ needs.legacy.result }}", "The required check must not pass while the legacy tests failed or never ran.");
 
         var script = string.Join('\n', step);
-        script.ShouldContain("full:success|docs:success|package:success)");
-        script.ShouldNotContain("fast:success", Case.Sensitive, "A draft run never satisfies the required check.");
+        script.ShouldContain("case \"${MODE}:${GATE}:${LEGACY}\" in");
+        script.ShouldContain("full:success:success|docs:success:skipped|package:success:skipped)");
+        script.ShouldNotContain("fast:", Case.Sensitive, "A draft run never satisfies the required check.");
+        script.ShouldContain("legacy tests '${LEGACY}'", Case.Sensitive, "The failing log line names the legacy tests result.");
         script.ShouldContain("exit 1");
     }
 
@@ -353,36 +360,109 @@ public sealed partial class CiWorkflowTests
     }
 
     [Fact]
-    public void IntegrationTestsRunTheLegacyFitCheckTests()
+    public void IntegrationTestsRunTheInfrastructureAndServerProjects()
     {
-        var step = WorkflowText.Steps(GateJob().Lines)
-            .Single(candidate => WorkflowText.StepName(candidate) == "3 integration tests")
-            .Select(line => line.Trim())
-            .ToList();
+        var run = WorkflowText.RunBlocks(JobStep(GateJob(), "3 integration tests")).Single();
 
-        step.ShouldContain("dotnet test --project tests/Csps.LegacyFitCheck.Tests --no-build");
+        run.ShouldBe(
+            "dotnet test --project tests/Csps.Infrastructure.IntegrationTests --no-build\n"
+            + "dotnet test --project tests/Csps.Server.IntegrationTests --no-build",
+            "The gate's integration step runs the Infrastructure and Server tests only; the legacy projects have their own job (16 D-116).");
     }
 
     [Fact]
-    public void IntegrationTestsRunTheSharedLegacyTests()
+    public void GateRunsNoLegacyTestProject()
     {
-        var step = WorkflowText.Steps(GateJob().Lines)
-            .Single(candidate => WorkflowText.StepName(candidate) == "3 integration tests")
+        var offenders = GateJob().Lines
             .Select(line => line.Trim())
+            .Where(line => line.Contains("tests/Csps.Legacy", StringComparison.Ordinal))
             .ToList();
 
-        step.ShouldContain("dotnet test --project tests/Csps.Legacy.Shared.Tests --no-build");
+        offenders.ShouldBeEmpty("A legacy test project must run once, in the legacy job, so the gate stays inside its time limit (16 D-116).");
     }
 
     [Fact]
-    public void IntegrationTestsRunTheLegacyMigrationTests()
+    public void LegacyJobRunsOnlyInFullModeBesideTheGate()
     {
-        var step = WorkflowText.Steps(GateJob().Lines)
-            .Single(candidate => WorkflowText.StepName(candidate) == "3 integration tests")
-            .Select(line => line.Trim())
+        var lines = JobById("legacy").Lines.Select(line => line.Trim()).ToList();
+
+        lines.ShouldContain("name: legacy tests");
+        lines.ShouldContain("needs: classify", "The legacy job starts with the gate, not after it.");
+        lines.ShouldContain("if: needs.classify.outputs.mode == 'full'", "The legacy projects are part of the heavy suite, so they run in full mode only.");
+        lines.ShouldContain("runs-on: ubuntu-24.04");
+        lines.ShouldContain("timeout-minutes: 60", "A hung legacy test must not hold a runner for hours.");
+
+        WorkflowText.Section(JobById("legacy").Lines, "permissions").Select(line => line.Trim()).ToList()
+            .ShouldBe(["contents: read"], "The legacy job may read the repository and nothing else.");
+
+        var env = WorkflowText.Section(JobById("legacy").Lines, "env").Select(line => line.Trim()).ToList();
+        env.ShouldContain("DOTNET_NOLOGO: \"true\"");
+        env.ShouldContain("DOTNET_CLI_TELEMETRY_OPTOUT: \"true\"");
+        env.ShouldContain("CSPS_TEST_SQL: container", "The legacy tests start their own throwaway SQL Server container.");
+    }
+
+    [Fact]
+    public void LegacyJobRunsTheThreeLegacyProjectsInOrder()
+    {
+        var legacy = JobById("legacy");
+
+        WorkflowText.StepNames(legacy.Lines).ShouldBe(
+            ["checkout", "setup dotnet", "cache nuget packages", "1 restore (locked)", "2 build", "3 legacy tests"]);
+
+        WorkflowText.RunBlocks(JobStep(legacy, "1 restore (locked)")).Single()
+            .ShouldBe("dotnet restore Csps.slnx --locked-mode");
+
+        WorkflowText.RunBlocks(JobStep(legacy, "2 build")).Single().ShouldBe(
+            "dotnet build tests/Csps.LegacyFitCheck.Tests --no-restore -tl:off\n"
+            + "dotnet build tests/Csps.Legacy.Shared.Tests --no-restore -tl:off\n"
+            + "dotnet build tests/Csps.LegacyMigration.Tests --no-restore -tl:off");
+
+        WorkflowText.RunBlocks(JobStep(legacy, "3 legacy tests")).Single().ShouldBe(
+            "dotnet test --project tests/Csps.LegacyFitCheck.Tests --no-build\n"
+            + "dotnet test --project tests/Csps.Legacy.Shared.Tests --no-build\n"
+            + "dotnet test --project tests/Csps.LegacyMigration.Tests --no-build");
+    }
+
+    [Fact]
+    public void LegacyJobUsesTheGatePinsAndCache()
+    {
+        var legacy = JobById("legacy");
+
+        foreach (var name in new[] { "checkout", "setup dotnet", "cache nuget packages" })
+        {
+            WorkflowText.UsesValues(JobStep(legacy, name)).ShouldBe(
+                WorkflowText.UsesValues(JobStep(GateJob(), name)),
+                $"The legacy job's '{name}' step uses the exact action commit the gate uses.");
+        }
+
+        WorkflowText.Section(JobStep(legacy, "cache nuget packages"), "with").Select(line => line.Trim()).ToList()
+            .ShouldBe(
+                WorkflowText.Section(JobStep(GateJob(), "cache nuget packages"), "with").Select(line => line.Trim()).ToList(),
+                "Both jobs share one NuGet cache key.");
+
+        JobStep(legacy, "checkout").Select(line => line.Trim()).ShouldContain("persist-credentials: false");
+        JobStep(legacy, "setup dotnet").Select(line => line.Trim()).ShouldContain("global-json-file: global.json");
+
+        legacy.Lines.ShouldNotContain(
+            line => line.Contains("setup-node", StringComparison.Ordinal) || line.Contains("npm ", StringComparison.Ordinal),
+            "The legacy tests need no Node.");
+    }
+
+    [Fact]
+    public void OnlyTheGateJobHasAGateCheckName()
+    {
+        var names = WorkflowText.Jobs(WorkflowText.Lines(CiPath))
+            .Where(job => job.Id != "gate")
+            .Select(job => (job.Id, Name: job.Lines.Select(line => line.Trim()).Single(line => line.StartsWith("name: ", StringComparison.Ordinal))))
             .ToList();
 
-        step.ShouldContain("dotnet test --project tests/Csps.LegacyMigration.Tests --no-build");
+        names.ShouldNotBeEmpty();
+        names.Where(item => item.Name.StartsWith("name: gate (", StringComparison.Ordinal)).ShouldBeEmpty(
+            "ci-classify and the merge gate take a check named 'gate (full)' as proof of a full run, so no other job may carry that form.");
+
+        JobById("legacy").Lines.Select(line => line.Trim()).ShouldNotContain(
+            line => line.StartsWith("name: gate", StringComparison.Ordinal),
+            "The legacy job's name must never look like the gate's.");
     }
 
     [Fact]
@@ -427,6 +507,84 @@ public sealed partial class CiWorkflowTests
         }
 
         classify.Lines.Select(line => line.Trim()).ShouldContain("timeout-minutes: 5");
+    }
+
+    [Fact]
+    public void ClassifierProofNamesTheGateAndLegacyJobs()
+    {
+        var script = WorkflowText.Lines("web/scripts/ci-classify.mjs").Select(line => line.Trim()).ToList();
+
+        script.ShouldContain("const GATE_CHECK = 'gate (full)';", "The package proof reads the gate's check run by its exact name.");
+        script.ShouldContain("const LEGACY_CHECK = 'legacy tests';", "The package proof also needs the legacy tests check run, by its exact name (16 D-117).");
+
+        JobById("legacy").Lines.Select(line => line.Trim())
+            .ShouldContain("name: legacy tests", "The check run name the classifier looks for is the legacy job's name.");
+    }
+
+    [Fact]
+    public void CiGuideGivesEachCiJobItsRealLimit()
+    {
+        // The guide names each job by its check name; this map must cover exactly the jobs in ci.yml.
+        var guideNames = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["classify"] = "classify",
+            ["gate"] = "gate",
+            ["legacy"] = "legacy tests",
+            ["result"] = "gate result",
+        };
+
+        var jobs = WorkflowText.Jobs(WorkflowText.Lines(CiPath));
+        jobs.Select(job => job.Id).Order(StringComparer.Ordinal).ToList()
+            .ShouldBe([.. guideNames.Keys.Order(StringComparer.Ordinal)], "A new ci.yml job needs a guide name here and a limit in the guide.");
+
+        var limitLine = WorkflowText.Lines(CiGuide)
+            .Single(line => line.StartsWith("- **Runner and time limit:**", StringComparison.Ordinal) && line.Contains("`classify`", StringComparison.Ordinal));
+
+        foreach (var job in jobs)
+        {
+            var timeout = job.Lines.Select(line => JobTimeout().Match(line)).Single(match => match.Success).Value.Trim()["timeout-minutes: ".Length..];
+            limitLine.ShouldContain($"`{guideNames[job.Id]}` {timeout} minutes", Case.Sensitive, $"{CiGuide} must give the job '{job.Id}' its real limit of {timeout} minutes.");
+        }
+    }
+
+    [Fact]
+    public void CiGuideDescribesEveryLegacyJobStep()
+    {
+        var lines = WorkflowText.Lines(CiGuide);
+        var start = lines.ToList().IndexOf("#### `legacy tests`");
+        start.ShouldBeGreaterThanOrEqualTo(0, $"{CiGuide} needs the heading #### `legacy tests`.");
+
+        var section = lines.Skip(start + 1).TakeWhile(line => !line.StartsWith("#### ", StringComparison.Ordinal)).ToList();
+        foreach (var name in WorkflowText.StepNames(JobById("legacy").Lines))
+        {
+            section.ShouldContain(line => line.StartsWith($"| `{name}` |", StringComparison.Ordinal), $"{CiGuide} needs a table row for the legacy step '{name}'.");
+        }
+    }
+
+    [Fact]
+    public void CiGuideKeepsTheLegacyProjectsOutOfTheGateRow()
+    {
+        var row = WorkflowText.Lines(CiGuide).Single(line => line.StartsWith("| `3 integration tests` |", StringComparison.Ordinal));
+
+        row.Contains("legacy", StringComparison.OrdinalIgnoreCase).ShouldBeFalse($"{CiGuide}: the gate's integration step row must not name a legacy project, because the legacy job runs them (16 D-116).");
+    }
+
+    [Fact]
+    public void GuidesNameTheLegacyJobInTheResultRule()
+    {
+        WorkflowText.Lines(CiGuide).Single(line => line.StartsWith("| `report` |", StringComparison.Ordinal))
+            .ShouldContain("`legacy tests`", Case.Sensitive, $"{CiGuide}: the gate result report row must say what the legacy tests result decides.");
+
+        var rules = WorkflowText.Lines(BranchRulesGuide).ToList();
+        var heading = rules.FindIndex(line => line.StartsWith("### Why the required check is", StringComparison.Ordinal));
+        heading.ShouldBeGreaterThanOrEqualTo(0);
+        string.Join('\n', rules.Skip(heading + 1).TakeWhile(line => !line.StartsWith('#')))
+            .ShouldContain("`legacy tests`", Case.Sensitive, $"{BranchRulesGuide}: the section on the required check must name the legacy tests job.");
+
+        var development = WorkflowText.Lines(DevelopmentGuide);
+        development.ShouldContain(line => line.StartsWith("- **`legacy tests`**", StringComparison.Ordinal), $"{DevelopmentGuide} needs a bullet for the legacy tests job.");
+        development.Single(line => line.StartsWith("- **GitHub's rules on `main`.**", StringComparison.Ordinal))
+            .ShouldContain("`legacy tests`", Case.Sensitive, $"{DevelopmentGuide}: the GitHub rules bullet must name the legacy tests job.");
     }
 
     [Fact]
@@ -818,6 +976,9 @@ public sealed partial class CiWorkflowTests
         job.ShouldNotBeNull($"ci.yml needs a job with the id {id}.");
         return job;
     }
+
+    private static IReadOnlyList<string> JobStep(WorkflowJob job, string name) =>
+        WorkflowText.Steps(job.Lines).Single(step => WorkflowText.StepName(step) == name);
 
     private static List<string> StepLines(string name) =>
         WorkflowText.Steps(GateJob().Lines)

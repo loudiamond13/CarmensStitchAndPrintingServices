@@ -138,9 +138,6 @@ jobs:
         run: |
           dotnet test --project tests/Csps.Infrastructure.IntegrationTests --no-build
           dotnet test --project tests/Csps.Server.IntegrationTests --no-build
-          dotnet test --project tests/Csps.LegacyFitCheck.Tests --no-build
-          dotnet test --project tests/Csps.Legacy.Shared.Tests --no-build
-          dotnet test --project tests/Csps.LegacyMigration.Tests --no-build
 
       - name: 3 architecture tests
         run: dotnet test --project tests/Csps.ArchitectureTests --no-build
@@ -335,13 +332,62 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
+  # 16 D-116: the legacy test projects run beside the gate in full mode, on their own runner, so the gate stays inside its limit.
+  # Its name never starts with "gate", so nothing can mistake it for "gate (full)".
+  legacy:
+    name: legacy tests
+    needs: classify
+    if: needs.classify.outputs.mode == 'full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      DOTNET_NOLOGO: "true"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+      CSPS_TEST_SQL: container
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: setup dotnet
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: cache nuget packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
+
+      - name: 1 restore (locked)
+        run: dotnet restore Csps.slnx --locked-mode
+
+      - name: 2 build
+        run: |
+          dotnet build tests/Csps.LegacyFitCheck.Tests --no-restore -tl:off
+          dotnet build tests/Csps.Legacy.Shared.Tests --no-restore -tl:off
+          dotnet build tests/Csps.LegacyMigration.Tests --no-restore -tl:off
+
+      - name: 3 legacy tests
+        run: |
+          dotnet test --project tests/Csps.LegacyFitCheck.Tests --no-build
+          dotnet test --project tests/Csps.Legacy.Shared.Tests --no-build
+          dotnet test --project tests/Csps.LegacyMigration.Tests --no-build
+
   # OPS-02 / D-08: the one check the main ruleset requires. The gate job's name carries its mode, so a docs-only pull request
   # reports "gate (docs)" and could never satisfy a fixed "gate (full)". This job always runs and passes only when the
-  # mode's own gate succeeded for a mode that may merge (full, docs, package). A draft (fast), a failed, skipped or
-  # cancelled gate, or a classify failure all fail it. "gate (full)" stays unique to full runs, which ci-classify relies on.
+  # mode's own gate succeeded for a mode that may merge (full, docs, package), and in full mode the legacy tests job too
+  # (16 D-116). A draft (fast), a failed, skipped or cancelled gate or legacy job on a full run, or a classify failure all
+  # fail it. "gate (full)" stays unique to full runs, which ci-classify relies on.
   result:
     name: gate result
-    needs: [classify, gate]
+    needs: [classify, gate, legacy]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -351,13 +397,14 @@ jobs:
         env:
           MODE: ${{ needs.classify.outputs.mode }}
           GATE: ${{ needs.gate.result }}
+          LEGACY: ${{ needs.legacy.result }}
         run: |
-          case "${MODE}:${GATE}" in
-            full:success|docs:success|package:success)
+          case "${MODE}:${GATE}:${LEGACY}" in
+            full:success:success|docs:success:skipped|package:success:skipped)
               echo "gate result: ${MODE} gate succeeded"
               ;;
             *)
-              echo "gate result: not mergeable (mode '${MODE}', gate '${GATE}')"
+              echo "gate result: not mergeable (mode '${MODE}', gate '${GATE}', legacy tests '${LEGACY}')"
               exit 1
               ;;
           esac

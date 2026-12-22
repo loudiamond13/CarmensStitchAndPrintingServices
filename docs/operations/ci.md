@@ -1,6 +1,6 @@
 # Guide: what CI runs, and when
 
-*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-12-15T23:58:00-06:00*
+*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-12-22T12:10:33-06:00*
 
 GitHub Actions checks every pull request and every push to `main`. One workflow, `.github/workflows/ci.yml`, holds the whole pipeline (OPS-02). A small second workflow, `.github/workflows/weekly.yml`, runs the same pipeline once a week with every browser engine (D-15). This page says which checks run in which situation, how to read a failed run, how many of the free minutes it should use, and what to do when the minutes run out. The last section, "Workflows at a glance", describes every workflow file and Dependabot one by one, including when each runs, what rights it has and what every job and step checks.
 
@@ -22,9 +22,11 @@ In stage 5, Lighthouse scores the four public pages (`/`, `/products`, `/gallery
 
 Stages 5 and 6 and the integration tests need a database and a lot of time, so they run only in `full` mode. Stages 1 to 4 (without the integration tests) are the "fast part".
 
+In `full` mode a second job, `legacy tests`, runs the three legacy test projects (`tests/Csps.LegacyFitCheck.Tests`, `tests/Csps.Legacy.Shared.Tests` and `tests/Csps.LegacyMigration.Tests`) at the same time as the gate, on its own runner with its own throwaway SQL Server container (16 D-116). Inside the gate they took about 17 minutes and pushed it past its 120-minute limit. In every other mode the job is skipped.
+
 A small `classify` job runs first. It runs `web/scripts/ci-classify.mjs`, which decides the mode. The check name of the gate shows the mode, for example `gate (fast)`.
 
-A last job, `gate result`, always runs after the gate. It is the one check the ruleset on `main` requires (see `docs/operations/branch-rules.md`). It passes only when the gate of a mode that may merge succeeded: `full`, `docs`, or `package` on a push to `main`. It fails for a draft (`fast`), a failed, skipped or cancelled gate, and a failed classifier. It exists because a required check has one fixed name, while the gate's name changes with the mode, so a docs-only pull request (`gate (docs)`) could never satisfy a required `gate (full)`. The name `gate (full)` stays unique to full runs, because the deploy package rule trusts it as proof (see "Pushes to main").
+A last job, `gate result`, always runs after the gate and `legacy tests`. It is the one check the ruleset on `main` requires (see `docs/operations/branch-rules.md`). It passes only when the gate of a mode that may merge succeeded: `full`, `docs`, or `package` on a push to `main`. In `full` mode `legacy tests` must succeed too, and in `docs` and `package` mode it must be skipped. It fails for a draft (`fast`), a failed, skipped or cancelled gate, a failed, skipped or cancelled `legacy tests` in `full` mode, and a failed classifier. It exists because a required check has one fixed name, while the gate's name changes with the mode, so a docs-only pull request (`gate (docs)`) could never satisfy a required `gate (full)`. The name `gate (full)` stays unique to full runs, because the deploy package rule trusts it as proof (see "Pushes to main").
 
 ## Drafts
 
@@ -40,7 +42,7 @@ If every changed file is under `.planning/` or is a Markdown file outside `src`,
 
 ## Pushes to main
 
-When a pull request is merged, the push to `main` is classified again. If that exact tree already passed a check named exactly `gate (full)` on the pull request's head commit, the mode is `package` and only the fast part runs. A `gate (docs)` run or `gate result` is never accepted as that proof. In any other case the mode is `full`. So a pull request whose newest commit is docs-only (for example a final notes commit) gets the full gate when it lands on `main`.
+When a pull request is merged, the push to `main` is classified again. If that exact tree already passed a check named exactly `gate (full)` and a check named exactly `legacy tests` on the pull request's head commit, the mode is `package` and only the fast part runs. A `gate (docs)` run or `gate result` is never accepted as that proof. In any other case the mode is `full`. So a pull request whose newest commit is docs-only (for example a final notes commit) gets the full gate when it lands on `main`.
 
 ## Weekly run
 
@@ -151,7 +153,7 @@ A workflow is one file under `.github/workflows`. A job is one box on a run page
 
 | Workflow file | Name on the Actions tab | When it runs | Jobs (check names) | Required on `main` |
 |---|---|---|---|---|
-| `ci.yml` | CI | Pull requests to `main`, every push to `main`, the Run workflow button, and when `weekly.yml` calls it | `classify`, then `gate (fast)`, `gate (docs)`, `gate (full)` or `gate (package)` (which one depends on the mode, see [The pipeline, in order](#the-pipeline-in-order)), then `gate result` | `gate result` only |
+| `ci.yml` | CI | Pull requests to `main`, every push to `main`, the Run workflow button, and when `weekly.yml` calls it | `classify`, then `gate (fast)`, `gate (docs)`, `gate (full)` or `gate (package)` (which one depends on the mode, see [The pipeline, in order](#the-pipeline-in-order)), then `legacy tests` beside the gate in full mode, then `gate result` | `gate result` only |
 | `weekly.yml` | Weekly | Sundays 18:00 UTC, and the Run workflow button | `weekly all engines`, `weekly zap scan` | No |
 | `zap.yml` | ZAP | When `weekly.yml` calls it, the Run workflow button, and pull requests to `main` that change the ZAP files | `zap scan` | No |
 | `live-audit.yml` | Live audit | Only when the owner presses Run workflow on `main`, right after a deploy's smoke test | `live audit` | No |
@@ -179,9 +181,9 @@ Rules every workflow follows:
 ### CI (`ci.yml`)
 
 - **Runs when:** a pull request to `main` is opened, gets a new push, is reopened or is marked ready for review; on every push to `main`; when someone presses **Run workflow** on the Actions tab (full mode, Chromium and the phone viewport only, no package upload); and when `weekly.yml` calls it with the `all-engines` input switched on. The modes are explained in [The pipeline, in order](#the-pipeline-in-order), [Drafts](#drafts), [Docs-only pull requests](#docs-only-pull-requests) and [Pushes to main](#pushes-to-main).
-- **Permissions:** none at the top. `classify` may read the repository, pull requests and checks. `gate` may read the repository only. `gate result` has no rights at all.
+- **Permissions:** none at the top. `classify` may read the repository, pull requests and checks. `gate` may read the repository only. `legacy tests` may read the repository only. `gate result` has no rights at all.
 - **Concurrency:** one run per pull request (or per commit on `main`). A newer push to a pull request cancels its older run. A run for `main` is never cancelled.
-- **Runner and time limit:** `ubuntu-24.04`. `classify` 5 minutes, `gate` 90 minutes (raised from 60 on 2026-11-06, when the full run of the Phase 9 PR reached 60), `gate result` 2 minutes. If the gate passes 90 minutes, GitHub stops it and `gate result` then fails.
+- **Runner and time limit:** `ubuntu-24.04`. `classify` 5 minutes, `gate` 120 minutes, `legacy tests` 60 minutes, `gate result` 2 minutes. If a job passes its limit, GitHub stops it and `gate result` then fails.
 - **Required on `main`:** `gate result` only.
 
 #### `classify`
@@ -210,7 +212,7 @@ One job whose name carries the mode. It sets `DOTNET_NOLOGO` and `DOTNET_CLI_TEL
 | `2 build` | All modes | `dotnet build`. Any compiler or analyzer warning fails it, because warnings are errors | Run `dotnet build Csps.slnx` and fix what it prints |
 | `2 format check` | All modes | Fails when `dotnet format` would change any file | Run `dotnet format Csps.slnx` and commit the result |
 | `3 unit tests` | All modes | Domain, Application and HostProbe unit tests | Run `dotnet test --project tests/Csps.Domain.UnitTests` (or the other two projects) |
-| `3 integration tests` | Full only | Infrastructure and Server integration tests, plus the legacy fit check tests (`tests/Csps.LegacyFitCheck.Tests`) the shared legacy tests (`tests/Csps.Legacy.Shared.Tests`) and the legacy import tool tests (`tests/Csps.LegacyMigration.Tests`), all with made-up rows in throwaway databases only. With `CSPS_TEST_SQL=container` the tests start their own throwaway SQL Server 2025 container on the runner (through Testcontainers), from a fixed image version | Run the same projects on your machine (they use LocalDB there). A container download or start-up problem, which is not a test failure, may be re-run once |
+| `3 integration tests` | Full only | Infrastructure and Server integration tests, with made-up rows in throwaway databases only. With `CSPS_TEST_SQL=container` the tests start their own throwaway SQL Server 2025 container on the runner (through Testcontainers), from a fixed image version | Run the same projects on your machine (they use LocalDB there). A container download or start-up problem, which is not a test failure, may be re-run once |
 | `3 architecture tests` | All modes | The layer rules, plus the tests that read repository files: `CiWorkflowTests`, `HygieneWorkflowTests`, `SecurityWorkflowTests`, `DeployWorkflowTests`, `MaintenanceWorkflowTests`, `DependencyRegistryTests`, `HostingRecordTests` and `RepoRulesTests` | Run `dotnet test --project tests/Csps.ArchitectureTests`. The message names the file and the rule |
 | `4 web typecheck` | All modes | TypeScript type check | `npm --prefix web run typecheck` |
 | `4 web lint` | All modes | ESLint with zero warnings allowed | `npm --prefix web run lint` |
@@ -240,13 +242,26 @@ One job whose name carries the mode. It sets `DOTNET_NOLOGO` and `DOTNET_CLI_TEL
 | `7 package secret scan` | Full and package | Runs the same checksum-verified gitleaks 8.30.1 over the finished package | Treat it as in `secret scan` |
 | `7 package upload` | Full and package, and only on a push | Stores the package as `csps-package-<commit sha>` for 14 days. Deploy downloads it by that name | A GitHub outage. Re-run the job |
 
-#### `gate result`
+#### `legacy tests`
 
-Runs last, always. It passes only when the gate of a mode that may merge succeeded. The full rule and the reason for it are in [The pipeline, in order](#the-pipeline-in-order).
+Runs only in `full` mode, beside the gate, and needs only `classify`. It sets `DOTNET_NOLOGO`, `DOTNET_CLI_TELEMETRY_OPTOUT` and `CSPS_TEST_SQL=container`. Steps run in order and the job stops at the first failure.
 
 | Step | What it does and checks | If it fails |
 |---|---|---|
-| `report` | Reads the mode and the gate's result. `full`, `docs` or `package` with a successful gate passes. Everything else fails and the log says which mode and result it saw | Fix the gate above it. A draft (`fast`) always fails this check by design: mark the pull request ready |
+| `checkout` | Fetches the commit being tested, without history, because these tests use none | A GitHub outage. Re-run the job |
+| `setup dotnet` | Installs the .NET SDK named in `global.json` | A download problem can be re-run once. A wrong version means `global.json` needs fixing |
+| `cache nuget packages` | Keeps downloaded .NET packages between runs, keyed on `packages.lock.json` | A cache miss only makes the run slower |
+| `1 restore (locked)` | Restores the .NET packages in locked mode. A lock file that disagrees with the project files fails, and so does a package with a known security problem (NuGet audit, level low and up) | Run `dotnet restore Csps.slnx --force-evaluate` and commit the changed `packages.lock.json`. For a package with a known problem, pick another version with the owner's OK |
+| `2 build` | Builds the three legacy test projects and what they use. Any warning fails it | Run `dotnet build` on the project it names and fix what it prints |
+| `3 legacy tests` | The legacy fit check tests, the shared legacy tests and the legacy import tool tests, with made-up rows in throwaway databases only. The tests start their own throwaway SQL Server 2025 container through Testcontainers | Run the same projects on your machine (they use LocalDB there). A container download or start-up problem, which is not a test failure, may be re-run once |
+
+#### `gate result`
+
+Runs last, always. It passes only when the gate of a mode that may merge succeeded and, in `full` mode, `legacy tests` succeeded too. The full rule and the reason for it are in [The pipeline, in order](#the-pipeline-in-order).
+
+| Step | What it does and checks | If it fails |
+|---|---|---|
+| `report` | Reads the mode, the gate's result and the `legacy tests` result. `full` passes when both succeeded; `docs` and `package` pass when the gate succeeded and `legacy tests` was skipped. Everything else fails and the log says which mode and results it saw | Fix the failed job above it. A draft (`fast`) always fails this check by design: mark the pull request ready |
 
 ### Weekly (`weekly.yml`)
 

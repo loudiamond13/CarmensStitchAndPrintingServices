@@ -3,7 +3,8 @@
 //   fast     a draft pull request
 //   docs     a ready pull request whose changed files are all documentation
 //   full     every other ready pull request, and any run this script cannot be sure about
-//   package  a push to main whose tree already passed `gate (full)` on its pull request (research Pattern 9)
+//   package  a push to main whose tree already passed `gate (full)` and `legacy tests` on its pull request
+//            (research Pattern 9)
 // Every rule fails toward `full`, because a wrong `docs` answer would skip real checks. Node built-ins only: the classify
 // job runs this file without `npm ci`. Inputs arrive through env (never inline in the workflow): GITHUB_EVENT_NAME,
 // PR_DRAFT, BASE_SHA, HEAD_SHA, GITHUB_SHA, GITHUB_REPOSITORY, GH_TOKEN, GITHUB_OUTPUT.
@@ -20,6 +21,8 @@ const COMMIT_ID = /^[0-9a-f]{7,64}$/i;
 const REPOSITORY = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 /** The job name of the full gate, which is also the name of its check run. */
 const GATE_CHECK = 'gate (full)';
+/** The job name of the legacy tests, which is also the name of its check run. */
+const LEGACY_CHECK = 'legacy tests';
 const MAX_DIFF_BYTES = 16 * 1024 * 1024;
 
 /**
@@ -129,8 +132,8 @@ function treeOf(gh, repo, commit) {
 /**
  * Pattern 9: a commit pushed to main may skip the heavy suite only when the pull request that produced it already passed
  * it on the identical tree. Proven means all of: exactly one merged PR claims the commit as its merge commit, that PR's
- * head commit has the same git tree id, and the head has a completed, successful `gate (full)` run. Any missing data,
- * mismatch or API failure is not proven.
+ * head commit has the same git tree id, and the head has a completed, successful `gate (full)` run and a completed,
+ * successful `legacy tests` run. Any missing data, mismatch or API failure is not proven.
  * @param {{ sha: string, repo: string, gh: GhRunner }} input
  * @returns {{ proven: boolean, reason: string }}
  */
@@ -190,19 +193,19 @@ export function findProvenTree({ sha, repo, gh }) {
   }
   /** @type {unknown[]} */
   const runs = runList;
-  const gateRuns = runs.filter((run) => isRecord(run) && run.name === GATE_CHECK);
-  if (gateRuns.length === 0) {
-    return unproven(`the pull request head has no ${GATE_CHECK} run`);
-  }
-  const allPassed = gateRuns.every(
-    (run) => isRecord(run) && run.status === 'completed' && run.conclusion === 'success',
-  );
-  if (!allPassed) {
-    return unproven(`the ${GATE_CHECK} run on the pull request head did not succeed`);
+  for (const check of [GATE_CHECK, LEGACY_CHECK]) {
+    const named = runs.filter((run) => isRecord(run) && run.name === check);
+    if (named.length === 0) {
+      return unproven(`the pull request head has no ${check} run`);
+    }
+    const allPassed = named.every((run) => isRecord(run) && run.status === 'completed' && run.conclusion === 'success');
+    if (!allPassed) {
+      return unproven(`the ${check} run on the pull request head did not succeed`);
+    }
   }
   return {
     proven: true,
-    reason: `tree ${pushedTree.tree.slice(0, 12)} already passed ${GATE_CHECK} on the pull request`,
+    reason: `tree ${pushedTree.tree.slice(0, 12)} already passed ${GATE_CHECK} and ${LEGACY_CHECK} on the pull request`,
   };
 }
 
