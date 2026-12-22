@@ -1,7 +1,7 @@
 ---
 phase: 16-legacy-data-import
 created: 2026-12-15T19:30:00-06:00
-updated: 2026-12-22T12:37:00-06:00
+updated: 2026-12-22T12:58:46-06:00
 reviewed: 2026-12-15T19:45:53-06:00
 depth: standard
 files_reviewed: 98
@@ -2468,3 +2468,11 @@ _Depth: standard_
 | IN17-02 | Deferred to the post-rehearsal follow-up (D-121): merge-gate tests for the ship-note parent rule with a failed, cancelled or running legacy tests check. |
 | IN17-03 | Deferred to the post-rehearsal follow-up (D-121): make OnlyTheGateJobHasAGateCheckName robust to a second name line. |
 | W7 wording | Accepted by the owner (D-122). |
+
+## Wave 16 review (16-33, coordinator, 2026-12-22)
+
+Scope: `web/scripts/ci-classify.mjs`, `ci-classify.test.ts`, `CiWorkflowTests.cs` (diff 7fd499db..merge). The check suite grouping fails toward full mode for a missing or bad suite id, ignores other CI runs on the same head, and requires every gate (full) and legacy tests run inside the matching suite to be completed and successful. The four new facts were each seen red against a temporary ci.yml edit. No findings. Post-merge: build 0 warnings, architecture tests 798/798, script tests 381/381, lint clean.
+
+| ID | Outcome |
+|---|---|
+| (none) | No findings. The guide sentence that the two checks must come from one CI run is new wording; asked of the owner with the push. |
