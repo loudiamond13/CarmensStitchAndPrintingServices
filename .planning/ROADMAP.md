@@ -1,6 +1,6 @@
 # Roadmap: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-22T06:36:05-06:00*
+*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-22T11:42:25-06:00*
 
 ## Overview
 
@@ -1675,7 +1675,7 @@ Plans:
 
 **Research flag:** Needs research. The import route into the live database (the host's one database has been CSPS's since Phase 3) is LOW confidence, and whether the image mapping can resume depends on how legacy images turn out to be stored.
 
-**Plans**: 29/31 plans executed in 16 waves (planned 2026-12-12, revised the same day to keep each plan small; code plans lead with an end-to-end tracer task; TDD; no UI contract (16 D-42); owner gates in 16-12, 16-22 and 16-23)
+**Plans**: 29/32 plans executed in 17 waves (planned 2026-12-12, revised the same day to keep each plan small; code plans lead with an end-to-end tracer task; TDD; no UI contract (16 D-42); owner gates in 16-12, 16-22 and 16-23)
 **Wave 1**
 - [x] 16-01-PLAN.md (wave 1): company expense import factory and the `LegacyId` column with its filtered unique index (MIG-03)
 - [x] 16-02-PLAN.md (wave 1): audit lines keep `L` order numbers (P1) and one attribution helper shows "Legacy import" (P5)
@@ -1734,10 +1734,13 @@ Plans:
 - [x] 16-31-PLAN.md (wave 14): wave 12 review fixes (16 D-102 to D-104): the reset tests aim at an address that fails the same way on the Linux CI and a source rule keeps local instance addresses out of them, the reset refuses an attached file or a failover partner, git status takes no lock, the restore reads its auto close setting first and never unlocks, nothing changes before the Enter prompt, and the runbooks and doc facts are corrected
 
 **Wave 15** *(blocked on Wave 14 completion)*
-- [ ] 16-22-PLAN.md (wave 15): owner rehearsal runs (two clean plus one interrupted) and sign-off (SC5)
+- [ ] 16-32-PLAN.md (wave 15): the legacy test projects get their own CI job beside the gate (16 D-116): the gate keeps its 120-minute limit and runs no legacy project, `gate result` needs both jobs on a full run, a push to main skips the heavy suite only when both passed on the pull request, the merge gate case is pinned, and the CI guides and their doc facts are updated
 
 **Wave 16** *(blocked on Wave 15 completion)*
-- [ ] 16-23-PLAN.md (wave 16): owner's look-only dry run against the live database (16 D-22)
+- [ ] 16-22-PLAN.md (wave 16): owner rehearsal runs (two clean plus one interrupted) and sign-off (SC5)
+
+**Wave 17** *(blocked on Wave 16 completion)*
+- [ ] 16-23-PLAN.md (wave 17): owner's look-only dry run against the live database (16 D-22)
 
 ### Phase 17: Legacy Data Cutover
 
