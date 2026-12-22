@@ -17,7 +17,7 @@ namespace Csps.ArchitectureTests;
 /// <summary>
 /// 16 D-40, T-16-12, T-16-68: only <c>NoImportStampScope</c> under <c>src/</c> and the import tool's own folder may implement
 /// <c>IImportStampScope</c>, so no host code can switch the import stamp seam on. One rule runs over the compiled types of all four layers,
-/// so no syntax can hide an implementer (owner D-45, P2-03). A source scan over <c>src/</c> and <c>tools/</c> is the second check: it finds a
+/// so no syntax can hide an implementer (owner D-45). A source scan over <c>src/</c> and <c>tools/</c> is the second check: it finds a
 /// type that lists the interface among its bases by shape, whatever it is called, so a fit-check or shared tool cannot carry one. The marker
 /// <c>IImportStamped</c> is pinned to the eight approved types. Each seam rule also has fixture types that break it, and the fixture facts
 /// expect the rule to fail on them, so a rule that goes blind fails a test.
@@ -81,7 +81,7 @@ public sealed partial class ImportStampSeamTests
         marked.ShouldBe(ApprovedMarkedTypes);
     }
 
-    // 16 P2-04 (owner D-45): the production registration holds neither import handler. The Debug-only Testing registration adds one for its own controller.
+    // Owner D-45: the production registration holds neither import handler. The Debug-only Testing registration adds one for its own controller.
     [Fact]
     public void TheApplicationRegistrationHoldsNeitherImportHandler()
     {

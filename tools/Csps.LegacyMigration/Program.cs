@@ -31,7 +31,7 @@ internal static class Program
     /// <summary>The sentence shown when <c>--stop-after-orders</c> is combined with <c>--live</c> (16 D-55).</summary>
     public const string StopAfterLiveRefusal = "--stop-after-orders works only on the local rehearsal database, not with --live.";
 
-    /// <summary>The runbook warning shown with the usage line (16 D-45, P2-06).</summary>
+    /// <summary>The runbook warning shown with the usage line (16 D-45).</summary>
     public const string RunbookLine = "Never run the import against a database staff have started using.";
 
     private const string CancelledMessage = "The run was cancelled. Nothing partial was written: an order or batch being saved was rolled back, and a second run skips what is already saved.";

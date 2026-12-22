@@ -38,7 +38,7 @@ public sealed class LayerTests
     private static readonly IObjectProvider<IType> ServerLayer =
         Types().That().ResideInAssembly(ServerAssembly).As("Server");
 
-    // 16 P2-03, P2-04 (owner D-45): production Server code never takes the import snapshot or either import handler, so no route or service can
+    // Owner D-45: production Server code never takes the import snapshot or either import handler, so no route or service can
     // start an import. The only Server code that may is Debug-only: the Testing orders controller and the Testing host registration that wires it.
     private const string TestingOrdersController = @"^Csps\.Server\.Controllers\.TestingOrdersController(\+.*)?$";
     private const string TestingHostRegistration = @"^Csps\.Server\.Testing\.TestingHostRegistration(\+.*)?$";
