@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Csps.Application.Security;
 using Csps.Infrastructure.Identity;
 using Csps.Legacy.Shared.People;
@@ -14,24 +13,16 @@ namespace Csps.LegacyMigration.Tests;
 /// 16 D-06 and D-51: a real run needs a passing dry run from the last hour on the same backup, target, rows still to import and matched staff
 /// accounts. The receipt is five fixed lines of a time, hashes and the target identity. Made-up data only.
 /// </summary>
-public sealed partial class DryRunReceiptTests
+public sealed class DryRunReceiptTests
 {
     private const string FakeLegacyEmail = "sentinel-3@example.invalid";
 
     private static readonly string[] Words = ["SENTINEL", "Sample", "Club discount", "example.invalid", "Data Source", "Server=", "Password", "User Id", "Integrated"];
 
-    private static readonly string[] Amounts = ["1700", "55.25"];
-
     private static readonly string[] Keys = ["passed-at-utc=", "backup-sha256=", "target=", "plan-hash=", "staff-fingerprint="];
 
     // A hash is a long run of hex characters and a time holds a seven-digit fraction, so the amounts are looked for as whole numbers
     // in the text without the hashes.
-    [GeneratedRegex("[0-9a-fA-F]{32,}", RegexOptions.None, 2000)]
-    private static partial Regex HexRun();
-
-    private static bool HoldsWholeNumber(string text, string number) =>
-        Regex.IsMatch(text, "(?<![0-9.])" + Regex.Escape(number) + "(?![0-9])", RegexOptions.None, TimeSpan.FromSeconds(2));
-
     private static void ReceiptHoldsNoSecret(string text)
     {
         foreach (var word in Words)
@@ -39,12 +30,13 @@ public sealed partial class DryRunReceiptTests
             text.ShouldNotContain(word, Case.Insensitive);
         }
 
-        var withoutHashes = HexRun().Replace(text, " ");
-        foreach (var amount in Amounts)
+        var withoutHashes = FakeAmounts.WithoutHashes(text);
+        foreach (var amount in FakeAmounts.All)
         {
-            HoldsWholeNumber(withoutHashes, amount).ShouldBeFalse($"The receipt holds the amount {amount}.");
+            FakeAmounts.HoldsWholeNumber(withoutHashes, amount).ShouldBeFalse($"The receipt holds the amount {amount}.");
         }
     }
+
     [Fact]
     public async Task APassingDryRunWritesTheReceiptAndAnImportWithinTheHourPasses()
     {
@@ -261,6 +253,23 @@ public sealed partial class DryRunReceiptTests
         Should.Throw<ShouldAssertException>(() => ReceiptHoldsNoSecret(receipt + "amount=1700.50\n"));
         Should.Throw<ShouldAssertException>(() => ReceiptHoldsNoSecret(receipt + "amount=55.25\n"));
         Should.Throw<ShouldAssertException>(() => ReceiptHoldsNoSecret(receipt + "name=Sample\n"));
+    }
+
+    [Fact]
+    public void EveryAmountTheHarnessWritesIsCaughtAsAWholeNumberAndIgnoredInsideAHashOrATime()
+    {
+        FakeAmounts.All.ShouldBe(["1700", "1600", "550", "250", "55.25"]);
+        foreach (var amount in FakeAmounts.All)
+        {
+            var digits = amount.Replace(".", string.Empty, StringComparison.Ordinal);
+            var hash = digits + new string('f', 64 - digits.Length);
+            var time = digits.PadRight(7, '0');
+            var receipt = $"passed-at-utc=2026-12-17T06:26:06.{time}+00:00\nbackup-sha256={hash}\ntarget=2026-12-17T06:26:06.{time}+00:00\nplan-hash={hash}\nstaff-fingerprint={hash}\n";
+
+            ReceiptHoldsNoSecret(receipt);
+
+            Should.Throw<ShouldAssertException>(() => ReceiptHoldsNoSecret(receipt + $"amount={amount}\n"), $"the amount {amount} as a number of its own");
+        }
     }
 
     [Fact]

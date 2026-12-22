@@ -26,6 +26,15 @@ public sealed class FlagSummaryFixture : IAsyncDisposable
 /// </summary>
 public sealed partial class ReadOnlyFlagTests(FlagSummaryFixture summary)
 {
+    // The kit's two switch names and the two option words, built from parts so this file holds none of them.
+    private static readonly string[] SwitchWords =
+    [
+        string.Concat("Make", "ReadOnly", "Async"),
+        string.Concat("Make", "Writable", "Async"),
+        string.Concat("READ", "_ONLY"),
+        string.Concat("READ", "_WRITE"),
+    ];
+
     private readonly FlagSummaryFixture _summary = summary;
 
     [GeneratedRegex(@"time=(?<time>\S+) test=""(?<test>[^""]+)"" database=(?<db>CSPS_Test_\S+) master=(?<master>True|False) own=(?<own>True|False) fresh=(?<fresh>True|False) fresh-rows=(?<rows>\d+) switches=(?<switches>\S*)", RegexOptions.None, 2000)]
@@ -36,9 +45,6 @@ public sealed partial class ReadOnlyFlagTests(FlagSummaryFixture summary)
 
     [GeneratedRegex(@"waits=\d+, repeats=(\d+)\)", RegexOptions.None, 2000)]
     private static partial Regex FailureRepeats();
-
-    [GeneratedRegex(@"\.Make(ReadOnly|Writable)Async\(", RegexOptions.None, 2000)]
-    private static partial Regex RestoreSwitchCall();
 
     [Fact]
     public void TheSummaryFixtureIsCreatedForThisClass() => _summary.ShouldNotBeNull();
@@ -356,17 +362,40 @@ public sealed partial class ReadOnlyFlagTests(FlagSummaryFixture summary)
     [Fact]
     public void NoTestOutsideTheHarnessSwitchesTheRestore()
     {
-        RestoreSwitchCall().IsMatch("await harness.Restore.MakeReadOnlyAsync(token);").ShouldBeTrue("the scan must see a call");
-        RestoreSwitchCall().IsMatch("await harness.Restore.MakeWritableAsync(token);").ShouldBeTrue("the scan must see a call");
-
-        var folder = Path.Combine(FindRepoRoot(), "tests", "Csps.LegacyMigration.Tests");
-        var offenders = Directory.EnumerateFiles(folder, "*.cs", SearchOption.TopDirectoryOnly)
-            .Where(static file => Path.GetFileName(file) is not ("ToolHarness.cs" or nameof(ReadOnlyFlagTests) + ".cs"))
-            .Where(file => File.ReadLines(file).Any(line => RestoreSwitchCall().IsMatch(line)))
-            .Select(static file => Path.GetFileName(file))
-            .ToList();
+        var offenders = FilesHoldingASwitch(allowed: ["ToolHarness.cs"]);
 
         offenders.ShouldBeEmpty("Only the harness switches the fake restore, so every switch is confirmed before the tool reads.");
+    }
+
+    [Fact]
+    public void TheScanReadsTheRealHarnessFile()
+    {
+        FilesHoldingASwitch(allowed: []).ShouldBe(["ToolHarness.cs"]);
+    }
+
+    [Fact]
+    public void TheSwitchRuleSeesACallAMethodGroupAndRawOptionText()
+    {
+        HoldsASwitch($"await harness.Restore.{SwitchWords[0]}(token);").ShouldBeTrue("a call");
+        HoldsASwitch($"var later = harness.Restore.{SwitchWords[1]};").ShouldBeTrue("a method group");
+        HoldsASwitch($"ALTER DATABASE x SET {SwitchWords[2]} WITH ROLLBACK IMMEDIATE").ShouldBeTrue("raw option text");
+        HoldsASwitch($"alter database x set {SwitchWords[3].ToLowerInvariant()}").ShouldBeTrue("raw option text in lower case");
+        HoldsASwitch("await harness.SwitchRestoreReadOnlyAsync(token);").ShouldBeFalse("the harness's own switch is not a kit switch");
+        HoldsASwitch("var views = await harness.ReadViewsAsync(token);").ShouldBeFalse("an ordinary line");
+    }
+
+    private static bool HoldsASwitch(string line) => SwitchWords.Any(word => line.Contains(word, StringComparison.OrdinalIgnoreCase));
+
+    // Every source file of the test project, subfolders included and build output left out, that holds a switch and is not allowed to.
+    private static List<string> FilesHoldingASwitch(string[] allowed)
+    {
+        var folder = Path.Combine(FindRepoRoot(), "tests", "Csps.LegacyMigration.Tests");
+        return [.. Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories)
+            .Select(file => Path.GetRelativePath(folder, file))
+            .Where(static path => path.Split(Path.DirectorySeparatorChar).All(static part => part is not ("bin" or "obj")))
+            .Where(path => !allowed.Contains(path, StringComparer.Ordinal))
+            .Where(path => File.ReadLines(Path.Combine(folder, path)).Any(HoldsASwitch))
+            .Order(StringComparer.Ordinal)];
     }
 
     private static string FindRepoRoot()

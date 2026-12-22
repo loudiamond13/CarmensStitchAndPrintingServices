@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using Csps.Legacy.Shared.People;
 using Csps.Legacy.Shared.Source;
 using Csps.Legacy.Testing;
@@ -13,6 +14,54 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Csps.LegacyMigration.Tests;
+
+/// <summary>
+/// The amounts the fake restore carries into a run, and the check that a text does not hold one. Amounts are looked for as whole numbers in the
+/// text without its hashes, because a hash is a long run of hex characters and a time holds a seven-digit fraction.
+/// </summary>
+internal static partial class FakeAmounts
+{
+    /// <summary>The total the harness writes for the first order, in place of the kit's 1700.</summary>
+    public const int FirstOrderTotal = 1600;
+
+    /// <summary>The total the harness writes for the second order.</summary>
+    public const int SecondOrderTotal = 550;
+
+    /// <summary>Gets the amounts to look for: the kit's first total, the two harness totals, the third order's total and the order expense.</summary>
+    public static IReadOnlyList<string> All { get; } =
+    [
+        "1700",
+        FirstOrderTotal.ToString(CultureInfo.InvariantCulture),
+        SecondOrderTotal.ToString(CultureInfo.InvariantCulture),
+        "250",
+        "55.25",
+    ];
+
+    /// <summary>Tells whether the text holds the number as a number of its own: not inside a longer run of digits and not as a fraction of another number.</summary>
+    /// <param name="text">The text to look in.</param>
+    /// <param name="number">The number.</param>
+    /// <returns>True when the text holds it.</returns>
+    public static bool HoldsWholeNumber(string text, string number)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(number);
+
+        return Regex.IsMatch(text, "(?<![0-9.])" + Regex.Escape(number) + "(?![0-9])", RegexOptions.None, TimeSpan.FromSeconds(2));
+    }
+
+    /// <summary>Replaces every run of 32 or more hex characters with a space.</summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The text without its hashes.</returns>
+    public static string WithoutHashes(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        return HexRun().Replace(text, " ");
+    }
+
+    [GeneratedRegex("[0-9a-fA-F]{32,}", RegexOptions.None, 2000)]
+    private static partial Regex HexRun();
+}
 
 /// <summary>What one run of the tool printed and returned.</summary>
 /// <param name="ExitCode">The exit code.</param>
@@ -271,8 +320,8 @@ internal sealed class ToolHarness : IAsyncDisposable
     // (15 D-06, 15 D-41), so the harness corrects them here and leaves the shared kit as it is.
     private static async Task MakeTheFakeRestoreImportableAsync(FakeLegacyRestore restore, CancellationToken token)
     {
-        await restore.ExecuteTestSqlAsync("UPDATE [Orders] SET [TotalAmount] = 1600 WHERE [OrderId] = 1", token);
-        await restore.ExecuteTestSqlAsync("UPDATE [Orders] SET [TotalAmount] = 550, [OrderTypeId] = 1 WHERE [OrderId] = 2", token);
+        await restore.ExecuteTestSqlAsync(string.Create(CultureInfo.InvariantCulture, $"UPDATE [Orders] SET [TotalAmount] = {FakeAmounts.FirstOrderTotal} WHERE [OrderId] = 1"), token);
+        await restore.ExecuteTestSqlAsync(string.Create(CultureInfo.InvariantCulture, $"UPDATE [Orders] SET [TotalAmount] = {FakeAmounts.SecondOrderTotal}, [OrderTypeId] = 1 WHERE [OrderId] = 2"), token);
     }
 
     /// <summary>True when the database named by the connection string can be reached.</summary>
