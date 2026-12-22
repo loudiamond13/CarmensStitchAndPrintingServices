@@ -17,7 +17,7 @@ public sealed record BootstrapTargetCheck(bool Allowed, string? DatabaseName, st
 /// refused, and on this machine only <c>CSPS_Dev</c>, <c>CSPS_E2E</c>, <c>CSPS_Rehearsal</c> and <c>CSPS_Test_&lt;guid&gt;</c> pass.
 /// "This machine" means a <c>(localdb)</c> instance, a loopback server (<c>127.0.0.1</c>, <c>localhost</c>, <c>::1</c> with
 /// or without brackets, <c>.</c>, <c>(local)</c>) with or without <c>tcp:</c>, or an <c>np:</c> named pipe on one of those
-/// servers or a <c>LOCALDB#</c> pipe name (IN-07).
+/// servers or a <c>LOCALDB#</c> pipe name.
 /// One more name passes (14 D-102): <c>CSPS_Zap</c>, the CI scan database, only on <c>127.0.0.1,&lt;port&gt;</c> or
 /// <c>localhost,&lt;port&gt;</c>. On any other server it is refused, and it still needs the matching <c>--confirm-database</c>.
 /// Reasons never repeat the connection string, which holds a password.

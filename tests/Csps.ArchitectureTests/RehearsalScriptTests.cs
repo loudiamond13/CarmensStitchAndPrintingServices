@@ -666,7 +666,7 @@ public sealed partial class RehearsalScriptTests
     }
 
     // The help block and comment lines describe the rules in words; only the code is judged.
-    private static string CodeOnly(string script)
+    internal static string CodeOnly(string script)
     {
         var withoutHelp = HelpBlock().Replace(script, string.Empty);
         return string.Join('\n', Lines(withoutHelp).Where(static line => !line.TrimStart().StartsWith('#')));

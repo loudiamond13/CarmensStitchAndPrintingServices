@@ -1,6 +1,6 @@
 # Runbook: the legacy rehearsal
 
-*Created: 2026-12-17T06:40:00-06:00 · Updated: 2026-12-17T12:03:00-06:00*
+*Created: 2026-12-17T06:40:00-06:00 · Updated: 2026-12-22T07:26:03-06:00*
 
 The rehearsal moves the whole legacy database into a throwaway CSPS database on this PC, then checks the result. It proves the migration on the real backup before the Phase 17 cutover, and it times each step so the cutover window can be chosen from real numbers (16 D-24 to D-28). One script runs it. You read the output and the reports.
 
@@ -67,7 +67,7 @@ The steps are `dry run`, `import (stopped)`, `dry run (resume)`, `import (resume
 
 ## What you see
 
-At the end of the run or when a step fails, the script prints a table of step, seconds and exit code, and saves it as `_local/legacy-migration/rehearsal-<yyyyMMddTHHmmssZ>.txt`. A step that fails stops the run, and the times so far are still saved. The Total row starts after you press Enter, so your waiting time is not in it.
+At the end of the run or when a step fails, the script prints a table of step, seconds and exit code, and saves it as `_local/legacy-migration/rehearsal-<yyyyMMddTHHmmssZ>.txt`. A step that fails stops the run, and the times so far are still saved. The Total row starts after you press Enter, so your waiting time is not in it, and it includes the LocalDB start and the builds, which have no row of their own.
 
 The first line of the table is the commit line. The script also prints it before the first step. It has one of three forms and never holds a file name:
 
