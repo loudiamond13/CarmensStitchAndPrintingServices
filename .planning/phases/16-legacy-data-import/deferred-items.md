@@ -1,5 +1,5 @@
 # Phase 16 deferred items
-*Created: 2026-12-22T07:43:17-06:00 · Updated: 2026-12-22T07:43:17-06:00*
+*Created: 2026-12-22T07:43:17-06:00 · Updated: 2026-12-22T08:12:32-06:00*
 
 Work the owner chose to do after the practice import (16-22). Each item names its ruling.
 
@@ -15,4 +15,12 @@ Work the owner chose to do after the practice import (16-22). Each item names it
 - **IN15-05.** Cover the "last views" branch of the view-read error line, and name the step that failed.
 - **IN15-06.** Exercise a real switch-back failure, and correct the stopAfter doc comment.
 
-Full text of each finding: 16-REVIEW.md, "Wave 13 review (16-30)".
+## From the 16-31 review (D-110, D-111)
+
+- **WR16-01.** PortableTestAddressTests matches `\bSqlException\b` (built from parts), not only the literal generic form.
+- **IN16-01.** The Enter-prompt scanner ignores letter case and covers aliases (mkdir, cp) and .NET calls (CreateDirectory, File::Copy, Process::Start), and one-line functions.
+- **IN16-02.** Pin that the auto close catch in Restore-LegacyReceipt.ps1 returns N2, and the guard above each stop.
+- **IN16-03 (D-111).** Failure lines show `GetBaseException().Message`, not the PowerShell wrapper.
+- **IN16-05.** A fact pins N3, and N3 moves to the end of its help paragraph.
+
+Full text of each finding: 16-REVIEW.md, "Wave 13 review (16-30)" and "Wave 14 review (16-31)".

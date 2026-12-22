@@ -1,10 +1,10 @@
 ---
 phase: 16-legacy-data-import
 created: 2026-12-15T19:30:00-06:00
-updated: 2026-12-22T07:43:17-06:00
+updated: 2026-12-22T08:12:32-06:00
 reviewed: 2026-12-15T19:45:53-06:00
 depth: standard
-files_reviewed: 97
+files_reviewed: 98
 files_reviewed_list:
   - src/Csps.Application/Audit/AuditChangeLines.cs
   - src/Csps.Domain/Common/IImportStamped.cs
@@ -103,11 +103,12 @@ files_reviewed_list:
   - tools/Csps.LegacyMigration/Importing/OrderImporter.cs
   - src/Csps.Server/Testing/TestingHostRegistration.cs
   - tests/Csps.Infrastructure.IntegrationTests/Persistence/ImportSavesOnceTests.cs
+  - tests/Csps.ArchitectureTests/PortableTestAddressTests.cs
 findings:
   critical: 1
-  warning: 59
-  info: 104
-  total: 164
+  warning: 60
+  info: 109
+  total: 170
   wave1: 9
   wave2: 9
   wave3: 11
@@ -122,6 +123,7 @@ findings:
   wave11_16_28: 9
   wave12_16_29: 11
   wave13_16_30: 8
+  wave14_16_31: 6
 status: issues_found
 ---
 
@@ -2250,3 +2252,104 @@ _Depth: standard_
 | IN15-06 | Deferred to the post-rehearsal follow-up (D-108): a test-only gap, the import's behavior is correct. Listed in deferred-items.md. |
 
 Owner rulings: D-108 and D-109.
+
+## Wave 14 review (16-31)
+
+*Created: 2026-12-22T08:00:36-06:00 · Updated: 2026-12-22T08:00:36-06:00*
+
+**Reviewed:** 2026-12-22
+**Depth:** standard, with extra depth on the focus points (CR14-01 portability and the new source rule, the reset's refusals and their facts, D-104 in the restore script, D-103, the Enter prompt scanner, the N1 to N8 wording against the code and docs)
+**Plans:** 16-31 (the Wave 12 review fixes for 16-29: CR14-01, WR14-01 to WR14-03, IN14-01 to IN14-07, under D-102 to D-107).
+**Files Reviewed:** the 10 files of `git diff --name-only 26831926 fe997e64 -- src tools tests docs`: `BootstrapTargetGuard`, `RehearsalDatabase`, `Invoke-LegacyRehearsal.ps1`, `Restore-LegacyReceipt.ps1`, `bootstrap-manager.md`, `legacy-rehearsal.md`, `RehearsalDatabaseTests`, `PortableTestAddressTests`, `RehearsalScriptTests` and `LegacyDocsTests`. To trace behavior I also read `CspsDbContextOptions` (no retry strategy), `tools/Csps.BootstrapManager/Program.cs`, `BootstrapManagerHandler`, `BootstrapManagerCommandValidator`, `UserAccounts.CreateAsync` and `Require` (for the N5 claim), `.github/workflows/ci.yml`, every test file that names LocalDB, the plan, the summary and D-89 to D-109. I did not build or run anything, I did not open a database, and I did not read `_local/`.
+**Findings:** 0 Critical, 1 Warning, 5 Info (16-31 only). No necessity finding: the reset's attached-file and failover-partner refusals are a deliberate second layer behind `TargetGuard` (defense in depth), and every new guard in the restore script defends a state the engine can really be in.
+
+### Summary
+
+**No blocker.** Every finding of the 16-29 review is fixed as ruled. The reset facts no longer name LocalDB. The reset refuses an attached file or a failover partner before it opens anything. The refusal facts now check the fixed refusal message, so a broken guard makes them fail. The restore reads both flags first and never unlocks the copy. git status runs with `--no-optional-locks`. N1 to N8 match the plan word for word. The Linux proof of CR14-01 still waits for the CI run (D-107); nothing in the code argues against it.
+
+The one warning is about the new source rule. It looks only for the literal text `<SqlException>`. The file it was written for already expects a connection error in a form the rule cannot see (WR16-01). The five notes are gaps in the guard facts and in the error text. None of them changes what the practice import does.
+
+**Each focus point.**
+
+| Focus point | Verdict |
+|---|---|
+| CR14-01: no LocalDB address left in a test that expects a connection error | Holds for the code. `UnreachableServer` is `tcp:db.invalid.example,1433` (`RehearsalDatabaseTests.cs:27`). The file holds no `localdb` text in any letter case. The dummy source in `SeamsAt` uses the same constant. The shape fact pins the `tcp:` prefix, the `.example` host, the 1-second timeout and the seams. `CspsDbContextOptions` sets no retry strategy, so a failed connect surfaces at once, raw or wrapped once by EF. |
+| CR14-01: the source rule has no blind spots | **Partly.** The rule reads every `.cs` file under `tests/` outside `bin` and `obj`, ignores letter case for `localdb`, has a positive control, and never matches itself. But it sees only the literal `<SqlException>`, and the file it guards already uses a form it cannot see (WR16-01). |
+| The refusal facts fail if the guard breaks | Holds. `ShouldBeRefusedAsync` (`RehearsalDatabaseTests.cs:362-367`) requires the exact message "The database is not one the rehearsal may drop.". If any one check is removed, the reset goes on to connect to the reserved address and fails with a different message, so the fact goes red. The letter-case fact requires "not the refusal" and "a `SqlException` in the chain", so it still tells "passed the checks" apart from "refused", whether EF wraps the error or not. |
+| Attached file and failover partner refused before any connection | Holds. Both checks sit in the one refusal (`RehearsalDatabase.cs:63-64`), before `CspsDbContextOptions.Configure`, `ClearAllPools` and `EnsureDeletedAsync`. `SqlConnectionStringBuilder` returns an empty string, never null, for an unset key, and maps the synonyms (`Initial File Name`, `Extended Properties`) to `AttachDBFilename`. The theory uses `Failover Partner`, the builder's real key, on a reserved name. The summary and the `<exception>` doc name exactly what is checked. |
+| D-104 in `Restore-LegacyReceipt.ps1` | Holds. `Set-RestoreReadOnly` (`:145-181`) sets both flags to `$false` (strict mode), reads `is_read_only` and `is_auto_close_on` for the fixed name through a reader disposed in `finally`, returns N1 with no statement when both are on, sends AUTO_CLOSE OFF only when it is on, returns N2 from that statement's catch, then sends READ_ONLY with no catch, so a READ_ONLY failure still reaches the restore path's catch and its existing sentence. No READ_WRITE anywhere. Every other call is assigned or voided, so the only output is the returned sentence. All three statements name only `CSPS_Legacy_Restore`. |
+| D-104 exit codes | Holds. `Stop-Script` writes to the error stream and exits 1 (`:94-97`). On the `-MakeReadOnly` path it runs inside `try`/`finally`, so the connection is still disposed, and it comes before "CSPS_Legacy_Restore is now read-only.". On the restore path `$autoCloseProblem` is preset to `$null`, assigned inside the existing try, and stopped on after the receipt is written and before the read-only problem check. The success paths still exit 0. The `{error}` text is PowerShell's wrapper, not the bare SQL message (IN16-03). |
+| D-103: `--no-optional-locks` | Holds. `Invoke-GitRead @('--no-optional-locks', 'status', '--porcelain')` puts the flag before the subcommand, where git expects it (`Invoke-LegacyRehearsal.ps1:130`). An old git without the flag fails soft to "Commit: unknown". The git fact still pins exactly five lines, and the help fact pins N4 with the wrapping collapsed. |
+| Enter prompt scanner | Holds for the script as it is: nothing but the work folder line and the preflight line changes state before the prompt, and the folder line comes before `Read-ManagerFile`, whose file lives in that folder. The scanner has holes: exact letter case, no aliases or .NET calls, and one shape of function that hides top-level lines (IN16-01). |
+| N1 to N8 verbatim; docs match the code | Holds. N1 and N2 match the script, N3 the help (wrapped), N4 the help (wrapped), N5 to N7 `bootstrap-manager.md`, N8 `legacy-rehearsal.md`. N5 is true: the validator, the handler and `UserAccounts.Require` print only fixed text or Identity error codes, and the success line prints the email. N3 sits one line before the end of its paragraph and no fact pins it (IN16-05). |
+| No review ids, no long dashes, no secrets, protected folders untouched | Holds. The added lines in `src`, `tools`, `tests` and `docs` hold 0 review ids and 0 em or en dashes. No password, connection string, email or local path was added. The diff of `Program.cs`, `Importing`, `Guards`, `RunLog.cs`, `ToolHarness.cs` and the five protected shared folders is empty. The `IN-07` id is gone from `BootstrapTargetGuard`. |
+
+### Warnings
+
+#### WR16-01: The portable-address rule sees only the literal `<SqlException>`, so a test that expects a connection error in any other form can still name LocalDB
+
+**File:** `tests/Csps.ArchitectureTests/PortableTestAddressTests.cs:13`, `:40-41`; `tests/Csps.LegacyMigration.Tests/RehearsalDatabaseTests.cs:111`, `:240-243`
+**Issue:** The plan's truth is that "no test file under tests/ that expects a SqlException holds a LocalDB address, and a source rule fails if one does". The rule checks only for the text `<SqlException>`. It does not see `is SqlException`, `catch (SqlException ...)`, `as SqlException`, `typeof(SqlException)` or a fully named `Microsoft.Data.SqlClient.SqlException`. The file the rule was written for already uses one of these: `TheDataSourceIsComparedIgnoringLetterCase` now expects the connection error through `Should.ThrowAsync<Exception>` and `error is SqlException` (lines 240-243). The file is caught today only because `TheUnreachableServerCannotBeOpened` (line 111) still holds the literal token. The summary itself found that EF wraps a failed connect in an `InvalidOperationException`, so `ThrowAsync<InvalidOperationException>` is a natural way to expect it through EF, and the rule cannot see that either. The class summary says more than the rule checks: "a test that expects a connection to fail must aim at an address that fails the same way on the Linux CI".
+**Failure scenario:** A later fact copies the letter-case pattern into a file without a literal `<SqlException>` and aims it at `(localdb)\...`. The rule stays green on Windows. On ubuntu the SQL client throws `PlatformNotSupportedException`, the chain holds no `SqlException`, and the CI run goes red, which is exactly what CR14-01 was.
+**Fix:** Match the type name as a word, built from parts so the rule file never matches itself. I checked that this stays green today: no test file outside `bin` and `obj` names both `SqlException` (as a word) and LocalDB.
+```csharp
+private static readonly Regex ExpectToken = new(@"\bSql" + @"Exception\b", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2));
+
+private static bool IsOffender(string text) =>
+    ExpectToken.IsMatch(text) && text.Contains("localdb", StringComparison.OrdinalIgnoreCase);
+```
+Add theory rows for `error is {expect}` and `catch ({expect} e)` with a LocalDB address (both offenders). Say plainly in the class summary that the rule cannot see an expectation that never names the type, such as an EF-wrapped `InvalidOperationException`, so it guards against honest mistakes and does not replace the CI run.
+
+### Info
+
+#### IN16-01: The Enter prompt scanner matches exact letter case only and misses aliases, .NET calls and one shape of function
+
+**File:** `tests/Csps.ArchitectureTests/RehearsalScriptTests.cs:37-51`, `:637-666` (`StateChangesBeforeThePrompt`), `:430`
+**Issue:** The scanner holds the line for T-16-116, and it is correct for the script as it is. It has these holes:
+- It compares tokens with `StringComparison.Ordinal`, but PowerShell names ignore letter case. `new-item`, `copy-item` or `SqlLocalDB start` before the prompt passes. The existing bans at line 430 (`Remove-Item`, `Set-Content`, `Out-File`, `Add-Content`) are also case-sensitive.
+- It has no token for aliases (`mkdir`, `md`, `ni`, `cp`, `copy`, `mv`) or for .NET calls (`[System.IO.Directory]::CreateDirectory`, `[System.IO.File]::Copy`, `::Move`, `::Delete`, `::AppendAllText`, `[System.Diagnostics.Process]::Start`). The `New-Item` pin at line 434 does not see these either.
+- It treats a column-0 `function ` line as the start of a body and stays in it until a line that is exactly `}` (line 648). A one-line function (`function Get-X { 1 }`), or a body that closes with `} # ...` or with trailing spaces, makes it skip top-level lines until the next column-0 `}`. Any call in those lines is not seen.
+**Fix:** Compare with `StringComparison.OrdinalIgnoreCase`, in this scanner and in the line 430 bans. Add the aliases as whole words, and add `]::CreateDirectory`, `]::Copy(`, `]::Move(`, `]::Delete(`, `]::AppendAllText` and `Process]::Start`. End a body on a line where `TrimEnd()` is `}`, and do not enter a body when the `function` line also closes it. Add theory rows for `mkdir x`, `new-item x` and a one-line function followed by `Invoke-Tool`.
+
+#### IN16-02: The D-104 fact does not check that the auto close failure returns, or that the two stops are guarded
+
+**File:** `tests/Csps.ArchitectureTests/RehearsalScriptTests.cs:492-515`, `:518-533`; `tools/scripts/Restore-LegacyReceipt.ps1:171-173`, `:240-242`, `:438-440`
+**Issue:** The fact counts the N2 parts on any code line (line 514). If the catch were changed to `Write-Warning "The auto close setting ..."` with no `return`, the fact stays green. The function would then go on to send READ_ONLY with auto close still on, the very state D-97 avoids, and the caller would print "CSPS_Legacy_Restore is now read-only." with exit 0. The fact also pins neither `return $null` at the end nor the `if ($null -ne $autoCloseProblem) {` line above each `Stop-Script $autoCloseProblem`. An unguarded stop would end every `-MakeReadOnly` run with exit 1.
+**Fix:** Pin the catch body. The line after the guarded block's `catch {` must start with `return "` and hold the N2 parts in order. Also require `if ($null -ne $autoCloseProblem) {` directly above each of the two `Stop-Script $autoCloseProblem` lines.
+
+#### IN16-03: N2's `{error}` and the existing read-only failure line print PowerShell's wrapper, not the SQL Server message
+
+**File:** `tools/scripts/Restore-LegacyReceipt.ps1:172`, `:382`, `:88`
+**Issue:** The N2 row says `{error}` is "the SQL Server message, as the existing read-only failure line does". With `$ErrorActionPreference = 'Stop'` (line 88), a .NET method that throws reaches `catch` as a `MethodInvocationException`. So `$_.Exception.Message` reads `Exception calling "ExecuteNonQuery" with "0" argument(s): "<SQL Server message>"`. N2 then prints `... so it was not marked read-only: Exception calling "ExecuteNonQuery" with "0" argument(s): "..." Run the script ...`. The existing line at 382 does the same, so the two are consistent, but neither prints what the row describes.
+**Fix:** Use `$_.Exception.GetBaseException().Message` in both places. The approved wording stays the same; only the filled-in error text gets shorter. This changes what the owner sees, so ask first: "(a) show only the SQL Server message in both error lines (recommended: shorter and matches the approved row); (b) keep the PowerShell wrapper text."
+
+#### IN16-04: N1 on the restore path gives advice that cannot work there
+
+**File:** `tools/scripts/Restore-LegacyReceipt.ps1:161-163`, `:379`, `:438-440`
+**Issue:** On the restore path, the copy was just restored with `-Replace -MakeReadOnly`. If N1 appears there, the backup itself carries read-only with auto close on, because RESTORE keeps both flags from the backup. "Restore it again from the backup with -Replace and -MakeReadOnly." then gives the same result every time. The plan says the legacy backup comes from a writable database, so this path should never be met, and the owner approved N1 on both paths (D-105).
+**Fix:** No code change recommended. Add a line to the 16-22 handoff: N1 right after a fresh restore means the backup itself is read-only, so stop and ask, and do not restore again.
+
+#### IN16-05: N3 is not pinned by any fact and sits one line before the end of its paragraph
+
+**File:** `tools/scripts/Restore-LegacyReceipt.ps1:51-53`; `tests/Csps.ArchitectureTests/RehearsalScriptTests.cs` (no N3 check)
+**Issue:** N4 has a help fact (`GitHelpSentence`), but N3 has none, so the approved help text can drift unnoticed. The plan placed N3 at "the end of the `-MakeReadOnly` paragraph". It sits before "A later restore with -Replace needs the switch again.". The words are verbatim, and the placement does not change their meaning.
+**Fix:** Add a check like the git help check: collapse the help block's whitespace and require the N3 text, case-sensitive. Moving the line is optional.
+
+---
+
+_Wave 14 (16-31) reviewed: 2026-12-22T08:00:36-06:00_
+_Reviewer: Claude (gsd-code-reviewer)_
+_Depth: standard_
+
+## Wave 14 outcomes (16-31, orchestrator, 2026-12-22)
+
+| Finding | Outcome |
+|---|---|
+| WR16-01 | Deferred to the follow-up (D-110): the source rule matches `\bSqlException\b`, built from parts. |
+| IN16-01 | Deferred to the follow-up (D-110): the Enter-prompt scanner ignores letter case and covers aliases and .NET calls. |
+| IN16-02 | Deferred to the follow-up (D-110): pin that the auto close catch returns N2 and the guard above each stop. |
+| IN16-03 | Deferred to the follow-up; owner ruling D-111: show only the database message. |
+| IN16-04 | Accepted with a note in the 16-22 handoff (D-110). |
+| IN16-05 | Deferred to the follow-up (D-110): a fact pins N3 and it moves to the end of its paragraph. |
+
+Owner rulings: D-110 and D-111.
