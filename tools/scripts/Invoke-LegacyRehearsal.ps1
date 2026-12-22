@@ -31,7 +31,8 @@
         never onto a command line, and are never printed. The connection string is set only on that one child process.
       - The script writes only into _local\legacy-migration, which is git-ignored.
       - The script reads one prompt, the Enter after the preflight. It reads no other input.
-      - git is read only: rev-parse HEAD and status --porcelain, for the commit line.
+      - git is read only: rev-parse HEAD and status --porcelain, for the commit line. The status call uses
+        --no-optional-locks, so git writes nothing.
 
     A step that fails stops the run, prints its name and exit code, and the times so far are still saved.
 
@@ -126,7 +127,7 @@ function Invoke-GitRead([string[]]$arguments) {
 # The commit the rehearsal runs on and whether its working tree had changes. No file name is ever read into the line.
 function Get-CommitLine {
     $head = Invoke-GitRead @('rev-parse', 'HEAD')
-    $status = Invoke-GitRead @('status', '--porcelain')
+    $status = Invoke-GitRead @('--no-optional-locks', 'status', '--porcelain')
     if ($null -eq $head -or $null -eq $status -or $head.Count -ne 1 -or $head[0] -notmatch '^[0-9a-f]{40}$') {
         return 'Commit: unknown (git could not be read)'
     }
@@ -253,6 +254,7 @@ if (-not (Test-Path -LiteralPath $localRoot -PathType Container)) {
 if ((Get-Item -LiteralPath $localRoot -Force).Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
     Stop-Script 'Refusing to run: the _local folder must not be a link.'
 }
+# A missing work folder means the Manager file is missing too, so a run that creates it stops at the Manager file check, before the prompt.
 if (-not (Test-Path -LiteralPath $workFolder -PathType Container)) {
     [void](New-Item -ItemType Directory -Path $workFolder)
 }

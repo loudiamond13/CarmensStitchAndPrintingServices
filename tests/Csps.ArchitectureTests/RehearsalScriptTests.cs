@@ -20,11 +20,35 @@ public sealed partial class RehearsalScriptTests
     private const string GitReaderLine = "function Invoke-GitRead([string[]]$arguments) {";
     private const string GitCallLine = "$lines = @(& git @arguments)";
     private const string GitHeadLine = "$head = Invoke-GitRead @('rev-parse', 'HEAD')";
-    private const string GitStatusLine = "$status = Invoke-GitRead @('status', '--porcelain')";
+    private const string GitStatusLine = "$status = Invoke-GitRead @('--no-optional-locks', 'status', '--porcelain')";
     private const string GitUnknownLine = "return 'Commit: unknown (git could not be read)'";
+    private const string GitHelpSentence = "git is read only: rev-parse HEAD and status --porcelain, for the commit line. The status call uses --no-optional-locks, so git writes nothing.";
     private const string RehearsalName = "CSPS_Rehearsal";
+    private const string WorkFolderLine = "[void](New-Item -ItemType Directory -Path $workFolder)";
+    private const string PreflightLine = "[void](Invoke-Native 'powershell' @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $preflightPath, '-Ports', '5180,5115,7028,5199'))";
+    private const string FlagsCommandLine = "$flags.CommandText = 'SELECT is_read_only, is_auto_close_on FROM master.sys.databases WHERE name = N''CSPS_Legacy_Restore'';'";
+    private const string AutoCloseOnReadOnlySentence = "CSPS_Legacy_Restore is read-only and its auto close setting is still on. A read-only database cannot turn that setting off, so it was left as it is. Restore it again from the backup with -Replace and -MakeReadOnly.";
+    private const string AutoCloseFailedStart = "The auto close setting of CSPS_Legacy_Restore could not be turned off, so it was not marked read-only: ";
+    private const string AutoCloseFailedEnd = " Run the script with -MakeReadOnly on its own to try again.";
 
     private static readonly string[] ManagerFlags = ["--email", "--first-name", "--last-name"];
+
+    // A call that changes a file, a service or a database, or starts a program.
+    private static readonly string[] StateChangeTokens =
+    [
+        "New-Item",
+        "Copy-Item",
+        "Move-Item",
+        "Rename-Item",
+        "Invoke-Native",
+        "Invoke-Tool",
+        "Invoke-Step",
+        "Invoke-BootstrapManager",
+        "Save-Timings",
+        "WriteAllText",
+        "Start-Process",
+        "sqllocaldb",
+    ];
 
     [Fact]
     public void TheScriptNamesOnlyTheRehearsalDatabaseAndTheLegacyRestore()
@@ -302,9 +326,11 @@ public sealed partial class RehearsalScriptTests
     [Fact]
     public void GitRunsReadOnlyInTwoPinnedCallsThroughOneReader()
     {
-        var code = CodeOnly(ReadScript());
+        var script = ReadScript();
+        var code = CodeOnly(script);
 
-        LinesNamingGit(code).ShouldBe([GitReaderLine, GitCallLine, GitHeadLine, GitStatusLine, GitUnknownLine], "git is read-only: rev-parse HEAD and status --porcelain, through one reader.");
+        LinesNamingGit(code).ShouldBe([GitReaderLine, GitCallLine, GitHeadLine, GitStatusLine, GitUnknownLine], "git is read-only: rev-parse HEAD and status --porcelain with --no-optional-locks, through one reader (16 D-103).");
+        Regex.Replace(HelpBlock().Match(script).Value, @"\s+", " ").ShouldContain(GitHelpSentence, Case.Sensitive);
         Regex.IsMatch(code, @"(?<![\w-])git\s+(?:add|commit|push|pull|checkout|reset|clean|stash|rm|merge|rebase|config|tag|branch|fetch|clone|apply)\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase).ShouldBeFalse();
     }
 
@@ -444,9 +470,7 @@ public sealed partial class RehearsalScriptTests
     [Fact]
     public void TheRestoreHasAutoCloseOffBeforeItIsMarkedReadOnlyOnBothPaths()
     {
-        var path = RepoRoot.PathOf(RestoreScriptPath);
-        File.Exists(path).ShouldBeTrue($"{RestoreScriptPath} is missing.");
-        var code = CodeOnly(File.ReadAllText(path).ReplaceLineEndings("\n"));
+        var code = CodeOnly(RestoreScriptText());
 
         ReadOnlyStepProblems(code).ShouldBeEmpty("AUTO_CLOSE is turned off on the legacy restore right before it is marked read-only (16 D-97).");
         Lines(code).Select(static line => line.Trim()).Where(static line => line.Contains("ALTER DATABASE", StringComparison.OrdinalIgnoreCase)).ToList().ShouldBe(
@@ -461,8 +485,85 @@ public sealed partial class RehearsalScriptTests
         var body = code[start..code.IndexOf("\n}\n", start, StringComparison.Ordinal)];
         body.IndexOf("[void]$autoClose.ExecuteNonQuery()", StringComparison.Ordinal).ShouldBeGreaterThan(0);
         body.IndexOf("[void]$autoClose.ExecuteNonQuery()", StringComparison.Ordinal).ShouldBeLessThan(body.IndexOf("[void]$readOnly.ExecuteNonQuery()", StringComparison.Ordinal), "AUTO_CLOSE is turned off before the read-only statement runs, on the same connection.");
-        Regex.Count(code, @"^\s*Set-RestoreReadOnly \$\w+\s*$", RegexOptions.CultureInvariant | RegexOptions.Multiline).ShouldBe(2, "Both the -MakeReadOnly path and the restore path go through the one function.");
+        Regex.Count(code, @"^\s*\$autoCloseProblem = Set-RestoreReadOnly \$\w+\s*$", RegexOptions.CultureInvariant | RegexOptions.Multiline).ShouldBe(2, "Both the -MakeReadOnly path and the restore path go through the one function and keep what it returns.");
     }
+
+    [Fact]
+    public void TheRestoreReadsAutoCloseFirstAndNeverSendsAnythingToAReadOnlyRestoreWithAutoCloseOn()
+    {
+        var code = CodeOnly(RestoreScriptText());
+
+        var body = FunctionBody(code, "function Set-RestoreReadOnly(");
+        var lines = Lines(body);
+        var trimmed = lines.Select(static line => line.Trim()).ToList();
+        var read = trimmed.IndexOf(FlagsCommandLine);
+        var locked = trimmed.IndexOf("if ($autoCloseOn -and $alreadyReadOnly) {");
+        var guarded = trimmed.IndexOf("if ($autoCloseOn) {");
+        var readOnly = trimmed.IndexOf("[void]$readOnly.ExecuteNonQuery()");
+        read.ShouldBeGreaterThanOrEqualTo(0, "The flags are read with the pinned command.");
+        locked.ShouldBeGreaterThan(read, "The locked case is decided after the flags are read.");
+        guarded.ShouldBeGreaterThan(locked, "The auto close change comes after the locked case has returned.");
+        readOnly.ShouldBeGreaterThan(guarded);
+        trimmed[locked + 1].ShouldBe($"return '{AutoCloseOnReadOnlySentence}'", "A read-only restore with auto close on gets the sentence and no statement (16 D-104).");
+        BlockOf(lines, locked).Where(static line => line.Contains("ExecuteNonQuery", StringComparison.Ordinal)).ShouldBeEmpty("Nothing is sent in the locked case.");
+        BlockOf(lines, guarded).Select(static line => line.Trim()).Count(static line => line == "[void]$autoClose.ExecuteNonQuery()").ShouldBe(1, "The auto close statement is sent only when auto close is on.");
+        Regex.Count(body, "ExecuteNonQuery", RegexOptions.CultureInvariant).ShouldBe(2, "The function sends the auto close statement and the read-only statement and nothing else.");
+        body.ShouldNotContain("READ_WRITE", Case.Sensitive, "The restore is never unlocked.");
+
+        Regex.Count(code, Regex.Escape(AutoCloseOnReadOnlySentence), RegexOptions.CultureInvariant).ShouldBe(1);
+        Lines(code).Count(static line => PartsInOrderOnALine(line, AutoCloseFailedStart, AutoCloseFailedEnd)).ShouldBe(1, "The auto close failure has its own sentence.");
+    }
+
+    [Fact]
+    public void BothRestorePathsStopOnAnAutoCloseProblemBeforeTheirSuccessLine()
+    {
+        var code = CodeOnly(RestoreScriptText());
+
+        var stops = Lines(code).Select(static line => line.Trim()).Count(static line => line == "Stop-Script $autoCloseProblem");
+        stops.ShouldBe(2);
+        var first = code.IndexOf("Stop-Script $autoCloseProblem", StringComparison.Ordinal);
+        var last = code.LastIndexOf("Stop-Script $autoCloseProblem", StringComparison.Ordinal);
+        first.ShouldBeLessThan(code.IndexOf("Write-Output 'CSPS_Legacy_Restore is now read-only.'", StringComparison.Ordinal), "The -MakeReadOnly path stops before it says the restore is read-only.");
+        last.ShouldBeLessThan(code.IndexOf("Write-Host 'CSPS_Legacy_Restore is now read-only.'", StringComparison.Ordinal));
+        last.ShouldBeLessThan(code.IndexOf("if ($null -ne $readOnlyProblem) {", StringComparison.Ordinal), "The restore path stops on an auto close problem before it looks at a read-only problem.");
+        last.ShouldBeGreaterThan(code.IndexOf("WriteAllText($receiptFull", StringComparison.Ordinal), "The receipt is written first.");
+        var preset = code.IndexOf("$autoCloseProblem = $null", StringComparison.Ordinal);
+        preset.ShouldBeGreaterThan(0);
+        preset.ShouldBeLessThan(code.IndexOf("$bakFile = Get-Item", StringComparison.Ordinal), "The variable is set before the restore path's try block.");
+    }
+
+    [Fact]
+    public void NothingChangesBeforeThePromptExceptTheWorkFolderAndTheCheckOnlyPreflight()
+    {
+        var code = CodeOnly(ReadScript());
+
+        StateChangesBeforeThePrompt(code).ShouldBeEmpty("Only the work folder and the preflight run before the Enter prompt.");
+        var folder = code.IndexOf(WorkFolderLine, StringComparison.Ordinal);
+        var manager = code.IndexOf("$managerValues = Read-ManagerFile", StringComparison.Ordinal);
+        var prompt = code.IndexOf(PromptLine, StringComparison.Ordinal);
+        folder.ShouldBeGreaterThan(0);
+        manager.ShouldBeGreaterThan(folder, "A run that creates the folder stops at the Manager file check.");
+        prompt.ShouldBeGreaterThan(manager);
+    }
+
+    [Theory]
+    [InlineData("Invoke-Tool @('import')\n" + PromptLine, "Invoke-Tool @('import')")]
+    [InlineData("Copy-Item a b\n" + PromptLine, "Copy-Item a b")]
+    [InlineData("    $x = sqllocaldb start\n" + PromptLine, "$x = sqllocaldb start")]
+    [InlineData("function Foo {\n    Invoke-Tool @('import')\n}\n" + PromptLine, null)]
+    [InlineData("    " + WorkFolderLine + "\n" + PromptLine, null)]
+    [InlineData(PreflightLine + "\n" + PromptLine, null)]
+    [InlineData(PromptLine + "\nInvoke-Tool @('import')", null)]
+    public void TheStateChangeScannerFindsACallBeforeThePromptOnly(string code, string? found) =>
+        StateChangesBeforeThePrompt(code).ShouldBe(found is null ? [] : [found]);
+
+    [Theory]
+    [InlineData("alpha beta gamma", true)]
+    [InlineData("alpha gamma beta", false)]
+    [InlineData("alpha\nbeta gamma", false)]
+    [InlineData("beta gamma", false)]
+    public void ThePartsScannerNeedsEveryPartInOrderOnOneLine(string text, bool found) =>
+        Lines(text).Any(static line => PartsInOrderOnALine(line, "alpha", "beta", "gamma")).ShouldBe(found);
 
     [Theory]
     [InlineData("$a.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET READ_ONLY WITH ROLLBACK IMMEDIATE;'", 1)]
@@ -478,6 +579,90 @@ public sealed partial class RehearsalScriptTests
         var path = RepoRoot.PathOf(ScriptPath);
         File.Exists(path).ShouldBeTrue($"{ScriptPath} is missing.");
         return File.ReadAllText(path).ReplaceLineEndings("\n");
+    }
+
+    private static string RestoreScriptText()
+    {
+        var path = RepoRoot.PathOf(RestoreScriptPath);
+        File.Exists(path).ShouldBeTrue($"{RestoreScriptPath} is missing.");
+        return File.ReadAllText(path).ReplaceLineEndings("\n");
+    }
+
+    // The text of a function, from its header line to the closing brace at the start of a line.
+    private static string FunctionBody(string code, string header)
+    {
+        var start = code.IndexOf(header, StringComparison.Ordinal);
+        start.ShouldBeGreaterThanOrEqualTo(0, $"The script has no '{header}'.");
+        return code[start..code.IndexOf("\n}\n", start, StringComparison.Ordinal)];
+    }
+
+    // The lines inside the block that the line at openIndex opens, up to the closing brace at the same indent.
+    private static List<string> BlockOf(string[] lines, int openIndex)
+    {
+        var indent = lines[openIndex].Length - lines[openIndex].TrimStart().Length;
+        var block = new List<string>();
+        for (var index = openIndex + 1; index < lines.Length; index++)
+        {
+            var line = lines[index];
+            if (line.Trim() == "}" && line.Length - line.TrimStart().Length == indent)
+            {
+                break;
+            }
+
+            block.Add(line);
+        }
+
+        return block;
+    }
+
+    // True when every part is on the line, each at or after the end of the one before.
+    internal static bool PartsInOrderOnALine(string line, params string[] parts)
+    {
+        var at = 0;
+        foreach (var part in parts)
+        {
+            var found = line.IndexOf(part, at, StringComparison.Ordinal);
+            if (found < 0)
+            {
+                return false;
+            }
+
+            at = found + part.Length;
+        }
+
+        return true;
+    }
+
+    // Every trimmed code line before the Enter prompt that changes something, outside function bodies, except the work folder and the preflight.
+    private static List<string> StateChangesBeforeThePrompt(string code)
+    {
+        var lines = Lines(code);
+        var prompt = Array.FindIndex(lines, static line => line.Trim() == PromptLine);
+        prompt.ShouldBeGreaterThanOrEqualTo(0, "The script has the Enter prompt.");
+        var found = new List<string>();
+        var inFunction = false;
+        foreach (var line in lines.Take(prompt))
+        {
+            if (inFunction)
+            {
+                inFunction = line != "}";
+                continue;
+            }
+
+            if (line.StartsWith("function ", StringComparison.Ordinal))
+            {
+                inFunction = true;
+                continue;
+            }
+
+            var trimmed = line.Trim();
+            if (trimmed != WorkFolderLine && trimmed != PreflightLine && StateChangeTokens.Any(token => trimmed.Contains(token, StringComparison.Ordinal)))
+            {
+                found.Add(trimmed);
+            }
+        }
+
+        return found;
     }
 
     // The help block and comment lines describe the rules in words; only the code is judged.
@@ -496,7 +681,6 @@ public sealed partial class RehearsalScriptTests
     private static List<string> DatabaseValues(string text) =>
         [.. DatabaseSwitch().Matches(text).Select(static match => match.Groups["name"].Value), .. DatabaseKey().Matches(text).Select(static match => match.Groups["name"].Value)];
 
-    // Every line that holds the word, in any letter case, trimmed.
     // What is wrong with the restore's read-only step: no AUTO_CLOSE OFF statement, one that names another database, or one that comes after SET READ_ONLY.
     private static List<string> ReadOnlyStepProblems(string code)
     {
@@ -534,6 +718,7 @@ public sealed partial class RehearsalScriptTests
 
     private static List<string> LinesNamingGit(string code) => LinesContaining(code, "git");
 
+    // Every line that holds the word, in any letter case, trimmed.
     private static List<string> LinesContaining(string code, string word) =>
         Lines(code).Select(static line => line.Trim()).Where(line => line.Contains(word, StringComparison.OrdinalIgnoreCase)).ToList();
 
