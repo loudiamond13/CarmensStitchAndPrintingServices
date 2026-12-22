@@ -127,6 +127,20 @@ describe('decide: the pull request is allowed', () => {
     expect(decide(input({ checks: [check('gate (docs)')] }))).toEqual({ allowed: true, reasons: [] });
   });
 
+  it('allows gate (full) with a passing legacy tests check', () => {
+    expect(decide(input({ checks: [check('gate (full)'), check('legacy tests')] }))).toEqual({
+      allowed: true,
+      reasons: [],
+    });
+  });
+
+  it('allows gate (docs) with a skipped legacy tests check', () => {
+    expect(decide(input({ checks: [check('gate (docs)'), check('legacy tests', 'skipping')] }))).toEqual({
+      allowed: true,
+      reasons: [],
+    });
+  });
+
   it('allows other checks that passed or were skipped', () => {
     const checks = [check('gate (full)'), check('classify'), check('zizmor', 'skipping'), check('gate (fast)')];
 
@@ -220,6 +234,14 @@ describe('decide: the pull request is refused', () => {
     ['cancel', 'The check "zizmor" was cancelled.'],
   ])('refuses any other check in the %s state', (bucket, reason) => {
     expect(refusalOf({ checks: [check('gate (full)'), check('zizmor', bucket)] })).toEqual([reason]);
+  });
+
+  it.each([
+    ['fail', 'The check "legacy tests" failed.'],
+    ['pending', 'The check "legacy tests" is still running.'],
+    ['cancel', 'The check "legacy tests" was cancelled.'],
+  ])('refuses gate (full) with a legacy tests check in the %s state', (bucket, reason) => {
+    expect(refusalOf({ checks: [check('gate (full)'), check('legacy tests', bucket)] })).toEqual([reason]);
   });
 
   it('refuses a body with no Definition of Done section', () => {

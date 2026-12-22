@@ -507,6 +507,18 @@ public sealed partial class CiWorkflowTests
     }
 
     [Fact]
+    public void ClassifierProofNamesTheGateAndLegacyJobs()
+    {
+        var script = WorkflowText.Lines("web/scripts/ci-classify.mjs").Select(line => line.Trim()).ToList();
+
+        script.ShouldContain("const GATE_CHECK = 'gate (full)';", "The package proof reads the gate's check run by its exact name.");
+        script.ShouldContain("const LEGACY_CHECK = 'legacy tests';", "The package proof also needs the legacy tests check run, by its exact name (16 D-117).");
+
+        JobById("legacy").Lines.Select(line => line.Trim())
+            .ShouldContain("name: legacy tests", "The check run name the classifier looks for is the legacy job's name.");
+    }
+
+    [Fact]
     public void GateHasRoomForTheFullSuiteButStillStopsAHang()
     {
         // The full gate passed 90 minutes on the Phase 13 branch (Playwright alone over 46), so 90 cancelled it mid-Playwright.
