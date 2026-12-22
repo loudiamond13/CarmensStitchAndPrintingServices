@@ -1,6 +1,6 @@
 # Phase 16: Legacy Data Import - Context
 
-*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-22T05:57:17-06:00*
+*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-22T06:13:32-06:00*
 
 **Gathered:** 2026-12-12
 **Status:** Ready for planning
@@ -149,6 +149,9 @@ The data rules are fixed by the approved `.planning/LEGACY-MAPPING.md` (15 D-55)
 - **D-99:** **The end-of-run read-only summary stays hidden in a passing default run** (WR13-02, 16-28 open question 3). Each wait and repeat shows with detailed output, and a loss always fails its test. D-83's end-of-run line requirement is met this way. 16-30 still adds a fact that runs the repeated switch, and adds the repeat count to the failure line. (owner, 2026-12-17)
 - **D-100:** **Stop-limit rule (IN13-07, 16-30 "Rule S").** A stop-limit run ends at its closing order, which is the limit-th order left, whether it was saved or skipped. The audit entry counts only the orders actually saved, and the lost-entry check stays reachable and tested. On an empty target nothing changes. (owner, 2026-12-22)
 - **D-101:** **The stop line is unchanged** even when it can read "after 1 orders" with 2 asked. That only happens when the target already holds orders, which the runbook forbids. (owner, 2026-12-22)
+- **D-102:** **New plan 16-31 (wave 14) fixes the 16-29 review findings** (CR14-01, WR14-01..03, IN14-01..07) after 16-30 and before the practice import. 16-22 moves to wave 15 and 16-23 to wave 16. (owner, 2026-12-22)
+- **D-103:** **`git status` in the rehearsal script gets `--no-optional-locks`**, so the commit check is truly read-only. This amends the command D-94 named; the output is unchanged. (owner, 2026-12-22)
+- **D-104:** **AUTO_CLOSE on an already read-only restore:** `Restore-LegacyReceipt.ps1` reads the setting first. If AUTO_CLOSE is already off it skips the change. If it is on and the restore is already read-only, it stops with a clear plain-English message telling the operator to restore again. It never unlocks the restore. (owner, 2026-12-22)
 - **Not asked, kept as locked:** `MoneyTransfer.Import` (P4) is built and unit-tested as approved but not called by the tool; any transfer outside the 15 D-36 skip class (LEGACY-MAPPING) is a D-01 rejected row. Note: 16 D-36 above is a different ruling from 15 D-36. Company expense writes go through a small `ImportCompanyExpensesHandler` in Application (Claude's call, research Q8).
 
 ### Claude's Discretion

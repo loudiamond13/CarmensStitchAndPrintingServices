@@ -1,10 +1,10 @@
 ---
 phase: 16-legacy-data-import
 created: 2026-12-15T19:30:00-06:00
-updated: 2026-12-17T11:53:19-06:00
+updated: 2026-12-22T06:13:32-06:00
 reviewed: 2026-12-15T19:45:53-06:00
 depth: standard
-files_reviewed: 82
+files_reviewed: 93
 files_reviewed_list:
   - src/Csps.Application/Audit/AuditChangeLines.cs
   - src/Csps.Domain/Common/IImportStamped.cs
@@ -88,11 +88,22 @@ files_reviewed_list:
   - tools/Csps.LegacyMigration/Importing/ImportCommand.cs
   - tools/Csps.LegacyMigration/Importing/RunAuditEntry.cs
   - tools/Csps.LegacyMigration/RunLog.cs
+  - src/Csps.Infrastructure/Seeding/BootstrapManagerOptions.cs
+  - src/Csps.Infrastructure/Seeding/BootstrapTargetGuard.cs
+  - tools/Csps.LegacyMigration/Program.cs
+  - tools/Csps.LegacyMigration/Rehearsal/RehearsalDatabase.cs
+  - tools/scripts/Invoke-LegacyRehearsal.ps1
+  - tools/scripts/Restore-LegacyReceipt.ps1
+  - docs/operations/bootstrap-manager.md
+  - docs/operations/legacy-rehearsal.md
+  - tests/Csps.Infrastructure.IntegrationTests/Seeding/BootstrapManagerTests.cs
+  - tests/Csps.LegacyMigration.Tests/RehearsalDatabaseTests.cs
+  - tests/Csps.ArchitectureTests/RehearsalScriptTests.cs
 findings:
-  critical: 0
-  warning: 54
-  info: 91
-  total: 145
+  critical: 1
+  warning: 57
+  info: 98
+  total: 156
   wave1: 9
   wave2: 9
   wave3: 11
@@ -105,6 +116,7 @@ findings:
   wave10: 8
   wave11: 12
   wave11_16_28: 9
+  wave12_16_29: 11
 status: issues_found
 ---
 
@@ -1973,3 +1985,138 @@ _Depth: standard_
 | IN13-07 | Deferred to 16-30 (D-98): a stop-limit run's entry must count every order saved. Bug that was already there before 16-28. |
 
 Owner rulings: D-98 and D-99.
+
+## Wave 12 review (16-29)
+
+*Created: 2026-12-22T06:11:00-06:00 · Updated: 2026-12-22T06:11:00-06:00*
+
+**Reviewed:** 2026-12-22
+**Depth:** standard, with extra depth on the focus points (the first-Manager guard, the child-only Manager values, the Enter prompt, `Invoke-Native` and the git reader, the reset's own checks and cancel sentence, the denied-name facts, AUTO_CLOSE, the quoted doc sentences)
+**Plans:** 16-29 (the Wave 11 review fixes for 16-21 and the rehearsal's Manager step: WR12-01 to WR12-03, IN12-02 to IN12-09, D-89 to D-97).
+**Files Reviewed:** the 12 files of `git diff --name-only 67665e2d 63a090e5 -- src tools tests docs`: `BootstrapManagerOptions`, `BootstrapTargetGuard`, `tools/Csps.LegacyMigration/Program.cs`, `RehearsalDatabase`, `Invoke-LegacyRehearsal.ps1`, `Restore-LegacyReceipt.ps1`, `bootstrap-manager.md`, `legacy-rehearsal.md`, `BootstrapManagerTests`, `RehearsalDatabaseTests`, `RehearsalScriptTests` and `LegacyDocsTests`. To trace behavior I also read `TargetGuard`, `MigrationSeams`, `ImportCommand.RefuseAsync`, `TargetFacts`, `tools/Csps.BootstrapManager/Program.cs`, `.github/workflows/ci.yml`, the Unix build of `Microsoft.Data.SqlClient` in the test output folder, the plan, the summary, the Wave 11 outcomes for 16-21 and D-25, D-37, D-62, D-86, D-89 to D-97. I did not build or run anything, I did not open a database, and I did not read `_local/`.
+**Findings:** 1 Critical, 3 Warning, 7 Info (16-29 only). The task asked for WR14 and IN14 ids; the one blocker uses CR14-01 so the severity stays visible. No necessity finding: the reset's repeated checks are defense in depth on a shared LocalDB instance, and the Manager values cross a process boundary, so the rubric does not apply.
+
+### Summary
+
+**One blocker, in the tests only.** Two new facts in `RehearsalDatabaseTests` open a connection to `(localdb)\CSPS_NoSuchInstance` and expect a `SqlException`. CI runs this project on ubuntu against the SQL container, and there the SQL client cannot handle `(localdb)` at all: it throws `PlatformNotSupportedException`. Both facts will fail on CI, so the branch cannot pass the merge gate (CR14-01). The local run of 729 green does not show this, because it ran on Windows.
+
+The product code holds on every focus point. The guard allows exactly `CSPS_Rehearsal`. The Manager values travel only on the child's start info. The one prompt sits after the preflight. sqlcmd runs through `Invoke-Native` with `-b -I -i`. The reset checks the server and the name before it builds a context, and it prints the exact D-93 sentence. The three warnings are: `git status` is not strictly read-only, the bootstrap runbook makes a claim the command breaks on success, and AUTO_CLOSE OFF may fail on a restore that is already read-only.
+
+**Each focus point.**
+
+| Focus point | Verdict |
+|---|---|
+| First-Manager guard (D-89) allows exactly `CSPS_Rehearsal` | Holds. One more alternative inside the anchored, case-insensitive pattern `^(CSPS_Dev\|CSPS_E2E\|CSPS_Rehearsal\|CSPS_Test_<guid>)$` (`BootstrapTargetGuard.cs:174`). The protected names, AttachDBFilename, Failover Partner and the CSPS_Zap rule are unchanged. Facts pin `CSPS_Rehearsal_Old`, `CSPS_RehearsalX` and `CSPS_Rehearsal2` as refused, a missing or wrong `--confirm-database` as refused, and the exact D-89 sentence. |
+| D-91: values from variables, command line wins, never echoed | Holds in `Parse`: `email ?? FromVariable(...) ?? throw Missing(...)`; a blank variable counts as unset; `--confirm-database` has no variable; the sentinel fact covers the four usage-error paths. The runbook overstates it: the success line prints the email (WR14-02). |
+| D-91: script assignments are child-only | Holds. The three values are set once each on `$start.EnvironmentVariables` (`Invoke-LegacyRehearsal.ps1:219-221`), next to the connection. There is no `$env:` assignment and no `SetEnvironmentVariable`. The arguments line holds only `--confirm-database` and `--public-base-url`. The runbook's manual flow leaves the variables in the terminal (IN14-02). |
+| D-92: one Enter prompt, after the preflight, nothing changed before it | Holds for the database and the builds: one `Read-Host` (line 275), after the preflight and its closing line, before `sqllocaldb start`; `$runWatch.Restart()` follows. One small change comes first: the work folder can be created at line 257 (IN14-01). |
+| sqlcmd through `Invoke-Native` with `-b -I -i`, exit-code handling | Holds. Line 314 is pinned exactly. `Invoke-Native` sets `$global:LASTEXITCODE = $null`, runs, and returns 1 when it is still null. Inside `Invoke-Step` a program that cannot start throws to the step's own catch first (exit 1, the no-details sentence). Outside a step (preflight, LocalDB, builds) it reaches `return 1`. Either way it fails, never an old code. |
+| Read-only git calls | **Partly.** There are two pinned calls through one reader, the reader fails soft to the unknown form, and no file name reaches a printed line. But `git status` refreshes and rewrites `.git/index` under `index.lock` by default, so the help's "git is read only" is not strictly true (WR14-01). |
+| The reset checks server and name before any connection; D-93 sentence | Holds. The refusal runs before `new CspsDbContext` (`RehearsalDatabase.cs:57-65`). The cancel catch comes before the general catch and prints exactly "The reset was stopped. Run rehearsal-reset again before the next step." (`Program.cs:51`, `:231-235`). The import's cancel sentence is unchanged. The doc comment claims more than the code repeats (IN14-03). |
+| Denied-name facts cannot reach a real database | Holds for safety: every denied name is aimed at a missing instance, at a reserved host, or at a throwaway whose allowed name is the denied one. Even a broken deny list cannot drop `CSPS_Dev`, `CSPS_E2E`, `CSPS_Legacy_Restore` or `BetsLLC_*`. But the two facts that really connect to the missing instance break on ubuntu CI (CR14-01). |
+| D-97: AUTO_CLOSE OFF before READ_ONLY on both paths, names only `CSPS_Legacy_Restore` | Holds in the text. Both statements sit in `Set-RestoreReadOnly` (`Restore-LegacyReceipt.ps1:142-152`), which both paths call (lines 210 and 346), and the fact pins the order and the exact `ALTER DATABASE` list. The behavior on a restore that is already read-only is untested (WR14-03). |
+| Docs: quoted sentences match the code | Holds for every quoted sentence: the 12 script sentences, the 4 placeholder sentences, the commit forms, the reset, level, reconcile and people-pairs sentences, and "This database already holds the full legacy import." (a real run only, `ImportCommand.cs:243`). One prose claim is false (WR14-02). The doc fact can still pass on a sentence that survives only in a comment (IN14-04). |
+| No secrets, private data, long dashes or review ids | Holds for the added lines: 0 em or en dashes; the emails are on `.test` domains; the passwords are the existing fake `NotARealSecret1`. One old review id, `IN-07`, stays in the guard summary this plan edited (IN14-07). |
+
+### Critical
+
+#### CR14-01: Two new facts connect to `(localdb)` and expect `SqlException`, which fails on the ubuntu CI job
+
+**File:** `tests/Csps.LegacyMigration.Tests/RehearsalDatabaseTests.cs:26`, `:94-101`, `:210-215`; `.github/workflows/ci.yml:137-143`
+**Issue:** `TheUnreachableInstanceCannotBeOpened` opens `(localdb)\CSPS_NoSuchInstance` and expects `SqlException`. `TheDataSourceIsComparedIgnoringLetterCase` passes the reset's checks on purpose, lets EF open the same instance, and also expects `SqlException`. CI runs `dotnet test --project tests/Csps.LegacyMigration.Tests` on ubuntu with `CSPS_TEST_SQL: container`. On Linux the SQL client's managed network layer does not support LocalDB: the Unix build of `Microsoft.Data.SqlClient.dll` in the test output carries `get_LocalDBNotSupported` and a `PlatformNotSupportedException` reference, and resolving any `(localdb)\...` data source throws `PlatformNotSupportedException` ("LocalDB is not supported on this platform."). `Should.ThrowAsync<SqlException>` then fails on both facts. No other test in the repo opens a `(localdb)` connection and expects a SQL error. The summary's 729 green came from the Windows LocalDB run, so it could not see this. The denied-name theory itself is fine on Linux, because it is refused before any connection.
+**Failure scenario:** The phase PR's CI run goes red on the two facts, and `Merge-PullRequest.ps1` refuses to merge (D-08). Or someone marks them flaky or skipped to get green, and the net under the denied-name theory is gone.
+**Fix:** Point the "does not exist" target at something that fails with a `SqlException` on both platforms, such as a reserved host with a short timeout, as `BootstrapManagerTests` already does:
+```csharp
+// A server that cannot resolve: opening it always fails, on Windows and on Linux, so a test aimed at it can never reach a real database.
+private const string NoSuchInstance = "tcp:db.invalid.example,1433";
+```
+`UnreachableConnection` already sets `ConnectTimeout = 1`. Keep both facts expecting `SqlException`, and re-check that `TheDataSourceIsComparedIgnoringLetterCase` still tells "passed the checks" (a `SqlException`) apart from "refused" (an `InvalidOperationException`). If `(localdb)` must stay, guard both facts with `Assert.SkipUnless(OperatingSystem.IsWindows(), ...)`, but then CI no longer runs the net. In both cases, let CI show both facts green before calling it fixed, because the local run cannot show the Linux behavior.
+
+### Warnings
+
+#### WR14-01: `git status --porcelain` is not read-only: it refreshes and rewrites `.git/index`
+
+**File:** `tools/scripts/Invoke-LegacyRehearsal.ps1:34`, `:129`; `tests/Csps.ArchitectureTests/RehearsalScriptTests.cs` (`GitStatusLine`)
+**Issue:** D-94 allows "read-only `git rev-parse HEAD` and `git status --porcelain`", and the help says "git is read only". By default `git status` refreshes the index: it takes `.git/index.lock`, updates the cached file times and writes the index back (git docs, "Background refresh"; `--no-optional-locks` or `GIT_OPTIONAL_LOCKS=0` turns this off). So the script writes inside `.git` during a run that claims to write only under `_local\legacy-migration`. The harm is small, but it is real: a git command started at the same moment in this checkout (an editor's git panel, or a terminal) can fail with "index.lock exists", and the safety rule in the help is not true as written.
+**Fix:** Run the status as `Invoke-GitRead @('--no-optional-locks', 'status', '--porcelain')`, and update `GitStatusLine` in the fact to match. It is still `git status --porcelain`, with the flag that keeps it read-only, but it changes the exact command D-94 names. So ask the owner in plain words first: "(a) add the flag that stops git status writing its own index file (recommended: it makes 'read only' true); (b) keep it and reword the help to say git may refresh its index file."
+
+#### WR14-02: The bootstrap runbook says no message repeats a value from a variable, but the success line prints the email
+
+**File:** `docs/operations/bootstrap-manager.md:56`, `:62`; `tools/Csps.BootstrapManager/Program.cs:194`
+**Issue:** The new paragraph says "No message repeats a value taken from a variable." The command prints `Invite queued for {email}. The running CSPS site sends it within a minute.` on success, whatever the email's source, and the runbook's own exit-code table (line 62) quotes that line. The rehearsal script captures stdout for exactly this reason (`Invoke-LegacyRehearsal.ps1:206`). What the code guarantees, in `BootstrapManagerOptions`, is narrower: error messages never repeat a value. An owner who sets the variable to keep the email out of a screen share or a pasted log will still see it in the success line.
+**Fix:** Change the sentence to match the code: "No error message repeats a value taken from a variable. On success the command still prints the email it queued." Or drop the sentence. Add the corrected wording to `BootstrapRunbookNamesTheRehearsalDatabaseAndTheThreeVariables`, so the claim cannot drift back. This is new owner-facing prose, so it goes on the owner's wording list.
+
+#### WR14-03: AUTO_CLOSE OFF on a restore that is already read-only is untested and likely fails, and its failure is reported as a read-only failure
+
+**File:** `tools/scripts/Restore-LegacyReceipt.ps1:142-152`, `:199-217`, `:344-351`, `:404-407`
+**Issue:** `Set-RestoreReadOnly` now sends `SET AUTO_CLOSE OFF` before `SET READ_ONLY`. On a fresh restore (the rehearsal's `-Replace` path) the database is writable, so this is fine. The standalone `-MakeReadOnly` path also runs it on the existing restore, which can already be read-only, and that is the very case D-97 cares about: a restore marked read-only earlier, with AUTO_CLOSE still on. SQL Server stores AUTO_CLOSE in the database's boot page, and changing such an option on a database that cannot take a checkpoint is refused with Msg 5004 ("To use ALTER DATABASE, the database must be in a writable state..."). I could not run it to confirm, and no fact runs the statement against a read-only database: the new fact only checks the text order. If it fails, the `-MakeReadOnly` path, which has no catch, ends with a raw SQL error where it used to be a harmless repeat. On the restore path, an AUTO_CLOSE failure is caught into `$readOnlyProblem` and reported as "it could not be marked read-only", which names the wrong statement.
+**Failure scenario:** Before 16-22, the owner runs `Restore-LegacyReceipt.ps1 -MakeReadOnly` on the existing read-only restore to apply D-97 to it. It stops with a SQL error, and the restore keeps AUTO_CLOSE on.
+**Fix:** First confirm the behavior once on a throwaway `CSPS_Test_<guid>` database (read-only, then AUTO_CLOSE OFF). If it fails, have `Set-RestoreReadOnly` read `is_read_only` and `is_auto_close_on` from `master.sys.databases` for the fixed name. Skip the AUTO_CLOSE statement when it is already off. When the restore is read-only with AUTO_CLOSE on, stop with a plain sentence telling the owner to restore again with `-Replace`. Briefly switching to READ_WRITE instead would change the restore, so that needs an owner ruling. Give the AUTO_CLOSE failure its own message on the restore path. Any new sentence needs the owner's approval.
+
+### Info
+
+#### IN14-01: The work folder can be created before the prompt that says "Nothing has been changed yet"
+
+**File:** `tools/scripts/Invoke-LegacyRehearsal.ps1:256-258`, `:274-275`; `docs/operations/legacy-rehearsal.md:15`, `:158`; `tests/Csps.ArchitectureTests/RehearsalScriptTests.cs` (`TheScriptWaitsForEnterOnceAfterThePreflightAndTheWaitIsNotInTheTotal`)
+**Issue:** When `_local\legacy-migration` does not exist, `New-Item` creates it before the preflight and before the prompt. The script then says "Nothing has been changed yet", and the doc says Ctrl+C at the prompt "stops with nothing changed". The change is an empty git-ignored folder, and the Manager file check stops the run right after it anyway (the file lives in that folder). The fact's "Nothing is changed before the owner answers" checks only that `sqllocaldb` comes after the prompt, so it would not catch a real change moved above the prompt.
+**Fix:** Let the order fact also require that no `New-Item`, `Copy-Item`, `Move-Item`, `Invoke-Native` (other than the preflight) or `Invoke-Tool` appears before `PromptLine`, with the one existing `New-Item` allowed by name. Or move the folder creation after the prompt; the Manager file check still fails first, because the file cannot exist without the folder.
+
+#### IN14-02: The runbook's clean-up line forgets the three new variables, which a later run would reuse silently
+
+**File:** `docs/operations/bootstrap-manager.md:46`, `:48-56`
+**Issue:** The runbook tells the owner to set the Manager variables "for this terminal only", but the clean-up advice still names only `Remove-Item Env:CSPS_BOOTSTRAP_CONNECTION`. In the same terminal, a later run that leaves out `--email` (for another database, or the live one) quietly takes the earlier Manager's email and names, because that is now the documented fallback. A `$env:CSPS_BOOTSTRAP_EMAIL = '...'` line typed by hand also lands in the PowerShell history file, just as the argument would. The variables avoid the process list, not the history.
+**Fix:** Extend the clean-up line to `Remove-Item Env:CSPS_BOOTSTRAP_CONNECTION, Env:CSPS_BOOTSTRAP_EMAIL, Env:CSPS_BOOTSTRAP_FIRST_NAME, Env:CSPS_BOOTSTRAP_LAST_NAME`. Say plainly that the variables keep the values out of the process list, not out of the shell history.
+
+#### IN14-03: The reset's doc comment says the guard's checks are repeated, but `AttachDBFilename` and `Failover Partner` are not
+
+**File:** `tools/Csps.LegacyMigration/Rehearsal/RehearsalDatabase.cs:13-14`, `:57-65`; `tools/Csps.LegacyMigration/Guards/TargetGuard.cs:178-186`
+**Issue:** The summary says "the guard's checks are repeated here, before any connection". The reset repeats the name, deny-list, server and allowed-name checks, but not the guard's `AttachDBFilename` and `FailoverPartner` refusals. `EnsureDeletedAsync` on a connection with `AttachDBFilename` drops that database and deletes its files. Today the connection always comes from the guard, so this cannot be reached, but the comment claims a full second layer.
+**Fix:** Either add `!string.IsNullOrEmpty(target.AttachDBFilename) || !string.IsNullOrEmpty(target.FailoverPartner)` to the refusal, with a fact, or reword the comment to name exactly what is repeated: "the name, the deny list, the server and the allowed name".
+
+#### IN14-04: The script-sentence doc fact reads the whole script, comments and help included
+
+**File:** `tests/Csps.ArchitectureTests/LegacyDocsTests.cs:473-500`
+**Issue:** `RehearsalStepsQuoteTheScriptsOwnSentencesAndTheScriptStillPrintsThem` checks `script.ShouldContain(sentence)` on the raw file. A sentence removed from the code but left in a comment or in the help block still passes, so the doc keeps quoting a line the script no longer prints. The placeholder part `"$key."` would match almost any use of `$key`.
+**Fix:** Run the same `CodeOnly` the script facts use (help block and comment lines stripped) before the `ShouldContain` checks, and check each placeholder sentence's parts in order on one line, not each part anywhere.
+
+#### IN14-05: A stray comment line sits above the wrong helper
+
+**File:** `tests/Csps.ArchitectureTests/RehearsalScriptTests.cs:499-501`
+**Issue:** "// Every line that holds the word, in any letter case, trimmed." sits directly above the comment and body of `ReadOnlyStepProblems`. It belongs to `LinesContaining`, further down, which has no comment.
+**Fix:** Move the line above `LinesContaining`.
+
+#### IN14-06: The Total row includes the LocalDB start and the builds, which the steps call "not timed"
+
+**File:** `tools/scripts/Invoke-LegacyRehearsal.ps1:276`, `:281-299`, `:152`; `docs/operations/legacy-rehearsal.md:16`, `:70`
+**Issue:** The stopwatch restarts right after the prompt, so Total covers `sqllocaldb start`, both `dotnet build` runs and `dotnet tool restore`, as the plan intends. But the step table says those "are not timed", and the new line says only "The Total row starts after you press Enter". The owner uses Total to choose the cutover window (D-28), so a reader can take Total as the sum of the timed steps, and it is larger by the build time.
+**Fix:** Add one clause to line 70: "...and it includes the LocalDB start and the builds, which have no row of their own." Or restart the stopwatch after the tool restore, if the owner wants Total to cover only the steps. That is a behavior change, so it needs the owner.
+
+#### IN14-07: The review id `IN-07` stays in the guard summary this plan edited
+
+**File:** `src/Csps.Infrastructure/Seeding/BootstrapTargetGuard.cs:20`
+**Issue:** The plan edited the class summary (line 17) and its rules forbid review ids in comments. Line 20 of the same summary still ends "(IN-07)". The plan's check scanned only added lines, so it could not see it. (`Program.cs:34` holds `P2-06`, already deferred to 16-30 as IN13-05.)
+**Fix:** Remove "(IN-07)", or replace it with the ruling or threat id it stands for. Add this file to the 16-30 id sweep.
+
+---
+
+_Wave 12 (16-29) reviewed: 2026-12-22T06:11:00-06:00_
+_Reviewer: Claude (gsd-code-reviewer)_
+_Depth: standard_
+
+## Wave 12 outcomes (16-29, orchestrator, 2026-12-22)
+
+| Finding | Outcome |
+|---|---|
+| CR14-01 | Deferred to 16-31 (D-102): point the two unreachable-instance facts at an address that cannot resolve, so they pass on the ubuntu CI job. Blocks the merge gate until fixed. |
+| WR14-01 | Deferred to 16-31; owner ruling D-103: add `--no-optional-locks` to `git status`. |
+| WR14-02 | Deferred to 16-31: correct the runbook line, since the success line repeats the email. |
+| WR14-03 | Deferred to 16-31; owner ruling D-104: read AUTO_CLOSE first, skip if off, stop with a clear message if on and already read-only. |
+| IN14-01 | Deferred to 16-31 (D-102). |
+| IN14-02 | Deferred to 16-31 (D-102). |
+| IN14-03 | Deferred to 16-31 (D-102). |
+| IN14-04 | Deferred to 16-31 (D-102). |
+| IN14-05 | Deferred to 16-31 (D-102). |
+| IN14-06 | Deferred to 16-31 (D-102). |
+| IN14-07 | Deferred to 16-31 (D-102). |
+
+Owner rulings: D-102, D-103 and D-104.
