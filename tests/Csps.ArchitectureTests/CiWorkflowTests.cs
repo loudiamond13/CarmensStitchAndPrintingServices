@@ -12,6 +12,9 @@ public sealed partial class CiWorkflowTests
     private const string WeeklyPath = ".github/workflows/weekly.yml";
     private const string DeployPath = ".github/workflows/deploy.yml";
     private const string MaintenancePath = ".github/workflows/maintenance.yml";
+    private const string CiGuide = "docs/operations/ci.md";
+    private const string BranchRulesGuide = "docs/operations/branch-rules.md";
+    private const string DevelopmentGuide = "docs/development.md";
 
     // The one secret reference allowed outside deploy.yml, as the exact env line (owner rulings 01 D-10 and 09 D-21, 2026-10-31).
     private const string MaintenanceKeyLine = "MAINTENANCE_KEY: ${{ secrets.MAINTENANCE_KEY }}";
@@ -516,6 +519,72 @@ public sealed partial class CiWorkflowTests
 
         JobById("legacy").Lines.Select(line => line.Trim())
             .ShouldContain("name: legacy tests", "The check run name the classifier looks for is the legacy job's name.");
+    }
+
+    [Fact]
+    public void CiGuideGivesEachCiJobItsRealLimit()
+    {
+        // The guide names each job by its check name; this map must cover exactly the jobs in ci.yml.
+        var guideNames = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["classify"] = "classify",
+            ["gate"] = "gate",
+            ["legacy"] = "legacy tests",
+            ["result"] = "gate result",
+        };
+
+        var jobs = WorkflowText.Jobs(WorkflowText.Lines(CiPath));
+        jobs.Select(job => job.Id).Order(StringComparer.Ordinal).ToList()
+            .ShouldBe([.. guideNames.Keys.Order(StringComparer.Ordinal)], "A new ci.yml job needs a guide name here and a limit in the guide.");
+
+        var limitLine = WorkflowText.Lines(CiGuide)
+            .Single(line => line.StartsWith("- **Runner and time limit:**", StringComparison.Ordinal) && line.Contains("`classify`", StringComparison.Ordinal));
+
+        foreach (var job in jobs)
+        {
+            var timeout = job.Lines.Select(line => JobTimeout().Match(line)).Single(match => match.Success).Value.Trim()["timeout-minutes: ".Length..];
+            limitLine.ShouldContain($"`{guideNames[job.Id]}` {timeout} minutes", Case.Sensitive, $"{CiGuide} must give the job '{job.Id}' its real limit of {timeout} minutes.");
+        }
+    }
+
+    [Fact]
+    public void CiGuideDescribesEveryLegacyJobStep()
+    {
+        var lines = WorkflowText.Lines(CiGuide);
+        var start = lines.ToList().IndexOf("#### `legacy tests`");
+        start.ShouldBeGreaterThanOrEqualTo(0, $"{CiGuide} needs the heading #### `legacy tests`.");
+
+        var section = lines.Skip(start + 1).TakeWhile(line => !line.StartsWith("#### ", StringComparison.Ordinal)).ToList();
+        foreach (var name in WorkflowText.StepNames(JobById("legacy").Lines))
+        {
+            section.ShouldContain(line => line.StartsWith($"| `{name}` |", StringComparison.Ordinal), $"{CiGuide} needs a table row for the legacy step '{name}'.");
+        }
+    }
+
+    [Fact]
+    public void CiGuideKeepsTheLegacyProjectsOutOfTheGateRow()
+    {
+        var row = WorkflowText.Lines(CiGuide).Single(line => line.StartsWith("| `3 integration tests` |", StringComparison.Ordinal));
+
+        row.Contains("legacy", StringComparison.OrdinalIgnoreCase).ShouldBeFalse($"{CiGuide}: the gate's integration step row must not name a legacy project, because the legacy job runs them (16 D-116).");
+    }
+
+    [Fact]
+    public void GuidesNameTheLegacyJobInTheResultRule()
+    {
+        WorkflowText.Lines(CiGuide).Single(line => line.StartsWith("| `report` |", StringComparison.Ordinal))
+            .ShouldContain("`legacy tests`", Case.Sensitive, $"{CiGuide}: the gate result report row must say what the legacy tests result decides.");
+
+        var rules = WorkflowText.Lines(BranchRulesGuide).ToList();
+        var heading = rules.FindIndex(line => line.StartsWith("### Why the required check is", StringComparison.Ordinal));
+        heading.ShouldBeGreaterThanOrEqualTo(0);
+        string.Join('\n', rules.Skip(heading + 1).TakeWhile(line => !line.StartsWith('#')))
+            .ShouldContain("`legacy tests`", Case.Sensitive, $"{BranchRulesGuide}: the section on the required check must name the legacy tests job.");
+
+        var development = WorkflowText.Lines(DevelopmentGuide);
+        development.ShouldContain(line => line.StartsWith("- **`legacy tests`**", StringComparison.Ordinal), $"{DevelopmentGuide} needs a bullet for the legacy tests job.");
+        development.Single(line => line.StartsWith("- **GitHub's rules on `main`.**", StringComparison.Ordinal))
+            .ShouldContain("`legacy tests`", Case.Sensitive, $"{DevelopmentGuide}: the GitHub rules bullet must name the legacy tests job.");
     }
 
     [Fact]

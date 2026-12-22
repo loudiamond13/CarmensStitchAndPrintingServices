@@ -1,6 +1,6 @@
 # Runbook: branch rules and how to merge
 
-*Created: 2026-10-15T22:41:00-05:00 · Updated: 2026-11-10T10:45:00-06:00*
+*Created: 2026-10-15T22:41:00-05:00 · Updated: 2026-12-22T12:10:33-06:00*
 
 This repository is public on GitHub, and GitHub enforces branch rules on a public repository for free. Until 2026-10-16 the repository was private, and GitHub Free could not enforce rules there (the rulesets API answered 403 on 2026-10-15), so the rules were kept by process (D-08): CI checked every PR and the merge command refused to merge until the checks were green. Both layers stay: GitHub now refuses a bad merge on its own, and the merge command still runs its gate first, because the gate also checks the Definition of Done list in the PR body, which GitHub cannot see.
 
@@ -12,7 +12,7 @@ This repository is public on GitHub, and GitHub enforces branch rules on a publi
 
 ## What is enforced today
 
-- **CI runs every check on every PR.** The `gate` job reports `gate (full)` for a ready PR, `gate (docs)` for a PR that changes only documentation and `gate (fast)` for a draft. A small job named `gate result` always runs after it and is the one check the ruleset requires (see "The rules GitHub enforces on main").
+- **CI runs every check on every PR.** The `gate` job reports `gate (full)` for a ready PR, `gate (docs)` for a PR that changes only documentation and `gate (fast)` for a draft. In full mode a second job, `legacy tests`, runs the legacy test projects beside the gate (16 D-116). A small job named `gate result` always runs after both and is the one check the ruleset requires (see "The rules GitHub enforces on main").
 - **The merge gate.** `web/scripts/merge-gate.mjs` reads the PR from GitHub and refuses the merge unless all of these are true:
   - the PR is open, targets `main` and is not a draft;
   - the branch is not behind `main` and has no conflicts;
@@ -71,7 +71,7 @@ Code owner review is left off on purpose. With 0 approvals and a single owner, r
 
 ### Why the required check is `gate result` and not `gate (full)`
 
-GitHub matches a required check by one fixed name. The gate job's name carries its mode, so a docs-only PR reports `gate (docs)` and could never satisfy a required `gate (full)`. The `gate result` job (in `ci.yml`) always runs after the gate and passes only when the mode's own gate succeeded for a mode that may merge (`full`, `docs`, or `package` on a push to `main`). It fails for a draft (`fast`), for a failed, skipped or cancelled gate, and when the classifier itself failed, so nothing slips through. `gate (full)` stays a name that only a full run has, because the deploy package rule needs it: a push to `main` skips the heavy suite only when the PR head has a green run named exactly `gate (full)` on the identical tree (`findProvenTree` in `web/scripts/ci-classify.mjs`). A docs run or `gate result` is never read as that proof, and `ci-classify.test.ts` covers both cases. A docs PR's merge to `main` therefore runs the full gate there, which is the safe direction.
+GitHub matches a required check by one fixed name. The gate job's name carries its mode, so a docs-only PR reports `gate (docs)` and could never satisfy a required `gate (full)`. The `gate result` job (in `ci.yml`) always runs after the gate and passes only when the mode's own gate succeeded for a mode that may merge (`full`, `docs`, or `package` on a push to `main`) and, in full mode, `legacy tests` succeeded too. It fails for a draft (`fast`), for a failed, skipped or cancelled gate or, in full mode, `legacy tests` job, and when the classifier itself failed, so nothing slips through. `gate (full)` stays a name that only a full run has, because the deploy package rule needs it: a push to `main` skips the heavy suite only when the PR head has green runs named exactly `gate (full)` and `legacy tests` on the identical tree (`findProvenTree` in `web/scripts/ci-classify.mjs`). A docs run or `gate result` is never read as that proof, and `ci-classify.test.ts` covers both cases. A docs PR's merge to `main` therefore runs the full gate there, which is the safe direction.
 
 ### Checking the rules
 
