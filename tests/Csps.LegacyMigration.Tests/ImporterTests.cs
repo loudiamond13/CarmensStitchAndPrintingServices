@@ -243,6 +243,9 @@ public sealed class ImporterTests
             seen.Add(1);
             return Task.CompletedTask;
         });
+        closing.OrderWasSaved(1);
+        closing.OrderWasSaved(2);
+        closing.OrderWasSaved(3);
 
         var counts = await CompanyExpenseImporter.RunAsync(
             run.Services,
@@ -250,8 +253,7 @@ public sealed class ImporterTests
             dryRun: false,
             new RunProgress(),
             TestContext.Current.CancellationToken,
-            closing: closing,
-            ordersSaved: 3);
+            closing: closing);
 
         counts.Imported.ShouldBe(120);
         closing.Recorded.ShouldBeTrue();
@@ -437,7 +439,7 @@ public sealed class ImporterTests
         new(legacyId, new DateOnly(2025, 3, 1), ExpenseCategorySeed.OthersId, "Thread", 10m, LegacyHolder.Id, null, new ImportedAttribution(LegacyHolder.Id, new DateTimeOffset(2025, 3, 1, 0, 0, 0, TimeSpan.Zero), null, null));
 
     private static ClosingEntry Closing(int? closingOrder, int? closingExpense, Func<Task> beforeSave) =>
-        new(closingOrder, closingExpense, static (orders, expenses) => new RunCounts(orders, 0, 0, 0, 0, expenses, 0, 0), new DateTimeOffset(2026, 12, 20, 10, 0, 0, TimeSpan.Zero), beforeSave);
+        new(closingOrder, closingExpense, static (saved, expenses) => new RunCounts(saved.Count, 0, 0, 0, 0, expenses, 0, 0), new DateTimeOffset(2026, 12, 20, 10, 0, 0, TimeSpan.Zero), beforeSave);
 
     // A throwaway migrated target and the tool's service provider over it; both go when the test ends.
     private sealed class Provider : IAsyncDisposable

@@ -148,12 +148,17 @@ internal static class ImportCommand
 
         if (orders.StoppedEarly)
         {
+            if (await EntryWasLostAsync(run, closing, orders, new ImportCounts(0, 0)).ConfigureAwait(false))
+            {
+                return Program.Failed;
+            }
+
             await run.Log.StoppedAfterAsync(orders.Imported).ConfigureAwait(false);
-            return await EntryWasLostAsync(run, closing, orders, new ImportCounts(0, 0)).ConfigureAwait(false) ? Program.Failed : Program.Succeeded;
+            return Program.Succeeded;
         }
 
         run.Progress.Enter(RunStep.SavingCompanyExpenses);
-        var expenses = await CompanyExpenseImporter.RunAsync(run.Provider, plan.CompanyExpenses, run.DryRun, run.Progress, cancellationToken, closing: closing, ordersSaved: orders.Imported).ConfigureAwait(false);
+        var expenses = await CompanyExpenseImporter.RunAsync(run.Provider, plan.CompanyExpenses, run.DryRun, run.Progress, cancellationToken, closing: closing).ConfigureAwait(false);
         await run.Log.CompanyExpensesAsync(expenses).ConfigureAwait(false);
         if (expenses.Failure is { } expenseFailure)
         {
