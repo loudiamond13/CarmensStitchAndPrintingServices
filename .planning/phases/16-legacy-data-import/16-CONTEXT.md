@@ -1,6 +1,6 @@
 # Phase 16: Legacy Data Import - Context
 
-*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-22T11:21:33-06:00*
+*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-22T11:48:10-06:00*
 
 **Gathered:** 2026-12-12
 **Status:** Ready for planning
@@ -164,6 +164,10 @@ The data rules are fixed by the approved `.planning/LEGACY-MAPPING.md` (15 D-55)
 - **D-114:** **The PR title becomes `feat(16): legacy data import`, and commit 9f50116d (`docs(16-24,16-25): ...`, a comma in the scope) is added to the commit-lint skip list**, the same case as 14 D-159: the PR is squash-merged, so only its title lands on main, and the branch history is not rewritten. (owner, 2026-12-22)
 - **D-115:** **entities 8.1.0 to 9.0.0 is allowed** (BSD-2-Clause, released 2026-10-29, test only through jsdom and parse5). parse5 8.1.1 (D-113) requires it. The web suite passed with it: 483 files, 12,828 tests. (owner, 2026-12-22)
 - **D-116:** **CI runs the legacy test projects (LegacyFitCheck, Legacy.Shared, LegacyMigration) in their own job, side by side with the gate**, instead of raising the gate's 120-minute limit. PR #49's full run hit that limit with 1,192 of 1,195 browser tests passed and none failed; the Linux integration tests all passed (LegacyMigration 753 in 12m 38s), which proves CR14-01. The required check "gate result" must still fail unless both jobs pass on a full run. New plan 16-32 (wave 15) does it; 16-22 moves to wave 16 and 16-23 to wave 17. (owner, 2026-12-22)
+- **D-117:** 16-32 Q1: a push to main gets package mode only when the pull request head has a green "gate (full)" and a green "legacy tests" check. (owner, 2026-12-22)
+- **D-118:** 16-32 Q2: the gate keeps its 120-minute limit. The coordinator reads the gate time from the next full run and opens a follow-up only if it gets close to the limit (past about 110 minutes). (owner, 2026-12-22)
+- **D-119:** 16-32 Q3: tests/Csps.CiMailbox.Tests, which no CI job runs today, goes to a later quick task: add it to the gate unit tests plus a fact that every solution test project runs in some CI job. Not part of 16-32. (owner, 2026-12-22)
+- **D-120:** 16-32 wording rows W1 to W10 are approved as written in the plan. (owner, 2026-12-22)
 - **Not asked, kept as locked:** `MoneyTransfer.Import` (P4) is built and unit-tested as approved but not called by the tool; any transfer outside the 15 D-36 skip class (LEGACY-MAPPING) is a D-01 rejected row. Note: 16 D-36 above is a different ruling from 15 D-36. Company expense writes go through a small `ImportCompanyExpensesHandler` in Application (Claude's call, research Q8).
 
 ### Claude's Discretion

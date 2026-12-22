@@ -1,5 +1,5 @@
 # Phase 16 deferred items
-*Created: 2026-12-22T07:43:17-06:00 · Updated: 2026-12-22T08:12:32-06:00*
+*Created: 2026-12-22T07:43:17-06:00 · Updated: 2026-12-22T11:48:18-06:00*
 
 Work the owner chose to do after the practice import (16-22). Each item names its ruling.
 
@@ -24,3 +24,8 @@ Work the owner chose to do after the practice import (16-22). Each item names it
 - **IN16-05.** A fact pins N3, and N3 moves to the end of its help paragraph.
 
 Full text of each finding: 16-REVIEW.md, "Wave 13 review (16-30)" and "Wave 14 review (16-31)".
+
+## CI follow-ups (D-118, D-119)
+
+- **CiMailbox tests in CI (D-119).** `tests/Csps.CiMailbox.Tests` runs in no CI job. A quick task adds it to the gate's unit tests, plus a fact that every test project in `Csps.slnx` runs in some CI job.
+- **Gate time check (D-118).** After 16-32, read the gate's time from the next full run of PR #49. If it is past about 110 of its 120 minutes, open a follow-up (next options: move the other integration tests or Playwright to their own job).
