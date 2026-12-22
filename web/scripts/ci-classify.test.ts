@@ -302,10 +302,20 @@ interface GhReply {
   readonly stdout?: string;
 }
 
-/** A check run named like the full gate job. */
-const gateRun = (conclusion: string | null, status = 'completed') => ({ name: 'gate (full)', status, conclusion });
-/** A check run named like the legacy tests job. */
-const legacyRun = (conclusion: string | null, status = 'completed') => ({ name: 'legacy tests', status, conclusion });
+/** A check run named like the full gate job; jobs of one CI run share one check suite (the default suite is 1). */
+const gateRun = (conclusion: string | null, status = 'completed', suite = 1) => ({
+  name: 'gate (full)',
+  status,
+  conclusion,
+  check_suite: { id: suite },
+});
+/** A check run named like the legacy tests job, in the same default suite as gateRun. */
+const legacyRun = (conclusion: string | null, status = 'completed', suite = 1) => ({
+  name: 'legacy tests',
+  status,
+  conclusion,
+  check_suite: { id: suite },
+});
 
 /** The four GitHub answers of a healthy merge; a test replaces the piece it wants to break. */
 function healthy(overrides: Partial<Record<'pulls' | 'mergeTree' | 'headTree' | 'checks', GhReply>> = {}) {
@@ -444,6 +454,101 @@ describe('findProvenTree', () => {
     expect(reasonOf(gateRun('failure'), legacyRun('failure'))).toBe(
       'the gate (full) run on the pull request head did not succeed',
     );
+  });
+
+  it.each<[string, object[]]>([
+    [
+      'a skipped legacy tests run from another check suite',
+      [gateRun('success'), legacyRun('success'), legacyRun('skipped', 'completed', 2)],
+    ],
+    [
+      'a cancelled legacy tests run and a cancelled gate run from another check suite',
+      [
+        gateRun('success'),
+        legacyRun('success'),
+        gateRun('cancelled', 'completed', 2),
+        legacyRun('cancelled', 'completed', 2),
+      ],
+    ],
+    [
+      'a failed legacy tests run from another check suite listed first',
+      [legacyRun('failure', 'completed', 2), gateRun('success', 'completed', 3), legacyRun('success', 'completed', 3)],
+    ],
+    [
+      'a draft run whose gate (full) was skipped and a later ready run that passed',
+      [
+        gateRun('skipped', 'completed', 2),
+        legacyRun('skipped', 'completed', 2),
+        legacyRun('success', 'completed', 5),
+        gateRun('success', 'completed', 5),
+      ],
+    ],
+  ])('is proven despite %s', (_name, runs) => {
+    const result = findProvenTree({ sha: MERGE, repo: REPO, gh: fakeGh(healthy({ checks: checkRuns(...runs) })).gh });
+
+    expect(result.proven).toBe(true);
+  });
+
+  it.each<[string, object[], string]>([
+    [
+      'a green gate (full) and a green legacy tests run in different check suites',
+      [gateRun('success', 'completed', 1), legacyRun('success', 'completed', 2)],
+      'the pull request head has no legacy tests run',
+    ],
+    [
+      'a legacy tests run in the matching suite that was skipped, next to a green one elsewhere',
+      [gateRun('success', 'completed', 1), legacyRun('skipped', 'completed', 1), legacyRun('success', 'completed', 2)],
+      'the legacy tests run on the pull request head did not succeed',
+    ],
+    [
+      'a legacy tests run in the matching suite that is still running',
+      [gateRun('success', 'completed', 1), legacyRun(null, 'in_progress', 1)],
+      'the legacy tests run on the pull request head did not succeed',
+    ],
+    [
+      'a gate (full) run that never succeeded next to a green legacy tests run',
+      [gateRun('cancelled', 'completed', 1), legacyRun('success', 'completed', 1)],
+      'the gate (full) run on the pull request head did not succeed',
+    ],
+  ])('is not proven for %s', (_name, runs, reason) => {
+    const result = findProvenTree({ sha: MERGE, repo: REPO, gh: fakeGh(healthy({ checks: checkRuns(...runs) })).gh });
+
+    expect(result.proven).toBe(false);
+    expect(result.reason).toBe(reason);
+  });
+
+  const noSuite = (run: { name: string; status: string; conclusion: string | null }) => ({
+    name: run.name,
+    status: run.status,
+    conclusion: run.conclusion,
+  });
+  const withSuite = (run: ReturnType<typeof gateRun>, check_suite: unknown) => ({ ...run, check_suite });
+
+  it.each<[string, object[]]>([
+    ['a gate run with no check_suite', [noSuite(gateRun('success')), legacyRun('success')]],
+    ['a legacy run with no check_suite', [gateRun('success'), noSuite(legacyRun('success'))]],
+    ['both runs with no check_suite', [noSuite(gateRun('success')), noSuite(legacyRun('success'))]],
+    ['a check_suite that is null', [withSuite(gateRun('success'), null), withSuite(legacyRun('success'), null)]],
+    ['a check_suite that is a string', [withSuite(gateRun('success'), 'x'), withSuite(legacyRun('success'), 'x')]],
+    ['a check_suite with no id', [withSuite(gateRun('success'), {}), withSuite(legacyRun('success'), {})]],
+    [
+      'a check_suite id that is a string',
+      [withSuite(gateRun('success'), { id: '1' }), withSuite(legacyRun('success'), { id: '1' })],
+    ],
+    [
+      'a check_suite id that is null',
+      [withSuite(gateRun('success'), { id: null }), withSuite(legacyRun('success'), { id: null })],
+    ],
+    [
+      'a check_suite id that is not finite',
+      [withSuite(gateRun('success'), { id: Number.NaN }), withSuite(legacyRun('success'), { id: Number.NaN })],
+    ],
+  ])('is not proven for %s', (_name, runs) => {
+    const result = findProvenTree({ sha: MERGE, repo: REPO, gh: fakeGh(healthy({ checks: checkRuns(...runs) })).gh });
+
+    expect(result.proven).toBe(false);
+    expect(result.reason).not.toBe('');
+    expect(result.reason).not.toContain('\n');
   });
 
   it('asks for no checks when the trees already differ', () => {
