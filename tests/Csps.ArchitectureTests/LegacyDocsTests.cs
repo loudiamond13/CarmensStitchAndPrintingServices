@@ -473,22 +473,19 @@ public sealed class LegacyDocsTests
     public void RehearsalStepsQuoteTheScriptsOwnSentencesAndTheScriptStillPrintsThem()
     {
         var doc = MarkdownDoc.Read(RehearsalPath);
-        var script = File.ReadAllText(RepoRoot.PathOf(RehearsalScript)).ReplaceLineEndings("\n");
+        var script = RehearsalScriptTests.CodeOnly(File.ReadAllText(RepoRoot.PathOf(RehearsalScript)).ReplaceLineEndings("\n"));
 
         foreach (var sentence in ScriptSentences)
         {
             doc.ShouldContain(sentence, Case.Sensitive, $"The steps must quote the script's sentence: {sentence}");
-            script.ShouldContain(sentence, Case.Sensitive, $"The script no longer prints: {sentence}");
+            script.ShouldContain(sentence, Case.Sensitive, $"The script code no longer prints: {sentence}");
         }
 
-        // Sentences with a placeholder: the doc shows {key}, {project}, {name} or {n}; the script holds the fixed parts around its own variable.
+        // Sentences with a placeholder: the doc shows {key}, {project}, {name} or {n}; the script holds the fixed parts around its own variable, in order on one line.
         foreach (var (parts, shown) in ScriptSentencesWithAPlaceholder)
         {
             doc.ShouldContain(shown, Case.Sensitive, $"The steps must quote the script's sentence: {shown}");
-            foreach (var part in parts)
-            {
-                script.ShouldContain(part, Case.Sensitive, $"The script no longer prints: {part}");
-            }
+            CodeHoldsPartsInOrder(script, parts).ShouldBeTrue($"The script code no longer prints, on one line and in this order: {string.Join(" | ", parts)}");
         }
 
         foreach (var form in CommitLineForms)
@@ -501,10 +498,24 @@ public sealed class LegacyDocsTests
         script.ShouldContain(" (working tree has changes)", Case.Sensitive);
     }
 
+    [Theory]
+    [InlineData("function F {\n    Stop-Script \"The build of $p failed (exit code $n). Nothing was changed.\"\n}", true)]
+    [InlineData("Stop-Script \"The build of $p failed (exit code $n). Nothing was changed.\"", true)]
+    [InlineData("Stop-Script \"The build of $p failed\n(exit code $n). Nothing was changed.\"", false)]
+    [InlineData("Stop-Script \"Nothing was changed. The build of $p failed (exit code $n).\"", false)]
+    [InlineData("# Stop-Script \"The build of $p failed (exit code $n). Nothing was changed.\"", false)]
+    [InlineData("<#\n    The build of $p failed (exit code $n). Nothing was changed.\n#>\nWrite-Host 'x'", false)]
+    public void ThePlaceholderSentenceScannerReadsOnlyCodeAndNeedsEveryPartInOrderOnOneLine(string script, bool found) =>
+        CodeHoldsPartsInOrder(RehearsalScriptTests.CodeOnly(script), ["The build of ", " failed (exit code ", "). Nothing was changed."]).ShouldBe(found);
+
+    private static bool CodeHoldsPartsInOrder(string code, string[] parts) =>
+        code.Split('\n').Any(line => RehearsalScriptTests.PartsInOrderOnALine(line, parts));
+
     [Fact]
     public void RehearsalStepsTellTheOwnerAboutTheEnterWaitTheCommitLineAndTheInterruptedRunRule()
     {
         var doc = MarkdownDoc.Read(RehearsalPath);
+        doc.ShouldContain("The Total row starts after you press Enter, so your waiting time is not in it, and it includes the LocalDB start and the builds, which have no row of their own.", Case.Sensitive);
 
         doc.ShouldContain("waits for you to press Enter", Case.Sensitive);
         MarkdownDoc.SectionAfter(doc, "## What you see").ShouldContain(static line => line.Contains("the end of the run or when a step fails", StringComparison.Ordinal), "'What you see' says when the table is printed.");
@@ -559,6 +570,13 @@ public sealed class LegacyDocsTests
 
         doc.ShouldContain("an argument wins over its variable", Case.Insensitive);
         doc.ShouldContain("Invoke-LegacyRehearsal.ps1", Case.Sensitive);
+
+        doc.ShouldContain("No error message repeats a value taken from a variable. On success the command still prints the email it queued.", Case.Sensitive);
+        doc.ShouldNotContain("No message repeats a value taken from a variable.", Case.Sensitive);
+        File.ReadAllText(RepoRoot.PathOf("tools/Csps.BootstrapManager/Program.cs")).ShouldContain("Invite queued for ", Case.Sensitive, "The success claim is tied to the command's own line.");
+        doc.ShouldContain("`Remove-Item Env:CSPS_BOOTSTRAP_CONNECTION, Env:CSPS_BOOTSTRAP_EMAIL, Env:CSPS_BOOTSTRAP_FIRST_NAME, Env:CSPS_BOOTSTRAP_LAST_NAME -ErrorAction SilentlyContinue`, so a later run in this terminal cannot reuse them.", Case.Sensitive);
+        doc.ShouldNotContain("run `Remove-Item Env:CSPS_BOOTSTRAP_CONNECTION`, when you are done", Case.Sensitive);
+        doc.ShouldContain("so other programs cannot read them from the process list. A `$env:` line you type by hand still goes into the PowerShell history, like any other command.", Case.Sensitive);
         doc.Contains('\u2014', StringComparison.Ordinal).ShouldBeFalse("No em dash.");
         doc.Contains('\u2013', StringComparison.Ordinal).ShouldBeFalse("No en dash.");
     }
