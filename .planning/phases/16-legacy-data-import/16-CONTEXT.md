@@ -1,6 +1,6 @@
 # Phase 16: Legacy Data Import - Context
 
-*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-22T15:24:55-06:00*
+*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-22T16:02:03-06:00*
 
 **Gathered:** 2026-12-12
 **Status:** Ready for planning
@@ -172,6 +172,7 @@ The data rules are fixed by the approved `.planning/LEGACY-MAPPING.md` (15 D-55)
 - **D-122:** The W7 checkout row wording "Fetches the commit being tested, without history, because these tests use none" replaces the approved D-120 text, since the legacy job checks out without history. (owner, 2026-12-22)
 - **D-123:** Push the phase branch with 16-32 and 16-33 to PR #49 for the full CI run (no merge). The guide sentence that gate (full) and legacy tests must come from one CI run goes to the post-rehearsal follow-up. (owner, 2026-12-22)
 - **D-124:** Push the Domain coverage fix (36cf718c, one GetValueOrDefault comparison in ImportedAttribution.Check, behavior unchanged) to PR #49 for another full CI run (no merge). (owner, 2026-12-22)
+- **D-125:** Lock-file-only update of postcss-selector-parser 7.1.6 to 7.2.1 (MIT, released 2026-11-12, past the cool-down) for GHSA-67xj-gfww-g738 (moderate, published 2026-12-22), inside license-checker-rseidelsohn only; cssesc 3.0.0 drops out. Then push to PR #49 for a new full run. (owner, 2026-12-22)
 - **Not asked, kept as locked:** `MoneyTransfer.Import` (P4) is built and unit-tested as approved but not called by the tool; any transfer outside the 15 D-36 skip class (LEGACY-MAPPING) is a D-01 rejected row. Note: 16 D-36 above is a different ruling from 15 D-36. Company expense writes go through a small `ImportCompanyExpensesHandler` in Application (Claude's call, research Q8).
 
 ### Claude's Discretion
