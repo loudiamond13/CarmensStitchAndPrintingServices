@@ -23,26 +23,23 @@ internal sealed record RunCounts(int Orders, int Items, int Payments, int Discou
     /// <summary>Gets a value indicating whether the run saved at least one order or company expense.</summary>
     public bool WroteRecords => Orders + CompanyExpenses > 0;
 
-    /// <summary>Counts what a real run saved. The run saves the orders that were not in the target yet, in legacy id order.</summary>
+    /// <summary>Counts what a real run saved: the orders it saved with their parts, and the company expenses.</summary>
     /// <param name="plan">The plan of the run.</param>
-    /// <param name="alreadyThere">The legacy order numbers the target held before the run.</param>
-    /// <param name="ordersSaved">How many orders the run saved.</param>
+    /// <param name="savedOrderIds">The legacy ids of the orders the run saved.</param>
     /// <param name="companyExpensesSaved">How many company expenses the run saved.</param>
     /// <returns>The counts.</returns>
-    public static RunCounts Of(ImportPlan plan, IReadOnlySet<string> alreadyThere, int ordersSaved, int companyExpensesSaved)
+    public static RunCounts Of(ImportPlan plan, IReadOnlyCollection<int> savedOrderIds, int companyExpensesSaved)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        ArgumentNullException.ThrowIfNull(alreadyThere);
+        ArgumentNullException.ThrowIfNull(savedOrderIds);
 
         var saved = plan.Orders
-            .OrderBy(static order => order.LegacyId)
+            .Where(order => savedOrderIds.Contains(order.LegacyId))
             .Select(static order => order.Snapshot)
             .OfType<OrderImportSnapshot>()
-            .Where(snapshot => !alreadyThere.Contains(snapshot.Number))
-            .Take(ordersSaved)
             .ToList();
         return new RunCounts(
-            ordersSaved,
+            savedOrderIds.Count,
             saved.Sum(static snapshot => snapshot.Items.Count),
             saved.Sum(static snapshot => snapshot.Payments.Count),
             saved.Sum(static snapshot => snapshot.Discounts.Count),
@@ -77,23 +74,33 @@ internal static class RunAuditEntry
 /// <summary>
 /// The audit entry of a real run, saved in the same transaction as the last unit of records (16 D-72): the last order, or the last batch of
 /// company expenses. The unit's own save runs inside an outer transaction and the entry is saved before that transaction commits, so either both
-/// are kept or neither is. The unit is chosen from what the target held at the start of the write.
+/// are kept or neither is. The unit is chosen from what the target held at the start of the write. The entry counts the orders the run really
+/// saved, which the order step tells it one by one. With a reachable stop limit the order step ends at the closing order, saved or skipped.
 /// </summary>
 internal sealed class ClosingEntry
 {
     private readonly int? _closingOrderId;
     private readonly int? _closingExpenseId;
-    private readonly Func<int, int, RunCounts> _countsOf;
+    private readonly Func<IReadOnlyCollection<int>, int, RunCounts> _countsOf;
     private readonly DateTimeOffset _startedAtUtc;
     private readonly Func<Task> _beforeSave;
+    private readonly bool _endsRunAtClosingOrder;
+    private readonly HashSet<int> _savedOrderIds = [];
 
     /// <summary>Initializes a new instance of the <see cref="ClosingEntry"/> class.</summary>
     /// <param name="closingOrderId">The legacy id of the order that closes the run, or null.</param>
     /// <param name="closingExpenseId">The highest legacy id of the company expenses still to save, which marks the closing batch, or null.</param>
-    /// <param name="countsOf">Gives the counts of the run from the orders and company expenses saved so far.</param>
+    /// <param name="countsOf">Gives the counts of the run from the legacy ids of the orders saved so far and the company expenses saved so far.</param>
     /// <param name="startedAtUtc">The start of the run.</param>
     /// <param name="beforeSave">Runs after the unit's records are saved and before the entry is saved; a test seam.</param>
-    public ClosingEntry(int? closingOrderId, int? closingExpenseId, Func<int, int, RunCounts> countsOf, DateTimeOffset startedAtUtc, Func<Task> beforeSave)
+    /// <param name="endsRunAtClosingOrder">True when the order step ends at the closing order, because the stop limit of the run can be reached.</param>
+    public ClosingEntry(
+        int? closingOrderId,
+        int? closingExpenseId,
+        Func<IReadOnlyCollection<int>, int, RunCounts> countsOf,
+        DateTimeOffset startedAtUtc,
+        Func<Task> beforeSave,
+        bool endsRunAtClosingOrder = false)
     {
         ArgumentNullException.ThrowIfNull(countsOf);
         ArgumentNullException.ThrowIfNull(beforeSave);
@@ -103,12 +110,28 @@ internal sealed class ClosingEntry
         _countsOf = countsOf;
         _startedAtUtc = startedAtUtc;
         _beforeSave = beforeSave;
+        _endsRunAtClosingOrder = endsRunAtClosingOrder;
     }
 
     /// <summary>Gets a value indicating whether the entry was saved and its transaction committed.</summary>
     public bool Recorded { get; private set; }
 
-    /// <summary>Chooses the closing unit of a run: the n-th order left when the stop limit is not above the orders left, else the batch holding the highest company expense left, else the last order left.</summary>
+    /// <summary>Tells whether a stop limit can be reached: it is at least 1 and not above the orders left.</summary>
+    /// <param name="stopAfterOrders">The stop limit of the run, or null.</param>
+    /// <param name="ordersLeft">How many orders the run will save or skip.</param>
+    /// <returns>True when the limit-th order left closes the run.</returns>
+    internal static bool StopLimitApplies(int? stopAfterOrders, int ordersLeft) => stopAfterOrders is { } limit && limit >= 1 && limit <= ordersLeft;
+
+    /// <summary>Notes that the run saved an order.</summary>
+    /// <param name="legacyId">The legacy id of the order.</param>
+    public void OrderWasSaved(int legacyId) => _savedOrderIds.Add(legacyId);
+
+    /// <summary>Tells whether the order step ends right after this order, whether it was saved or skipped.</summary>
+    /// <param name="legacyId">The legacy id of the order.</param>
+    /// <returns>True for the closing order of a run with a reachable stop limit.</returns>
+    public bool EndsRunAfterOrder(int legacyId) => _endsRunAtClosingOrder && _closingOrderId == legacyId;
+
+    /// <summary>Chooses the closing unit of a run: the limit-th order left when the stop limit can be reached, else the batch holding the highest company expense left, else the last order left.</summary>
     /// <param name="orderIdsLeft">The legacy ids of the orders the run will save, in the order they are saved.</param>
     /// <param name="expenseIdsLeft">The legacy ids of the company expenses the run will save.</param>
     /// <param name="stopAfterOrders">The stop limit of the run, or null.</param>
@@ -118,9 +141,9 @@ internal sealed class ClosingEntry
         ArgumentNullException.ThrowIfNull(orderIdsLeft);
         ArgumentNullException.ThrowIfNull(expenseIdsLeft);
 
-        if (stopAfterOrders is { } limit && limit >= 1 && limit <= orderIdsLeft.Count)
+        if (StopLimitApplies(stopAfterOrders, orderIdsLeft.Count))
         {
-            return (orderIdsLeft[limit - 1], null);
+            return (orderIdsLeft[stopAfterOrders!.Value - 1], null);
         }
 
         if (expenseIdsLeft.Count > 0)
@@ -155,7 +178,13 @@ internal sealed class ClosingEntry
         var (orderId, expenseId) = Choose(ordersLeft, expensesLeft, stopAfterOrders);
         return orderId is null && expenseId is null
             ? null
-            : new ClosingEntry(orderId, expenseId, (orders, expenses) => RunCounts.Of(plan, existing.LegacyOrderNumbers, orders, expenses), startedAtUtc, beforeSave);
+            : new ClosingEntry(
+                orderId,
+                expenseId,
+                (saved, expenses) => RunCounts.Of(plan, saved, expenses),
+                startedAtUtc,
+                beforeSave,
+                endsRunAtClosingOrder: StopLimitApplies(stopAfterOrders, ordersLeft.Count));
     }
 
     /// <summary>Tells whether the order is the closing unit.</summary>
@@ -180,13 +209,13 @@ internal sealed class ClosingEntry
     /// <typeparam name="T">The unit's result value.</typeparam>
     /// <param name="scoped">The scope the unit runs in.</param>
     /// <param name="save">The unit's own save.</param>
-    /// <param name="countsAfter">Gives the orders and company expenses saved by the run including this unit.</param>
+    /// <param name="countsAfter">Gives the legacy id of the order the unit saved, or null for a batch of company expenses, and the company expenses saved by the run including this unit.</param>
     /// <param name="cancellationToken">Cancels the work.</param>
     /// <returns>The unit's result.</returns>
     public async Task<Result<T>> SaveWithEntryAsync<T>(
         IServiceProvider scoped,
         Func<CancellationToken, Task<Result<T>>> save,
-        Func<T, (int Orders, int CompanyExpenses)> countsAfter,
+        Func<T, (int? OrderLegacyId, int CompanyExpenses)> countsAfter,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scoped);
@@ -204,8 +233,8 @@ internal sealed class ClosingEntry
                         throw new RefusedUnitException<T>(result);
                     }
 
-                    var (orders, companyExpenses) = countsAfter(result.Value);
-                    await RecordAsync(scoped, orders, companyExpenses, token).ConfigureAwait(false);
+                    var (orderLegacyId, companyExpenses) = countsAfter(result.Value);
+                    await RecordAsync(scoped, orderLegacyId, companyExpenses, token).ConfigureAwait(false);
                     return result;
                 },
                 cancellationToken).ConfigureAwait(false);
@@ -218,9 +247,15 @@ internal sealed class ClosingEntry
         }
     }
 
-    private async Task RecordAsync(IServiceProvider scoped, int ordersSaved, int companyExpensesSaved, CancellationToken cancellationToken)
+    private async Task RecordAsync(IServiceProvider scoped, int? orderLegacyId, int companyExpensesSaved, CancellationToken cancellationToken)
     {
-        var counts = _countsOf(ordersSaved, companyExpensesSaved);
+        var saved = new HashSet<int>(_savedOrderIds);
+        if (orderLegacyId is { } own)
+        {
+            saved.Add(own);
+        }
+
+        var counts = _countsOf(saved, companyExpensesSaved);
         await _beforeSave().ConfigureAwait(false);
         scoped.GetRequiredService<IAuditTrail>().Record(AuditActions.LegacyImportCompleted, null, null, RunAuditEntry.Detail(counts, _startedAtUtc));
         await scoped.GetRequiredService<IUnitOfWork>().SaveChangesAsync(cancellationToken).ConfigureAwait(false);

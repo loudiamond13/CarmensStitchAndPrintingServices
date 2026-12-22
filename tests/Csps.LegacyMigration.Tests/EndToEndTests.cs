@@ -401,8 +401,6 @@ public sealed class EndToEndTests
             "Club discount",
             "Team discount",
             "example.invalid",
-            "1700",
-            "55.25",
             "Data Source",
             "Server=",
             "CSPS_",
@@ -412,6 +410,12 @@ public sealed class EndToEndTests
         foreach (var secret in secrets)
         {
             text.ShouldNotContain(secret, Case.Insensitive);
+        }
+
+        var withoutHashes = FakeAmounts.WithoutHashes(text);
+        foreach (var amount in FakeAmounts.All)
+        {
+            FakeAmounts.HoldsWholeNumber(withoutHashes, amount).ShouldBeFalse($"The printed text holds the amount {amount}.");
         }
     }
 

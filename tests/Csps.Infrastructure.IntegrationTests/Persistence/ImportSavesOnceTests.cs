@@ -18,7 +18,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Csps.Infrastructure.IntegrationTests.Persistence;
 
 /// <summary>
-/// MIG-04, MIG-10, 16 D-45 (P2-05): an import saves each record once. A marked record saved a second time is a staff edit, so the
+/// MIG-04, MIG-10, 16 D-45: an import saves each record once. A marked record saved a second time is a staff edit, so the
 /// interceptor would replace its legacy updater with the actor and the clock. With the real handlers and an active scope, every marked
 /// record the save seam sees is Added, is seen in one save only, and is never Modified.
 /// </summary>

@@ -26,13 +26,25 @@ public sealed class FlagSummaryFixture : IAsyncDisposable
 /// </summary>
 public sealed partial class ReadOnlyFlagTests(FlagSummaryFixture summary)
 {
+    // The kit's two switch names and the two option words, built from parts so this file holds none of them.
+    private static readonly string[] SwitchWords =
+    [
+        string.Concat("Make", "ReadOnly", "Async"),
+        string.Concat("Make", "Writable", "Async"),
+        string.Concat("READ", "_ONLY"),
+        string.Concat("READ", "_WRITE"),
+    ];
+
     private readonly FlagSummaryFixture _summary = summary;
 
     [GeneratedRegex(@"time=(?<time>\S+) test=""(?<test>[^""]+)"" database=(?<db>CSPS_Test_\S+) master=(?<master>True|False) own=(?<own>True|False) fresh=(?<fresh>True|False) fresh-rows=(?<rows>\d+) switches=(?<switches>\S*)", RegexOptions.None, 2000)]
     private static partial Regex LineShape();
 
-    [GeneratedRegex(@"\.Make(ReadOnly|Writable)Async\(", RegexOptions.None, 2000)]
-    private static partial Regex RestoreSwitchCall();
+    [GeneratedRegex(@"and (\d+) repeated switches", RegexOptions.None, 2000)]
+    private static partial Regex RepeatCount();
+
+    [GeneratedRegex(@"waits=\d+, repeats=(\d+)\)", RegexOptions.None, 2000)]
+    private static partial Regex FailureRepeats();
 
     [Fact]
     public void TheSummaryFixtureIsCreatedForThisClass() => _summary.ShouldNotBeNull();
@@ -185,6 +197,7 @@ public sealed partial class ReadOnlyFlagTests(FlagSummaryFixture summary)
         await using (harness)
         {
             await harness.PrepareRealRunAsync();
+            harness.ConfirmationLimit = TimeSpan.FromMilliseconds(500);
             await harness.LoseTheFlagOnPurposeAsync(TestContext.Current.CancellationToken);
             var calls = harness.ToolCalls;
 
@@ -193,23 +206,196 @@ public sealed partial class ReadOnlyFlagTests(FlagSummaryFixture summary)
 
             harness.ToolCalls.ShouldBe(calls);
             LineShape().IsMatch(failure.Message).ShouldBeTrue(failure.Message);
+            failure.Message.ShouldContain("armed by the test");
+        }
+    }
+
+    [Fact]
+    public async Task ARepeatedSwitchIsCountedShownAndKeepsThePinOpen()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            var wholeRun = ReadOnlyFlagLog.Repeats;
+            harness.RepeatAfter = TimeSpan.FromMilliseconds(200);
+            harness.ArmReadLag(8);
+
+            await harness.SwitchRestoreReadOnlyAsync(TestContext.Current.CancellationToken);
+
+            harness.Repeats.ShouldBeGreaterThanOrEqualTo(1);
+            ReadOnlyFlagLog.Repeats.ShouldBeGreaterThanOrEqualTo(wholeRun + 1);
+            var line = harness.FlagLines.ShouldHaveSingleItem();
+            var shown = RepeatCount().Match(line);
+            shown.Success.ShouldBeTrue(line);
+            shown.Groups[1].Value.ShouldBe(harness.Repeats.ToString(CultureInfo.InvariantCulture));
+            harness.Switches.Count(static e => e.Direction == "read-only").ShouldBeGreaterThanOrEqualTo(2);
+            harness.PinIsOpen.ShouldBeTrue();
+            (await harness.ReadViewsAsync(TestContext.Current.CancellationToken)).AllReadOnly.ShouldBeTrue();
+        }
+    }
+
+    [Fact]
+    public async Task TheFailureLineOfASwitchThatNeverSettlesCarriesItsRepeatCount()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            harness.RepeatAfter = TimeSpan.FromMilliseconds(150);
+            harness.ConfirmationLimit = TimeSpan.FromMilliseconds(600);
+            harness.ArmReadLag(int.MaxValue);
+
+            var failure = await Should.ThrowAsync<InvalidOperationException>(() => harness.SwitchRestoreReadOnlyAsync(TestContext.Current.CancellationToken));
+
+            LineShape().IsMatch(failure.Message).ShouldBeTrue(failure.Message);
+            var repeats = FailureRepeats().Match(failure.Message);
+            repeats.Success.ShouldBeTrue(failure.Message);
+            int.Parse(repeats.Groups[1].Value, CultureInfo.InvariantCulture).ShouldBeGreaterThanOrEqualTo(1);
+            failure.Message.ShouldNotContain("Data Source", Case.Insensitive);
+        }
+    }
+
+    [Fact]
+    public async Task TheTwoAgreeingReadsAreAGapApart()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            harness.ReadGap = TimeSpan.FromMilliseconds(400);
+
+            await harness.SwitchRestoreReadOnlyAsync(TestContext.Current.CancellationToken);
+
+            var times = harness.ReadTimes;
+            times.Count.ShouldBeGreaterThanOrEqualTo(2);
+            (times[^1] - times[^2]).ShouldBeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(300));
+        }
+    }
+
+    [Fact]
+    public async Task TheConfirmBeforeADirectRunNeedsTwoAgreeingReadsAndWaitsOutALag()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            await harness.PrepareRealRunAsync();
+            var waitsBefore = harness.Waits;
+            harness.ArmReadLag(2);
+
+            var run = await harness.RunDirectAsync(() => harness.Seams, ["dry-run"], TestContext.Current.CancellationToken);
+
+            run.ExitCode.ShouldBe(Program.Succeeded, run.Error);
+            harness.Waits.ShouldBeGreaterThanOrEqualTo(waitsBefore + 2);
+            harness.ReadTimes.Count.ShouldBeGreaterThanOrEqualTo(4);
+        }
+    }
+
+    [Fact]
+    public async Task ADirectRunThatTheToolReportsAsLostFailsTheTestWithItsLine()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            await harness.PrepareRealRunAsync();
+            var calls = harness.ToolCalls;
+            var armedBefore = ReadOnlyFlagLog.ArmedLosses;
+            var unarmedBefore = ReadOnlyFlagLog.UnarmedLosses;
+            harness.ArmLossAfterTheNextConfirm();
+
+            var failure = await Should.ThrowAsync<InvalidOperationException>(
+                () => harness.RunDirectAsync(() => harness.Seams, ["import"], TestContext.Current.CancellationToken));
+
+            harness.ToolCalls.ShouldBe(calls + 1);
+            failure.Message.ShouldContain("armed by the test");
+            LineShape().IsMatch(failure.Message).ShouldBeTrue(failure.Message);
+            ReadOnlyFlagLog.ArmedLosses.ShouldBe(armedBefore + 1);
+            ReadOnlyFlagLog.UnarmedLosses.ShouldBe(unarmedBefore);
+        }
+    }
+
+    [Fact]
+    public async Task AnErrorWhileSwitchingBackDoesNotReplaceTheFailureOfTheRun()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            await harness.PrepareRealRunAsync();
+            harness.ArmReadOnlyLoss(1);
+            harness.ArmSwitchBackFailure();
+
+            var failure = await Should.ThrowAsync<InvalidOperationException>(() => harness.RunAsync("import"));
+
+            failure.Message.ShouldContain("was lost");
+            harness.FlagLines.ShouldContain(static line => line.Contains("Switch back failed", StringComparison.Ordinal));
+        }
+
+        var second = await ToolHarness.CreateAsync();
+        await using (second)
+        {
+            second.ArmSwitchBackFailure();
+
+            var failure = await Should.ThrowAsync<InvalidOperationException>(() => second.RunAsync("dry-run"));
+
+            failure.Message.ShouldContain("switch back was refused");
+        }
+    }
+
+    [Fact]
+    public async Task AViewReadErrorIsShownWithTheLastViewsAndOnlyItsTypeName()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            var armed = new TimeoutException("private text that must stay out of the line");
+            harness.ArmViewReadFailure(armed);
+
+            var failure = await Should.ThrowAsync<TimeoutException>(() => harness.SwitchRestoreReadOnlyAsync(TestContext.Current.CancellationToken));
+
+            failure.ShouldBeSameAs(armed);
+            var line = harness.FlagLines.ShouldHaveSingleItem();
+            line.ShouldContain("views=none");
+            line.ShouldContain("waits=0");
+            line.ShouldContain("repeats=0");
+            line.ShouldContain("error=TimeoutException");
+            line.ShouldNotContain("private text");
         }
     }
 
     [Fact]
     public void NoTestOutsideTheHarnessSwitchesTheRestore()
     {
-        RestoreSwitchCall().IsMatch("await harness.Restore.MakeReadOnlyAsync(token);").ShouldBeTrue("the scan must see a call");
-        RestoreSwitchCall().IsMatch("await harness.Restore.MakeWritableAsync(token);").ShouldBeTrue("the scan must see a call");
-
-        var folder = Path.Combine(FindRepoRoot(), "tests", "Csps.LegacyMigration.Tests");
-        var offenders = Directory.EnumerateFiles(folder, "*.cs", SearchOption.TopDirectoryOnly)
-            .Where(static file => Path.GetFileName(file) is not ("ToolHarness.cs" or nameof(ReadOnlyFlagTests) + ".cs"))
-            .Where(file => File.ReadLines(file).Any(line => RestoreSwitchCall().IsMatch(line)))
-            .Select(static file => Path.GetFileName(file))
-            .ToList();
+        var offenders = FilesHoldingASwitch(allowed: ["ToolHarness.cs"]);
 
         offenders.ShouldBeEmpty("Only the harness switches the fake restore, so every switch is confirmed before the tool reads.");
+    }
+
+    [Fact]
+    public void TheScanReadsTheRealHarnessFile()
+    {
+        FilesHoldingASwitch(allowed: []).ShouldBe(["ToolHarness.cs"]);
+    }
+
+    [Fact]
+    public void TheSwitchRuleSeesACallAMethodGroupAndRawOptionText()
+    {
+        HoldsASwitch($"await harness.Restore.{SwitchWords[0]}(token);").ShouldBeTrue("a call");
+        HoldsASwitch($"var later = harness.Restore.{SwitchWords[1]};").ShouldBeTrue("a method group");
+        HoldsASwitch($"ALTER DATABASE x SET {SwitchWords[2]} WITH ROLLBACK IMMEDIATE").ShouldBeTrue("raw option text");
+        HoldsASwitch($"alter database x set {SwitchWords[3].ToLowerInvariant()}").ShouldBeTrue("raw option text in lower case");
+        HoldsASwitch("await harness.SwitchRestoreReadOnlyAsync(token);").ShouldBeFalse("the harness's own switch is not a kit switch");
+        HoldsASwitch("var views = await harness.ReadViewsAsync(token);").ShouldBeFalse("an ordinary line");
+    }
+
+    private static bool HoldsASwitch(string line) => SwitchWords.Any(word => line.Contains(word, StringComparison.OrdinalIgnoreCase));
+
+    // Every source file of the test project, subfolders included and build output left out, that holds a switch and is not allowed to.
+    private static List<string> FilesHoldingASwitch(string[] allowed)
+    {
+        var folder = Path.Combine(FindRepoRoot(), "tests", "Csps.LegacyMigration.Tests");
+        return [.. Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories)
+            .Select(file => Path.GetRelativePath(folder, file))
+            .Where(static path => path.Split(Path.DirectorySeparatorChar).All(static part => part is not ("bin" or "obj")))
+            .Where(path => !allowed.Contains(path, StringComparer.Ordinal))
+            .Where(path => File.ReadLines(Path.Combine(folder, path)).Any(HoldsASwitch))
+            .Order(StringComparer.Ordinal)];
     }
 
     private static string FindRepoRoot()

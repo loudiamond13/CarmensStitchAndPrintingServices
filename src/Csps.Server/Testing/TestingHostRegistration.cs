@@ -11,7 +11,7 @@ public static class TestingHostRegistration
 
     /// <summary>
     /// Keeps the Testing-only controllers in the Testing environment and removes them everywhere else, and registers the legacy order import
-    /// handler their orders controller uses (owner D-45, P2-04): a Release build never registers it. A Debug build refuses to start as Production.
+    /// handler their orders controller uses (owner D-45): a Release build never registers it. A Debug build refuses to start as Production.
     /// </summary>
     /// <param name="mvc">The MVC builder.</param>
     /// <param name="builder">The web application builder.</param>

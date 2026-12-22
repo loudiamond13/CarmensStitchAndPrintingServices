@@ -261,20 +261,67 @@ public sealed partial class RunAuditEntryTests
     }
 
     [Fact]
-    public async Task AClosingUnitThatIsSkippedEndsTheRunWithTheEntryNotSavedSentence()
+    public async Task AnOrderSkippedBeforeTheClosingOrderLeavesAnEntryThatCountsEveryOrderTheRunSaved()
     {
         var harness = await ToolHarness.CreateAsync();
         await using (harness)
         {
             (await harness.DryRunAsync()).ExitCode.ShouldBe(Program.Succeeded);
 
-            var run = await harness.RunWithSeamsOnReadOnlyRestoreAsync(PlantingOrderThree(harness), "import", "--stop-after-orders", "3");
+            var run = await harness.RunWithSeamsOnReadOnlyRestoreAsync(PlantingOrder(harness, 1), "import", "--stop-after-orders", "2");
+
+            run.ExitCode.ShouldBe(Program.Succeeded, run.Error);
+            var target = await TargetCountsAsync(harness);
+            target.Orders.ShouldBe(2);
+            var detail = Parse((await AuditRowsAsync(harness)).ShouldHaveSingleItem().Detail);
+            detail["orders"].ShouldBe(target.Orders - 1);
+            detail["items"].ShouldBe(target.Items - 1);
+            detail["payments"].ShouldBe(target.Payments);
+            detail["discounts"].ShouldBe(target.Discounts);
+            detail["order-expenses"].ShouldBe(target.OrderExpenses);
+            detail["company-expenses"].ShouldBe(0);
+            target.CompanyExpenses.ShouldBe(0);
+            run.Output.ShouldContain("The run stopped after 1 orders");
+        }
+    }
+
+    [Fact]
+    public async Task AClosingUnitThatIsSkippedOnAStopLimitRunEndsTheRunWithOnlyTheEntryNotSavedSentence()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            (await harness.DryRunAsync()).ExitCode.ShouldBe(Program.Succeeded);
+
+            var run = await harness.RunWithSeamsOnReadOnlyRestoreAsync(PlantingOrder(harness, 3), "import", "--stop-after-orders", "3");
+
+            run.ExitCode.ShouldBe(Program.Failed, run.Error);
+            run.Error.Trim().ShouldBe("The import stopped before its summary entry was saved. Records saved before this stay saved. Ask for help before running it again.");
+            run.Output.ShouldNotContain("as asked");
+            (await AuditRowsAsync(harness)).ShouldBeEmpty();
+            var target = await TargetCountsAsync(harness);
+            target.Orders.ShouldBe(3);
+            target.CompanyExpenses.ShouldBe(0);
+        }
+    }
+
+    [Fact]
+    public async Task AClosingUnitThatIsSkippedOnAFullRunEndsTheRunWithTheEntryNotSavedSentence()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            await RemoveCompanyExpensesAsync(harness);
+            (await harness.DryRunAsync()).ExitCode.ShouldBe(Program.Succeeded);
+
+            var run = await harness.RunWithSeamsOnReadOnlyRestoreAsync(PlantingOrder(harness, 3), "import");
 
             run.ExitCode.ShouldBe(Program.Failed, run.Error);
             run.Error.Trim().ShouldBe("The import stopped before its summary entry was saved. Records saved before this stay saved. Ask for help before running it again.");
             (await AuditRowsAsync(harness)).ShouldBeEmpty();
-            (await TargetCountsAsync(harness)).Orders.ShouldBe(3);
-            (await TargetCountsAsync(harness)).CompanyExpenses.ShouldBe(1);
+            var target = await TargetCountsAsync(harness);
+            target.Orders.ShouldBe(3);
+            target.CompanyExpenses.ShouldBe(0);
         }
     }
 
@@ -334,8 +381,62 @@ public sealed partial class RunAuditEntryTests
         refused.Recorded.ShouldBeFalse();
     }
 
+    [Fact]
+    public async Task TheEntryHoldsTheOrdersTheRunSavedAndTheOneThatClosesIt()
+    {
+        var token = TestContext.Current.CancellationToken;
+        (int[] Orders, int Expenses)? seen = null;
+        ClosingEntry Capturing(int? closingOrder, int? closingExpense) => new(
+            closingOrder,
+            closingExpense,
+            (saved, expenses) =>
+            {
+                seen = ([.. saved.Order()], expenses);
+                return new RunCounts(saved.Count, 0, 0, 0, 0, expenses, 0, 0);
+            },
+            Started,
+            static () => Task.CompletedTask);
+
+        var orderUnit = Capturing(3, null);
+        orderUnit.OrderWasSaved(1);
+        orderUnit.OrderWasSaved(2);
+        (await orderUnit.SaveWithEntryAsync(CommittingServices(commit: true), static _ => Task.FromResult(Result.Success(1)), static _ => (3, 0), token)).IsSuccess.ShouldBeTrue();
+
+        seen.ShouldNotBeNull().Orders.ShouldBe([1, 2, 3]);
+        seen.Value.Expenses.ShouldBe(0);
+
+        var expenseUnit = Capturing(null, 8);
+        expenseUnit.OrderWasSaved(1);
+        expenseUnit.OrderWasSaved(2);
+        (await expenseUnit.SaveWithEntryAsync(CommittingServices(commit: true), static _ => Task.FromResult(Result.Success(1)), static _ => (null, 4), token)).IsSuccess.ShouldBeTrue();
+
+        seen.ShouldNotBeNull().Orders.ShouldBe([1, 2]);
+        seen.Value.Expenses.ShouldBe(4);
+    }
+
+    [Fact]
+    public void TheOrderStepEndsAtTheClosingOrderOnlyWhenTheEntryIsBuiltForAReachableStopLimit()
+    {
+        ClosingEntry Entry(bool ends) => new(2, null, static (saved, expenses) => new RunCounts(saved.Count, 0, 0, 0, 0, expenses, 0, 0), Started, static () => Task.CompletedTask, ends);
+
+        Entry(ends: true).EndsRunAfterOrder(2).ShouldBeTrue();
+        Entry(ends: true).EndsRunAfterOrder(1).ShouldBeFalse();
+        Entry(ends: false).EndsRunAfterOrder(2).ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(null, 3, false)]
+    [InlineData(0, 3, false)]
+    [InlineData(-1, 3, false)]
+    [InlineData(1, 3, true)]
+    [InlineData(3, 3, true)]
+    [InlineData(4, 3, false)]
+    [InlineData(1, 0, false)]
+    public void AStopLimitAppliesOnlyWhenTheOrdersLeftCanReachIt(int? stopAfter, int ordersLeft, bool applies) =>
+        ClosingEntry.StopLimitApplies(stopAfter, ordersLeft).ShouldBe(applies);
+
     private static ClosingEntry Closing() =>
-        new(1, null, static (orders, expenses) => new RunCounts(orders, 0, 0, 0, 0, expenses, 0, 0), Started, static () => Task.CompletedTask);
+        new(1, null, static (saved, expenses) => new RunCounts(saved.Count, 0, 0, 0, 0, expenses, 0, 0), Started, static () => Task.CompletedTask);
 
     private static ServiceProvider CommittingServices(bool commit) =>
         new ServiceCollection()
@@ -343,8 +444,8 @@ public sealed partial class RunAuditEntryTests
             .AddSingleton<IAuditTrail, FakeAuditTrail>()
             .BuildServiceProvider();
 
-    // Puts the closing order of a three-order run into the target under its own number just before the first save, so the run skips it as taken.
-    private static MigrationSeams PlantingOrderThree(ToolHarness harness)
+    // Puts one order of the run into the target under its own number just before the first save, so the run skips it as taken.
+    private static MigrationSeams PlantingOrder(ToolHarness harness, int legacyNumber)
     {
         var planted = false;
         return harness.Seams with
@@ -363,7 +464,7 @@ public sealed partial class RunAuditEntryTests
                 {
                     var garments = await GarmentsProductType.FindAsync(provider, token) ?? throw new InvalidOperationException("Garments was not made before the first save.");
                     var snapshot = new OrderImportSnapshot(
-                        "ORD-2025-L0003",
+                        string.Create(CultureInfo.InvariantCulture, $"ORD-2025-L{legacyNumber:D4}"),
                         new OrderDetails("Test Team", null, null, null, null, new DateOnly(2025, 3, 1), null, null),
                         OrderStatus.Pending,
                         [new NewOrderItem(garments, "Jersey", null, 1, 100m)]);

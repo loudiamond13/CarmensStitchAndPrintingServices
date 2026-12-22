@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using Csps.Legacy.Shared.People;
 using Csps.Legacy.Shared.Source;
 using Csps.Legacy.Testing;
@@ -13,6 +14,54 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Csps.LegacyMigration.Tests;
+
+/// <summary>
+/// The amounts the fake restore carries into a run, and the check that a text does not hold one. Amounts are looked for as whole numbers in the
+/// text without its hashes, because a hash is a long run of hex characters and a time holds a seven-digit fraction.
+/// </summary>
+internal static partial class FakeAmounts
+{
+    /// <summary>The total the harness writes for the first order, in place of the kit's 1700.</summary>
+    public const int FirstOrderTotal = 1600;
+
+    /// <summary>The total the harness writes for the second order.</summary>
+    public const int SecondOrderTotal = 550;
+
+    /// <summary>Gets the amounts to look for: the kit's first total, the two harness totals, the third order's total and the order expense.</summary>
+    public static IReadOnlyList<string> All { get; } =
+    [
+        "1700",
+        FirstOrderTotal.ToString(CultureInfo.InvariantCulture),
+        SecondOrderTotal.ToString(CultureInfo.InvariantCulture),
+        "250",
+        "55.25",
+    ];
+
+    /// <summary>Tells whether the text holds the number as a number of its own: not inside a longer run of digits and not as a fraction of another number.</summary>
+    /// <param name="text">The text to look in.</param>
+    /// <param name="number">The number.</param>
+    /// <returns>True when the text holds it.</returns>
+    public static bool HoldsWholeNumber(string text, string number)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(number);
+
+        return Regex.IsMatch(text, "(?<![0-9.])" + Regex.Escape(number) + "(?![0-9])", RegexOptions.None, TimeSpan.FromSeconds(2));
+    }
+
+    /// <summary>Replaces every run of 32 or more hex characters with a space.</summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The text without its hashes.</returns>
+    public static string WithoutHashes(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        return HexRun().Replace(text, " ");
+    }
+
+    [GeneratedRegex("[0-9a-fA-F]{32,}", RegexOptions.None, 2000)]
+    private static partial Regex HexRun();
+}
 
 /// <summary>What one run of the tool printed and returned.</summary>
 /// <param name="ExitCode">The exit code.</param>
@@ -76,6 +125,9 @@ internal sealed class ReadOnlyFlagLog
     /// <summary>Gets the waits this harness made for a switch to show.</summary>
     public int HarnessWaits { get; private set; }
 
+    /// <summary>Gets the read-only switches this harness repeated.</summary>
+    public int HarnessRepeats { get; private set; }
+
     /// <summary>Gets one line that sums up the whole run.</summary>
     /// <returns>The line.</returns>
     public static string Summary() =>
@@ -98,7 +150,11 @@ internal sealed class ReadOnlyFlagLog
     }
 
     /// <summary>Notes a repeated read-only switch.</summary>
-    public static void NoteRepeat() => Interlocked.Increment(ref _repeats);
+    public void NoteRepeat()
+    {
+        HarnessRepeats++;
+        Interlocked.Increment(ref _repeats);
+    }
 
     /// <summary>Notes a loss.</summary>
     /// <param name="armed">True when a test armed it on purpose.</param>
@@ -139,6 +195,10 @@ internal sealed class ToolHarness : IAsyncDisposable
     private SqlConnection? _pin;
     private long _armedLosses;
     private int _armedLag;
+    private int _loseAfterConfirm;
+    private int _armedSwitchBackFailure;
+    private Exception? _armedViewReadFailure;
+    private readonly List<DateTimeOffset> _readTimes = [];
     private bool _lossArmedForRun;
     private int _toolCalls;
     private bool _followRestore = true;
@@ -205,6 +265,18 @@ internal sealed class ToolHarness : IAsyncDisposable
     /// <summary>Gets or sets how long the views may disagree before the read-only switch is made again (shown and counted).</summary>
     public TimeSpan RepeatAfter { get; set; } = TimeSpan.FromMilliseconds(1500);
 
+    /// <summary>Gets or sets the pause between two reads of the flag, whether the first one agreed or not.</summary>
+    public TimeSpan ReadGap { get; set; } = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>Gets the time each read of the last switch or confirm started, in UTC.</summary>
+    public IReadOnlyList<DateTimeOffset> ReadTimes => _readTimes;
+
+    /// <summary>Gets how many times this harness repeated a read-only switch.</summary>
+    public int Repeats => _log.HarnessRepeats;
+
+    /// <summary>Gets a value indicating whether the connection held open to the restore is open.</summary>
+    public bool PinIsOpen => _pin is { State: System.Data.ConnectionState.Open };
+
     /// <summary>Gets how many times this harness ran the tool.</summary>
     public int ToolCalls => _toolCalls;
 
@@ -248,8 +320,8 @@ internal sealed class ToolHarness : IAsyncDisposable
     // (15 D-06, 15 D-41), so the harness corrects them here and leaves the shared kit as it is.
     private static async Task MakeTheFakeRestoreImportableAsync(FakeLegacyRestore restore, CancellationToken token)
     {
-        await restore.ExecuteTestSqlAsync("UPDATE [Orders] SET [TotalAmount] = 1600 WHERE [OrderId] = 1", token);
-        await restore.ExecuteTestSqlAsync("UPDATE [Orders] SET [TotalAmount] = 550, [OrderTypeId] = 1 WHERE [OrderId] = 2", token);
+        await restore.ExecuteTestSqlAsync(string.Create(CultureInfo.InvariantCulture, $"UPDATE [Orders] SET [TotalAmount] = {FakeAmounts.FirstOrderTotal} WHERE [OrderId] = 1"), token);
+        await restore.ExecuteTestSqlAsync(string.Create(CultureInfo.InvariantCulture, $"UPDATE [Orders] SET [TotalAmount] = {FakeAmounts.SecondOrderTotal}, [OrderTypeId] = 1 WHERE [OrderId] = 2"), token);
     }
 
     /// <summary>True when the database named by the connection string can be reached.</summary>
@@ -282,13 +354,41 @@ internal sealed class ToolHarness : IAsyncDisposable
     {
         var token = TestContext.Current.CancellationToken;
         await SwitchRestoreReadOnlyAsync(token);
+        ToolRun result;
         try
         {
-            return await run();
+            result = await run();
         }
-        finally
+        catch (Exception)
         {
-            await SwitchRestoreWritableAsync(token);
+            await SwitchBackAfterFailureAsync(token);
+            throw;
+        }
+
+        await SwitchBackAsync(token);
+        return result;
+    }
+
+    private async Task SwitchBackAsync(CancellationToken token)
+    {
+        if (Interlocked.Exchange(ref _armedSwitchBackFailure, 0) == 1)
+        {
+            throw new InvalidOperationException("The switch back was refused by the test.");
+        }
+
+        await SwitchRestoreWritableAsync(token);
+    }
+
+    // The run already failed, so an error here is shown as a line and the run's own error stays the one the test sees.
+    private async Task SwitchBackAfterFailureAsync(CancellationToken token)
+    {
+        try
+        {
+            await SwitchBackAsync(token);
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            _log.Show($"Switch back failed: {Stamp()} error={error.GetType().Name}");
         }
     }
 
@@ -311,44 +411,16 @@ internal sealed class ToolHarness : IAsyncDisposable
     public async Task SwitchRestoreReadOnlyAsync(CancellationToken token)
     {
         _lossArmedForRun = false;
-        await MakeReadOnlyAndPinAsync(token);
-        var clock = Stopwatch.StartNew();
-        var agreeing = 0;
-        var waits = 0;
-        var repeats = 0;
-        var last = LaggingViews;
-        while (agreeing < 2)
+        var (timedOut, last, waits, repeats) = await WaitForAgreementAsync(isSwitch: true, token);
+        if (timedOut)
         {
-            last = TakeArmedLag() ? LaggingViews : await ReadViewsAsync(token);
-            if (last.AllReadOnly)
-            {
-                agreeing++;
-                continue;
-            }
-
-            agreeing = 0;
-            waits++;
-            if (clock.Elapsed > ConfirmationLimit)
-            {
-                _log.NoteWaits(waits);
-                var failure = $"The harness could not mark the fake restore read-only within {ConfirmationLimit.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture)} s{(last.FreshRows == 1 ? string.Empty : $", it showed {last.FreshRows.ToString(CultureInfo.InvariantCulture)} catalog rows")} ({Detail(last)}, waits={waits.ToString(CultureInfo.InvariantCulture)}).";
-                _log.Show(failure);
-                throw new InvalidOperationException(failure);
-            }
-
-            if (clock.Elapsed > RepeatAfter * (repeats + 1))
-            {
-                repeats++;
-                ReadOnlyFlagLog.NoteRepeat();
-                await MakeReadOnlyAndPinAsync(token);
-            }
-
-            await Task.Delay(100, token);
+            var failure = $"The harness could not mark the fake restore read-only within {ConfirmationLimit.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture)} s{(last.FreshRows == 1 ? string.Empty : $", it showed {last.FreshRows.ToString(CultureInfo.InvariantCulture)} catalog rows")} ({Detail(last)}, waits={waits.ToString(CultureInfo.InvariantCulture)}, repeats={repeats.ToString(CultureInfo.InvariantCulture)}).";
+            _log.Show(failure);
+            throw new InvalidOperationException(failure);
         }
 
         if (waits > 0)
         {
-            _log.NoteWaits(waits);
             _log.Show($"Read-only switch showed after {waits.ToString(CultureInfo.InvariantCulture)} waits and {repeats.ToString(CultureInfo.InvariantCulture)} repeated switches ({Detail(last)}).");
         }
 
@@ -378,6 +450,92 @@ internal sealed class ToolHarness : IAsyncDisposable
         await SwitchRestoreWritableAsync(token);
         _lossArmedForRun = true;
     }
+
+    // The wait of a switch and of the confirm before a direct run: two agreeing reads in a row, a gap apart. A switch also repeats itself when the
+    // views stay behind; a confirm does not. An error in a read or in the switch is shown as one line and rethrown unchanged.
+    private async Task<Agreement> WaitForAgreementAsync(bool isSwitch, CancellationToken token)
+    {
+        _readTimes.Clear();
+        FlagViews? last = null;
+        var waits = 0;
+        var repeats = 0;
+        try
+        {
+            if (isSwitch)
+            {
+                await MakeReadOnlyAndPinAsync(token);
+            }
+
+            var clock = Stopwatch.StartNew();
+            var agreeing = 0;
+            while (agreeing < 2)
+            {
+                _readTimes.Add(TimeProvider.System.GetUtcNow());
+                last = await ReadOnceAsync(token);
+                if (last.AllReadOnly)
+                {
+                    agreeing++;
+                    if (agreeing < 2)
+                    {
+                        await Task.Delay(ReadGap, token);
+                    }
+
+                    continue;
+                }
+
+                agreeing = 0;
+                waits++;
+                if (clock.Elapsed > ConfirmationLimit)
+                {
+                    _log.NoteWaits(waits);
+                    return new Agreement(true, last, waits, repeats);
+                }
+
+                if (isSwitch && clock.Elapsed > RepeatAfter * (repeats + 1))
+                {
+                    repeats++;
+                    _log.NoteRepeat();
+                    await MakeReadOnlyAndPinAsync(token);
+                }
+
+                await Task.Delay(ReadGap, token);
+            }
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            _log.Show(ReadErrorLine(last, waits, repeats, error));
+            throw;
+        }
+
+        _log.NoteWaits(waits);
+        return new Agreement(false, last!, waits, repeats);
+    }
+
+    private async Task<FlagViews> ReadOnceAsync(CancellationToken token)
+    {
+        if (Interlocked.Exchange(ref _armedViewReadFailure, null) is { } failure)
+        {
+            throw failure;
+        }
+
+        return TakeArmedLag() ? LaggingViews : await ReadViewsAsync(token);
+    }
+
+    // Only the error's type name goes into the line, never its message.
+    private string ReadErrorLine(FlagViews? last, int waits, int repeats, Exception error)
+    {
+        var views = last is null
+            ? "views=none"
+            : string.Create(CultureInfo.InvariantCulture, $"master={last.Master} own={last.Own} fresh={last.Fresh} fresh-rows={last.FreshRows}");
+        return string.Create(CultureInfo.InvariantCulture, $"Read-only flag read failed: {Stamp()} {views} waits={waits} repeats={repeats} error={error.GetType().Name}");
+    }
+
+    private string Stamp() =>
+        string.Create(
+            CultureInfo.InvariantCulture,
+            $"time={TimeProvider.System.GetUtcNow().ToString("O", CultureInfo.InvariantCulture)} test=\"{TestContext.Current.Test?.TestDisplayName ?? "none"}\" database={RestoreDatabaseName}");
+
+    private sealed record Agreement(bool TimedOut, FlagViews Last, int Waits, int Repeats);
 
     // The switch and the connection kept open after it. The switch closes every connection to the restore, so the new one opens afterwards.
     private async Task MakeReadOnlyAndPinAsync(CancellationToken token)
@@ -472,6 +630,16 @@ internal sealed class ToolHarness : IAsyncDisposable
     /// <param name="times">How many of the next read-only switches are lost.</param>
     public void ArmReadOnlyLoss(int times) => Interlocked.Exchange(ref _armedLosses, times);
 
+    /// <summary>Makes the restore writable right after the next direct run's confirm, so the tool refuses it and the loss check fires. Test-only; the loss is counted as armed.</summary>
+    public void ArmLossAfterTheNextConfirm() => Volatile.Write(ref _loseAfterConfirm, 1);
+
+    /// <summary>Makes the next switch back after a run fail. Test-only.</summary>
+    public void ArmSwitchBackFailure() => Volatile.Write(ref _armedSwitchBackFailure, 1);
+
+    /// <summary>Makes the next read of the views in a switch or confirm throw this error. Test-only.</summary>
+    /// <param name="error">The error to throw.</param>
+    public void ArmViewReadFailure(Exception error) => Volatile.Write(ref _armedViewReadFailure, error);
+
     /// <summary>Makes the next reads of the flag report a lag without touching the database. Test-only; <see cref="int.MaxValue"/> never ends.</summary>
     /// <param name="reads">How many of the next reads lag.</param>
     public void ArmReadLag(int reads) => Volatile.Write(ref _armedLag, reads);
@@ -526,17 +694,28 @@ internal sealed class ToolHarness : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(seams);
 
         await ConfirmStillReadOnlyAsync(token);
+        if (Interlocked.Exchange(ref _loseAfterConfirm, 0) == 1)
+        {
+            await LoseTheFlagOnPurposeAsync(token);
+        }
+
         var run = await CallToolAsync(args, seams(), token);
         await FailOnLostFlagAsync(run, TestContext.Current.CancellationToken);
         return run;
     }
 
+    // Two agreeing reads, like a switch but with no repeat: a flag that never agrees within the limit is a loss.
     private async Task ConfirmStillReadOnlyAsync(CancellationToken token)
     {
-        var views = await ReadViewsAsync(token);
-        if (!views.AllReadOnly)
+        var (timedOut, last, waits, _) = await WaitForAgreementAsync(isSwitch: false, token);
+        if (timedOut)
         {
-            await FailLostAsync(views);
+            await FailLostAsync(last);
+        }
+
+        if (waits > 0)
+        {
+            _log.Show($"Read-only confirm showed after {waits.ToString(CultureInfo.InvariantCulture)} waits ({Detail(last)}).");
         }
     }
 

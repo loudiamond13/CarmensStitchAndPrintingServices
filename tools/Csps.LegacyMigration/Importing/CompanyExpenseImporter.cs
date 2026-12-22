@@ -44,7 +44,6 @@ internal static partial class CompanyExpenseImporter
     /// <param name="cancellationToken">Cancels the run between and during batches.</param>
     /// <param name="writer">How one batch is written; the handler call when null. A writer given here ignores <paramref name="closing"/>.</param>
     /// <param name="closing">The audit entry saved in the transaction of the batch that closes the run; null for none.</param>
-    /// <param name="ordersSaved">How many orders the run saved before the expenses, for the counts of the audit entry.</param>
     /// <returns>The counts, and the failure when the run stopped.</returns>
     public static async Task<ImportCounts> RunAsync(
         IServiceProvider provider,
@@ -53,8 +52,7 @@ internal static partial class CompanyExpenseImporter
         RunProgress progress,
         CancellationToken cancellationToken,
         ExpenseWriter? writer = null,
-        ClosingEntry? closing = null,
-        int ordersSaved = 0)
+        ClosingEntry? closing = null)
     {
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(expenses);
@@ -78,7 +76,7 @@ internal static partial class CompanyExpenseImporter
                 continue;
             }
 
-            var write = writer ?? WriterFor(closing, batch, ordersSaved, imported);
+            var write = writer ?? WriterFor(closing, batch, imported);
             var result = await write(provider, batch, cancellationToken).ConfigureAwait(false);
             if (result.IsFailure)
             {
@@ -116,16 +114,15 @@ internal static partial class CompanyExpenseImporter
     }
 
     // The closing batch saves its audit entry in its own transaction; every other batch is a plain handler call.
-    private static ExpenseWriter WriterFor(ClosingEntry? closing, IReadOnlyList<CompanyExpenseImport> batch, int ordersSaved, int expensesSavedBefore) =>
+    private static ExpenseWriter WriterFor(ClosingEntry? closing, IReadOnlyList<CompanyExpenseImport> batch, int expensesSavedBefore) =>
         closing is not null && closing.ClosesBatch(batch)
-            ? (provider, rows, cancellationToken) => WriteAsync(provider, rows, closing, ordersSaved, expensesSavedBefore, cancellationToken)
-            : (provider, rows, cancellationToken) => WriteAsync(provider, rows, null, 0, 0, cancellationToken);
+            ? (provider, rows, cancellationToken) => WriteAsync(provider, rows, closing, expensesSavedBefore, cancellationToken)
+            : (provider, rows, cancellationToken) => WriteAsync(provider, rows, null, 0, cancellationToken);
 
     private static async Task<Result<CompanyExpenseImportResult>> WriteAsync(
         IServiceProvider provider,
         IReadOnlyList<CompanyExpenseImport> batch,
         ClosingEntry? closing,
-        int ordersSaved,
         int expensesSavedBefore,
         CancellationToken cancellationToken)
     {
@@ -138,7 +135,7 @@ internal static partial class CompanyExpenseImporter
                 : await closing.SaveWithEntryAsync(
                     scope.ServiceProvider,
                     token => handler.HandleAsync(batch, token),
-                    saved => (ordersSaved, expensesSavedBefore + saved.Saved),
+                    saved => (null, expensesSavedBefore + saved.Saved),
                     cancellationToken).ConfigureAwait(false);
         }
     }
