@@ -1,6 +1,6 @@
 # Phase 16: Legacy Data Import - Context
 
-*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-22T06:13:32-06:00*
+*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-22T06:39:26-06:00*
 
 **Gathered:** 2026-12-12
 **Status:** Ready for planning
@@ -152,6 +152,9 @@ The data rules are fixed by the approved `.planning/LEGACY-MAPPING.md` (15 D-55)
 - **D-102:** **New plan 16-31 (wave 14) fixes the 16-29 review findings** (CR14-01, WR14-01..03, IN14-01..07) after 16-30 and before the practice import. 16-22 moves to wave 15 and 16-23 to wave 16. (owner, 2026-12-22)
 - **D-103:** **`git status` in the rehearsal script gets `--no-optional-locks`**, so the commit check is truly read-only. This amends the command D-94 named; the output is unchanged. (owner, 2026-12-22)
 - **D-104:** **AUTO_CLOSE on an already read-only restore:** `Restore-LegacyReceipt.ps1` reads the setting first. If AUTO_CLOSE is already off it skips the change. If it is on and the restore is already read-only, it stops with a clear plain-English message telling the operator to restore again. It never unlocks the restore. (owner, 2026-12-22)
+- **D-105:** **Plan 16-31 wording N1 to N8 is approved as written** in 16-31-PLAN.md's "New wording" section. This includes N2 as its own auto close failure sentence and N6 with `-ErrorAction SilentlyContinue`. (owner, 2026-12-22)
+- **D-106:** **16-31 keeps behavior and fixes tests and docs only:** the work-folder step stays before the Enter prompt and gets a test (IN14-01), and the Total row keeps measuring from Enter, with the guide saying it includes the LocalDB start and builds (IN14-06). (owner, 2026-12-22)
+- **D-107:** **Linux proof of the CR14-01 fix** comes from the CI run on the phase branch, pushed after 16-31 runs and before 16-22. The push still needs the owner's yes at that time. (owner, 2026-12-22)
 - **Not asked, kept as locked:** `MoneyTransfer.Import` (P4) is built and unit-tested as approved but not called by the tool; any transfer outside the 15 D-36 skip class (LEGACY-MAPPING) is a D-01 rejected row. Note: 16 D-36 above is a different ruling from 15 D-36. Company expense writes go through a small `ImportCompanyExpensesHandler` in Application (Claude's call, research Q8).
 
 ### Claude's Discretion
