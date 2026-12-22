@@ -321,6 +321,25 @@ public sealed partial class CiWorkflowTests
         script.ShouldContain("exit 1");
     }
 
+    // The exact case block is pinned, so one extra pass pattern (for example full:success:*) cannot be added unseen (16 D-121).
+    [Fact]
+    public void GateResultCaseBlockIsPinnedExactly()
+    {
+        var script = WorkflowText.RunBlocks(WorkflowText.Steps(JobById("result").Lines).Single()).Single();
+
+        script.ShouldBe(
+            "case \"${MODE}:${GATE}:${LEGACY}\" in\n"
+            + "full:success:success|docs:success:skipped|package:success:skipped)\n"
+            + "echo \"gate result: ${MODE} gate succeeded\"\n"
+            + ";;\n"
+            + "*)\n"
+            + "echo \"gate result: not mergeable (mode '${MODE}', gate '${GATE}', legacy tests '${LEGACY}')\"\n"
+            + "exit 1\n"
+            + ";;\n"
+            + "esac",
+            "The result script has one pass pattern and a catch-all that fails (16 D-121).");
+    }
+
     [Fact]
     public void GateKeepsOneNamePerModeAndNeverNamesItselfLikeTheResult()
     {
@@ -446,6 +465,52 @@ public sealed partial class CiWorkflowTests
         legacy.Lines.ShouldNotContain(
             line => line.Contains("setup-node", StringComparison.Ordinal) || line.Contains("npm ", StringComparison.Ordinal),
             "The legacy tests need no Node.");
+    }
+
+    // A masked failure or a skipped step would let the required check pass without the tests (16 D-121).
+    [Theory]
+    [InlineData("gate")]
+    [InlineData("legacy")]
+    [InlineData("result")]
+    public void NoGateJobMasksAFailure(string jobId)
+    {
+        JobById(jobId).Lines.ShouldNotContain(
+            line => ContinueOnError().IsMatch(line),
+            $"The {jobId} job must not set continue-on-error, at job level or in a step.");
+    }
+
+    [Fact]
+    public void LegacyJobStepsAlwaysRunWithTheDefaultShell()
+    {
+        var legacy = JobById("legacy");
+
+        foreach (var step in WorkflowText.Steps(legacy.Lines))
+        {
+            step.ShouldNotContain(
+                line => StepIfKey().IsMatch(line),
+                $"The legacy step '{WorkflowText.StepName(step)}' has no if key, so no step is skipped.");
+        }
+
+        legacy.Lines.ShouldNotContain(
+            line => ShellKey().IsMatch(line) || DefaultsKey().IsMatch(line),
+            "The legacy job keeps the default bash -e shell, so every dotnet test line decides the result.");
+        JobById("result").Lines.ShouldNotContain(
+            line => ShellKey().IsMatch(line) || DefaultsKey().IsMatch(line),
+            "The result job keeps the default shell, so its case block decides the check.");
+    }
+
+    [Fact]
+    public void BypassDetectorsCatchTheirSamples()
+    {
+        ContinueOnError().IsMatch("    continue-on-error: true").ShouldBeTrue();
+        ContinueOnError().IsMatch("        continue-on-error: ${{ true }}").ShouldBeTrue();
+        StepIfKey().IsMatch("        if: github.event_name == 'push'").ShouldBeTrue();
+        StepIfKey().IsMatch("      - if: always()").ShouldBeTrue();
+        StepIfKey().IsMatch("        run: echo if: no").ShouldBeFalse();
+        ShellKey().IsMatch("        shell: bash {0}").ShouldBeTrue();
+        ShellKey().IsMatch("      - shell: sh").ShouldBeTrue();
+        DefaultsKey().IsMatch("    defaults:").ShouldBeTrue();
+        ShellKey().IsMatch("        run: dotnet test --project tests/Csps.Legacy.Shared.Tests --no-build").ShouldBeFalse();
     }
 
     [Fact]
@@ -1048,6 +1113,18 @@ public sealed partial class CiWorkflowTests
 
     [GeneratedRegex(@"\$\{\{\s*github\.head_ref\b", RegexOptions.CultureInvariant)]
     private static partial Regex HeadRefExpression();
+
+    [GeneratedRegex(@"\bcontinue-on-error[""']?\s*:", RegexOptions.CultureInvariant)]
+    private static partial Regex ContinueOnError();
+
+    [GeneratedRegex(@"^\s*(?:- )?[""']?if[""']?\s*:", RegexOptions.CultureInvariant)]
+    private static partial Regex StepIfKey();
+
+    [GeneratedRegex(@"^\s*(?:- )?[""']?shell[""']?\s*:", RegexOptions.CultureInvariant)]
+    private static partial Regex ShellKey();
+
+    [GeneratedRegex(@"^\s*(?:- )?[""']?defaults[""']?\s*:", RegexOptions.CultureInvariant)]
+    private static partial Regex DefaultsKey();
 
     [GeneratedRegex(@"^\s*paths(?:-ignore)?\s*:", RegexOptions.CultureInvariant)]
     private static partial Regex PathFilter();
