@@ -3,19 +3,31 @@ namespace Csps.Infrastructure.Seeding;
 /// <summary>
 /// Command-line options of <c>tools/Csps.BootstrapManager</c> (AUTH-12, D-29). The connection string is never an
 /// argument (CWE-214: it would sit in the shell history and the process list): it comes from
-/// <see cref="ConnectionVariable"/> or a hidden prompt. Error messages never repeat an argument value, because a
-/// mistyped argument could be a password.
+/// <see cref="ConnectionVariable"/> or a hidden prompt. The email and the two names may come from their own
+/// variables when the flag is left out, and the flag wins when both are given. Error messages never repeat an
+/// argument or a variable value, because a mistyped argument could be a password.
 /// </summary>
 public sealed class BootstrapManagerOptions
 {
     /// <summary>The environment variable that holds the connection string for this process.</summary>
     public const string ConnectionVariable = "CSPS_BOOTSTRAP_CONNECTION";
 
+    /// <summary>The environment variable that holds the Manager's email when <c>--email</c> is left out.</summary>
+    public const string EmailVariable = "CSPS_BOOTSTRAP_EMAIL";
+
+    /// <summary>The environment variable that holds the Manager's given name when <c>--first-name</c> is left out.</summary>
+    public const string FirstNameVariable = "CSPS_BOOTSTRAP_FIRST_NAME";
+
+    /// <summary>The environment variable that holds the Manager's family name when <c>--last-name</c> is left out.</summary>
+    public const string LastNameVariable = "CSPS_BOOTSTRAP_LAST_NAME";
+
     /// <summary>One-line usage text.</summary>
     public const string Usage =
         "Usage: dotnet run --project tools/Csps.BootstrapManager -- --email <address> --first-name <name> --last-name <name> "
         + "--confirm-database <database> [--public-base-url <https://site>]. "
-        + "Set " + ConnectionVariable + " to the connection string, or enter it at the hidden prompt.";
+        + "Set " + ConnectionVariable + " to the connection string, or enter it at the hidden prompt. "
+        + "Instead of --email, --first-name and --last-name you may set " + EmailVariable + ", " + FirstNameVariable + " and " + LastNameVariable
+        + " for this process only; an argument wins over its variable.";
 
     private const string EmailFlag = "--email";
     private const string FirstNameFlag = "--first-name";
@@ -94,9 +106,9 @@ public sealed class BootstrapManagerOptions
 
         var connection = getEnvironmentVariable(ConnectionVariable);
         return new BootstrapManagerOptions(
-            email ?? throw Missing(EmailFlag),
-            firstName ?? throw Missing(FirstNameFlag),
-            lastName ?? throw Missing(LastNameFlag),
+            email ?? FromVariable(getEnvironmentVariable, EmailVariable) ?? throw Missing(EmailFlag),
+            firstName ?? FromVariable(getEnvironmentVariable, FirstNameVariable) ?? throw Missing(FirstNameFlag),
+            lastName ?? FromVariable(getEnvironmentVariable, LastNameVariable) ?? throw Missing(LastNameFlag),
             confirm ?? throw Missing(ConfirmFlag),
             baseUrl,
             string.IsNullOrWhiteSpace(connection) ? null : connection);
@@ -111,6 +123,13 @@ public sealed class BootstrapManagerOptions
     /// <summary>Returns the type name only, so no value reaches a log.</summary>
     /// <returns>The type name.</returns>
     public override string ToString() => nameof(BootstrapManagerOptions);
+
+    // A blank or white-space variable counts as not set.
+    private static string? FromVariable(Func<string, string?> getEnvironmentVariable, string name)
+    {
+        var value = getEnvironmentVariable(name);
+        return string.IsNullOrWhiteSpace(value) ? null : value;
+    }
 
     private static string TakeValue(string[] args, ref int index, string flag, string? current)
     {

@@ -10,7 +10,8 @@ namespace Csps.LegacyMigration.Rehearsal;
 
 /// <summary>
 /// Drops and creates the empty rehearsal database through EF (16 D-24). The tables come afterwards from the reviewed idempotent script, run by
-/// the rehearsal script (16 D-37). The caller has already passed the target guard; the name is checked again here so a denied name is never dropped.
+/// the rehearsal script (16 D-37). The caller passes the allowed name and the local data source it gave the target guard; the guard's checks are
+/// repeated here, before any connection, so a denied name, another server or another name is never dropped.
 /// </summary>
 internal static class RehearsalDatabase
 {
@@ -39,16 +40,26 @@ internal static class RehearsalDatabase
 
     /// <summary>Drops the database if it exists, creates it empty and reads its level.</summary>
     /// <param name="connectionString">The target the guard allowed.</param>
+    /// <param name="allowedName">The one database name the reset may drop.</param>
+    /// <param name="localDataSource">The data source that counts as this PC.</param>
     /// <param name="readLevel">Reads the level of the new database. Tests replace it.</param>
     /// <param name="cancellationToken">Cancels the reset.</param>
     /// <returns>True when the new database has the required level.</returns>
-    public static async Task<bool> ResetAsync(string connectionString, Func<string, CancellationToken, Task<int?>> readLevel, CancellationToken cancellationToken)
+    /// <exception cref="InvalidOperationException">The name is empty or denied, the allowed name is denied, the server is not the local one, or the name is not the allowed one. Nothing is opened first.</exception>
+    public static async Task<bool> ResetAsync(string connectionString, string allowedName, string localDataSource, Func<string, CancellationToken, Task<int?>> readLevel, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
+        ArgumentNullException.ThrowIfNull(allowedName);
+        ArgumentNullException.ThrowIfNull(localDataSource);
         ArgumentNullException.ThrowIfNull(readLevel);
 
-        var name = new SqlConnectionStringBuilder(connectionString).InitialCatalog;
-        if (name.Length == 0 || TargetGuard.IsDenied(name))
+        var target = new SqlConnectionStringBuilder(connectionString);
+        var name = target.InitialCatalog;
+        if (name.Length == 0
+            || TargetGuard.IsDenied(name)
+            || TargetGuard.IsDenied(allowedName)
+            || !string.Equals(target.DataSource, localDataSource, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(name, allowedName, StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException("The database is not one the rehearsal may drop.");
         }

@@ -2,6 +2,7 @@ using Csps.Infrastructure.Persistence;
 using Csps.Legacy.Shared.Source;
 using Csps.LegacyMigration.Guards;
 using Csps.LegacyMigration.Hosting;
+using Csps.LegacyMigration.Rehearsal;
 using Csps.Testing;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +20,10 @@ public sealed class RehearsalDatabaseTests
     private const string Verb = "rehearsal-reset";
     private const string Ready = "Rehearsal database ready.";
     private const string WrongLevel = "The rehearsal database's compatibility level is not 170.";
+    private const string ResetStopped = "The reset was stopped. Run rehearsal-reset again before the next step.";
+
+    // An instance that does not exist: opening it always fails, so a test aimed at it can never reach a real database.
+    private const string NoSuchInstance = @"(localdb)\CSPS_NoSuchInstance";
 
     [Fact]
     public void TheVerbIsRegisteredAndWritesWithoutADryRun()
@@ -76,13 +81,45 @@ public sealed class RehearsalDatabaseTests
     [InlineData("csps_dev")]
     public async Task ADeniedNameIsRefusedAndNothingIsDropped(string name)
     {
-        var seams = MadeUpSeams(name) with { AllowedLocalTarget = name };
+        var seams = UnreachableSeams(name);
 
         var run = await ToolHarness.RunWithSeamsAsync(seams, Verb);
 
         run.ExitCode.ShouldBe(Program.Refused);
         run.Error.Trim().ShouldBe(TargetGuard.NotRehearsal);
         run.Output.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task TheUnreachableInstanceCannotBeOpened()
+    {
+        var connection = new SqlConnection(UnreachableConnection(TestDatabaseName.NewName()));
+        await using (connection.ConfigureAwait(false))
+        {
+            await Should.ThrowAsync<SqlException>(() => connection.OpenAsync(TestContext.Current.CancellationToken));
+        }
+    }
+
+    [Theory]
+    [InlineData("CSPS_Dev")]
+    [InlineData("CSPS_E2E")]
+    [InlineData("CSPS_Legacy_Restore")]
+    [InlineData("BetsLLC_Example")]
+    [InlineData("csps_dev")]
+    public async Task ADeniedAllowedNameKeepsAThrowawayDatabase(string deniedName)
+    {
+        var database = await CspsDatabase.CreateAsync();
+        await using (database)
+        {
+            var seams = SeamsFor(database) with { AllowedLocalTarget = deniedName };
+
+            var run = await ToolHarness.RunWithSeamsAsync(seams, Verb);
+
+            run.ExitCode.ShouldBe(Program.Refused);
+            run.Error.Trim().ShouldBe(TargetGuard.NotRehearsal);
+            run.Output.ShouldBeEmpty();
+            (await HasTablesAsync(database)).ShouldBeTrue("A refused reset drops nothing.");
+        }
     }
 
     [Fact]
@@ -99,6 +136,82 @@ public sealed class RehearsalDatabaseTests
             run.Error.Trim().ShouldBe(TargetGuard.NotRehearsal);
             (await HasTablesAsync(database)).ShouldBeTrue("A refused reset drops nothing.");
         }
+    }
+
+    [Fact]
+    public async Task ANameThatDiffersFromTheAllowedOneOnlyInLetterCaseStillResetsAThrowawayDatabase()
+    {
+        var database = await CspsDatabase.CreateAsync();
+        await using (database)
+        {
+            var seams = SeamsFor(database) with { AllowedLocalTarget = database.DatabaseName.ToUpperInvariant() };
+
+            var run = await ToolHarness.RunWithSeamsAsync(seams, Verb);
+
+            run.ExitCode.ShouldBe(Program.Succeeded);
+            (await HasTablesAsync(database)).ShouldBeFalse();
+        }
+    }
+
+    [Fact]
+    public async Task AnotherServerIsRefusedBeforeAnyConnection()
+    {
+        const string Allowed = "CSPS_Rehearsal";
+        var connection = new SqlConnectionStringBuilder
+        {
+            DataSource = "db.example.test",
+            InitialCatalog = Allowed,
+            IntegratedSecurity = true,
+            ConnectTimeout = 1,
+        }.ConnectionString;
+        var reads = 0;
+
+        await Should.ThrowAsync<InvalidOperationException>(() => RehearsalDatabase.ResetAsync(connection, Allowed, NoSuchInstance, CountLevelReads(() => reads++), TestContext.Current.CancellationToken));
+
+        reads.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task AnotherNameIsRefusedBeforeAnyConnection()
+    {
+        var name = TestDatabaseName.NewName();
+        var reads = 0;
+
+        await Should.ThrowAsync<InvalidOperationException>(() => RehearsalDatabase.ResetAsync(UnreachableConnection(name), "CSPS_Rehearsal", NoSuchInstance, CountLevelReads(() => reads++), TestContext.Current.CancellationToken));
+
+        reads.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData("CSPS_Dev")]
+    [InlineData("CSPS_Legacy_Restore")]
+    [InlineData("BetsLLC_Example")]
+    public async Task ADeniedAllowedNameIsRefusedBeforeAnyConnection(string denied)
+    {
+        var reads = 0;
+
+        await Should.ThrowAsync<InvalidOperationException>(() => RehearsalDatabase.ResetAsync(UnreachableConnection(denied), denied, NoSuchInstance, CountLevelReads(() => reads++), TestContext.Current.CancellationToken));
+
+        reads.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task TheRefusalHoldsNoConnectionText()
+    {
+        var name = TestDatabaseName.NewName();
+
+        var error = await Should.ThrowAsync<InvalidOperationException>(() => RehearsalDatabase.ResetAsync(UnreachableConnection(name), "CSPS_Rehearsal", NoSuchInstance, CountLevelReads(static () => { }), TestContext.Current.CancellationToken));
+
+        error.Message.ShouldNotContain(name);
+        error.Message.ShouldNotContain(NoSuchInstance);
+    }
+
+    [Fact]
+    public async Task TheDataSourceIsComparedIgnoringLetterCase()
+    {
+        var name = TestDatabaseName.NewName();
+
+        await Should.ThrowAsync<SqlException>(() => RehearsalDatabase.ResetAsync(UnreachableConnection(name), name, NoSuchInstance.ToUpperInvariant(), CountLevelReads(static () => { }), TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -192,18 +305,62 @@ public sealed class RehearsalDatabaseTests
         }
     }
 
+    [Fact]
+    public async Task ACancelDuringTheResetPrintsTheResetSentenceOnly()
+    {
+        var database = await CspsDatabase.CreateAsync();
+        await using (database)
+        {
+            using var cancel = new CancellationTokenSource();
+            var verbs = new Dictionary<string, Program.Verb>(StringComparer.Ordinal)
+            {
+                [Verb] = new([], (_, run, output, error, _, token) => Program.RehearsalResetAsync(run, (_, _) => CancelThenThrow(cancel), output, error, token), WritesWithoutDryRun: true),
+            };
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+
+            var exit = await Program.RunAsync([Verb], verbs, SeamsFor(database), output, error, cancel.Token);
+
+            exit.ShouldBe(Program.Failed);
+            error.ToString().Trim().ShouldBe(ResetStopped);
+            output.ToString().ShouldBeEmpty();
+            error.ToString().ShouldNotContain("The run was cancelled");
+            error.ToString().ShouldNotContain("Last legacy record reached");
+        }
+    }
+
+    private static Task<int?> CancelThenThrow(CancellationTokenSource cancel)
+    {
+        cancel.Cancel();
+        throw new OperationCanceledException(cancel.Token);
+    }
+
+    private static Func<string, CancellationToken, Task<int?>> CountLevelReads(Action onRead) =>
+        (_, _) =>
+        {
+            onRead();
+            return Task.FromResult<int?>(RehearsalDatabase.RequiredLevel);
+        };
+
     // Seams that treat a throwaway database as the allowed target, on whatever server the test backend uses.
     private static MigrationSeams SeamsFor(CspsDatabase database) =>
-        MadeUpSeams(database.DatabaseName, database.ConnectionString) with { AllowedLocalTarget = database.DatabaseName };
+        SeamsAt(database.ConnectionString) with { AllowedLocalTarget = database.DatabaseName };
 
-    private static MigrationSeams MadeUpSeams(string name, string? connection = null)
-    {
-        var target = connection ?? new SqlConnectionStringBuilder
+    // Seams whose target and local data source are an instance that does not exist, so a broken deny list fails to connect.
+    private static MigrationSeams UnreachableSeams(string name) =>
+        SeamsAt(UnreachableConnection(name)) with { AllowedLocalTarget = name };
+
+    private static string UnreachableConnection(string name) =>
+        new SqlConnectionStringBuilder
         {
-            DataSource = @"(localdb)\MSSQLLocalDB",
+            DataSource = NoSuchInstance,
             InitialCatalog = name,
             IntegratedSecurity = true,
+            ConnectTimeout = 1,
         }.ConnectionString;
+
+    private static MigrationSeams SeamsAt(string target)
+    {
         return new MigrationSeams(
             @"Data Source=(localdb)\MSSQLLocalDB;Initial Catalog=dummy-source",
             target,

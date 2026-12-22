@@ -14,7 +14,7 @@ public sealed record BootstrapTargetCheck(bool Allowed, string? DatabaseName, st
 /// Decides whether <c>bootstrap-manager</c> may write to the database a connection string names (AUTH-12, D-29, T-04-79).
 /// Pure: it never opens a connection. The operator must repeat the database name in <c>--confirm-database</c>. The
 /// other project's <c>BetsLLC_*</c> databases, <c>CSPS_Legacy_Restore</c> and the SQL Server system databases are always
-/// refused, and on this machine only <c>CSPS_Dev</c>, <c>CSPS_E2E</c> and <c>CSPS_Test_&lt;guid&gt;</c> pass.
+/// refused, and on this machine only <c>CSPS_Dev</c>, <c>CSPS_E2E</c>, <c>CSPS_Rehearsal</c> and <c>CSPS_Test_&lt;guid&gt;</c> pass.
 /// "This machine" means a <c>(localdb)</c> instance, a loopback server (<c>127.0.0.1</c>, <c>localhost</c>, <c>::1</c> with
 /// or without brackets, <c>.</c>, <c>(local)</c>) with or without <c>tcp:</c>, or an <c>np:</c> named pipe on one of those
 /// servers or a <c>LOCALDB#</c> pipe name (IN-07).
@@ -87,7 +87,7 @@ public static partial class BootstrapTargetGuard
 
         if (!isCiScanDatabase && IsLocalServer(builder.DataSource) && !LocalDatabase().IsMatch(database))
         {
-            return Refused(database, $"On this machine the command touches only CSPS_Dev, CSPS_E2E or CSPS_Test_<guid>, not '{database}'.");
+            return Refused(database, $"On this machine the command touches only CSPS_Dev, CSPS_E2E, CSPS_Rehearsal or CSPS_Test_<guid>, not '{database}'.");
         }
 
         if (string.IsNullOrWhiteSpace(confirmedDatabase))
@@ -171,6 +171,6 @@ public static partial class BootstrapTargetGuard
 
     private static BootstrapTargetCheck Refused(string? database, string reason) => new(false, database, reason);
 
-    [GeneratedRegex("^(CSPS_Dev|CSPS_E2E|CSPS_Test_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^(CSPS_Dev|CSPS_E2E|CSPS_Rehearsal|CSPS_Test_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LocalDatabase();
 }

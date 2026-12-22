@@ -5,13 +5,26 @@ namespace Csps.ArchitectureTests;
 /// <summary>
 /// Text rules for the legacy rehearsal script (16 D-24 to D-27, D-37; threats T-16-51 to T-16-54). The script is never run here, because it restores the
 /// real backup. The rules read its text: it names only the rehearsal database and the legacy restore, runs one fixed sqlcmd line over the generated
-/// script file, restores through its own receipt, hands the Manager file only to a child process, prints none of its values, reads no input and times
-/// each step.
+/// script file, restores through its own receipt, hands the Manager values only to a child process's start info, prints none of them, reads one
+/// prompt after the preflight and times each step.
 /// </summary>
 public sealed partial class RehearsalScriptTests
 {
     private const string ScriptPath = "tools/scripts/Invoke-LegacyRehearsal.ps1";
-    private const string SqlcmdLine = "sqlcmd -S \"(localdb)\\MSSQLLocalDB\" -d CSPS_Rehearsal -b -I -i $schemaPath | Out-Host";
+    private const string RestoreScriptPath = "tools/scripts/Restore-LegacyReceipt.ps1";
+    private const string SqlcmdLine = "return (Invoke-Native 'sqlcmd' @('-S', '(localdb)\\MSSQLLocalDB', '-d', 'CSPS_Rehearsal', '-b', '-I', '-i', $schemaPath))";
+    private const string SqlcmdCheckLine = "if ($null -eq (Get-Command sqlcmd -ErrorAction SilentlyContinue)) {";
+    private const string SqlcmdStopLine = "Stop-Script 'sqlcmd was not found. Install the SQL Server command-line tools, then run this again.'";
+    private const string PreflightClosingLine = "Write-Host 'Read the preflight lines above. If another project is busy, press Ctrl+C now and wait. Nothing has been changed yet.'";
+    private const string PromptLine = "[void](Read-Host 'Press Enter to start the rehearsal, or Ctrl+C to stop')";
+    private const string GitReaderLine = "function Invoke-GitRead([string[]]$arguments) {";
+    private const string GitCallLine = "$lines = @(& git @arguments)";
+    private const string GitHeadLine = "$head = Invoke-GitRead @('rev-parse', 'HEAD')";
+    private const string GitStatusLine = "$status = Invoke-GitRead @('status', '--porcelain')";
+    private const string GitUnknownLine = "return 'Commit: unknown (git could not be read)'";
+    private const string RehearsalName = "CSPS_Rehearsal";
+
+    private static readonly string[] ManagerFlags = ["--email", "--first-name", "--last-name"];
 
     [Fact]
     public void TheScriptNamesOnlyTheRehearsalDatabaseAndTheLegacyRestore()
@@ -37,33 +50,72 @@ public sealed partial class RehearsalScriptTests
     [InlineData("'CSPS_Legacy_Restore'", "CSPS_Legacy_Restore")]
     public void TheDatabaseScannerFindsEachName(string line, string expected) => DatabaseNames(line).ShouldBe([expected]);
 
-    [Fact]
-    public void TheDatabaseScannerIgnoresTheConnectionVariable() => DatabaseNames("$e['CSPS_BOOTSTRAP_CONNECTION'] = 1").ShouldBeEmpty();
+    [Theory]
+    [InlineData("$e['CSPS_BOOTSTRAP_CONNECTION'] = 1")]
+    [InlineData("$e['CSPS_BOOTSTRAP_EMAIL'] = 1")]
+    [InlineData("$e['CSPS_BOOTSTRAP_FIRST_NAME'] = 1")]
+    [InlineData("$e['CSPS_BOOTSTRAP_LAST_NAME'] = 1")]
+    public void TheDatabaseScannerIgnoresTheBootstrapVariables(string line) => DatabaseNames(line).ShouldBeEmpty();
 
     [Fact]
-    public void TheOnlySqlcmdCallIsTheOneFixedLineOverTheGeneratedScript()
+    public void TheOnlySqlcmdLinesAreTheCheckItsStopSentenceAndTheOneCallOverTheGeneratedScript()
     {
         var code = CodeOnly(ReadScript());
 
-        var calls = Lines(code).Select(static line => line.Trim()).Where(static line => SqlcmdCall().IsMatch(line)).ToList();
-        calls.ShouldBe([SqlcmdLine], "sqlcmd runs once, on the generated script file only (16 D-37).");
+        LinesNamingSqlcmd(code).ShouldBe([SqlcmdCheckLine, SqlcmdStopLine, SqlcmdLine], "sqlcmd is named in three lines only, and runs once, on the generated script file (16 D-37, D-93).");
 
-        code.ShouldNotContain("Invoke-Sqlcmd", Case.Insensitive);
-        Regex.IsMatch(code, @"sqlcmd[^\n]*\s-[Qq]\b", RegexOptions.CultureInvariant).ShouldBeFalse("No ad hoc query text is passed to sqlcmd.");
         code.ShouldContain("$schemaPath = Join-Path $workFolder 'rehearsal-schema.sql'", Case.Sensitive);
         code.ShouldContain("$workFolder = Join-Path $localRoot 'legacy-migration'", Case.Sensitive);
         code.ShouldContain("'--idempotent'", Case.Sensitive);
         code.ShouldContain("'--output', $schemaPath", Case.Sensitive);
     }
 
+    [Theory]
+    [InlineData("$x = sqlcmd -S x")]
+    [InlineData("(sqlcmd -S x)")]
+    [InlineData("Start-Process sqlcmd")]
+    [InlineData("Invoke-Native \"sqlcmd\" @('-Q')")]
+    [InlineData("Invoke-Native 'sqlcmd.exe' @('-Q')")]
+    [InlineData("sqlcmd -S x")]
+    [InlineData("& SqlCmd -S x")]
+    [InlineData("Invoke-Sqlcmd -Query x")]
+    public void TheSqlcmdScannerFindsEveryLineThatNamesIt(string line) => LinesNamingSqlcmd(line).ShouldBe([line]);
+
     [Fact]
-    public void TheSqlcmdScannerFindsOnlyAStartOfLineCall()
+    public void TheSqlcmdScannerIgnoresALineWithoutTheWord() => LinesNamingSqlcmd("Invoke-Native 'dotnet' @('build')").ShouldBeEmpty();
+
+    [Fact]
+    public void EveryDatabaseNamedByASwitchOrAConnectionKeyIsTheRehearsalDatabase()
     {
-        SqlcmdCall().IsMatch("sqlcmd -S x").ShouldBeTrue();
-        SqlcmdCall().IsMatch("& sqlcmd -S x").ShouldBeTrue();
-        SqlcmdCall().IsMatch("Invoke-Native 'sqlcmd' @('-Q')").ShouldBeTrue();
-        SqlcmdCall().IsMatch("Stop-Script 'sqlcmd was not found.'").ShouldBeFalse();
-        SqlcmdCall().IsMatch("if ($null -eq (Get-Command sqlcmd -ErrorAction SilentlyContinue)) {").ShouldBeFalse();
+        var code = CodeOnly(ReadScript());
+
+        var found = DatabaseValues(code);
+
+        found.ShouldContain(RehearsalName);
+        found.Count.ShouldBeGreaterThanOrEqualTo(2, "Both the sqlcmd database switch and the child's connection name the database.");
+        found.ShouldAllBe(static name => name == RehearsalName, "Every -d value and every Database= or Initial Catalog= value is the rehearsal database.");
+    }
+
+    [Theory]
+    [InlineData("sqlcmd -d master -b", "master")]
+    [InlineData("@('-S', 'x', '-d', 'tempdb', '-b')", "tempdb")]
+    [InlineData("'Server=x;Database=tempdb;'", "tempdb")]
+    [InlineData("'Server=x;Initial Catalog=msdb;'", "msdb")]
+    [InlineData("sqlcmd -d CSPS_Dev", "CSPS_Dev")]
+    public void TheDatabaseValueScannerFlagsAForeignName(string line, string expected) => DatabaseValues(line).ShouldBe([expected]);
+
+    [Theory]
+    [InlineData("sqlcmd -d CSPS_Rehearsal -b")]
+    [InlineData("'Server=(localdb)\\MSSQLLocalDB;Database=CSPS_Rehearsal;Integrated Security=true'")]
+    [InlineData("@('-S', 'x', '-d', 'CSPS_Rehearsal', '-b')")]
+    public void TheDatabaseValueScannerPassesTheRehearsalName(string line) => DatabaseValues(line).ShouldAllBe(static name => name == RehearsalName);
+
+    [Fact]
+    public void TheDatabaseValueScannerIgnoresOtherDashLettersAndWords()
+    {
+        DatabaseValues("dotnet build -nologo -v q").ShouldBeEmpty();
+        DatabaseValues("$a = 'Database'").ShouldBeEmpty();
+        DatabaseValues("-dryrun x").ShouldBeEmpty();
     }
 
     [Fact]
@@ -83,13 +135,18 @@ public sealed partial class RehearsalScriptTests
     }
 
     [Fact]
-    public void TheStepsRunInOrderAndThePreflightAndLocalDbComeFirst()
+    public void TheStepsRunInOrderAndThePreflightAndThePromptAndLocalDbComeFirst()
     {
         var code = CodeOnly(ReadScript());
 
         var markers = new[]
         {
             "$preflightPath, '-Ports', '5180,5115,7028,5199'",
+            PreflightClosingLine,
+            PromptLine,
+            "$runWatch.Restart()",
+            "$commitLine = Get-CommitLine",
+            "Write-Host $commitLine",
             "Invoke-Native 'sqllocaldb' @('start', 'MSSQLLocalDB')",
             "$buildExit = Invoke-Native 'dotnet' @('build', $project",
             "Invoke-Step 'restore and fingerprint'",
@@ -135,7 +192,6 @@ public sealed partial class RehearsalScriptTests
         }
 
         code.ShouldNotContain("--live", Case.Sensitive, "The rehearsal never goes to a live database.");
-        code.ShouldNotContain("Read-Host", Case.Sensitive);
     }
 
     [Fact]
@@ -148,10 +204,11 @@ public sealed partial class RehearsalScriptTests
         code.ShouldContain("The Manager file has no value for the key: $key.", Case.Sensitive);
         code.ShouldContain("--confirm-database ' + $rehearsalDatabase", Case.Sensitive);
         code.ShouldContain("tools/Csps.BootstrapManager", Case.Sensitive);
+        code.ShouldNotContain("cannot be used as an argument", Case.Sensitive, "No Manager value is an argument, so nothing is refused for being one.");
     }
 
     [Fact]
-    public void TheConnectionIsSetOnlyOnTheChildProcess()
+    public void TheConnectionAndTheManagerValuesAreSetOnlyOnTheChildProcess()
     {
         var code = CodeOnly(ReadScript());
 
@@ -161,6 +218,119 @@ public sealed partial class RehearsalScriptTests
         Regex.Count(code, @"EnvironmentVariables\['CSPS_BOOTSTRAP_CONNECTION'\]", RegexOptions.CultureInvariant).ShouldBe(1);
         code.ShouldContain("$start.EnvironmentVariables['CSPS_BOOTSTRAP_CONNECTION'] = $rehearsalConnection", Case.Sensitive);
         code.ShouldContain("$start.EnvironmentVariables['DOTNET_ENVIRONMENT'] = 'Development'", Case.Sensitive);
+
+        foreach (var (variable, key) in new[] { ("CSPS_BOOTSTRAP_EMAIL", "email"), ("CSPS_BOOTSTRAP_FIRST_NAME", "first-name"), ("CSPS_BOOTSTRAP_LAST_NAME", "last-name") })
+        {
+            Regex.Count(code, $@"EnvironmentVariables\['{variable}'\]", RegexOptions.CultureInvariant).ShouldBe(1, $"{variable} is set once on the start info.");
+            code.ShouldContain($"$start.EnvironmentVariables['{variable}'] = $managerValues['{key}']", Case.Sensitive);
+        }
+    }
+
+    [Fact]
+    public void TheChildsCommandLineHoldsNoManagerValueAndNoManagerFlag()
+    {
+        var code = CodeOnly(ReadScript());
+        var arguments = Lines(code).Select(static line => line.Trim()).Where(static line => line.StartsWith("$start.Arguments", StringComparison.Ordinal)).ToList();
+
+        arguments.ShouldBe(["$start.Arguments = 'run --no-build --project tools/Csps.BootstrapManager -- --confirm-database ' + $rehearsalDatabase + ' --public-base-url ' + $localSiteAddress"]);
+        arguments.ShouldAllBe(static line => !line.Contains("$managerValues", StringComparison.Ordinal) && !line.Contains("$found", StringComparison.Ordinal));
+        Lines(code).Where(NamesAManagerFlag).ShouldBeEmpty("The child's command line never carries --email, --first-name or --last-name.");
+
+        Lines(code).Where(static line => line.Contains("$managerValues[", StringComparison.Ordinal) && !line.Contains("EnvironmentVariables[", StringComparison.Ordinal) && !line.TrimStart().StartsWith("foreach ($hidden in", StringComparison.Ordinal))
+            .ShouldBeEmpty("A Manager value is used only on the start info and in the redaction list.");
+    }
+
+    [Theory]
+    [InlineData("$start.Arguments = 'run -- --email \"' + $managerValues['email'] + '\"'", true)]
+    [InlineData("$start.Arguments = 'run -- --first-name x'", true)]
+    [InlineData("$start.Arguments = 'run -- --last-name x'", true)]
+    [InlineData("$start.Arguments = 'run -- --confirm-database x'", false)]
+    public void TheManagerFlagScannerFindsAFlag(string line, bool found) => NamesAManagerFlag(line).ShouldBe(found);
+
+    [Fact]
+    public void TheScriptWaitsForEnterOnceAfterThePreflightAndTheWaitIsNotInTheTotal()
+    {
+        var script = ReadScript();
+        var code = CodeOnly(script);
+
+        Lines(code).Select(static line => line.Trim()).Where(static line => line.Contains("Read-Host", StringComparison.Ordinal)).ShouldBe([PromptLine], "The one prompt is the only input read.");
+        var closing = code.IndexOf(PreflightClosingLine, StringComparison.Ordinal);
+        var prompt = code.IndexOf(PromptLine, StringComparison.Ordinal);
+        var restart = code.IndexOf("$runWatch.Restart()", StringComparison.Ordinal);
+        var localDb = code.IndexOf("Invoke-Native 'sqllocaldb'", StringComparison.Ordinal);
+        closing.ShouldBeGreaterThan(0);
+        prompt.ShouldBeGreaterThan(closing, "The prompt comes after the preflight and its closing line.");
+        restart.ShouldBeGreaterThan(prompt, "The run stopwatch restarts after the owner answers.");
+        localDb.ShouldBeGreaterThan(restart, "Nothing is changed before the owner answers.");
+        Regex.Count(code, @"\$runWatch\.Restart\(\)", RegexOptions.CultureInvariant).ShouldBe(1);
+        HelpBlock().Match(script).Value.ShouldNotContain("reads no input", Case.Insensitive);
+        HelpBlock().Match(script).Value.ShouldContain("press Enter", Case.Sensitive);
+    }
+
+    [Fact]
+    public void EveryNativeCallClearsTheExitCodeFirstAndFailsWhenItStaysEmpty()
+    {
+        var code = CodeOnly(ReadScript());
+
+        foreach (var (name, call) in new[] { ("function Invoke-Native(", "& $file @arguments | Out-Host"), (GitReaderLine, GitCallLine) })
+        {
+            var start = code.IndexOf(name, StringComparison.Ordinal);
+            start.ShouldBeGreaterThanOrEqualTo(0, $"The script has no '{name}'.");
+            var body = code[start..code.IndexOf("\n}\n", start, StringComparison.Ordinal)];
+            var clear = body.IndexOf("$global:LASTEXITCODE = $null", StringComparison.Ordinal);
+            var run = body.IndexOf(call, StringComparison.Ordinal);
+            var empty = body.IndexOf("if ($null -eq $global:LASTEXITCODE)", StringComparison.Ordinal);
+            clear.ShouldBeGreaterThanOrEqualTo(0, $"{name} clears the exit code.");
+            run.ShouldBeGreaterThan(clear, $"{name} clears the exit code before the call.");
+            empty.ShouldBeGreaterThan(run, $"{name} checks for an empty exit code after the call.");
+            body.ShouldContain("$ErrorActionPreference = 'Continue'", Case.Sensitive, $"{name} runs under the same error setting as every native call.");
+        }
+
+        var nativeFunction = code[code.IndexOf("function Invoke-Native(", StringComparison.Ordinal)..];
+        nativeFunction[..nativeFunction.IndexOf("\n}\n", StringComparison.Ordinal)].ShouldContain("return 1", Case.Sensitive, "A program that cannot start fails.");
+    }
+
+    [Fact]
+    public void TheCallOperatorIsUsedOnlyByTheTwoNativeRunnersAndTheStepRunner()
+    {
+        var code = CodeOnly(ReadScript());
+
+        Lines(code).Select(static line => line.Trim()).Where(static line => CallOperator().IsMatch(line))
+            .ShouldBe(["& $file @arguments | Out-Host", GitCallLine, "$result = @(& $action)"], "Every program is started by Invoke-Native or the git reader.");
+    }
+
+    [Fact]
+    public void GitRunsReadOnlyInTwoPinnedCallsThroughOneReader()
+    {
+        var code = CodeOnly(ReadScript());
+
+        LinesNamingGit(code).ShouldBe([GitReaderLine, GitCallLine, GitHeadLine, GitStatusLine, GitUnknownLine], "git is read-only: rev-parse HEAD and status --porcelain, through one reader.");
+        Regex.IsMatch(code, @"(?<![\w-])git\s+(?:add|commit|push|pull|checkout|reset|clean|stash|rm|merge|rebase|config|tag|branch|fetch|clone|apply)\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase).ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("git status")]
+    [InlineData("$x = Invoke-GitRead @('log')")]
+    [InlineData("& GIT push")]
+    [InlineData("Start-Process 'git.exe'")]
+    public void TheGitScannerFindsEveryLineThatNamesIt(string line) => LinesNamingGit(line).ShouldBe([line]);
+
+    [Fact]
+    public void TheCommitLineIsBuiltOnceFromTwoReadsPrintedAndFirstInTheTimeTable()
+    {
+        var code = CodeOnly(ReadScript());
+
+        Regex.Count(code, @"\$commitLine = Get-CommitLine", RegexOptions.CultureInvariant).ShouldBe(1);
+        code.IndexOf("$commitLine = Get-CommitLine", StringComparison.Ordinal).ShouldBeLessThan(code.IndexOf("$buildExit = Invoke-Native", StringComparison.Ordinal), "The commit line is built before the builds.");
+        code.IndexOf("Write-Host $commitLine", StringComparison.Ordinal).ShouldBeLessThan(code.IndexOf("Invoke-Step 'restore and fingerprint'", StringComparison.Ordinal), "The commit line is printed before the first step.");
+        code.IndexOf("$lines.Add($commitLine)", StringComparison.Ordinal).ShouldBeGreaterThan(0);
+        code.IndexOf("$lines.Add($commitLine)", StringComparison.Ordinal).ShouldBeLessThan(code.IndexOf("'Step', 'Seconds', 'Exit code'", StringComparison.Ordinal), "The commit line is the first line of the time table.");
+        foreach (var form in new[] { "(working tree clean)", "(working tree has changes)", "Commit: unknown (git could not be read)", "'^[0-9a-f]{40}$'" })
+        {
+            code.ShouldContain(form, Case.Sensitive);
+        }
+
+        Lines(code).Where(static line => line.Contains("$status", StringComparison.Ordinal) && Printing().IsMatch(line)).ShouldBeEmpty("The status lines hold file names and are never printed.");
     }
 
     [Theory]
@@ -225,11 +395,11 @@ public sealed partial class RehearsalScriptTests
     }
 
     [Fact]
-    public void TheScriptWritesOnlyUnderTheLocalFolderAndReadsNoInput()
+    public void TheScriptWritesOnlyUnderTheLocalFolderAndReadsNoInputExceptTheOnePrompt()
     {
         var code = CodeOnly(ReadScript());
 
-        foreach (var banned in new[] { "Out-File", "Set-Content", "Add-Content", "Read-Host", "[Console]::In", "[Console]::ReadLine", "ReadKey", "$input", "Get-Clipboard", "Invoke-WebRequest", "Invoke-RestMethod", "Remove-Item", "git " })
+        foreach (var banned in new[] { "Out-File", "Set-Content", "Add-Content", "[Console]::In", "[Console]::ReadLine", "ReadKey", "$input", "Get-Clipboard", "Invoke-WebRequest", "Invoke-RestMethod", "Remove-Item" })
         {
             code.ShouldNotContain(banned, Case.Sensitive, $"The script must not use '{banned}'.");
         }
@@ -271,6 +441,38 @@ public sealed partial class RehearsalScriptTests
         Regex.IsMatch(script, @"\b(password|pwd)\s*=", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant).ShouldBeFalse();
     }
 
+    [Fact]
+    public void TheRestoreHasAutoCloseOffBeforeItIsMarkedReadOnlyOnBothPaths()
+    {
+        var path = RepoRoot.PathOf(RestoreScriptPath);
+        File.Exists(path).ShouldBeTrue($"{RestoreScriptPath} is missing.");
+        var code = CodeOnly(File.ReadAllText(path).ReplaceLineEndings("\n"));
+
+        ReadOnlyStepProblems(code).ShouldBeEmpty("AUTO_CLOSE is turned off on the legacy restore right before it is marked read-only (16 D-97).");
+        Lines(code).Select(static line => line.Trim()).Where(static line => line.Contains("ALTER DATABASE", StringComparison.OrdinalIgnoreCase)).ToList().ShouldBe(
+        [
+            "$autoClose.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET AUTO_CLOSE OFF;'",
+            "$readOnly.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET READ_ONLY WITH ROLLBACK IMMEDIATE;'",
+            "$drop.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [CSPS_Legacy_Restore];'",
+        ]);
+
+        var start = code.IndexOf("function Set-RestoreReadOnly(", StringComparison.Ordinal);
+        start.ShouldBeGreaterThanOrEqualTo(0);
+        var body = code[start..code.IndexOf("\n}\n", start, StringComparison.Ordinal)];
+        body.IndexOf("[void]$autoClose.ExecuteNonQuery()", StringComparison.Ordinal).ShouldBeGreaterThan(0);
+        body.IndexOf("[void]$autoClose.ExecuteNonQuery()", StringComparison.Ordinal).ShouldBeLessThan(body.IndexOf("[void]$readOnly.ExecuteNonQuery()", StringComparison.Ordinal), "AUTO_CLOSE is turned off before the read-only statement runs, on the same connection.");
+        Regex.Count(code, @"^\s*Set-RestoreReadOnly \$\w+\s*$", RegexOptions.CultureInvariant | RegexOptions.Multiline).ShouldBe(2, "Both the -MakeReadOnly path and the restore path go through the one function.");
+    }
+
+    [Theory]
+    [InlineData("$a.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET READ_ONLY WITH ROLLBACK IMMEDIATE;'", 1)]
+    [InlineData("$a.CommandText = 'ALTER DATABASE [CSPS_Dev] SET AUTO_CLOSE OFF;'\n$b.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET READ_ONLY WITH ROLLBACK IMMEDIATE;'", 1)]
+    [InlineData("$b.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET READ_ONLY WITH ROLLBACK IMMEDIATE;'\n$a.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET AUTO_CLOSE OFF;'", 1)]
+    [InlineData("$a.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET AUTO_CLOSE ON;'\n$b.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET READ_ONLY WITH ROLLBACK IMMEDIATE;'", 1)]
+    [InlineData("$a.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET AUTO_CLOSE OFF;'\n$b.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET READ_ONLY WITH ROLLBACK IMMEDIATE;'", 0)]
+    public void TheReadOnlyStepScannerFindsAMissingWrongOrLateAutoCloseStatement(string code, int problems) =>
+        ReadOnlyStepProblems(code).Count.ShouldBe(problems);
+
     private static string ReadScript()
     {
         var path = RepoRoot.PathOf(ScriptPath);
@@ -290,6 +492,51 @@ public sealed partial class RehearsalScriptTests
     private static List<string> DatabaseNames(string text) =>
         DatabaseName().Matches(text).Select(static match => match.Value).ToList();
 
+    // The value after every -d switch (bare or in an argument array) and after every Database= or Initial Catalog= key.
+    private static List<string> DatabaseValues(string text) =>
+        [.. DatabaseSwitch().Matches(text).Select(static match => match.Groups["name"].Value), .. DatabaseKey().Matches(text).Select(static match => match.Groups["name"].Value)];
+
+    // Every line that holds the word, in any letter case, trimmed.
+    // What is wrong with the restore's read-only step: no AUTO_CLOSE OFF statement, one that names another database, or one that comes after SET READ_ONLY.
+    private static List<string> ReadOnlyStepProblems(string code)
+    {
+        var problems = new List<string>();
+        var lines = Lines(code);
+        var readOnly = Array.FindIndex(lines, static line => line.Contains("SET READ_ONLY", StringComparison.OrdinalIgnoreCase));
+        var autoClose = Array.FindIndex(lines, static line => line.Contains("SET AUTO_CLOSE OFF", StringComparison.OrdinalIgnoreCase));
+        if (readOnly < 0)
+        {
+            problems.Add("There is no read-only statement.");
+        }
+
+        if (autoClose < 0)
+        {
+            problems.Add("There is no AUTO_CLOSE OFF statement.");
+            return problems;
+        }
+
+        if (!lines[autoClose].Contains("[CSPS_Legacy_Restore]", StringComparison.Ordinal))
+        {
+            problems.Add("The AUTO_CLOSE OFF statement names another database.");
+        }
+
+        if (readOnly >= 0 && autoClose > readOnly)
+        {
+            problems.Add("The AUTO_CLOSE OFF statement comes after the read-only statement.");
+        }
+
+        return problems;
+    }
+
+    private static bool NamesAManagerFlag(string line) => ManagerFlags.Any(flag => line.Contains(flag, StringComparison.Ordinal));
+
+    private static List<string> LinesNamingSqlcmd(string code) => LinesContaining(code, "sqlcmd");
+
+    private static List<string> LinesNamingGit(string code) => LinesContaining(code, "git");
+
+    private static List<string> LinesContaining(string code, string word) =>
+        Lines(code).Select(static line => line.Trim()).Where(line => line.Contains(word, StringComparison.OrdinalIgnoreCase)).ToList();
+
     private static List<string> ParameterNames(string script)
     {
         var block = ParamSection().Match(CodeOnly(script));
@@ -303,13 +550,21 @@ public sealed partial class RehearsalScriptTests
     [GeneratedRegex(@"<#.*?#>", RegexOptions.Singleline | RegexOptions.CultureInvariant)]
     private static partial Regex HelpBlock();
 
-    // A database name: CSPS_ and a word, other than the connection variable of the bootstrap command.
-    [GeneratedRegex(@"\bCSPS_(?!BOOTSTRAP_CONNECTION\b)[A-Za-z0-9_]+", RegexOptions.CultureInvariant)]
+    // A database name: CSPS_ and a word, other than the bootstrap command's variables (CSPS_BOOTSTRAP_...).
+    [GeneratedRegex(@"\bCSPS_(?!BOOTSTRAP_)[A-Za-z0-9_]+", RegexOptions.CultureInvariant)]
     private static partial Regex DatabaseName();
 
-    // A line that starts a sqlcmd call, directly, through the call operator or through the native runner.
-    [GeneratedRegex(@"^(?:&\s*)?(?:sqlcmd\b|Invoke-Native\s+'sqlcmd')", RegexOptions.CultureInvariant)]
-    private static partial Regex SqlcmdCall();
+    // The value of a -d switch: bare ("-d name") or in an argument array ("'-d', 'name'").
+    [GeneratedRegex(@"(?<![\w-])'?-d'?(?:\s*,\s*|\s+)['""]?(?<name>[^\s'"",)]+)", RegexOptions.CultureInvariant)]
+    private static partial Regex DatabaseSwitch();
+
+    // The value of a Database= or Initial Catalog= key in a connection string.
+    [GeneratedRegex(@"\b(?:Database|Initial\s+Catalog)\s*=\s*(?<name>[^;'""\s]+)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex DatabaseKey();
+
+    // The call operator, at the start of a line or after an opening bracket, a space, an at sign, an equals sign or a pipe.
+    [GeneratedRegex(@"(?:^|[\s(@=;|])&\s", RegexOptions.CultureInvariant)]
+    private static partial Regex CallOperator();
 
     [GeneratedRegex(@"\$env:\w+\s*[-+*/]?=(?!=)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex EnvironmentAssignment();

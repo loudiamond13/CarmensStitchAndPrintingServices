@@ -48,6 +48,8 @@ internal static class Program
 
     private const string RehearsalResetFailedMessage = "The rehearsal database could not be reset. No details are printed. Check that LocalDB is running and that nothing else is using the rehearsal database, then run it again.";
 
+    private const string RehearsalResetStoppedMessage = "The reset was stopped. Run rehearsal-reset again before the next step.";
+
     // Verb name to its handler and the options it accepts. Each verb says whether it writes without --dry-run.
     internal static readonly IReadOnlyDictionary<string, Verb> Verbs = new Dictionary<string, Verb>(StringComparer.Ordinal)
     {
@@ -224,9 +226,14 @@ internal static class Program
         bool levelOk;
         try
         {
-            levelOk = await RehearsalDatabase.ResetAsync(seams.LocalTargetConnection, readLevel, cancellationToken).ConfigureAwait(false);
+            levelOk = await RehearsalDatabase.ResetAsync(seams.LocalTargetConnection, seams.AllowedLocalTarget, seams.LocalDataSource, readLevel, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception) when (cancellationToken.IsCancellationRequested)
+        {
+            await error.WriteLineAsync(RehearsalResetStoppedMessage).ConfigureAwait(false);
+            return Failed;
+        }
+        catch (Exception)
         {
             await error.WriteLineAsync(RehearsalResetFailedMessage).ConfigureAwait(false);
             return Failed;
