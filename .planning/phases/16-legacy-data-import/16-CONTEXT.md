@@ -1,6 +1,6 @@
 # Phase 16: Legacy Data Import - Context
 
-*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-22T11:48:10-06:00*
+*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-22T12:37:00-06:00*
 
 **Gathered:** 2026-12-12
 **Status:** Ready for planning
@@ -168,6 +168,8 @@ The data rules are fixed by the approved `.planning/LEGACY-MAPPING.md` (15 D-55)
 - **D-118:** 16-32 Q2: the gate keeps its 120-minute limit. The coordinator reads the gate time from the next full run and opens a follow-up only if it gets close to the limit (past about 110 minutes). (owner, 2026-12-22)
 - **D-119:** 16-32 Q3: tests/Csps.CiMailbox.Tests, which no CI job runs today, goes to a later quick task: add it to the gate unit tests plus a fact that every solution test project runs in some CI job. Not part of 16-32. (owner, 2026-12-22)
 - **D-120:** 16-32 wording rows W1 to W10 are approved as written in the plan. (owner, 2026-12-22)
+- **D-121:** The 16-32 review warnings WR17-01 and WR17-02 are fixed before the push, in new plan 16-33 (wave 15b, before 16-22). WR17-01: the package proof counts only the "legacy tests" run from the same CI run (check suite) as the green "gate (full)". WR17-02: facts forbid continue-on-error, a step-level if or a shell without -e on the legacy job, and pin the result case block exactly. IN17-01 to IN17-03 join the post-rehearsal follow-up. (owner, 2026-12-22)
+- **D-122:** The W7 checkout row wording "Fetches the commit being tested, without history, because these tests use none" replaces the approved D-120 text, since the legacy job checks out without history. (owner, 2026-12-22)
 - **Not asked, kept as locked:** `MoneyTransfer.Import` (P4) is built and unit-tested as approved but not called by the tool; any transfer outside the 15 D-36 skip class (LEGACY-MAPPING) is a D-01 rejected row. Note: 16 D-36 above is a different ruling from 15 D-36. Company expense writes go through a small `ImportCompanyExpensesHandler` in Application (Claude's call, research Q8).
 
 ### Claude's Discretion

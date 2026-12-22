@@ -1,6 +1,6 @@
 # Roadmap: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-22T11:42:25-06:00*
+*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-22T12:37:44-06:00*
 
 ## Overview
 
@@ -1675,7 +1675,7 @@ Plans:
 
 **Research flag:** Needs research. The import route into the live database (the host's one database has been CSPS's since Phase 3) is LOW confidence, and whether the image mapping can resume depends on how legacy images turn out to be stored.
 
-**Plans**: 30/32 plans executed in 17 waves (planned 2026-12-12, revised the same day to keep each plan small; code plans lead with an end-to-end tracer task; TDD; no UI contract (16 D-42); owner gates in 16-12, 16-22 and 16-23)
+**Plans**: 30/33 plans executed in 18 waves (planned 2026-12-12, revised the same day to keep each plan small; code plans lead with an end-to-end tracer task; TDD; no UI contract (16 D-42); owner gates in 16-12, 16-22 and 16-23)
 **Wave 1**
 - [x] 16-01-PLAN.md (wave 1): company expense import factory and the `LegacyId` column with its filtered unique index (MIG-03)
 - [x] 16-02-PLAN.md (wave 1): audit lines keep `L` order numbers (P1) and one attribution helper shows "Legacy import" (P5)
@@ -1737,10 +1737,13 @@ Plans:
 - [x] 16-32-PLAN.md (wave 15): the legacy test projects get their own CI job beside the gate (16 D-116): the gate keeps its 120-minute limit and runs no legacy project, `gate result` needs both jobs on a full run, a push to main skips the heavy suite only when both passed on the pull request, the merge gate case is pinned, and the CI guides and their doc facts are updated
 
 **Wave 16** *(blocked on Wave 15 completion)*
-- [ ] 16-22-PLAN.md (wave 16): owner rehearsal runs (two clean plus one interrupted) and sign-off (SC5)
+- [ ] 16-33-PLAN.md (wave 16): 16-32 review fixes before the push (16 D-121): the package proof matches legacy tests to the green gate (full) by check suite, and facts forbid the legacy bypass edits and pin the gate result case block
 
 **Wave 17** *(blocked on Wave 16 completion)*
-- [ ] 16-23-PLAN.md (wave 17): owner's look-only dry run against the live database (16 D-22)
+- [ ] 16-22-PLAN.md (wave 17): owner rehearsal runs (two clean plus one interrupted) and sign-off (SC5)
+
+**Wave 18** *(blocked on Wave 17 completion)*
+- [ ] 16-23-PLAN.md (wave 18): owner's look-only dry run against the live database (16 D-22)
 
 ### Phase 17: Legacy Data Cutover
 
@@ -1848,7 +1851,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 17. Decimal insertion
 | 13. Quote Inquiries | 27/27 | Complete    | 2026-11-26 |
 | 14. Hardening & Release Readiness | 43/43 | Complete    | 2026-12-09 |
 | 15. Legacy Discovery & Mapping | 19/19 | Complete    | 2026-12-11 |
-| 16. Legacy Data Import | 30/32 | In Progress | - |
+| 16. Legacy Data Import | 30/33 | In Progress | - |
 | 17. Legacy Data Cutover | 0/TBD | Not started | - |
 
 ## Backlog

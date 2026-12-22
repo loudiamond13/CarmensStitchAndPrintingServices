@@ -1,7 +1,7 @@
 ---
 phase: 16-legacy-data-import
 created: 2026-12-15T19:30:00-06:00
-updated: 2026-12-22T08:12:32-06:00
+updated: 2026-12-22T12:37:00-06:00
 reviewed: 2026-12-15T19:45:53-06:00
 depth: standard
 files_reviewed: 98
@@ -2353,3 +2353,118 @@ _Depth: standard_
 | IN16-05 | Deferred to the follow-up (D-110): a fact pins N3 and it moves to the end of its paragraph. |
 
 Owner rulings: D-110 and D-111.
+
+## Wave 15 review (16-32)
+
+*Created: 2026-12-22T12:34:41-06:00 · Updated: 2026-12-22T12:34:41-06:00*
+
+**Reviewed:** 2026-12-22
+**Depth:** standard, with extra depth on the six focus points (bypass paths of `gate result`, what the legacy job lacks, ci-classify with many or repeated check runs, Actions security, docs against the yml, whether the tests pin the behavior)
+**Plans:** 16-32 (the legacy test projects in their own CI job, under 16 D-116 to D-120).
+**Files Reviewed:** the 8 files of `git diff 86c194df..4803fe02`: `.github/workflows/ci.yml`, `tests/Csps.ArchitectureTests/CiWorkflowTests.cs`, `web/scripts/ci-classify.mjs`, `web/scripts/ci-classify.test.ts`, `web/scripts/merge-gate.test.ts`, `docs/operations/ci.md`, `docs/operations/branch-rules.md` and `docs/development.md`. To trace behavior I also read `web/scripts/merge-gate.mjs` (the check and ship-note rules), `weekly.yml`, `Directory.Build.props`, `tests/Csps.Testing/SqlServerInstance.cs`, the csproj files of the three legacy test projects, `Csps.Legacy.Testing` and `Csps.Server`, and every repository file read in the legacy tests. I read the check runs on six recent PR head commits through `gh api` (read only) to see how GitHub lists repeated runs. I did not build or run anything, and I changed nothing on GitHub.
+**Findings:** 0 Critical, 2 Warning, 3 Info. No necessity finding: every new guard covers a state CI can really reach.
+
+### Summary
+
+**No blocker.** As written, `gate result` cannot pass while the legacy tests failed or never ran. A full run needs `success` from both jobs. Docs and package runs need the legacy job to be `skipped`, and the job can only be skipped in those modes. A classify failure leaves `MODE` empty and fails. A cancelled run still reaches the `always()` result job and fails. The legacy job lacks nothing the gate gave these tests.
+
+The first warning is a regression in the package proof. `legacy tests` has one fixed name in every mode, so a cancelled or skipped `legacy tests` from another CI run on the same head commit blocks the proof. Main then runs the full suite again. The live check runs on PR #49's head show this pattern already: two CI check suites, one cancelled. The gate never had this problem, because its name carries the mode (WR17-01). The second warning is about the facts. They pin what must be present but not what must be absent. A single added line (`continue-on-error`, a step `if:`, or one extra pass case) would let `gate result` pass with the legacy tests failed or skipped, and every fact would stay green (WR17-02).
+
+**Each focus point.**
+
+| Focus point | Verdict |
+|---|---|
+| 1. A path where `gate result` passes while the legacy tests failed or never ran | **Holds for the yml as it is.** Classify fails: gate and legacy are skipped, `MODE` is empty, and `:skipped:skipped` hits `*)` and exits 1. Workflow cancelled: the `always()` job runs and sees `cancelled`, so it fails. Legacy timeout or failure in full mode: `full:success:failure` or `full:success:cancelled` fails. `docs:success:success` cannot happen, because the job's `if:` allows full mode only. The weekly `workflow_call` gets `full` (event `schedule`), so the job runs there too. The open holes need an edit, and no fact catches that edit (WR17-02). |
+| 2. Does the legacy job lack anything the tests need? | **Holds.** The tests read only tracked files from the repository root: `tools/**/*.cs`, `tests/**/*.cs` (bin and obj skipped), `.planning/LEGACY-SCHEMA.md`, `.planning/LEGACY-MAPPING.md` (both tracked), `.gitignore` and the docs. A shallow checkout has all of them. No test starts a process, calls git or uses a dotnet tool. `Csps.Server.csproj` has no npm or web build target, and `Csps.Testing` copies a stub web root. In the gate, these tests ran before `5 test secrets`, so they never had the dev secrets or the HTTPS certificate. `SqlServerInstance` reads `CSPS_TEST_SQL`, which is set at job level, and Testcontainers uses the runner's Docker. `TreatWarningsAsErrors` and `RestoreLockedMode` (when `CI=true`) come from `Directory.Build.props`, so they apply to the per-project builds. |
+| 3. ci-classify with many check runs, reruns, or a run still in progress | **Partly.** A run still in progress or queued, and a success next to a failure, are all unproven and tested. One page of 100 runs is read, and anything past it falls back to `full`, which is safe. But GitHub's default listing returns one run per name **per check suite**, so every CI run on the head commit adds its own `legacy tests` run. A cancelled or skipped one blocks the proof (WR17-01). |
+| 4. Actions security | **Holds.** The job grants `contents: read` only, the top level stays `permissions: {}`, and checkout sets `persist-credentials: false`. The three `uses:` lines are the gate's SHA pins, and a fact compares them. No `${{ }}` appears in a legacy run block. The result step gets job results through env only. No secret is used. Cache: a PR run writes only to its own PR scope, and only push runs on main write to the main scope, as before. The shared cache key has a side effect, but it is not a security problem (IN17-01). |
+| 5. Docs and yml agree | **Holds.** ci.md (the `legacy tests` intro and its six step rows, the time limit line, the permissions line, the `report` row, "Pushes to main", the workflows table), branch-rules.md and development.md all match the yml: needs `classify` only, full mode only, 60 and 120 minutes, the env values, the shallow checkout row, stops at the first failure (default `bash -e`), and the three-way rule. |
+| 6. Do the tests pin the behavior? | **Partly.** The exact `needs`, env, case subject, run bodies, step names, pins and cache inputs are pinned. Nothing forbids `continue-on-error`, a step-level `if:` or `shell:` in the legacy job, or an extra pass case in the result script (WR17-02). The merge-gate ship-note parent rule has no `legacy tests` case (IN17-02). |
+
+### Warnings
+
+#### WR17-01: A cancelled or skipped `legacy tests` run from another CI run on the same head commit blocks the package proof, so main reruns the whole heavy suite
+
+**File:** `web/scripts/ci-classify.mjs:196-205`; `.github/workflows/ci.yml:337-340`, `:387`
+**Issue:** `findProvenTree` requires every check run named `legacy tests` on the PR head to be completed with success. GitHub's check-run listing (default `filter=latest`) keeps one run per name per check suite, and each CI workflow run is its own check suite. I confirmed this on PR #49's head `6b551a54`: it lists `classify` twice (success in suite `...271300`, cancelled in suite `...247853`) and `gate result` twice. The gate was safe from this by design. In the cancelled suite, its check run is named `gate (${{ needs.classify.outputs.mode }})`, not `gate (full)`, and a draft run reports `gate (fast)`. The comment at ci.yml:387 says ci-classify relies on that. `legacy tests` is a fixed name in every mode. So any second CI run on the same head leaves a `legacy tests` run that is `cancelled` or `skipped`. That happens with a superseded run (the concurrency cancel), with a draft run before `ready_for_review` on the same commit, and with a close and reopen. Each case makes the head unprovable for good. The new test row "a skipped legacy tests run" (ci-classify.test.ts) pins the per-run rule, but no row covers two suites.
+**Failure scenario:** The owner opens PR #50 as a draft, then marks it ready with no new push. The head now has `legacy tests: skipped` (draft run) and `legacy tests: success` (full run). After the merge, the push to main logs "the legacy tests run on the pull request head did not succeed, so the full gate runs". It then runs the whole suite again: about 110 gate minutes plus the legacy job, and the deploy package waits for it. This fails toward `full`, so it is safe, but it undoes the package-mode saving for a common flow. D-117 meant to keep that saving for a tree that passed everything.
+**Fix:** Pair the legacy run with the gate run of the same check suite (the check-run object carries `check_suite.id`). Ignore legacy runs from suites that have no `gate (full)` run. This still meets D-117: the head needs a green `gate (full)` and a green `legacy tests`, from the same CI run.
+```js
+const suiteOf = (run) => (isRecord(run) && isRecord(run.check_suite) ? run.check_suite.id : undefined);
+const passed = (run) => isRecord(run) && run.status === 'completed' && run.conclusion === 'success';
+
+const gateRuns = runs.filter((run) => isRecord(run) && run.name === GATE_CHECK);
+if (gateRuns.length === 0) return unproven(`the pull request head has no ${GATE_CHECK} run`);
+if (!gateRuns.every(passed)) return unproven(`the ${GATE_CHECK} run on the pull request head did not succeed`);
+const suites = new Set(gateRuns.map(suiteOf));
+if (suites.has(undefined)) return unproven('a check run has no check suite id');
+const legacyRuns = runs.filter((run) => isRecord(run) && run.name === LEGACY_CHECK && suites.has(suiteOf(run)));
+if (legacyRuns.length === 0) return unproven(`the pull request head has no ${LEGACY_CHECK} run`);
+if (!legacyRuns.every(passed)) return unproven(`the ${LEGACY_CHECK} run on the pull request head did not succeed`);
+```
+Add test rows: a green gate and a green legacy run in suite A, plus a cancelled legacy run in suite B, is proven; a green legacy run only in a suite with no `gate (full)` is unproven; a run with no suite id is unproven. The reason wording does not change. The pairing rule is a behavior change in the proof, so confirm it with the owner as a reading of D-117.
+
+#### WR17-02: The facts pin what must be present but not what must be absent, so a one-line edit lets `gate result` pass while the legacy tests failed or did not run
+
+**File:** `tests/Csps.ArchitectureTests/CiWorkflowTests.cs` (`LegacyJobRunsOnlyInFullModeBesideTheGate`, `LegacyJobRunsTheThreeLegacyProjectsInOrder`, `GateResultJobIsTheRequiredCheck`); `.github/workflows/ci.yml:337-381`, `:401-410`
+**Issue:** T-16-120 is the plan's high-severity threat, and it names these facts as its mitigation. They use `ShouldContain` on lines and exact run bodies, so they pass when a line is added. Any of these additions keeps every fact green and lets the required check pass:
+- `continue-on-error: true` on the `3 legacy tests` step. The step's failure becomes a success, so the job reports `success`. Set on the job, it also lets the run pass when the job fails. No fact in the repository mentions `continue-on-error` (I searched `.github/workflows` and `tests/Csps.ArchitectureTests`).
+- A step-level `if:` on `3 legacy tests`, for example `if: github.event_name == 'push'`. The step is skipped, the job reports `success`, and no test ran.
+- `shell: bash {0}` on that step. That shell has no `-e`, so only the last `dotnet test` decides the exit code, and a LegacyFitCheck or Legacy.Shared failure is lost.
+- An extra pass case in the result script, such as a new `full:success:*)` line above `*)`. The fact checks that the pass line is present and that `fast:` is absent, but not that it is the only pass case.
+**Fix:** Pin what must be absent as well:
+```csharp
+[Fact]
+public void LegacyResultCannotBeMaskedOrSkipped()
+{
+    WorkflowText.Lines(CiPath).ShouldNotContain(
+        line => line.TrimStart().StartsWith("continue-on-error", StringComparison.Ordinal),
+        "A masked failure would let gate result pass while a job failed (16 D-116).");
+
+    var testStep = JobStep(JobById("legacy"), "3 legacy tests").Select(line => line.Trim()).ToList();
+    testStep.ShouldNotContain(line => line.StartsWith("if:", StringComparison.Ordinal) || line.StartsWith("shell:", StringComparison.Ordinal),
+        "The legacy tests step always runs, with the default bash -e shell.");
+
+    var script = WorkflowText.RunBlocks(WorkflowText.Steps(JobById("result").Lines).Single()).Single();
+    script.Split('\n').Count(line => line.TrimEnd().EndsWith(')', StringComparison.Ordinal) && !line.Contains("\"", StringComparison.Ordinal))
+        .ShouldBe(2, "Exactly one pass case and the catch-all.");
+}
+```
+Or pin the whole case block with `ShouldBe`, as `IntegrationTestsRunTheInfrastructureAndServerProjects` already does for its run body.
+
+### Info
+
+#### IN17-01: The shared NuGet cache key lets the legacy job save first, so the cache no longer holds the gate's runtime packs and local tools
+
+**File:** `.github/workflows/ci.yml:360-366`, `:104-107`, `:297-300`; plan T-16-127
+**Issue:** T-16-127 accepts the shared key because "the cache content is the same". It is not the same. The gate also runs `dotnet tool restore`, and `7 package publish` restores the win-x64 runtime packs (the ci.yml:299 comment says the solution restore has none). Both go into `~/.nuget/packages`. The legacy job ends in about 30 minutes and the gate in about 110. When the key misses, the legacy job saves first, without those packages. The gate's later save is then refused because the key exists. So for that whole lock-file era, every gate run downloads the runtime packs and tools again. This hits PRs that change lock files, and the main scope whenever a push to main runs in full mode (more often because of WR17-01). The cost is some seconds per run and one more dependency on nuget.org, on a job near its limit. It is not a correctness or security issue: locked mode checks every package hash.
+**Fix:** Give the legacy job its own key, and let it fall back to the gate's fuller cache: `key: nuget-legacy-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}` with `restore-keys` `nuget-legacy-${{ runner.os }}-` then `nuget-${{ runner.os }}-`. The gate's restore key `nuget-${{ runner.os }}-` does not match the legacy prefix. Change `LegacyJobUsesTheGatePinsAndCache` to compare the pin and path only. Or restore-only in the legacy job, but `actions/cache/restore` is a new action path and needs the owner.
+
+#### IN17-02: The merge-gate characterization tests do not cover the ship-note parent rule
+
+**File:** `web/scripts/merge-gate.test.ts:368-380` (ship-note block); `web/scripts/merge-gate.mjs:328-351`
+**Issue:** The new tests pin the head-commit rule for `legacy tests`. The ship-note path reads the parent commit's checks instead (`parentReasons`), and no test feeds it a parent with `gate (full)` success and `legacy tests` failed, cancelled or in progress. The code refuses all three today (any status other than completed is refused, and so is any conclusion outside `success`, `skipped` and `neutral`), so this is a gap in the tests only.
+**Fix:** Add three rows to the ship-note block: `parentChecks: [run('gate (full)'), run('legacy tests', 'failure')]`, the same with `'cancelled'`, and one with `status: 'in_progress'`. Each is refused with the existing ship-note reason form.
+
+#### IN17-03: `OnlyTheGateJobHasAGateCheckName` throws on any non-gate job with a second `name:` line
+
+**File:** `tests/Csps.ArchitectureTests/CiWorkflowTests.cs` (`OnlyTheGateJobHasAGateCheckName`, the `.Single(line => line.StartsWith("name: "))` over every trimmed job line)
+**Issue:** The fact takes the one trimmed line that starts with `name: ` anywhere in the job. Step names are safe, because they start with `- name:`. But a `with:` block such as `upload-artifact`'s `name: some-report` (the gate already has two) would make `.Single` throw "Sequence contains more than one matching element" in a later non-gate job. The message would not say what rule broke.
+**Fix:** Read the job's own `name:` only: the first line at the job's key indent (for example, the first line of `job.Lines` that starts with `name: ` before `steps:`), or a helper in `WorkflowText` that returns a top-level job key.
+
+---
+
+_Wave 15 (16-32) reviewed: 2026-12-22T12:34:41-06:00_
+_Reviewer: Claude (gsd-code-reviewer)_
+_Depth: standard_
+
+## Wave 15 outcomes (owner, 2026-12-22)
+
+| ID | Outcome |
+|---|---|
+| WR17-01 | Fix now in plan 16-33 (D-121): match the legacy tests run to the green gate (full) run by check suite. |
+| WR17-02 | Fix now in plan 16-33 (D-121): facts forbid the bypass edits and pin the result case block. |
+| IN17-01 | Deferred to the post-rehearsal follow-up (D-121): give the legacy job its own NuGet cache key. |
+| IN17-02 | Deferred to the post-rehearsal follow-up (D-121): merge-gate tests for the ship-note parent rule with a failed, cancelled or running legacy tests check. |
+| IN17-03 | Deferred to the post-rehearsal follow-up (D-121): make OnlyTheGateJobHasAGateCheckName robust to a second name line. |
+| W7 wording | Accepted by the owner (D-122). |
