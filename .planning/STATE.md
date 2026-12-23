@@ -4,10 +4,10 @@ current_phase: 16
 current_phase_name: Legacy Data Import
 status: executing
 stopped_at: Phase 16 context gathered
-last_updated: "2026-12-15T23:41:50.788Z"
+last_updated: "2026-12-23T01:47:50.548Z"
 last_activity: 2026-12-15
 last_activity_desc: Phase 16 execution started
-state_head: 0f30e796c5c6cb653a6c4656bf857f371ee8faee
+state_head: 54501d4e414789bff29b5902fe3e45e1c852d379
 progress:
   total_phases: 19
   completed_phases: 14
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 Phase: 16 (Legacy Data Import) — EXECUTING
 Plan: 1 of 23
 Status: Executing Phase 16
-Last activity: 2026-12-15 — Phase 16 execution started
+Last activity: 2026-12-22 - Completed quick task 261222-rg4: Fix the flaky LegalPages title test
 Previous: 2026-12-09 - Completed plan 14-28: NVDA 89 of 89 Pass, VoiceOver flows 1 and 2 Pass, D.4 and D.5 Pass, staff app install Pass; rulings D-168 to D-171
 Previous: 2026-12-09 - Completed plan 14-27: ZAP on main, deploy, live audit and the live log check all passed; D-39 pin and the maintenance key stay Pending for the owner
 Previous: 2026-12-07 - Completed quick task 261207-7ss: fixed the third PR #36 CI run (worker spec in its own Chromium project with the certificate switch, font settle that skips missing local faces; D-162, D-163)
@@ -1289,6 +1289,7 @@ Phase 12.1 execution backlog (2026-11-18):
 | 54 | Phase 15 map: replace stale passages W1 to W4 with ruling pointers (D-32, D-33, D-36, D-37, D-40, D-46 to D-54) | 2026-12-11 | c06e167f | — |
 | 261212-bv1 | Phase 15 review info findings IN-01 to IN-06 (D-64 to D-70) | 2026-12-12 | 21b98181 | [261212-bv1-phase-15-review-info-findings-in-01-to-i](./quick/261212-bv1-phase-15-review-info-findings-in-01-to-i/) |
 | 261212-d34 | D-68: rewrite raw SQL in three test files with EF Core (D-71, D-72) | 2026-12-12 | de2a5273 | [261212-d34-d-68-rewrite-raw-sql-in-three-test-files](./quick/261212-d34-d-68-rewrite-raw-sql-in-three-test-files/) |
+| 261222-rg4 | Fix the flaky LegalPages title test (wait for the title, reset it per test) and record the flake | 2026-12-22 | 54501d4e | [261222-rg4-fix-flaky-legalpages-not-found-title-tes](./quick/261222-rg4-fix-flaky-legalpages-not-found-title-tes/) |
 
 ### Roadmap Evolution
 
