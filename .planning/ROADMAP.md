@@ -1,6 +1,6 @@
 # Roadmap: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-22T12:37:44-06:00*
+*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-23T00:57:42-06:00*
 
 ## Overview
 
@@ -1675,7 +1675,7 @@ Plans:
 
 **Research flag:** Needs research. The import route into the live database (the host's one database has been CSPS's since Phase 3) is LOW confidence, and whether the image mapping can resume depends on how legacy images turn out to be stored.
 
-**Plans**: 32/33 plans executed in 18 waves (planned 2026-12-12, revised the same day to keep each plan small; code plans lead with an end-to-end tracer task; TDD; no UI contract (16 D-42); owner gates in 16-12, 16-22 and 16-23)
+**Plans**: 33/33 plans executed in 18 waves (planned 2026-12-12, revised the same day to keep each plan small; code plans lead with an end-to-end tracer task; TDD; no UI contract (16 D-42); owner gates in 16-12, 16-22 and 16-23)
 **Wave 1**
 - [x] 16-01-PLAN.md (wave 1): company expense import factory and the `LegacyId` column with its filtered unique index (MIG-03)
 - [x] 16-02-PLAN.md (wave 1): audit lines keep `L` order numbers (P1) and one attribution helper shows "Legacy import" (P5)
@@ -1743,7 +1743,7 @@ Plans:
 - [x] 16-22-PLAN.md (wave 17): owner rehearsal runs (two clean plus one interrupted) and sign-off (SC5)
 
 **Wave 18** *(blocked on Wave 17 completion)*
-- [ ] 16-23-PLAN.md (wave 18): owner's look-only dry run against the live database (16 D-22)
+- [x] 16-23-PLAN.md (wave 18): owner's look-only dry run against the live database (16 D-22)
 
 ### Phase 17: Legacy Data Cutover
 
@@ -1851,7 +1851,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 17. Decimal insertion
 | 13. Quote Inquiries | 27/27 | Complete    | 2026-11-26 |
 | 14. Hardening & Release Readiness | 43/43 | Complete    | 2026-12-09 |
 | 15. Legacy Discovery & Mapping | 19/19 | Complete    | 2026-12-11 |
-| 16. Legacy Data Import | 32/33 | In Progress | - |
+| 16. Legacy Data Import | 33/33 | In Progress | - |
 | 17. Legacy Data Cutover | 0/TBD | Not started | - |
 
 ## Backlog

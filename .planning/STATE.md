@@ -5,8 +5,8 @@ current_phase_name: Legacy Data Import
 status: executing
 stopped_at: Phase 16 context gathered
 last_updated: "2026-12-23T01:47:50.548Z"
-last_activity: 2026-12-15
-last_activity_desc: Phase 16 execution started
+last_activity: 2026-12-23
+last_activity_desc: Plan 16-23 completed, the live dry run passed
 state_head: 54501d4e414789bff29b5902fe3e45e1c852d379
 progress:
   total_phases: 19
@@ -15,7 +15,7 @@ progress:
   completed_plans: 479
   percent: 74
 created: "2026-10-07T00:08:54-05:00"
-updated: "2026-12-09T19:50:00-06:00"
+updated: "2026-12-23T00:57:42-06:00"
 ---
 
 # Project State
@@ -32,7 +32,8 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 Phase: 16 (Legacy Data Import) — EXECUTING
 Plan: 1 of 23
 Status: Executing Phase 16
-Last activity: 2026-12-22 - Completed quick task 261222-rg4: Fix the flaky LegalPages title test
+Last activity: 2026-12-23 - Completed plan 16-23: the look-only live dry run passed (exit 0, 91 orders, 189 company expenses, no warnings)
+Previous: 2026-12-22 - Completed quick task 261222-rg4: Fix the flaky LegalPages title test
 Previous: 2026-12-09 - Completed plan 14-28: NVDA 89 of 89 Pass, VoiceOver flows 1 and 2 Pass, D.4 and D.5 Pass, staff app install Pass; rulings D-168 to D-171
 Previous: 2026-12-09 - Completed plan 14-27: ZAP on main, deploy, live audit and the live log check all passed; D-39 pin and the maintenance key stay Pending for the owner
 Previous: 2026-12-07 - Completed quick task 261207-7ss: fixed the third PR #36 CI run (worker spec in its own Chromium project with the certificate switch, font settle that skips missing local faces; D-162, D-163)
