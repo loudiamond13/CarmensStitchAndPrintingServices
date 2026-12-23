@@ -99,6 +99,12 @@ public sealed class BootstrapManagerHandlerTests
     [InlineData("carmen@csps.test.", "Carmen", "Reyes", "email", "Enter a valid email, like name@gmail.com")]
     [InlineData("carmen@csps.test", "Carmen,", "Reyes", "firstName", "First name must not end with a comma, semicolon, colon or quotation mark.")]
     [InlineData("carmen@csps.test", "Carmen", "Reyes; ", "lastName", "Last name must not end with a comma, semicolon, colon or quotation mark.")]
+    [InlineData("carmen@csps.test", "'Carmen'", "Reyes", "firstName", "First name must not end with a comma, semicolon, colon or quotation mark.")]
+    [InlineData("carmen@csps.test", "Carmen\u2019", "Reyes", "firstName", "First name must not end with a comma, semicolon, colon or quotation mark.")]
+    [InlineData("carmen@csps.test", "Carmen\u2018", "Reyes", "firstName", "First name must not end with a comma, semicolon, colon or quotation mark.")]
+    [InlineData("carmen@csps.test", "Carmen", "Reyes\u201D", "lastName", "Last name must not end with a comma, semicolon, colon or quotation mark.")]
+    [InlineData("carmen@csps.test", "Carmen", "Reyes\u201C", "lastName", "Last name must not end with a comma, semicolon, colon or quotation mark.")]
+    [InlineData("carmen@csps.test", "Carmen \"Baby\"", "Reyes", "firstName", "First name must not end with a comma, semicolon, colon or quotation mark.")]
     [InlineData("carmen@csps.test", null, "Reyes", "firstName", "Enter a first name.")]
     [InlineData("carmen@csps.test", "  ", "Reyes", "firstName", "Enter a first name.")]
     [InlineData("carmen@csps.test", "Carmen", null, "lastName", "Enter a last name.")]
@@ -117,6 +123,7 @@ public sealed class BootstrapManagerHandlerTests
     [Theory]
     [InlineData("carmen.reyes+shop@mail.csps.test", "Carmen", "Reyes Jr.")]
     [InlineData("carmen_1@csps.test", "Ma. Carmen", "D'Souza")]
+    [InlineData("carmen@csps.test", "Ana", "O\u2019Brien")]
     public async Task PlainAddressesAndNamesWithADotOrAnApostropheAreAccepted(string email, string first, string last)
     {
         var harness = Harness.Create();

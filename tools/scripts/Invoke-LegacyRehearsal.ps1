@@ -209,7 +209,7 @@ function Read-ManagerFile {
         if ($found[$key].Length -gt 100) {
             Stop-Script "The Manager file has a value that is longer than 100 characters for the key: $key. Nothing was dropped."
         }
-        if ($found[$key] -match '[,;:"]$') {
+        if ($found[$key] -match '[,;:"''\u2018\u2019\u201C\u201D]$') {
             Stop-Script "The Manager file has extra punctuation at the end of the key: $key. Nothing was dropped."
         }
     }

@@ -53,7 +53,7 @@ public sealed partial class BootstrapManagerCommandValidator : AbstractValidator
     }
 
     // A dot is fine, because names such as "Reyes Jr." end in one.
-    private static bool EndsInStrayPunctuation(string name) => name.Trim()[^1] is ',' or ';' or ':' or '"';
+    private static bool EndsInStrayPunctuation(string name) => name.Trim()[^1] is ',' or ';' or ':' or '"' or '\'' or '\u2018' or '\u2019' or '\u201C' or '\u201D';
 
     [GeneratedRegex(PlainEmailPattern, RegexOptions.CultureInvariant, 2000)]
     private static partial Regex PlainEmail();
