@@ -1,6 +1,6 @@
 # Roadmap: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-23T09:43:16-06:00*
+*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-23T09:55:22-06:00*
 
 ## Overview
 
@@ -69,7 +69,7 @@ Decimal phases appear between their surrounding integers in numeric order.
  (completed 2026-11-26)
 - [x] **Phase 14: Hardening & Release Readiness** - Full security review and ZAP, manual accessibility passes, PWA, View Transitions, runbooks and DSR/breach procedures (completed 2026-12-09)
 - [x] **Phase 15: Legacy Discovery & Mapping** - Read-only restore, `LEGACY-SCHEMA.md`, owner-approved `LEGACY-MAPPING.md` (completed 2026-12-11)
-- [ ] **Phase 16: Legacy Data Import** - Test-driven idempotent ETL from the verified `.bak`, image and user migration, 100% reconciliation, a timed local dress rehearsal
+- [x] **Phase 16: Legacy Data Import** - Test-driven idempotent ETL from the verified `.bak`, image and user migration, 100% reconciliation, a timed local dress rehearsal (completed 2026-12-23)
 - [ ] **Phase 17: Legacy Data Cutover** - The legacy data import runs on the live CSPS database with the owner present, with a rollback plan and post-go-live monitoring; CSPS has served the live site since Phase 3
 
 ## Phase Details
@@ -1675,7 +1675,7 @@ Plans:
 
 **Research flag:** Needs research. The import route into the live database (the host's one database has been CSPS's since Phase 3) is LOW confidence, and whether the image mapping can resume depends on how legacy images turn out to be stored.
 
-**Plans**: 38/38 plans executed in 21 waves (planned 2026-12-12, revised the same day to keep each plan small; code plans lead with an end-to-end tracer task; TDD; no UI contract (16 D-42); owner gates in 16-12, 16-22 and 16-23)
+**Plans**: 38/38 plans complete in 21 waves (planned 2026-12-12, revised the same day to keep each plan small; code plans lead with an end-to-end tracer task; TDD; no UI contract (16 D-42); owner gates in 16-12, 16-22 and 16-23)
 **Wave 1**
 - [x] 16-01-PLAN.md (wave 1): company expense import factory and the `LegacyId` column with its filtered unique index (MIG-03)
 - [x] 16-02-PLAN.md (wave 1): audit lines keep `L` order numbers (P1) and one attribution helper shows "Legacy import" (P5)
@@ -1863,7 +1863,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 17. Decimal insertion
 | 13. Quote Inquiries | 27/27 | Complete    | 2026-11-26 |
 | 14. Hardening & Release Readiness | 43/43 | Complete    | 2026-12-09 |
 | 15. Legacy Discovery & Mapping | 19/19 | Complete    | 2026-12-11 |
-| 16. Legacy Data Import | 38/38 | In Progress | - |
+| 16. Legacy Data Import | 38/38 | Complete    | 2026-12-23 |
 | 17. Legacy Data Cutover | 0/TBD | Not started | - |
 
 ## Backlog
