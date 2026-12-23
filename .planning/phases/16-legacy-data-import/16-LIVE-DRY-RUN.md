@@ -1,6 +1,6 @@
 # Phase 16: record of the look-only live dry run
 
-*Created: 2026-12-23T00:55:08-06:00 · Updated: 2026-12-23T08:24:59-06:00*
+*Created: 2026-12-23T00:55:08-06:00 · Updated: 2026-12-23T09:25:22-06:00*
 
 The owner ran `dry-run --live` from their own PC, following [legacy-live-dry-run.md](../../../docs/operations/legacy-live-dry-run.md) (16 D-22). This record is written from what the owner pasted or said. Claude did not run the command, connect to the live database or see the connection string (16 D-19).
 
@@ -23,7 +23,7 @@ This was the second run. The first gave the same counts with two warnings: the s
 
 ## Encryption
 
-Encrypted, with the server certificate checked. `TrustServerCertificate=True` is not needed, so there is no exception to rule on (16 D-39). The tool refuses a connection that is not encrypted, and it printed no certificate warning. Whether the string has `Encrypt=True` or `Strict` is not confirmed yet (P16-BL-03).
+Encrypted, with the server certificate checked. `TrustServerCertificate=True` is not needed, so there is no exception to rule on (16 D-39). The tool refuses a connection that is not encrypted, and it printed no certificate warning. The owner said the string has `Encrypt=True`.
 
 For Phase 17: use the same string, without `TrustServerCertificate=True`.
 
