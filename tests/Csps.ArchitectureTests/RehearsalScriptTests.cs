@@ -65,7 +65,7 @@ public sealed partial class RehearsalScriptTests
     private const string ShortNames = "mkdir|md|ni|cp|copy|cpi|mv|move|mi|ren|rni|rm|ri|rd|rmdir|del|erase|sc|ac|clc|kill|spps|start|saps|sqllocaldb";
 
     private static readonly Regex StateChangeAlias = new(
-        $@"(?:(?:^|[|;({{=])\s*(?:{ShortNames})|&\s*['""]?(?:{ShortNames})['""]?)(?=[\s;)|}}]|$)",
+        $@"(?:(?:^|[|;({{=]|\b(?:return|throw)\s)\s*(?:{ShortNames})(?:\.exe)?|&\s*['""]?(?:{ShortNames})(?:\.exe)?['""]?)(?=[\s;)|}}]|$)",
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase,
         TimeSpan.FromSeconds(2));
 
@@ -614,6 +614,10 @@ public sealed partial class RehearsalScriptTests
     [InlineData("function Foo {\n    1\n} # end\nInvoke-Tool @('import')\n" + PromptLine, "Invoke-Tool @('import')")]
     [InlineData("function Get-X { 1 } # note\nInvoke-Tool @('import')\n" + PromptLine, "Invoke-Tool @('import')")]
     [InlineData("& 'sqllocaldb' stop\n" + PromptLine, "& 'sqllocaldb' stop")]
+    [InlineData("sqllocaldb.exe stop MSSQLLocalDB\n" + PromptLine, "sqllocaldb.exe stop MSSQLLocalDB")]
+    [InlineData("& sqllocaldb.exe stop x\n" + PromptLine, "& sqllocaldb.exe stop x")]
+    [InlineData("& 'sqllocaldb.exe' stop x\n" + PromptLine, "& 'sqllocaldb.exe' stop x")]
+    [InlineData("return mkdir x\n" + PromptLine, "return mkdir x")]
     [InlineData("rm x\n" + PromptLine, "rm x")]
     [InlineData("if ($x) { del y }\n" + PromptLine, "if ($x) { del y }")]
     [InlineData("start notepad\n" + PromptLine, "start notepad")]

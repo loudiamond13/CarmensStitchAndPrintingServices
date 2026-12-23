@@ -1,14 +1,16 @@
 using Csps.Domain.Expenses;
 using Csps.Domain.OrderLists;
 using Csps.Domain.Orders;
+using Csps.Legacy.Shared.Source;
 using Csps.LegacyMigration.Reconciliation;
+using Csps.LegacyMigration.Reports;
 using Csps.Testing;
 using Microsoft.EntityFrameworkCore;
 
 namespace Csps.LegacyMigration.Tests;
 
 /// <summary>
-/// The order's date and status, and every item, payment and order expense as a whole row (16 D-132): a changed value fails the result even
+/// The order's date and status, and every item, payment, discount and order expense as a whole row (16 D-132): a changed value fails the result even
 /// when every count and sum still agrees, and so do two values swapped between rows.
 /// </summary>
 public sealed class ReconcileOrderRowTests
@@ -18,6 +20,25 @@ public sealed class ReconcileOrderRowTests
 
     [Fact]
     public void SidesThatAgreeHaveNoRowLine() => Lines(ReconcileTestSides.Clean()).ShouldBeEmpty();
+
+    [Fact]
+    public void BothOutputsSayHowManyOrdersTheRowCheckComparedAndHowManyDiffer()
+    {
+        var sides = ReconcileTestSides.Clean();
+        ShouldSay(sides, "Order rows: 2 orders compared, 0 differ.");
+
+        sides.Csps[0] = sides.Csps[0] with { OrderDate = new DateOnly(2025, 3, 5), Status = OrderStatus.Pending };
+        ShouldSay(sides, "Order rows: 2 orders compared, 1 differ.");
+
+        sides.Csps.RemoveAt(1);
+        ShouldSay(sides, "Order rows: 1 orders compared, 1 differ.");
+    }
+
+    private static void ShouldSay(ReconcileTestSides sides, string sentence)
+    {
+        sides.Compare().SummaryLines().ShouldContain(sentence);
+        CommittedSummary.Render(sides.Compare(), sides.Rows(), "x", "y").Split('\n').ShouldContain(sentence);
+    }
 
     [Fact]
     public void AMovedOrderDateIsUnexplained()
@@ -149,6 +170,43 @@ public sealed class ReconcileOrderRowTests
         };
 
         ShouldFailWith(sides, SecondOrder, reason);
+    }
+
+    [Theory]
+    [InlineData(50, 100, "discount rows differ: values are on other rows")]
+    [InlineData(75, 75, "discount rows differ: amount")]
+    public void DiscountAmountsMovedBetweenTwoDiscountsAreUnexplained(int first, int second, string reason)
+    {
+        var sides = ReconcileTestSides.Clean();
+        sides.Discounts[0].Amount = 100m;
+        sides.Discounts.Add(new FullDiscountsRow { OrderDiscountId = 3, OrderId = 1, Description = "Early", Amount = 50m });
+        sides.Orders[0].TotalDiscount = 150m;
+        var discount = sides.Csps[0].Discounts[0];
+
+        sides.Csps[0] = sides.Csps[0] with { Discounts = [discount, discount with { Value = 50m, Reason = "Early" }] };
+        Lines(sides).ShouldBeEmpty();
+
+        sides.Csps[0] = sides.Csps[0] with { Discounts = [discount with { Value = first }, discount with { Value = second, Reason = "Early" }] };
+        ShouldFailWith(sides, FirstOrder, reason);
+    }
+
+    [Fact]
+    public void ValuesOnOtherRowsAreReportedEvenWhenATextDiffersToo()
+    {
+        var sides = ReconcileTestSides.Clean();
+        var items = sides.Csps[0].Items;
+        sides.Csps[0] = sides.Csps[0] with { Items = [items[0] with { UnitPrice = 40m, Description = "Pole" }, items[1] with { UnitPrice = 150m }] };
+
+        ShouldFailWith(sides, FirstOrder, "item rows differ: values are on other rows, text");
+    }
+
+    [Fact]
+    public void TheStoredReferenceIsAmongTheValuesTheCommittedSummaryMustNotHold()
+    {
+        var sides = ReconcileTestSides.Clean();
+        sides.Csps[0] = sides.Csps[0] with { Payments = [sides.Csps[0].Payments[0] with { Reference = "REF-77" }] };
+
+        sides.BuildCsps().ReadValues().ShouldContain("REF-77");
     }
 
     [Fact]

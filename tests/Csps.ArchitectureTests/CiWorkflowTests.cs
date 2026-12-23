@@ -413,7 +413,7 @@ public sealed partial class CiWorkflowTests
             .ShouldAllBe(static line => PlainTestCall().IsMatch(line), "No filter or listing switch may leave tests out.");
         foreach (var name in new[] { "3 unit tests", "3 architecture tests" })
         {
-            JobStep(GateJob(), name).Select(static line => line.Trim()).ShouldNotContain(static line => line.StartsWith("if:", StringComparison.Ordinal), $"The step '{name}' runs in every mode.");
+            JobStep(GateJob(), name).ShouldNotContain(static line => StepIfKey().IsMatch(line), $"The step '{name}' runs in every mode.");
         }
     }
 

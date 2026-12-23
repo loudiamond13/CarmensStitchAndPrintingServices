@@ -187,7 +187,7 @@ The tool reads both databases fresh and compares them (16 D-14). It never reuses
 
 It prints `Reconciliation: passed. Every difference is explained.` or `Reconciliation: n unexplained differences. Cutover is blocked.`, then one line per entity, per sum and per check, then `Written: the private report.` and `Written: the committed summary.` A line that starts `Not written:` says why a report was refused.
 
-It compares counts, sums and the figures of each order, and all imported text. It also compares each order's date and status, and every item, payment and order expense row by row: quantity, price, date, amount, method, reference and category (16 D-132). Company expenses are compared by their old id.
+It compares counts, sums and the figures of each order, and all imported text. It also compares each order's date and status, and every item, payment, discount and order expense row by row: quantity, price, date, amount, method, reference and category (16 D-132). Company expenses are compared by their old id.
 
 ## How to read the two reports
 

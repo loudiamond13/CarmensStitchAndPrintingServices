@@ -5,7 +5,7 @@ using Csps.Legacy.Shared.Source;
 namespace Csps.LegacyMigration.Reconciliation;
 
 /// <summary>
-/// Compares each order's date and status, and every item, kept payment and order expense as a whole row (16 D-132), so a changed value cannot
+/// Compares each order's date and status, and every item, kept payment, discount and order expense as a whole row (16 D-132), so a changed value cannot
 /// hide behind an equal count and sum. Child rows carry no legacy id in the target, so they are compared as a multiset per order.
 /// </summary>
 internal static class OrderRowComparison
@@ -26,6 +26,7 @@ internal static class OrderRowComparison
         var statuses = legacy.Statuses.ToDictionary(static row => row.StatusId, static row => row.StatusName);
         var items = legacy.Items.ToLookup(static row => row.OrderId);
         var payments = legacy.Payments.Where(static row => row.IsDeleted != true).ToLookup(static row => row.OrderId);
+        var discounts = legacy.Discounts.ToLookup(static row => row.OrderId);
         var expenses = legacy.Expenses.Where(static row => !row.IsCompanyExpenses && row.OrderId is not null).ToLookup(static row => row.OrderId.GetValueOrDefault());
 
         foreach (var order in legacy.Orders.OrderBy(static order => order.OrderId))
@@ -55,6 +56,11 @@ internal static class OrderRowComparison
                     "method",
                     "reference"),
                 Differs(
+                    "discount",
+                    discounts[order.OrderId].Select(static row => new object?[] { Money(row.Amount), Text(row.Description) }),
+                    target.Discounts.Select(static row => new object?[] { row.Value, row.Reason }),
+                    "amount"),
+                Differs(
                     "order expense",
                     expenses[order.OrderId].Select(static row => new object?[] { ManilaDate(row.SpentDate), Money(row.Amount), OrderExpenseCategory.OthersId, Text(row.Description) }),
                     target.Expenses.Select(static row => new object?[] { row.ExpenseDate, row.Amount, row.CategoryId, row.Description ?? string.Empty }),
@@ -79,12 +85,14 @@ internal static class OrderRowComparison
         }
 
         var names = fields.Append("text").Where((_, index) => !SameRows(left, right, row => new RowKey([row[index]]))).ToList();
-        return names switch
+        if (names is ["text"] && SameRows(left, right, static row => new RowKey(row[..^1])))
         {
-            [] => $"{kind} rows differ: values are on other rows",
-            ["text"] => null,
-            _ => $"{kind} rows differ: {string.Join(", ", names)}",
-        };
+            return null;
+        }
+
+        return names is [] or ["text"]
+            ? $"{kind} rows differ: {string.Join(", ", names.Prepend("values are on other rows"))}"
+            : $"{kind} rows differ: {string.Join(", ", names)}";
     }
 
     private static bool SameRows(List<object?[]> left, List<object?[]> right, Func<object?[], RowKey> keyOf)

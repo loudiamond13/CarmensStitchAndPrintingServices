@@ -155,12 +155,12 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
         };
     }
 
-    /// <summary>Gets every text value the run read from the target: order numbers, customer names, note lines, payment notes, descriptions, staff emails and names. The committed summary must hold none of them.</summary>
+    /// <summary>Gets every text value the run read from the target: order numbers, customer names, note lines, payment notes and references, descriptions, staff emails and names. The committed summary must hold none of them.</summary>
     /// <returns>The values; some may be blank.</returns>
     public IEnumerable<string?> ReadValues() =>
         Orders.SelectMany(static order => new[] { order.Number, order.CustomerName }.Concat(order.Notes?.Split('\n') ?? []))
             .Concat(Orders.SelectMany(static order => order.Items.Select(static item => item.Description)))
-            .Concat(Orders.SelectMany(static order => order.Payments.Select(static payment => payment.Note)))
+            .Concat(Orders.SelectMany(static order => order.Payments.SelectMany(static payment => new[] { payment.Note, payment.Reference })))
             .Concat(Orders.SelectMany(static order => order.Discounts.Select(static discount => discount.Reason)))
             .Concat(Orders.SelectMany(static order => order.Expenses.Select(static expense => expense.Description)))
             .Concat(CompanyExpenses.Select(static expense => expense.Description))
