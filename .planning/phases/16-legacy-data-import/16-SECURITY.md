@@ -6,12 +6,12 @@ status: verified
 threats_open: 0
 asvs_level: 1
 created: "2026-12-23T08:36:04-06:00"
-updated: "2026-12-23T09:26:28-06:00"
+updated: "2026-12-23T10:23:52-06:00"
 ---
 
 # Phase 16: Security
 
-*Created: 2026-12-23T08:36:04-06:00 · Updated: 2026-12-23T09:26:28-06:00*
+*Created: 2026-12-23T08:36:04-06:00 · Updated: 2026-12-23T10:23:52-06:00*
 
 > Per-phase security contract: threat register, accepted risks, and audit trail.
 
@@ -50,7 +50,7 @@ Path short forms: `D` = src/Csps.Domain, `A` = src/Csps.Application, `I` = src/C
 | 06 | T | Legacy source guard | high | mitigate | LS/Guards/LegacySourceGuard.cs:24,78. Called at LS/Source/LegacySource.cs:38 and FC/Source/LiveCopySource.cs:33 | CLOSED |
 | 07 | T | Read-only legacy context | high | mitigate | LS/Source/ReadOnlyLegacyContext.cs:8-14. DiscoveryDbContext.cs:58-59. TLS/ReadOnlyGuardTests.cs:14-133 | CLOSED |
 | 08 | I | Moved tool code | medium | mitigate | TFC/ToolSourceRulesTests.cs:8-16,43,124-126 | CLOSED |
-| 09 | T | Shared machine rules | medium | mitigate | CLAUDE.md:11. .claude/CLAUDE.md:100. TA/LegacyDocsTests.cs:729. SC/Remove-StaleTestDatabases.ps1:41 | CLOSED |
+| 09 | T | Shared machine rules | medium | mitigate | CLAUDE.md:11. .claude/CLAUDE.md:100. TA/LegacyDocsTests.cs:730. SC/Remove-StaleTestDatabases.ps1:41 | CLOSED |
 | 10 | S | Forged stamps | high | mitigate | I/Persistence/RecordStampInterceptor.cs:50-53. I/DependencyInjection.cs:149. TS/Security/ImportStampScopeTests.cs:11 | CLOSED |
 | 11 | T | Request body reaching the seam | high | mitigate | TA/LayerTests.cs:75. Forged body tests: TS orders :114, money :65, company expenses :56 | CLOSED |
 | 12 | E | Seam used outside an import | high | mitigate | RecordStampInterceptor.cs:50-53. TI/Persistence/RecordStampInterceptorTests.cs:152. TA/ImportStampSeamTests.cs:53,99 | CLOSED |
@@ -76,7 +76,7 @@ Path short forms: `D` = src/Csps.Domain, `A` = src/Csps.Application, `I` = src/C
 | 32 | T | Money changed by import | high | mitigate | LM/Planning/TotalsCheck.cs:45. ImportPlan.cs:161-164. TM/RunGuardsTests.cs:70 | CLOSED |
 | 33 | D | Double import on live | medium | mitigate | ImportCommand.cs:248. LM/Planning/TargetFacts.cs:45 | CLOSED |
 | 34 | R | Bug hidden by shared code | high | mitigate | TM/ReconcilerIndependenceTests.cs:51,87 | CLOSED |
-| 35 | T | Reconciler writing | medium | mitigate | LM/Reconciliation/TargetReadContext.cs:94-99. LegacySide.cs:66. ReconcilerIndependenceTests.cs:62,105,132 | CLOSED |
+| 35 | T | Reconciler writing | medium | mitigate | LM/Reconciliation/TargetReadContext.cs:94-99. LegacySide.cs:69. ReconcilerIndependenceTests.cs:62,105,132 | CLOSED |
 | 36 | T | Difference explained without ruling | high | mitigate | LM/Reconciliation/ExplainedClasses.cs:10-34. ReconcileCommand.cs:89. TM/ReconcilerTests.cs:193 | CLOSED |
 | 37 | T | Wrong or altered backup | high | mitigate | LM/Guards/RunGuard.cs:201,230-237. TM/BackupGuardTests.cs:17,76,101 | CLOSED |
 | 38 | T | Writes to the legacy restore | high | mitigate | RunGuard.cs:98,120-122. BackupGuardTests.cs:142 | CLOSED |
@@ -84,7 +84,7 @@ Path short forms: `D` = src/Csps.Domain, `A` = src/Csps.Application, `I` = src/C
 | 40 | I | Receipt file | low | mitigate | DryRunReceipt.cs:22-30 (five keys, no secret). DryRunReceiptTests.cs:224. BackupGuardTests.cs:230 | CLOSED |
 | 41 | I | Committed summary | high | mitigate | LM/Reports/CommittedSummary.cs:38. LS/Findings/PrivacySelfCheck.cs:26,53 | CLOSED |
 | 42 | I | Private report path | medium | mitigate | LM/Reports/LocalFolder.cs:17-37. PrivateReport.cs:29-36. TM/ReportFolderTests.cs:23 | CLOSED |
-| 43 | R | Report not matching data | medium | mitigate | TM/ReportTests.cs:127,276. Note: the report lacks 5 trimmed payment rows (same cause as 71) | CLOSED |
+| 43 | R | Report not matching data | medium | mitigate | TM/ReportTests.cs:127,276. The 5 trimmed payment rows missing at d164c165 are listed since 16-37 (55 trimmed texts) | CLOSED |
 | 44 | T | Writes to wrong database | high | mitigate | LM/Guards/TargetGuard.cs:86-93,189-197. Program.cs:175-177. TM/TargetGuardTests.cs:57,90,272 | CLOSED |
 | 45 | I | Live connection string | high | mitigate | LM/Guards/HiddenPrompt.cs:38,75. TM/MigrationToolSourceRulesTests.cs:114. TargetGuardTests.cs:410,437 | CLOSED |
 | 46 | I | Traffic to host | high | mitigate | TargetGuard.cs:211-222. TargetGuardTests.cs:221,248 | CLOSED |
@@ -92,12 +92,12 @@ Path short forms: `D` = src/Csps.Domain, `A` = src/Csps.Application, `I` = src/C
 | 48 | R | Run with no trace | medium | mitigate | RunAuditEntry.cs:260. LM/Hosting/LegacyImportRequestContext.cs:12,24. TM/RunAuditEntryTests.cs:48 | CLOSED |
 | 49 | I | Audit detail | medium | mitigate | RunAuditEntry.cs:63. RunAuditEntryTests.cs:24,82 | CLOSED |
 | 50 | T | Audit entries changed later | low | accept | Existing append-only trigger: I/Persistence/Migrations/20261007165906_AddAuditLog.cs:59. TI/Auditing/AuditLogAppendOnlyTests.cs:88. Phase adds no trigger | CLOSED |
-| 51 | T | Dropping wrong database | high | mitigate | LM/Rehearsal/RehearsalDatabase.cs:58-67. SC/Invoke-LegacyRehearsal.ps1:71-72. TA/RehearsalScriptTests.cs:69,127 | CLOSED |
-| 52 | T | Ad hoc SQL by sqlcmd | medium | mitigate | Invoke-LegacyRehearsal.ps1:325. RehearsalScriptTests.cs:100 | CLOSED |
-| 53 | I | Manager email | medium | mitigate | Invoke-LegacyRehearsal.ps1:187-231,247-254. RehearsalScriptTests.cs:388 | CLOSED |
-| 54 | T | Phase 3 receipt overwritten | medium | mitigate | Invoke-LegacyRehearsal.ps1:65,313. RehearsalScriptTests.cs:161 | CLOSED |
+| 51 | T | Dropping wrong database | high | mitigate | LM/Rehearsal/RehearsalDatabase.cs:58-67. SC/Invoke-LegacyRehearsal.ps1:71-72. TA/RehearsalScriptTests.cs:73,131 | CLOSED |
+| 52 | T | Ad hoc SQL by sqlcmd | medium | mitigate | Invoke-LegacyRehearsal.ps1:328. RehearsalScriptTests.cs:104 | CLOSED |
+| 53 | I | Manager email | medium | mitigate | Invoke-LegacyRehearsal.ps1:187-234,250-257. RehearsalScriptTests.cs:400 | CLOSED |
+| 54 | T | Phase 3 receipt overwritten | medium | mitigate | Invoke-LegacyRehearsal.ps1:65,316. RehearsalScriptTests.cs:165 | CLOSED |
 | 55 | I | Rehearsal log | medium | mitigate | TA/LegacyRehearsalRecordTests.cs:20,64-71 | CLOSED |
-| 56 | R | Pass without proof | medium | mitigate | P/16-REHEARSAL-LOG.md:9. P/16-CONTEXT.md:176 (D-126). LegacyRehearsalRecordTests.cs:49. A new sign-off is due after the 71 fix | CLOSED |
+| 56 | R | Pass without proof | medium | mitigate | P/16-REHEARSAL-LOG.md:9. P/16-CONTEXT.md:176 (D-126). LegacyRehearsalRecordTests.cs:49. Signed off again after the 71 fix (D-133) and on the final report (D-140) | CLOSED |
 | 57 | I | Live details in git | high | mitigate | docs/operations/legacy-live-dry-run.md:9,119-131. TA/LegacyLiveDryRunRecordTests.cs:37-46 | CLOSED |
 | 58 | T | Write to live in Phase 16 | high | mitigate | MigrationHost.cs:38-48. TM/DryRunHostTests.cs:24,41,81. EndToEndTests.cs:28 | CLOSED |
 | 59 | E | IP allow entry left open | low | mitigate | P/16-LIVE-DRY-RUN.md "Network": no address added (D-23) | CLOSED |
@@ -105,25 +105,25 @@ Path short forms: `D` = src/Csps.Domain, `A` = src/Csps.Application, `I` = src/C
 | 61 | T | Fake restore raw SQL | medium | mitigate | tests/Csps.Legacy.Testing/FakeLegacyRestore.cs:102,157,172,191 | CLOSED |
 | 62 | E | Wider internals grant | medium | mitigate | Replaced by 81: the grant is gone. TA/InfrastructureInternalsTests.cs:22-28,32,44 | CLOSED |
 | 63 | I | Tool source rules | medium | mitigate | TM/MigrationToolSourceRulesTests.cs:17,114 | CLOSED |
-| 64 | T | Test databases | medium | mitigate | TM/ToolHarness.cs:244,322-336,933-936. Owner PC defaults are used only for property checks, not "never" as planned | CLOSED |
+| 64 | T | Test databases | medium | mitigate | TM/ToolHarness.cs:248,326-340,943-946. Owner PC defaults are used only for property checks, not "never" as planned | CLOSED |
 | 65 | T | Attribution check | medium | mitigate | D/Common/ImportedAttribution.cs:50-77. TD/Orders/OrderImportAttributionTests.cs:204-285 | CLOSED |
 | 66 | T | Import handlers bad input | medium | mitigate | ImportOrderHandler.cs:188-246. ImportCompanyExpensesHandler.cs:80,179-191. TI/Persistence/CspsUnitOfWorkTests.cs:147-190 | CLOSED |
 | 67 | R | Saving a record twice | low | mitigate | RecordStampInterceptor.cs:14-15. docs/api/orders.md:757-759. TI/Persistence/ImportSavesOnceTests.cs:34,51,69 | CLOSED |
 | 68 | E | Scope implementers, Server use | high | mitigate | TA/ImportStampSeamTests.cs:53-170. TA/LayerTests.cs:75-128 | CLOSED |
 | 69 | I | Import error messages | low | mitigate | ImportCompanyExpensesHandler.cs:98-107. tests/Csps.Application.UnitTests/Expenses/ImportCompanyExpensesHandlerTests.cs:112 | CLOSED |
 | 70 | R | "Legacy import" display | low | mitigate | I/Money/StaffMoneyReader.cs:231. StaffLedgerDetails.cs:193. I/Expenses/CompanyExpenseReader.cs:126,197. LegacyImportLabelTests.cs:138 | CLOSED |
-| 71 | R | Totals hiding wrong text or rows | high | mitigate | CompanyExpenseRows.cs:22. Reconciler.cs:36-37. LM/Reconciliation/TextComparison.cs compares names, notes, payment notes, items, discounts and expenses; TM/ReconcileTextTests.cs `ALostOrChangedPaymentNoteIsUnexplained`, `APayerTextStoredTrimmedIsExplainedAndListedAsTrimmed`. Open at d164c165 (payment notes), closed by the fix of 2026-12-23 | CLOSED |
+| 71 | R | Totals hiding wrong text or rows | high | mitigate | CompanyExpenseRows.cs:22. Reconciler.cs:36-38. LM/Reconciliation/OrderRowComparison.cs compares every order row (16-38). LM/Reconciliation/TextComparison.cs compares names, notes, payment notes, items, discounts and expenses; TM/ReconcileTextTests.cs `ALostOrChangedPaymentNoteIsUnexplained`, `APayerTextStoredTrimmedIsExplainedAndListedAsTrimmed`. Open at d164c165 (payment notes), closed by the fix of 2026-12-23 | CLOSED |
 | 72 | R | Shared code in reconciler | high | mitigate | ReconcilerIndependenceTests.cs:51,87. LM/Reconciliation/StaffMatching.cs:46. TM/ReconcileStaffMatchTests.cs:114,159 | CLOSED |
-| 73 | I | Privacy check inputs | high | mitigate | ReconcileCommand.cs:85,98-99. LegacySide.cs:97-106 (every text column, payer text included). TM/ReconcileReadValuesTests.cs:50-76 | CLOSED |
+| 73 | I | Privacy check inputs | high | mitigate | ReconcileCommand.cs:85,98-99. LegacySide.cs:101-110 (every text column, payer text included). TM/ReconcileReadValuesTests.cs:50-76 | CLOSED |
 | 74 | I | Report outside local folder | medium | mitigate | LocalFolder.cs:17-37. ReportFolderTests.cs:23-121 | CLOSED |
 | 75 | R | Unexplained seen as tool fault | medium | mitigate | ReconcileCommand.cs:39,89. TM/TargetGuardTests.cs:138,180 | CLOSED |
 | 76 | I | Digit-only values | low | accept | 16 D-66, D-70 (P/16-CONTEXT.md:116,120) | CLOSED |
-| 77 | T | Wrong used order type | medium | mitigate | ImportPlan.cs:79,138-142. LegacyImportMapping.cs:181-183. Reconciler.cs:38,50. TM/ReconcileAgreementTests.cs:37 | CLOSED |
+| 77 | T | Wrong used order type | medium | mitigate | ImportPlan.cs:79,138-142. LegacyImportMapping.cs:181-183. Reconciler.cs:39,51. TM/ReconcileAgreementTests.cs:37 | CLOSED |
 | 78 | T | First write on an old read | high | mitigate | ImportCommand.cs:107-116. RunGuard.cs:110,125-132. TM/FreshReadTests.cs:23,123,158 | CLOSED |
 | 79 | E | Attach file or failover partner | medium | mitigate | TargetGuard.cs:179-186. TargetGuardTests.cs:537,552 | CLOSED |
 | 80 | R | Entry and records split | medium | mitigate | RunAuditEntry.cs:227-241. RunAuditEntryTests.cs:191,219 | CLOSED |
 | 81 | E | Internals grant to tool | medium | mitigate | I/Csps.Infrastructure.csproj:18-22 (no grant). MigrationToolSourceRulesTests.cs:85 | CLOSED |
-| 82 | R | Wrong name in note line | medium | mitigate | LM/Reconciliation/NoteNames.cs:12,30. TM/ReconcileTextTests.cs:216,239 | CLOSED |
+| 82 | R | Wrong name in note line | medium | mitigate | LM/Reconciliation/NoteNames.cs:12,30. TM/ReconcileTextTests.cs:279,302 | CLOSED |
 | 83 | T | Old receipt left valid | low | mitigate | RunGuard.cs:72-74. TM/FirstWriteGuardTests.cs:122,139 | CLOSED |
 | 84 | T | New verb without name prompt | medium | mitigate | Program.cs:56-59,76 (no default). TM/ProgramTests.cs:284 | CLOSED |
 | 85 | T | Older model on newer target | medium | mitigate | RunGuard.cs:190-198. TargetGuard.cs:168. TargetGuardTests.cs:578 | CLOSED |
@@ -133,44 +133,44 @@ Path short forms: `D` = src/Csps.Domain, `A` = src/Csps.Application, `I` = src/C
 | 89 | R | Final entry check untested | medium | mitigate | ImportCommand.cs:192-197. RunAuditEntryTests.cs:328,366 | CLOSED |
 | 90 | R | D-86 sentence | medium | accept | LM/RunLog.cs:18 says earlier records stay saved, which is true. D-86 (P/16-CONTEXT.md:136) | CLOSED |
 | 91 | T | Recorded before commit | low | mitigate | RunAuditEntry.cs:241. RunAuditEntryTests.cs:380 | CLOSED |
-| 92 | T | Flaky read-only test | medium | mitigate | TM/ToolHarness.cs:653-658 fails at once. The harness may repeat the flag switch, accepted in D-96 | CLOSED |
+| 92 | T | Flaky read-only test | medium | mitigate | TM/ToolHarness.cs:658-663 fails at once. The harness may repeat the flag switch, accepted in D-96 | CLOSED |
 | 93 | I | Diagnostic lines | low | mitigate | TM/ReadOnlyFlagTests.cs:71,165,254. The debug note has no user path or other project database | CLOSED |
 | 94 | E | Wider first Manager allow list | medium | mitigate | I/Seeding/BootstrapTargetGuard.cs:76-101,174. TI/Seeding/BootstrapManagerTests.cs:46-72,156 | CLOSED |
-| 95 | I | Manager values on command line | medium | mitigate | Invoke-LegacyRehearsal.ps1:219-232. RehearsalScriptTests.cs:253,272 | CLOSED |
-| 96 | D | Start while machine busy | medium | mitigate | Invoke-LegacyRehearsal.ps1:283-286. RehearsalScriptTests.cs:177,293,576 | CLOSED |
+| 95 | I | Manager values on command line | medium | mitigate | Invoke-LegacyRehearsal.ps1:222-235. RehearsalScriptTests.cs:265,284 | CLOSED |
+| 96 | D | Start while machine busy | medium | mitigate | Invoke-LegacyRehearsal.ps1:286-289. RehearsalScriptTests.cs:181,305,589 | CLOSED |
 | 97 | T | Denied-name tests on real databases | high | mitigate | TM/RehearsalDatabaseTests.cs:27,83-135 (reserved address, throwaway database) | CLOSED |
 | 98 | T | Reset's own check | medium | mitigate | RehearsalDatabase.cs:61-62. RehearsalDatabaseTests.cs:169,187 | CLOSED |
-| 99 | R | Result not tied to commit | low | mitigate | Invoke-LegacyRehearsal.ps1:105-138. RehearsalScriptTests.cs:345,363 | CLOSED |
-| 100 | T | Other sqlcmd or database use | medium | mitigate | RehearsalScriptTests.cs:100,127 | CLOSED |
-| 101 | R | Old exit code | medium | mitigate | Invoke-LegacyRehearsal.ps1:88-101. RehearsalScriptTests.cs:313 | CLOSED |
+| 99 | R | Result not tied to commit | low | mitigate | Invoke-LegacyRehearsal.ps1:105-138. RehearsalScriptTests.cs:357,375 | CLOSED |
+| 100 | T | Other sqlcmd or database use | medium | mitigate | RehearsalScriptTests.cs:104,131 | CLOSED |
+| 101 | R | Old exit code | medium | mitigate | Invoke-LegacyRehearsal.ps1:88-101. RehearsalScriptTests.cs:325 | CLOSED |
 | 102 | R | Wrong cancel sentence | low | mitigate | Program.cs:51,233. RehearsalDatabaseTests.cs:338 | CLOSED |
 | 103 | I | Values in child environment | low | accept | P/16-29-PLAN.md. D-91 chose variables (P/16-CONTEXT.md:141) | CLOSED |
 | 104 | I | Error repeats a value | medium | mitigate | I/Seeding/BootstrapManagerOptions.cs:154-160. BootstrapManagerTests.cs:286 | CLOSED |
 | 105 | R | Entry count on stop limit | medium | mitigate | RunAuditEntry.cs:127,132. RunAuditEntryTests.cs:264,404 | CLOSED |
 | 106 | R | Two stop sentences | medium | mitigate | ImportCommand.cs:151. RunAuditEntryTests.cs:308 | CLOSED |
-| 107 | T | Hidden restore switch in tests | medium | mitigate | TM/ReadOnlyFlagTests.cs:450-488 | CLOSED |
-| 108 | R | Second error hides the first | low | mitigate | ReadOnlyFlagTests.cs:316,390 | CLOSED |
-| 109 | I | Diagnostics leak text | low | mitigate | ReadOnlyFlagTests.cs:71,405 | CLOSED |
-| 110 | I | Amount not searched | low | mitigate | ToolHarness.cs:22-62. DryRunReceiptTests.cs:263. EndToEndTests.cs:415. Gap WR18-01 below | CLOSED |
+| 107 | T | Hidden restore switch in tests | medium | mitigate | TM/ReadOnlyFlagTests.cs:471-509 | CLOSED |
+| 108 | R | Second error hides the first | low | mitigate | ReadOnlyFlagTests.cs:316,392 | CLOSED |
+| 109 | I | Diagnostics leak text | low | mitigate | ReadOnlyFlagTests.cs:71,407 | CLOSED |
+| 110 | I | Amount not searched | low | mitigate | ToolHarness.cs:22-66. DryRunReceiptTests.cs:275. EndToEndTests.cs:415. The gap WR18-01 (amounts in a comma list) is fixed in 16-37 | CLOSED |
 | 111 | D | Linux-only test failures | high | mitigate | RehearsalDatabaseTests.cs:27,95,106. TA/PortableTestAddressTests.cs:20 | CLOSED |
 | 112 | T | Reset with attached file | medium | mitigate | RehearsalDatabase.cs:63-64. RehearsalDatabaseTests.cs:213 | CLOSED |
-| 113 | T | git index lock | low | mitigate | Invoke-LegacyRehearsal.ps1:130. RehearsalScriptTests.cs:345 | CLOSED |
-| 114 | T | Auto close on read-only restore | medium | mitigate | SC/Restore-LegacyReceipt.ps1:145-175. RehearsalScriptTests.cs:510,529. TA/CutoverRunbookTests.cs:209 | CLOSED |
-| 115 | R | Wrong failure sentence | low | mitigate | Restore-LegacyReceipt.ps1:172. RehearsalScriptTests.cs:556 | CLOSED |
-| 116 | D | Change before the prompt | medium | mitigate | RehearsalScriptTests.cs:576,606 | CLOSED |
-| 117 | I | Manager variables left behind | low | mitigate | docs/operations/bootstrap-manager.md:60-62. LegacyDocsTests.cs:563-584 | CLOSED |
-| 118 | R | Doc quotes a comment | low | mitigate | TA/LegacyDocsTests.cs:481,514 | CLOSED |
-| 119 | R | Total row misread | low | mitigate | docs/operations/legacy-rehearsal.md:72. LegacyDocsTests.cs:523 | CLOSED |
+| 113 | T | git index lock | low | mitigate | Invoke-LegacyRehearsal.ps1:130. RehearsalScriptTests.cs:357 | CLOSED |
+| 114 | T | Auto close on read-only restore | medium | mitigate | SC/Restore-LegacyReceipt.ps1:155-185. RehearsalScriptTests.cs:522,541. TA/CutoverRunbookTests.cs:209 | CLOSED |
+| 115 | R | Wrong failure sentence | low | mitigate | Restore-LegacyReceipt.ps1:182. RehearsalScriptTests.cs:569 | CLOSED |
+| 116 | D | Change before the prompt | medium | mitigate | RehearsalScriptTests.cs:589,629 | CLOSED |
+| 117 | I | Manager variables left behind | low | mitigate | docs/operations/bootstrap-manager.md:60-62. LegacyDocsTests.cs:564-585 | CLOSED |
+| 118 | R | Doc quotes a comment | low | mitigate | TA/LegacyDocsTests.cs:482,515 | CLOSED |
+| 119 | R | Total row misread | low | mitigate | docs/operations/legacy-rehearsal.md:72. LegacyDocsTests.cs:524 | CLOSED |
 | 120 | E | Gate passes without legacy tests | high | mitigate | .github/workflows/ci.yml:391-413 (needs :393, pass line :406). TA/CiWorkflowTests.cs:299,326 | CLOSED |
-| 121 | S | Job named like the gate | medium | mitigate | ci.yml:339. CiWorkflowTests.cs:344,550 | CLOSED |
+| 121 | S | Job named like the gate | medium | mitigate | ci.yml:339. CiWorkflowTests.cs:344,561 | CLOSED |
 | 122 | T | Package mode skips legacy tests | medium | mitigate | web/scripts/ci-classify.mjs:25,235-252. ci-classify.test.ts:416-426 | CLOSED |
-| 123 | E | New job token | high | mitigate | ci.yml:21,345,354. CiWorkflowTests.cs:138,192,430-441 | CLOSED |
-| 124 | T | Unpinned action | high | mitigate | ci.yml:352,357,363. CiWorkflowTests.cs:94,472 | CLOSED |
-| 125 | D | Hung test | low | mitigate | ci.yml:343. CiWorkflowTests.cs:177,438 | CLOSED |
-| 126 | I | Secret in logs | medium | mitigate | ci.yml:338-389 holds no secret. CiWorkflowTests.cs:1015 | CLOSED |
-| 127 | T | Shared cache key | low | accept | No longer shared: ci.yml:366-369. CiWorkflowTests.cs:484 | CLOSED |
-| 128 | R | Stale CI guides | low | mitigate | CiWorkflowTests.cs:644,670,684,692 | CLOSED |
-| 130 | T | One-line yml edit beats the gate | none | mitigate | CiWorkflowTests.cs:326,508,516 | CLOSED |
+| 123 | E | New job token | high | mitigate | ci.yml:21,345,354. CiWorkflowTests.cs:138,192,441-452 | CLOSED |
+| 124 | T | Unpinned action | high | mitigate | ci.yml:352,357,363. CiWorkflowTests.cs:94,483 | CLOSED |
+| 125 | D | Hung test | low | mitigate | ci.yml:343. CiWorkflowTests.cs:177,449 | CLOSED |
+| 126 | I | Secret in logs | medium | mitigate | ci.yml:338-389 holds no secret. CiWorkflowTests.cs:1026 | CLOSED |
+| 127 | T | Shared cache key | low | accept | No longer shared: ci.yml:366-369. CiWorkflowTests.cs:495 | CLOSED |
+| 128 | R | Stale CI guides | low | mitigate | CiWorkflowTests.cs:655,681,695,703 | CLOSED |
+| 130 | T | One-line yml edit beats the gate | none | mitigate | CiWorkflowTests.cs:326,519,527 | CLOSED |
 | 131 | D | Stale runs block the package proof | none | mitigate | ci-classify.mjs:235-252. ci-classify.test.ts:461 | CLOSED |
 | SC | T | Package installs | high | mitigate | No new NuGet package or version across the phase. npm lock-only security updates, ruled in D-113, D-115, D-125 | CLOSED |
 
@@ -197,9 +197,25 @@ T-16-87 and T-16-103 were accepted in their plans, and the owner confirmed both 
 | (c) CI adds no permission, secret or unpinned action | Pass. One new test step and a separate cache key |
 | (d) New Manager file messages print no file value | Pass. `Invoke-LegacyRehearsal.ps1:204-212` prints fixed text and at most the key name. The validator messages are constants |
 
+## Second check: code changed after the audit
+
+The audit read the code at d164c165. This check read every later change to `src`, `tools`, `.github` and the package files, up to 6a14e0f5 (plans 16-37 and 16-38, and the fixes after the second review). It was done by the coordinator, without a separate auditor, as the workflow allows at ASVS level 1 with no open threat.
+
+| Check | Result |
+|---|---|
+| (a) Packages and workflows | Pass. No package, lock file or workflow change. The audit exception file has new reason text only, with the same advisories and dates |
+| (b) New access or writes | Pass. No endpoint, permission or schema change. The new row check only compares rows already read by the read-only contexts |
+| (c) Independence (34, 72) | Pass. `OrderRowComparison.cs` uses the raw old rows and nothing from the import. The scan in `ReconcilerIndependenceTests` covers it |
+| (d) Explained differences (36) | Pass. No new explained class. Every row difference is unexplained and fails the run |
+| (e) Privacy (41, 73) | Pass. A reason names fields, never a value. The new summary line holds two counts. The payment note and reference are now among the values the committed summary must not hold |
+| (f) Scripts (53, 95, 114, 115) | Pass. The Manager file checks are stricter and print the key name only. The restore script shows the database's own error on the owner's screen (D-111) |
+| (g) The register | All 131 planned threats are listed. Line numbers that had shifted were updated |
+
+No new threat was found and none was reopened.
+
 ## Not checked
 
-- The auditor ran no tests and opened no database.
+- The auditor ran no tests and opened no database. The phase's tests were run afterwards and passed (see `16-VALIDATION.md`, evidence of 2026-12-23).
 - The rehearsal, the sign-off and the live dry run rest on the owner's records. The owner said the live run used the app login with `Encrypt=True` (P16-BL-03).
 
 ## Security Audit 2026-12-23
