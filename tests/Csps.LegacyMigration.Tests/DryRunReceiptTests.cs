@@ -1,8 +1,10 @@
+using System.Globalization;
 using Csps.Application.Security;
 using Csps.Infrastructure.Identity;
 using Csps.Legacy.Shared.People;
 using Csps.LegacyMigration.Guards;
 using Csps.LegacyMigration.Importing;
+using Csps.LegacyMigration.Reports;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Time.Testing;
@@ -258,7 +260,7 @@ public sealed class DryRunReceiptTests
     [Fact]
     public void EveryAmountTheHarnessWritesIsCaughtAsAWholeNumberAndIgnoredInsideAHashOrATime()
     {
-        FakeAmounts.All.ShouldBe(["1700", "1600", "550", "250", "55.25"]);
+        FakeAmounts.All.ShouldBe(["1700", "1600", "550", "250", "55.25", "800", "450", "120", "125.5", "200"]);
         foreach (var amount in FakeAmounts.All)
         {
             var digits = amount.Replace(".", string.Empty, StringComparison.Ordinal);
@@ -269,6 +271,8 @@ public sealed class DryRunReceiptTests
             ReceiptHoldsNoSecret(receipt);
 
             Should.Throw<ShouldAssertException>(() => ReceiptHoldsNoSecret(receipt + $"amount={amount}\n"), $"the amount {amount} as a number of its own");
+            var money = ReportFormat.Money(decimal.Parse(amount, CultureInfo.InvariantCulture));
+            Should.Throw<ShouldAssertException>(() => ReceiptHoldsNoSecret(receipt + $"amount={money}\n"), $"the amount {amount} in the money format the tool prints");
         }
     }
 

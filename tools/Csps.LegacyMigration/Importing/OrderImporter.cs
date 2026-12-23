@@ -41,7 +41,7 @@ internal static class OrderImporter
     /// <param name="dryRun">True to write nothing.</param>
     /// <param name="progress">Where the run notes the order it reached.</param>
     /// <param name="cancellationToken">Cancels the run between and during orders.</param>
-    /// <param name="stopAfter">Stops cleanly after this many orders were saved; null for no limit. With a closing entry that ends at its order, the run ends there instead.</param>
+    /// <param name="stopAfter">Without a closing entry, stops cleanly after this many orders were saved. With one that ends at its order, the run ends at that order, saved or skipped. Null for no limit; a dry run ignores it.</param>
     /// <param name="writer">How one order is written; the handler call when null. A writer given here ignores <paramref name="closing"/>.</param>
     /// <param name="closing">The audit entry saved in the transaction of the order that closes the run; null for none.</param>
     /// <returns>The counts, and the failure when the run stopped.</returns>
