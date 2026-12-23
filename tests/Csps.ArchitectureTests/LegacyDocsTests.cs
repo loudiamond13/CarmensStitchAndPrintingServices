@@ -21,6 +21,10 @@ public sealed class LegacyDocsTests
     private const string RehearsalPath = "docs/operations/legacy-rehearsal.md";
     private const string RehearsalScript = "tools/scripts/Invoke-LegacyRehearsal.ps1";
     private const string ToolFolder = "tools/Csps.LegacyMigration";
+    private const string LiveDryRunPath = "docs/operations/legacy-live-dry-run.md";
+    private const string SqlHostSuffix = "site4now.net";
+    private const string MaskedSqlHost = "sql####.site4now.net";
+    private const string MaskedDatabase = "db_…_cspsdb";
     private const char PesoSign = '₱';
 
     private static readonly string[] RequiredSections =
@@ -417,9 +421,7 @@ public sealed class LegacyDocsTests
     public void RehearsalStepsQuoteTheMessagesTheToolPrintsAndTheRulingsAgree()
     {
         var doc = MarkdownDoc.Read(RehearsalPath);
-        var tool = string.Join('\n', Directory.EnumerateFiles(RepoRoot.PathOf(ToolFolder), "*.cs", SearchOption.AllDirectories)
-            .Where(static file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .Select(static file => File.ReadAllText(file)));
+        var tool = ToolSource();
 
         // Each sentence is quoted in the steps exactly as the tool prints it.
         foreach (var sentence in new[]
@@ -605,6 +607,121 @@ public sealed class LegacyDocsTests
             doc.ShouldContain($"`{step}`", Case.Sensitive, $"The steps must name the timed step '{step}'.");
         }
     }
+    [Fact]
+    public void LiveDryRunStepsGiveTheOwnerTheCommandTheIpChecklistAndAMaskedPasteBack()
+    {
+        var doc = MarkdownDoc.Read(LiveDryRunPath);
+
+        MarkdownDoc.HasTimestampLine(doc).ShouldBeTrue("The live dry run steps need their created and updated line under the title.");
+        MarkdownDoc.PrivateDetailsIn(doc).ShouldBeEmpty("The live dry run steps are public: no email, path, server, address or host.");
+        doc.ShouldContain(MaskedSqlHost, Case.Sensitive);
+        Regex.Count(doc, Regex.Escape(SqlHostSuffix), RegexOptions.IgnoreCase).ShouldBe(Regex.Count(doc, Regex.Escape(MaskedSqlHost)), "Every host is the masked one.");
+        Regex.Matches(doc, @"\bdb_[^\s`,.)]*").Select(static match => match.Value)
+            .ShouldAllBe(static name => name == MaskedDatabase || name == "db_datareader" || name == "db_datawriter" || name == "db_owner");
+        doc.ShouldNotContain("Password=", Case.Insensitive);
+        doc.Contains('\u2014', StringComparison.Ordinal).ShouldBeFalse("No em dash.");
+        doc.Contains('\u2013', StringComparison.Ordinal).ShouldBeFalse("No en dash.");
+        doc.Contains(PesoSign, StringComparison.Ordinal).ShouldBeFalse("The steps hold no amount.");
+
+        foreach (var phrase in new[]
+        {
+            "dotnet run --project tools/Csps.LegacyMigration -- dry-run --live",
+            "hidden prompt",
+            "Encrypt=True",
+            "Strict",
+            "TrustServerCertificate=True",
+            "app login",
+            "Never use the owner login",
+            "writes nothing to the live database",
+            "AddCompanyExpenseLegacyId",
+        })
+        {
+            doc.ShouldContain(phrase, Case.Sensitive, $"The live dry run steps must mention '{phrase}'.");
+        }
+
+        var cannot = string.Join('\n', MarkdownDoc.SectionAfter(doc, "## If it cannot connect"));
+        foreach (var phrase in new[] { "control panel", "IP address", "after Phase 17", ",1433" })
+        {
+            cannot.ShouldContain(phrase, Case.Sensitive, $"'If it cannot connect' must say '{phrase}'.");
+        }
+
+        var blocked = string.Join('\n', MarkdownDoc.SectionAfter(doc, "## If remote SQL is blocked"));
+        foreach (var phrase in new[] { "Stop", "tell Claude", "Nothing else is tried" })
+        {
+            blocked.ShouldContain(phrase, Case.Sensitive, $"'If remote SQL is blocked' must say '{phrase}'.");
+        }
+
+        var paste = string.Join('\n', MarkdownDoc.SectionAfter(doc, "## What to paste back"));
+        foreach (var phrase in new[]
+        {
+            "exit code",
+            $"Target server: {MaskedSqlHost}",
+            $"Target database: {MaskedDatabase}",
+            "mask",
+            "Encrypt=True",
+            "Strict",
+            "TrustServerCertificate=True",
+            "would be imported",
+            "no separate pass line",
+            "leave the address out",
+        })
+        {
+            paste.ShouldContain(phrase, Case.Sensitive, $"'What to paste back' must say '{phrase}'.");
+        }
+    }
+
+    [Fact]
+    public void LiveDryRunStepsQuoteTheMessagesTheToolPrints()
+    {
+        var doc = MarkdownDoc.Read(LiveDryRunPath);
+        var tool = ToolSource();
+
+        foreach (var sentence in new[]
+        {
+            "Connection string (hidden): ",
+            "Target server: ",
+            "Target database: ",
+            "Warning: the server certificate is not checked (TrustServerCertificate=True). Record this choice.",
+            "No connection string was entered.",
+            "Refusing: the connection string could not be read.",
+            "Refusing: the connection string must name the database.",
+            "Refusing: the live connection must be encrypted (Encrypt=True or Strict).",
+            "Refusing: this database is not the rehearsal database.",
+            "Refusing: AttachDBFilename is not allowed.",
+            "Refusing: Failover Partner is not allowed.",
+            "This backup is not the verified file.",
+            "The restore does not match the receipt.",
+            "The backup file or its receipt could not be read.",
+            "The legacy restore is not read-only. Run Restore-LegacyReceipt.ps1 -MakeReadOnly first.",
+            "The receipt of an earlier dry run could not be removed. Close what holds it and run the dry run again.",
+            "The dry run passed, but its receipt could not be saved, so a real run will be refused.",
+            "The people pairs are not the ones the owner confirmed (15 D-30). Nothing was written.",
+            "Ask the owner to confirm the new pairs, then run again.",
+            "Rejected rows: ",
+            "would be imported",
+            "checking the backup and the restore",
+            "The run failed with an unexpected error. No details are printed, because they can hold names or amounts. Fix the problem named by the step and run the dry run again. If it fails the same way, ask for help.",
+            "The run was cancelled. Nothing partial was written: an order or batch being saved was rolled back, and a second run skips what is already saved.",
+        })
+        {
+            doc.ShouldContain(sentence.TrimEnd(), Case.Sensitive, $"The steps must quote: {sentence}");
+            tool.ShouldContain(sentence.TrimEnd(), Case.Sensitive, $"The tool no longer prints: {sentence}");
+        }
+
+        foreach (var (before, after) in ToolSentencesWithANumber)
+        {
+            doc.ShouldContain(before + "{n}" + after, Case.Sensitive, $"The steps must quote: {before}{{n}}{after}");
+            tool.ShouldContain(before, Case.Sensitive, $"The tool no longer prints: {before}");
+            tool.ShouldContain(after, Case.Sensitive, $"The tool no longer prints: {after}");
+        }
+    }
+
+    // Every source file of the import tool, as one text.
+    private static string ToolSource() =>
+        string.Join('\n', Directory.EnumerateFiles(RepoRoot.PathOf(ToolFolder), "*.cs", SearchOption.AllDirectories)
+            .Where(static file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .Select(static file => File.ReadAllText(file)));
+
     [Fact]
     public void SharedMachineRulesNameTheRehearsalDatabaseAndTheImportPhases()
     {
