@@ -1,6 +1,6 @@
 # Phase 16: Legacy Data Import - Context
 
-*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-22T20:30:00-06:00*
+*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-23T01:04:02-06:00*
 
 **Gathered:** 2026-12-12
 **Status:** Ready for planning
@@ -176,6 +176,9 @@ The data rules are fixed by the approved `.planning/LEGACY-MAPPING.md` (15 D-55)
 - **D-126:** The owner signed off the rehearsal reconciliation report of 2026-12-22 (final clean run, report reconciliation-20261222T235905Z): 100%, zero unexplained differences. The pass bar holds (D-27): runs 1 and 2 clean, run 3 interrupted after 40 orders and resumed, run 4 clean and watched (D-28), all on commit cd536f47. (owner, 2026-12-22)
 - **D-127:** The live dry run (16-23) waits for the merge. When the owner is ready, PR #49 merges through the merge script, the owner applies that build's reviewed `csps-migrations.sql` to the live database (adds `AddCompanyExpenseLegacyId`, per D-20), and then runs `dry-run --live`. No script generated from the unmerged branch goes to live. (owner, 2026-12-22)
 - **D-128:** PR #49 merges before /gsd-verify-work 16 and /gsd-secure-phase 16. Its Definition of Done ticks the requirement trace, the verify step and the full security gate as deferred: they run after the live dry run (16-23), because D-127 puts that run after the merge and verification has to include it. (owner, 2026-12-22)
+- **D-129:** PR #50 is not merged on its own. The rest of Phase 16 joins it: the 16-23 record, the post-rehearsal follow-up (deferred-items.md, plans 16-34 to 16-36), the code review, /gsd-verify-work 16 and /gsd-secure-phase 16. (owner, 2026-12-23)
+- **D-130:** The test kit change of D-96 and D-109 is approved in its smallest form: `tests/Csps.Legacy.Testing/FakeLegacyRestore.cs` turns AUTO_CLOSE off on the fake legacy copy just before its read-only switch. `tests/Csps.Testing/CspsDatabase.cs` is not changed. This narrows the wording of D-109. (owner, 2026-12-23)
+- **D-131:** The four npm audit exceptions (glob GHSA-3g3m-2fjr-6pw4 and GHSA-qxr8-q827-836c, minimatch GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4) are checked again, and renewed 30 days to 2027-01-27 if the tools still do not accept the fixed versions. Checked 2026-12-23: workbox-build 7.4.1 (newest) needs glob 11, and license-checker-rseidelsohn 5.0.1 (newest) pins glob 13 and minimatch 10, so they are renewed. (owner, 2026-12-23)
 - **Not asked, kept as locked:** `MoneyTransfer.Import` (P4) is built and unit-tested as approved but not called by the tool; any transfer outside the 15 D-36 skip class (LEGACY-MAPPING) is a D-01 rejected row. Note: 16 D-36 above is a different ruling from 15 D-36. Company expense writes go through a small `ImportCompanyExpensesHandler` in Application (Claude's call, research Q8).
 
 ### Claude's Discretion

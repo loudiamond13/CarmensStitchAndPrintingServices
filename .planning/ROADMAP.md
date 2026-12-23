@@ -1,6 +1,6 @@
 # Roadmap: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-23T00:57:42-06:00*
+*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-23T01:29:03-06:00*
 
 ## Overview
 
@@ -1675,7 +1675,7 @@ Plans:
 
 **Research flag:** Needs research. The import route into the live database (the host's one database has been CSPS's since Phase 3) is LOW confidence, and whether the image mapping can resume depends on how legacy images turn out to be stored.
 
-**Plans**: 33/33 plans executed in 18 waves (planned 2026-12-12, revised the same day to keep each plan small; code plans lead with an end-to-end tracer task; TDD; no UI contract (16 D-42); owner gates in 16-12, 16-22 and 16-23)
+**Plans**: 36/36 plans executed in 19 waves (planned 2026-12-12, revised the same day to keep each plan small; code plans lead with an end-to-end tracer task; TDD; no UI contract (16 D-42); owner gates in 16-12, 16-22 and 16-23)
 **Wave 1**
 - [x] 16-01-PLAN.md (wave 1): company expense import factory and the `LegacyId` column with its filtered unique index (MIG-03)
 - [x] 16-02-PLAN.md (wave 1): audit lines keep `L` order numbers (P1) and one attribution helper shows "Legacy import" (P5)
@@ -1744,6 +1744,11 @@ Plans:
 
 **Wave 18** *(blocked on Wave 17 completion)*
 - [x] 16-23-PLAN.md (wave 18): owner's look-only dry run against the live database (16 D-22)
+
+**Wave 19** *(blocked on Wave 18 completion)*
+- [x] 16-34-PLAN.md (wave 19): import tool test gaps and the test kit change (16 D-108, D-130)
+- [x] 16-35-PLAN.md (wave 19): script facts, Manager file checks and the guide (16 D-110, D-111)
+- [x] 16-36-PLAN.md (wave 19): CI follow-ups and the audit exceptions (16 D-119, D-121, D-131)
 
 ### Phase 17: Legacy Data Cutover
 
@@ -1851,7 +1856,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 17. Decimal insertion
 | 13. Quote Inquiries | 27/27 | Complete    | 2026-11-26 |
 | 14. Hardening & Release Readiness | 43/43 | Complete    | 2026-12-09 |
 | 15. Legacy Discovery & Mapping | 19/19 | Complete    | 2026-12-11 |
-| 16. Legacy Data Import | 33/33 | In Progress | - |
+| 16. Legacy Data Import | 36/36 | In Progress | - |
 | 17. Legacy Data Cutover | 0/TBD | Not started | - |
 
 ## Backlog
@@ -1938,3 +1943,7 @@ Plans:
 ---
 *Roadmap created: 2026-10-07*
 *Last updated: 2026-11-11T06:10:00-06:00 after D-119 moved the open Phase 10 items into Phase 11. Earlier: 2026-10-17T09:30:00-05:00 after plans 03-20 to 03-22 were marked complete (CSPS live, first Manager signed in, owner acceptance 2026-10-17). Earlier: 2026-10-15T22:10:30-05:00 after plan 03-23 amended Phases 3, 16 and 17 to the Phase 3 owner decisions (no staging site; CSPS replaces the legacy site in Phase 3)*
+
+### Phase 999.10: Owner items parked during Phase 16 execution (BACKLOG)
+
+**Goal:** Settle the owner decisions and checks parked while the owner was away during the Phase 16 close-out (2026-12-23 onward). Each item is in `.planning/phases/999.10-owner-items-parked-during-phase-16-execution/DECISIONS.md`.
