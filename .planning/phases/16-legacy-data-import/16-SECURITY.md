@@ -6,12 +6,12 @@ status: verified
 threats_open: 0
 asvs_level: 1
 created: "2026-12-23T08:36:04-06:00"
-updated: "2026-12-23T08:36:04-06:00"
+updated: "2026-12-23T09:25:54-06:00"
 ---
 
 # Phase 16: Security
 
-*Created: 2026-12-23T08:36:04-06:00 · Updated: 2026-12-23T08:36:04-06:00*
+*Created: 2026-12-23T08:36:04-06:00 · Updated: 2026-12-23T09:25:54-06:00*
 
 > Per-phase security contract: threat register, accepted risks, and audit trail.
 
@@ -200,7 +200,7 @@ T-16-87 and T-16-103 were accepted in their plans with no ruling number of their
 ## Not checked
 
 - The auditor ran no tests and opened no database.
-- The rehearsal, the sign-off and the live dry run rest on the owner's records. The login and the `Encrypt` value of the live run are not confirmed (P16-BL-03).
+- The rehearsal, the sign-off and the live dry run rest on the owner's records. The owner said the live run used the app login with `Encrypt=True` (P16-BL-03).
 
 ## Security Audit 2026-12-23
 

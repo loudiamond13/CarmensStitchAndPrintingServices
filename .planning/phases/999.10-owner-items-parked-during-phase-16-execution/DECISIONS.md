@@ -1,6 +1,6 @@
 # Owner items parked during Phase 16 execution
 
-*Created: 2026-12-23T01:29:03-06:00 · Updated: 2026-12-23T09:25:22-06:00*
+*Created: 2026-12-23T01:29:03-06:00 · Updated: 2026-12-23T09:25:54-06:00*
 
 The owner went away on 2026-12-23 while the rest of Phase 16 was being added to PR #50 (16 D-129). Anything that needs the owner is parked here. Nothing here was decided for the owner: where the code had to pick something, the pick is labelled "built" and can be changed. PR #50 is not merged.
 
@@ -43,7 +43,8 @@ D-119 says to add them to the gate's unit tests. They need a database, and the u
 
 ## P16-BL-03 · Two facts for the live dry run record (review IN18-08)
 
-**Status:** part answered. Question 2: `Encrypt=True` (owner, 2026-12-23). Question 1 is open. · **Blocks:** nothing. The record says "not confirmed" for the login until you answer.
+**Status:** answered.
+**Answer:** the app login, with `Encrypt=True` (owner, 2026-12-23).
 
 1. Was the connection string the app login's (`ConnectionStrings__Csps` from the control panel), not the database's main login?
 2. Did it have `Encrypt=True` or `Encrypt=Strict`?
