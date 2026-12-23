@@ -1,6 +1,6 @@
 # Phase 16: Legacy Data Import - Context
 
-*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-23T09:43:16-06:00*
+*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-23T09:52:21-06:00*
 
 **Gathered:** 2026-12-12
 **Status:** Ready for planning
@@ -187,6 +187,7 @@ The data rules are fixed by the approved `.planning/LEGACY-MAPPING.md` (15 D-55)
 - **D-137:** The row check of D-132 also covers the amount of each discount, which the list in P16-BL-06 had missed (part of "add all the skipped fields"). The screen output and the committed summary say "Order rows: {n} orders compared, {m} differ.". (owner, 2026-12-23)
 - **D-138:** The 96 "MUST NOT" items in the Phase 16 plans are accepted as a group, based on the code reviews, the security check (131 of 131 closed) and the verification. (owner, 2026-12-23)
 - **D-139:** A check that each record is credited to the right person (created, received, paid) and has the right created and updated times is planned as an early step of Phase 17, before the real import. (owner, 2026-12-23)
+- **D-140:** The owner signed off the final reconciliation report (reconciliation-20261223T154643Z), made with the row check of D-132 and D-137: 100%, zero unexplained differences, 91 order rows compared and 0 differ. Claude ran the command on the owner's yes, because another project was using LocalDB; the owner read the report. It replaces the report of D-133. (owner, 2026-12-23)
 - **Not asked, kept as locked:** `MoneyTransfer.Import` (P4) is built and unit-tested as approved but not called by the tool; any transfer outside the 15 D-36 skip class (LEGACY-MAPPING) is a D-01 rejected row. Note: 16 D-36 above is a different ruling from 15 D-36. Company expense writes go through a small `ImportCompanyExpensesHandler` in Application (Claude's call, research Q8).
 
 ### Claude's Discretion

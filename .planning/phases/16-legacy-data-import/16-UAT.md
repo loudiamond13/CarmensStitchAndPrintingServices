@@ -3,7 +3,7 @@ status: complete
 phase: 16-legacy-data-import
 source: 16-01-SUMMARY.md, 16-02-SUMMARY.md, 16-03-SUMMARY.md, 16-04-SUMMARY.md, 16-05-SUMMARY.md, 16-06-SUMMARY.md, 16-07-SUMMARY.md, 16-08-SUMMARY.md, 16-09-SUMMARY.md, 16-10-SUMMARY.md, 16-11-SUMMARY.md, 16-12-SUMMARY.md, 16-13-SUMMARY.md, 16-14-SUMMARY.md, 16-15-SUMMARY.md, 16-16-SUMMARY.md, 16-17-SUMMARY.md, 16-18-SUMMARY.md, 16-19-SUMMARY.md, 16-20-SUMMARY.md, 16-21-SUMMARY.md, 16-22-SUMMARY.md, 16-23-SUMMARY.md, 16-24-SUMMARY.md, 16-25-SUMMARY.md, 16-26-SUMMARY.md, 16-27-SUMMARY.md, 16-28-SUMMARY.md, 16-29-SUMMARY.md, 16-30-SUMMARY.md, 16-31-SUMMARY.md, 16-32-SUMMARY.md, 16-33-SUMMARY.md, 16-34-SUMMARY.md, 16-35-SUMMARY.md, 16-36-SUMMARY.md
 started: 2026-12-23T01:32:38-06:00
-updated: 2026-12-23T09:20:34-06:00
+updated: 2026-12-23T09:52:21-06:00
 created: 2026-12-23T01:32:38-06:00
 mode: mvp
 ---
@@ -24,7 +24,7 @@ note: "Owner result: signed off and the run pasted on 2026-12-23: every count an
 ### 2. Read your private report
 expected: Open the newest reconciliation-....md file in _local/legacy-migration/. It lists every row that was changed or left out, each with a reason. The 3 old images, the 5 old accounts and the 6 old money transfers are listed as left out on purpose, not missing. For a few orders you know, Total, Paid and Balance are right. Do this after the new reconcile run (P16-BL-04), because the earlier report leaves out 5 payments. Do not paste anything from this file: just say if it looks right.
 result: pass
-note: "Owner result: signed off on 2026-12-23, on the report of the stricter check (16 D-133)."
+note: "Owner result: signed off on 2026-12-23, on the report of the stricter check (16 D-133), and again on the final report with the row check (16 D-140)."
 
 ### 3. Approve the new messages
 expected: The rehearsal script now stops before anything is dropped and says "The email in the Manager file is not a plain address. Nothing was dropped." or "The Manager file has extra punctuation at the end of the key: first-name. Nothing was dropped." The command that creates the first Manager says "First name must not end with a comma, semicolon, colon or quotation mark." and the same for the last name. The wording reads right to you (P16-BL-01).
