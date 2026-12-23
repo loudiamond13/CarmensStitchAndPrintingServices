@@ -1,6 +1,6 @@
 # Roadmap: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-23T09:01:54-06:00*
+*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-23T09:43:16-06:00*
 
 ## Overview
 
@@ -1763,6 +1763,7 @@ Plans:
 **Depends on**: Phase 16
 **Requirements**: CUT-01, CUT-02, CUT-03
 **Carried over from Phase 13 (D-52; first Phase 11 D-133, then Phase 12 D-49):** at the end of this phase, the owner adds the first public Gallery photo on the live site, opens `/gallery` on a phone and checks the photo shows, loads from res.cloudinary.com, and the browser shows no CSP error (Phase 13 UAT 23). Owner only, no code. Phase 14 release-gates step 5 (c) and (d) are this same check, moved here by 14 D-168 (owner, 2026-12-09): no orders or photos are created on the live site before the legacy data is migrated. Also carried over by 14 D-169 (owner, 2026-12-09): the phone photo checks D.1 to D.3 (Phase 14 release-gates step 6) and VoiceOver flows 3 to 8 in `docs/operations/a11y-manual-passes.md`, run on the live site after the migration. Release-gates step 6 and the D-76 row of the security checklist close then. Also by 14 D-173 (owner, 2026-12-09): set the Web Deploy certificate pin `WEBDEPLOY_CERT_SHA256` and prove it with a dry run, or rule on it (14 D-39), then the owner signs the Phase 14 security checklist (`docs/operations/security-checklist.md`) once its D-39 and D-76 rows are Done.
+**Carried over from Phase 16 (16 D-139):** before the real import, the reconciliation also checks that each record is credited to the right person (created, received, paid) and has the right created and updated times.
 **Success Criteria** (what must be TRUE):
   1. **Production ready.** Before the window, production has:
      - a least-privilege production SQL login

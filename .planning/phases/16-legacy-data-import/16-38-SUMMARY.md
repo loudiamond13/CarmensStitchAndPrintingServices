@@ -2,7 +2,7 @@
 phase: 16-legacy-data-import
 plan: 38
 created: "2026-12-23T09:07:30-06:00"
-updated: "2026-12-23T09:20:34-06:00"
+updated: "2026-12-23T09:43:16-06:00"
 status: complete
 key-decisions:
   - "D-132: the reconciliation compares every order row on the real data (owner, 2026-12-23)"
@@ -32,3 +32,5 @@ Which person created a record, and the created and updated times. The reconcile 
 ## Settled afterwards
 
 The owner ran it on the real data and signed off the report (16 D-133), and approved the wording of the report lines (16 D-134).
+
+The second review then added the discount amounts and a line that says how many orders the row check compared (16 D-137).

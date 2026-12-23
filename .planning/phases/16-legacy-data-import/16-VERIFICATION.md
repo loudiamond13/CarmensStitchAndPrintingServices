@@ -1,10 +1,10 @@
 ---
 phase: 16-legacy-data-import
 created: 2026-12-23T08:24:42-06:00
-updated: 2026-12-23T08:38:56-06:00
-verified: 2026-12-23T08:24:42-06:00
-status: gaps_found
-score: 4/7 must-haves verified
+updated: 2026-12-23T09:26:53-06:00
+verified: 2026-12-23T09:26:53-06:00
+status: human_needed
+score: 7/7 must-haves verified
 covered_files:
   - .planning/phases/16-legacy-data-import/16-01-PLAN.md
   - .planning/phases/16-legacy-data-import/16-01-SUMMARY.md
@@ -78,9 +78,14 @@ covered_files:
   - .planning/phases/16-legacy-data-import/16-35-SUMMARY.md
   - .planning/phases/16-legacy-data-import/16-36-PLAN.md
   - .planning/phases/16-legacy-data-import/16-36-SUMMARY.md
+  - .planning/phases/16-legacy-data-import/16-37-PLAN.md
+  - .planning/phases/16-legacy-data-import/16-37-SUMMARY.md
+  - .planning/phases/16-legacy-data-import/16-38-PLAN.md
+  - .planning/phases/16-legacy-data-import/16-38-SUMMARY.md
   - .planning/phases/16-legacy-data-import/16-LIVE-DRY-RUN.md
   - .planning/phases/16-legacy-data-import/16-RECONCILIATION-SUMMARY.md
   - .planning/phases/16-legacy-data-import/16-REHEARSAL-LOG.md
+  - src/Csps.Application/Users/BootstrapManagerCommandValidator.cs
   - src/Csps.Infrastructure/Persistence/Migrations/20261215234849_AddCompanyExpenseLegacyId.cs
   - tools/Csps.Legacy.Shared/Mapping/LegacyAttribution.cs
   - tools/Csps.Legacy.Shared/Mapping/LegacyImportMapping.cs
@@ -102,6 +107,7 @@ covered_files:
   - tools/Csps.LegacyMigration/Reconciliation/ExplainedClasses.cs
   - tools/Csps.LegacyMigration/Reconciliation/LegacySide.cs
   - tools/Csps.LegacyMigration/Reconciliation/NoteNames.cs
+  - tools/Csps.LegacyMigration/Reconciliation/OrderRowComparison.cs
   - tools/Csps.LegacyMigration/Reconciliation/ReconcileCommand.cs
   - tools/Csps.LegacyMigration/Reconciliation/Reconciler.cs
   - tools/Csps.LegacyMigration/Reconciliation/ReconciliationResult.cs
@@ -116,47 +122,48 @@ covered_files:
   - tools/Csps.LegacyMigration/Reports/ReportFormat.cs
   - tools/scripts/Invoke-LegacyRehearsal.ps1
   - tools/scripts/Restore-LegacyReceipt.ps1
-covered_digest: "v4:sha256:650146759b7b1f9c5623ae9510745e0808daad7b126e28ab7667db251e043a1c"
+covered_digest: "v4:sha256:9baad79a82e15154cebe280566179f9336f39956d9f6986e7f81cd3cff913130"
 behavior_unverified: 0
 overrides_applied: 0
-gaps:
-  - truth: "SC4 and MIG-07: the reconciliation lists every transformed row with a reason (also 16 D-02, and 16 D-65 'all imported text is compared')"
-    status: failed
-    reason: "Payment notes (the legacy payer text) are imported but never read back or compared. 5 trimmed payment rows are missing from the report, and a lost or changed payer text would still give Result: pass."
-    artifacts:
-      - path: "tools/Csps.LegacyMigration/Reconciliation/CspsSide.cs"
-        issue: "CspsPayment (line 18, filled at line 172) holds amount, receiver and creator only. No note."
-      - path: "tools/Csps.LegacyMigration/Reconciliation/TextComparison.cs"
-        issue: "Lines 25 to 58 compare names, order notes, items, discounts and expenses. Payment notes are absent."
-      - path: ".planning/phases/16-legacy-data-import/16-RECONCILIATION-SUMMARY.md"
-        issue: "Shows text.trimmed 50. The legacy schema record gives 55 text values with edge spaces; the missing 5 are Payments.PaidBy."
-    missing:
-      - "A failing test first: a changed or lost payment note makes reconcile exit 2, and a trimmed payer text is listed as text.trimmed"
-      - "Read the payment note from the target and compare it per order with the trimmed legacy payer text of the kept payments"
-      - "Run reconcile again on the real data and commit the new counts (expected: text.trimmed 55, Transformed 104, Result pass)"
-      - "Owner sign-off on the new private report (16 D-126 was given on the report that lacks these rows)"
+re_verification:
+  previous_status: gaps_found
+  previous_score: 4/7
+  gaps_closed:
+    - "SC4 and MIG-07: the reconciliation lists every transformed row, and compares payment notes"
+    - "SC6 and MIG-09: payment date, method and reference are compared on the real data"
+    - "SC7 and MIG-10: order expense date and category are compared on the real data"
+  gaps_remaining: []
+  regressions: []
+gaps: []
 human_verification:
-  - test: "Rule on the fields reconcile does not check: payment date, method and reference; order expense date and category"
-    expected: "Either the checks are added with the gap fix, or a dated ruling accepts the tests on made-up data as proof"
-    why_human: "It changes what '100% reconciliation' means for SC6, SC7, MIG-09 and MIG-10"
-  - test: "Read the private report (16-UAT.md test 2), after the gap fix"
-    expected: "Changed and left-out rows are all listed; images, accounts and transfers are listed as left out; sample orders look right"
-    why_human: "The report is private and stays in _local/"
-  - test: "Say which login and which Encrypt value the live dry run used (P16-BL-03)"
-    expected: "The app login, with Encrypt=True or Strict"
-    why_human: "Only the owner saw the connection string"
+  - test: "Resolve the 96 'MUST NOT' items in the Phase 16 plans, which are still marked unresolved"
+    expected: "A (recommended): one dated ruling accepts them as a group, after the code review, the security audit (131 of 131 closed) and this report. B: go through them one by one"
+    why_human: "They are judgment items. A check by the verifier alone is not authoritative"
 ---
 
 # Phase 16: Legacy Data Import: Verification Report
 
-*Created: 2026-12-23T08:24:42-06:00 · Updated: 2026-12-23T09:01:54-06:00*
+*Created: 2026-12-23T08:24:42-06:00 · Updated: 2026-12-23T09:26:53-06:00*
 
 **Phase Goal:** Every legacy order, payment, discount and expense in the verified `.bak` is proven to land in the EF-migrated CSPS schema with 100% reconciliation by a timed local dress rehearsal, ready for the Phase 17 import. The legacy images and users are listed and not migrated.
-**Verified:** 2026-12-23 at HEAD d164c165. The code is the same as at 1e385417. The two later commits change planning files only.
-**Status:** gaps_found
-**Re-verification:** No, initial verification.
+**Verified:** 2026-12-23 at HEAD 98d061a1. The code is the same as at af0db55a. The later commits change planning files only.
+**Status:** human_needed
+**Re-verification:** Yes, after plans 16-37 and 16-38.
 
 **MVP mode note:** the roadmap marks this phase `mode: mvp`, but the goal is not written as a user story. I checked the seven success criteria instead. I did not add a user flow table.
+
+## What closed since the last report
+
+| Last report | Now |
+|---|---|
+| Gap: payment notes were never compared | Closed. `TextComparison.cs:54` compares them. `text.trimmed` is 55 and Transformed is 104, which is what the last report expected. |
+| Owner question: payment date, method, reference; order expense date and category | Closed. Ruled by 16 D-132 and built in `OrderRowComparison.cs`. Order status, order date, and item quantity and price are compared too. |
+| Owner check: read the private report | Closed. Signed off on the stricter check (16 D-133, 16-UAT.md test 2). |
+| Owner check: login and `Encrypt` value of the live dry run | Closed. The owner said the app login with `Encrypt=True` (P16-BL-03). |
+| No `16-SECURITY.md` | Closed. 131 of 131 threats closed. |
+| Wave 19 review findings open | Fixed in 16-37 and 16-38, or ruled (16 D-134). |
+
+The owner backlog for this phase (P16-BL-01 to BL-06) is fully answered.
 
 ## Goal Achievement
 
@@ -164,99 +171,85 @@ human_verification:
 
 | # | Truth | Status | Evidence |
 |---|-------|--------|----------|
-| 1 | Legacy column added by a normal migration; `L` numbers in `Orders.Number`; app works on an empty database | VERIFIED | `20261215234849_AddCompanyExpenseLegacyId.cs` adds nullable `CompanyExpenses.LegacyId` with a filtered unique index and nothing else. `LegacyImportMapping.cs:64` builds `ORD-{year}-L{id}`. `CompanyExpenseLegacyIdTests` and `MigrationScriptTests` passed (my run). Empty database: full CI on 4da4b2dd (coordinator's result). |
-| 2 | ETL with dry run, batched transactions, clear logs, domain factories, counters untouched; a second run changes nothing | VERIFIED | `ImportCommand.cs`, `OrderImporter.cs` (one transaction per order), `CompanyExpenseImporter.cs:28` (batches of 50). `EndToEndTests`: `ADryRunWritesNothing`, `ASecondRunIsRefusedWithTheSentenceAndChangesNothing`, `ACancelledRunLeavesNoPartialOrderAndTheNextRunFinishesTheJob`, counter check at line 75. All passed (my run). |
-| 3 | 3 images and 5 accounts not migrated, and listed | VERIFIED | The tool has no code that creates a user or an image. Its only direct writes are the Garments type and the audit entry; the rest goes through the two import handlers. The private report lists images with their order, and the users (`PrivateReport.cs`). Summary: images 3 legacy and 0 in CSPS; accounts 5 explained. Accounts are not counted in the target ("not measured"), so this rests on the code. |
-| 4 | Reconciliation compares counts, sums and per-order figures, lists every transformed or rejected row, and blocks cutover unless 100% | FAILED (BLOCKER) | Counts, sums, per-order figures and blocking work (`Reconciler.cs`, `ReconcileCommand.cs`). The list of transformed rows is incomplete: 5 trimmed payment notes are missing, and payment notes are never compared. See Gaps. |
-| 5 | Timed rehearsal into a `CSPS_` database built from the production script passes reconciliation | VERIFIED | `16-REHEARSAL-LOG.md`: two clean runs, one interrupted and resumed, one watched, each 50 to 60 seconds and 100%. 16 D-126 sign-off. Import and reconcile logic is unchanged since the rehearsal commit cd536f47 (only one doc comment). I did not run it. It passed the checks the tool has, which have the gap in truth 4. |
-| 6 | Every payment has a Received by; none dropped or changed; reconciliation covers them all | NEEDS OWNER | Proven on real data: 152 kept and 3 as notes, per-order paid totals match, no missing receiver, and no staff money on hand changes, so every receiver is the Legacy holder, as the mapping expects. Not checked by reconcile: payment date, method (Cash), reference and order link per row (only counts and sums per order). Tests on made-up data cover them (`LegacyImportMappingTests.cs:37-41`). |
-| 7 | Every expense has a Paid by and every record a creator; none dropped or changed; reconciliation covers them all | NEEDS OWNER | Company expenses are checked row by row on amount, date, category and text. No missing payer or creator. Every payer is the holder, as for truth 6. Not checked by reconcile: order expense date and category, which staff member or holder is the creator (only that one exists), and the created and updated times. |
+| 1 | Legacy column added by a normal migration; `L` numbers in `Orders.Number`; app works on an empty database | VERIFIED | Unchanged. `20261215234849_AddCompanyExpenseLegacyId.cs`; `LegacyImportMapping.cs:64`. Empty database: full CI on 4da4b2dd (coordinator's result). |
+| 2 | ETL with dry run, batched transactions, clear logs, domain factories, counters untouched; a second run changes nothing | VERIFIED | The import code is unchanged since the rehearsal commit cd536f47, apart from one doc comment. `EndToEndTests` passed in my first run and are in the coordinator's 806. |
+| 3 | 3 images and 5 accounts not migrated, and listed | VERIFIED | Unchanged. The committed summary shows images 3 explained and accounts 5 explained. |
+| 4 | Reconciliation compares counts, sums and per-order figures, lists every transformed or rejected row, and blocks cutover unless 100% | VERIFIED | `Reconciler.cs:36-38`; exit code 2 on any unexplained line (`ReconcileCommand.cs:39,89`). Summary: pass, 0 unexplained, 104 changed rows (55 trimmed, 49 note lines), 0 rejected. |
+| 5 | Timed rehearsal into a `CSPS_` database built from the production script passes reconciliation | VERIFIED | `16-REHEARSAL-LOG.md` (two clean runs, one resumed, one watched). The stricter check then passed on the database of the last rehearsal (16 D-133). |
+| 6 | Every payment has a Received by; none dropped or changed; reconciliation covers them all | VERIFIED | `OrderRowComparison.cs:50` compares date, amount, method, reference and note as one row, per order. A missing receiver fails. No matched staff member received money, so every receiver is the Legacy holder, as the map expects. |
+| 7 | Every expense has a Paid by and every record a creator; none dropped or changed; reconciliation covers them all | VERIFIED | Order expenses: `OrderRowComparison.cs:58` (date, amount, category, text). Company expenses: row by row by legacy id (`CompanyExpenseRows.cs`). A missing payer or creator fails. See "What is still not compared". |
 
-**Score:** 4/7 truths verified, 1 failed, 2 need the owner. 0 present-but-behavior-unverified.
+**Score:** 7/7 truths verified. 0 present-but-behavior-unverified.
+
+### The new checks, read in the code
+
+- Each order's date and status, and every item, kept payment and order expense, are compared as whole rows per order. Two values swapped between rows are reported.
+- A difference in text only is left to the text check. That check fails it, so nothing passes silently.
+- An unknown legacy status fails.
+- The expected values come from the old rows only. Nothing is shared with the import mapping (16 D-14).
+- The committed summary is dated 09:14 and the new checker was committed at 09:07, so the owner's run used it. No reconcile code changed after that commit.
+- Payment notes are now among the values the committed summary must not hold.
+
+### What is still not compared
+
+- Who created a record. Only that a creator exists.
+- Who last updated it, and all created and updated times, including the order's status changed time and its status history row.
+- Which person received or paid, row by row. A missing one fails. The money on hand figure is reported but does not fail the run.
+- The product type of each item row, and the order of lines.
+
+**This keeps nothing open**, for these reasons:
+
+1. The requirements name what must stay exact. MIG-09: amount, date, reference, order link, method Cash. MIG-10: amount, date, description, order link, category Others. All of these are now compared on the real data.
+2. SC6 and SC7 say each record has a receiver, payer or creator. That is checked for every record on the real data.
+3. That the right person and time are used is a mapping rule. Tests on made-up data prove it (`LegacyAttributionTests`, for example `APaymentIsCreatedByItsCreatorAtItsPaymentDate` and `AnUpdatedNameAndTimeAreBothKept`), on the same import code the rehearsal ran.
+4. Only one legacy user matches a CSPS account (15 D-30), and the import stops if the pairs change (16 D-46).
+
+The limit: on live, a record credited to the wrong person, or stamped with the wrong time, would not fail the reconcile.
+
+### Question for the owner (does not block Phase 16)
+
+Should the reconcile also check creator, updater and times before the live import?
+
+- **A (recommended):** yes, plan it in Phase 17. The live run is the last chance to check, and the times drive "Recent orders" and "Completed this month".
+- **B:** no. Accept the tests as proof, as a dated ruling.
 
 ### Requirements Coverage
 
 | Requirement | Status | Can be marked Complete? | Why |
 |-------------|--------|-------------------------|-----|
 | MIG-03 | VERIFIED | Already Complete | Truth 1. |
-| MIG-04 | VERIFIED | Yes | Truth 2; all 91 orders imported in the rehearsal. The real write to live is Phase 17 (CUT-02). |
+| MIG-04 | VERIFIED | Yes | Truth 2. The real write to live is Phase 17 (CUT-02). |
 | MIG-05 | VERIFIED | Yes | Truth 3. |
-| MIG-06 | VERIFIED | Yes | No account, password or email is made (by code). People are matched by `LegacyPeople.cs`; a changed pairing stops the run (`ConfirmedPeople.cs`). |
-| MIG-07 | FAILED | No | Truth 4: not every transformed row is listed. |
-| MIG-08 | VERIFIED | Yes | Truth 5. Run reconcile again after the fix. |
-| MIG-09 | NEEDS OWNER | Not yet | Truth 6. The rule works; "amount, date, reference and order link stay exact, method Cash, and reconciliation covers every one" is only partly proven on real data. |
-| MIG-10 | NEEDS OWNER | Not yet | Truth 7. Same for order expense date and category, and for attribution detail. |
+| MIG-06 | VERIFIED | Yes | No account, password or email is made (by code). |
+| MIG-07 | VERIFIED | Yes | Truth 4. |
+| MIG-08 | VERIFIED | Yes | Truth 5. |
+| MIG-09 | VERIFIED | Yes | Truth 6. |
+| MIG-10 | VERIFIED | Yes | Truth 7. |
 
-All eight IDs are claimed by plans. None is orphaned.
-
-### Gaps Summary
-
-**The one gap: payment notes.** The import writes the legacy payer text into the payment note (`LegacyImportMapping.cs:310-311`), trimmed. The reconciler never reads it back.
-
-The records show the effect:
-
-- `LEGACY-SCHEMA.md` gives the text values with edge spaces: order names 2, item descriptions 5, discount descriptions 2, expense descriptions 41, payer texts 5. That is 55.
-- `16-RECONCILIATION-SUMMARY.md` lists `text.trimmed` 50. The 5 payer texts are missing.
-- The dry run output the owner pasted to the coordinator agrees: 55 trimmed rows, 5 of them payments.
-
-I found no sign that any payer text was lost or changed. Tests on made-up data show the mapping keeps it. But for the real data nothing proves it, and no report lists those 5 changes. The import tool itself does not need to change.
-
-The fix is small and only in the reconcile step. The rehearsal database from the last run still exists (seen in the preflight list), so reconcile alone should be able to run again without a new import. 16-UAT.md test 2 ("every row that was changed") should wait for the fix.
-
-### Questions for the owner
-
-1. **Should the fix also check the other unchecked fields?**
-   - A (recommended): yes, add payment date, method and reference, and order expense date and category. It is cheap now and hard to check once staff edit records.
-   - B: fix payment notes only, and accept the tests on made-up data for the rest, as a dated ruling.
-2. **What has to run again after the fix?**
-   - A (recommended): reconcile only, on the last rehearsal database, then sign off the new report. The import code does not change.
-   - B: a full new rehearsal run.
-
-Not in any criterion, but reconcile also does not compare order status, order date, or item quantity and price row by row. The owner can add these to option A.
+The open human item does not change any of these.
 
 ### What the rehearsal and dry run prove
 
-| Proven by the rehearsal (real backup, local) | Proven by the live dry run | Not proven until Phase 17 |
+| Proven by the rehearsal and the new reconcile (real backup, local) | Proven by the live dry run | Not proven until Phase 17 |
 |---|---|---|
-| The production script builds the schema; every row passes the checks; 91 orders, 202 items, 152 payments, 52 discounts, 266 order expenses and 189 company expenses import; sums and per-order totals match; a stopped run resumes; steps take about a minute locally | The connection works from the owner's PC; encrypted, certificate checked; no IP entry needed; schema current; reads work; people pairs match; 91 orders and 189 company expenses pass the checks with no rejects or warnings | Any write to live, including the app login's insert rights; the typed database name step of a real import; reconcile against the live database; how long the run takes over the network |
+| The production script builds the schema; 91 orders, 202 items, 152 payments, 52 discounts, 266 order expenses and 189 company expenses import; counts, sums, per-order figures, row values and text match; a stopped run resumes | The connection works from the owner's PC with the app login, `Encrypt=True`, certificate checked; schema current; reads work; 91 orders and 189 company expenses pass the checks with no rejects or warnings | Any write to live, including the app login's insert rights; the typed database name step; reconcile against the live database; run time over the network |
 
 The rehearsal times are local. Plan the Phase 17 window with more room than that.
 
-### Only the owner can confirm
-
-- The rehearsal and dry run records. I copied nothing from the runs myself; the records are what the owner pasted or said.
-- The private report content, and sample orders.
-- The login and `Encrypt` value used on live (P16-BL-03).
-- That nobody adds orders or expenses on live before the import.
-- The open wording and CI questions (P16-BL-01, P16-BL-02).
-
-### Key Links and Artifacts
-
-I ran `verify.artifacts` and `verify.key-links` on all 36 plans. Plans 16-34 to 16-36 declare neither. The other misses are not missing wiring:
-
-| Plan | Report | What is true |
-|------|--------|--------------|
-| 16-02, 16-03, 16-08, 16-09, 16-10, 16-11, 16-15 | Link pattern is not valid RE2 | Checked by search: each call is there. |
-| 16-14 | No `ASecondRunChangesNothing` | The test is now `ASecondRunIsRefusedWithTheSentenceAndChangesNothing`, and it passes. |
-| 16-21 | No `CSPS_Rehearsal` in `RehearsalDatabase.cs` | The name is in `Hosting/MigrationSeams.cs:23`. |
-| 16-24 | No `TryAddScoped` | The handler is registered for testing only (`Testing/TestingHostRegistration.cs:30`), as 16 D-45 asked. |
-
-Data-flow trace: not applicable (no screen renders new data). Reconcile reads both databases fresh.
-
 ### Behavioral Spot-Checks
 
-My runs, with `--no-build`, `CSPS_TEST_SQL=localdb`, after the preflight:
+My runs for this report, with `--no-build`. No database was used (`CSPS_TEST_SQL=container` was set, so any database use would have failed).
 
 | Project and classes | Result |
 |---------------------|--------|
-| LegacyMigration: Reconciler, EndToEnd, ReconcileCompanyExpense, ReconcileText | 142 passed, 0 failed |
-| Infrastructure integration: CompanyExpenseLegacyId, MigrationScript, ImportSavesOnce, RecordStampInterceptor, ImportCompanyExpenses, LegacyImportLabel | 52 passed, 0 failed |
-| Server integration: ImportStampScope, LegacyHolderHidden | 11 passed, 0 failed |
-| Architecture: LegacyRehearsalRecord, LegacyLiveDryRunRecord, LegacyDocs, RehearsalScript, ImportStampSeam | 179 passed, 0 failed |
+| LegacyMigration: ReconcileOrderRow (all but the one database test), ReconcileText, ReconcileStaffMatch, ImportPlan | 136 passed, 0 failed |
+| Legacy.Shared: LegacyImportMapping, LegacyAttribution, LegacyPeople | 97 passed, 0 failed |
+| Architecture: LegacyRehearsalRecord, LegacyLiveDryRunRecord, LegacyDocs, RehearsalScript, ImportStampSeam, CiWorkflow | 243 passed, 0 failed |
+| Application unit: BootstrapManager and import handler tests | 72 passed, 0 failed |
 
-No test covers payment notes in reconcile, so these passes do not close the gap.
+Both changed scripts parse with 0 errors.
 
-Coordinator's results, not mine: LegacyMigration 758; LegacyFitCheck 505 passed and 2 skipped; Legacy.Shared 270; Architecture 835; Application unit 3590; CiMailbox 56; coverage gate passed (Domain 100%, Application 97.6%); build 0 warnings; full CI passed on 4da4b2dd, before wave 19. The full Server and Infrastructure suites were not re-run locally at HEAD.
+Coordinator's results, not mine: `Csps.LegacyMigration.Tests` 806 passed; `Csps.ArchitectureTests` 841; `Csps.Application.UnitTests` 3597; build 0 warnings. CI on 94e2bb6d (before 16-38): the legacy tests passed, and the full gate was still running when the coordinator wrote.
 
 ### Probe Execution
 
@@ -264,29 +257,39 @@ None declared. Skipped.
 
 ### Anti-Patterns Found
 
-No `TBD`, `FIXME`, `XXX`, `TODO` or `HACK` in the files outside `.planning` that the phase changed.
+No `TBD`, `FIXME`, `XXX`, `TODO` or `HACK` in the files outside `.planning` changed since the last report.
 
 ### Prohibitions
 
-The plans hold 96 "MUST NOT" items. All are judgment tier and still marked unresolved. **unverified-prohibition: human review recommended.** My view, which is not authoritative: the product ones I could check hold (no stored legacy total is copied; no account is created; no new explained class; the server cannot turn on the stamp seam; no `LegacyId` from a request). Process ones (who ran what, what was not pushed) cannot be checked from code.
+The plans hold 96 "MUST NOT" items. Plans 16-37 and 16-38 add none. All are judgment tier and still marked unresolved. **unverified-prohibition: human review recommended.** My view, which is not authoritative: the product ones I could check hold (no stored legacy total is copied; no account is created; no new explained class; the server cannot turn on the stamp seam; no `LegacyId` from a request). Process ones cannot be checked from code.
+
+The last report named these only in its body. An open item of this kind cannot pass silently, so it is now listed as the one human item.
+
+### Advisory (New Scope, Unevidenced)
+
+| # | Finding | Category | Why Advisory |
+|---|---------|----------|--------------|
+| 1 | The 16-37 fixes had no second review, and 16-38 had no code review | other | A process point. I read both comparison files and found no way for a changed, compared field to pass. |
+| 2 | The reconcile would not fail on a wrong creator, receiver, payer or time | other | No criterion asks for it. See the owner question. |
 
 ### Other open items (not gaps)
 
-- The wave 19 review (16-REVIEW.md: 4 warnings, 9 info) is to be fixed in this pull request. None breaks a success criterion. Re-run this verification after those fixes and the gap fix.
-- CI has not been seen on the commits after 4da4b2dd.
-- There is no `16-SECURITY.md` yet (`/gsd-secure-phase 16`).
-- `16-VALIDATION.md` is still `draft`, with every row pending.
+- CI has not been reported for the commits from 16-38 on. Check it before the merge.
+- The two rehearsal scripts changed after the rehearsal (Manager file checks and a failure message). Their tests pass. No full rehearsal has run with them.
+- `16-VALIDATION.md` is still `draft`.
 - 16 D-45 left one point unruled: whether a part's created time is compared with its order's.
 
 ### Deferred Items
 
-None of the failed or open items is covered by a later phase's criteria, so nothing is deferred.
+None.
 
 ---
 
-_Verified: 2026-12-23T08:24:42-06:00_
+_Verified: 2026-12-23T09:26:53-06:00_
 _Verifier: Claude (gsd-verifier)_
 
 ## After this report (coordinator, 2026-12-23)
 
-The payment note gap is fixed in code by plan 16-37. The verdict above stays `gaps_found` until the owner has run reconcile again and signed off the new report (P16-BL-04). The unchecked fields are ruled on (16 D-132) and compared since plan 16-38. After the sign-off, this verification runs again.
+- The 96 "MUST NOT" items are accepted as a group (16 D-138).
+- The check of people and times is planned for Phase 17 (16 D-139).
+- A second code review found that discount amounts were not compared row by row. They are now, and both outputs say how many orders the row check compared (16 D-137). The owner runs reconcile once more, and then this verification gets its final status.

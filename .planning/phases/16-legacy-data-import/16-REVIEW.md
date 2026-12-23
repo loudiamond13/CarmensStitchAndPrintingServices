@@ -1,7 +1,7 @@
 ---
 phase: 16-legacy-data-import
 created: 2026-12-15T19:30:00-06:00
-updated: 2026-12-23T08:43:40-06:00
+updated: 2026-12-23T09:43:16-06:00
 reviewed: 2026-12-15T19:45:53-06:00
 depth: standard
 files_reviewed: 98
@@ -2522,3 +2522,22 @@ These checks ran after the fixes:
 - Both script functions were tried alone in Windows PowerShell with made-up values.
 
 These fixes have had no second review.
+
+## Wave 20 review (16-37, 16-38 and the wave 19 fixes)
+
+*Created: 2026-12-23T09:43:16-06:00 · Updated: 2026-12-23T09:43:16-06:00*
+
+**Diff:** `d164c165..HEAD` over src, tools, tests and docs. **Findings:** 0 Critical, 2 Warning, 6 Info. The reviewer ran no build, test or database. No changed value in a field named by D-132 can give a pass. The wave 19 findings are fixed, two of them only partly (IN18-07, IN18-09), which IN19 and WR19 below finish.
+
+| Finding | Outcome |
+|---|---|
+| WR19-01: discount amounts were not compared row by row, so two amounts could be swapped in one order | Fixed (16 D-137) |
+| WR19-02: the script scanner missed `sqllocaldb.exe` and a command after `return` | Fixed |
+| IN19-01: a text change could hide the reason "values are on other rows" | Fixed |
+| IN19-02: the payment reference was not among the values the committed summary must not hold | Fixed |
+| IN19-03: a passing run did not say that the row check ran | Fixed (16 D-137) |
+| IN19-04: who received or paid is not compared per row | Phase 17 (16 D-139) |
+| IN19-05: the CI fact missed a step written as `- if:` | Fixed |
+| IN19-06: the security checklist does not name the renewal | Not a finding: the row names 16 D-131 and 2027-01-27 |
+
+Checks after the fixes: `Csps.LegacyMigration.Tests` 810 passed and `Csps.ArchitectureTests` 845 passed. After the added output line, the reconcile, report and end-to-end tests passed again (222 and 72). Build 0 warnings. These last fixes had no third review.
