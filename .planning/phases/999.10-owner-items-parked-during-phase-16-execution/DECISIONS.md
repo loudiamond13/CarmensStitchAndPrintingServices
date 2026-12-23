@@ -1,12 +1,13 @@
 # Owner items parked during Phase 16 execution
 
-*Created: 2026-12-23T01:29:03-06:00 · Updated: 2026-12-23T09:01:54-06:00*
+*Created: 2026-12-23T01:29:03-06:00 · Updated: 2026-12-23T09:20:34-06:00*
 
 The owner went away on 2026-12-23 while the rest of Phase 16 was being added to PR #50 (16 D-129). Anything that needs the owner is parked here. Nothing here was decided for the owner: where the code had to pick something, the pick is labelled "built" and can be changed. PR #50 is not merged.
 
 ## P16-BL-01 · Wording of the new Manager file and bootstrap messages (plan 16-35)
 
-**Status:** open · **Blocks:** the merge of PR #50, because the wording is the owner's call.
+**Status:** answered.
+**Answer:** wording approved as built, and A for the names: a single or curly quotation mark at the end is refused too (owner, 2026-12-23, 16 D-134).
 
 The rehearsal script prints, before anything is dropped:
 
@@ -51,7 +52,8 @@ Answer in words only. Never paste the string.
 
 ## P16-BL-04 · Run the reconciliation again and sign off the new report
 
-**Status:** open · **Blocks:** Phase 16 completion (verification, MIG-07).
+**Status:** answered.
+**Answer:** A. Reconcile passed with exit code 0, and the owner signed off the new report (owner, 2026-12-23, 16 D-133).
 
 **Why:** the check you signed off on 2026-12-22 (16 D-126) did not compare the "paid by" text of payments. Nothing shows that any of it was lost or changed, but the report could not prove it, and it left out 5 payments whose text only had spaces trimmed. The check now covers them. It also compares the fields you chose in P16-BL-06.
 

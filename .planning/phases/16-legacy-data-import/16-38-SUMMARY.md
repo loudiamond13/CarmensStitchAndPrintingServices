@@ -2,7 +2,7 @@
 phase: 16-legacy-data-import
 plan: 38
 created: "2026-12-23T09:07:30-06:00"
-updated: "2026-12-23T09:07:30-06:00"
+updated: "2026-12-23T09:20:34-06:00"
 status: complete
 key-decisions:
   - "D-132: the reconciliation compares every order row on the real data (owner, 2026-12-23)"
@@ -29,7 +29,6 @@ The reconcile now compares each order's date and status, and every item, payment
 
 Which person created a record, and the created and updated times. The reconcile checks that a creator exists. The verification listed this, and it was not part of P16-BL-06.
 
-## Still open
+## Settled afterwards
 
-- The owner runs reconcile on the real data and signs off the report (P16-BL-04).
-- The wording of the new report lines is in P16-BL-01.
+The owner ran it on the real data and signed off the report (16 D-133), and approved the wording of the report lines (16 D-134).

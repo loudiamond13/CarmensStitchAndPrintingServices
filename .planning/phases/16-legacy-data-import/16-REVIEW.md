@@ -2510,7 +2510,7 @@ Scope: `web/scripts/ci-classify.mjs`, `ci-classify.test.ts`, `CiWorkflowTests.cs
 |---|---|
 | WR18-01 to WR18-04 | Fixed in 16-37. |
 | IN18-01 to IN18-04, IN18-06, IN18-07, IN18-09 | Fixed in 16-37. |
-| IN18-05 | Owner question P16-BL-01: it is about which names are refused, and the wording. |
+| IN18-05 | Fixed (16 D-134): single and curly quotation marks at the end are refused. A quoted nickname at the end stays refused. |
 | IN18-08 | Record corrected. The login and the `Encrypt` value are owner question P16-BL-03. |
 
 ## Wave 19 fixes (16-37, orchestrator, 2026-12-23)

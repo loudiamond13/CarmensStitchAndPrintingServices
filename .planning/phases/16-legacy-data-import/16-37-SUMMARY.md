@@ -2,7 +2,7 @@
 phase: 16-legacy-data-import
 plan: 37
 created: "2026-12-23T08:38:56-06:00"
-updated: "2026-12-23T08:38:56-06:00"
+updated: "2026-12-23T09:20:34-06:00"
 status: complete
 key-decisions: []
 ---
@@ -20,10 +20,10 @@ The verification found that the reconcile never compared payment notes, where th
 
 Results are in `16-REVIEW.md`, "Wave 19 fixes".
 
-## Still open
+## Settled afterwards
 
-- The committed reconciliation summary still shows the old counts. The owner step P16-BL-04 replaces it. Expected: `text.trimmed` 55 and Transformed 104, with Result: pass.
-- IN18-05 (which names are refused) and the new sentence about 100 characters are in P16-BL-01.
+- The owner ran reconcile again on 2026-12-23: Result: pass, `text.trimmed` 55, Transformed 104. Signed off (16 D-133).
+- The wording is approved, and names ending in a single or curly quotation mark are refused too (16 D-134).
 
 ## Deviations
 
