@@ -1,6 +1,6 @@
 # Runbook: the legacy rehearsal
 
-*Created: 2026-12-17T06:40:00-06:00 · Updated: 2026-12-23T08:33:02-06:00*
+*Created: 2026-12-17T06:40:00-06:00 · Updated: 2026-12-23T09:01:54-06:00*
 
 The rehearsal moves the whole legacy database into a throwaway CSPS database on this PC, then checks the result. It proves the migration on the real backup before the Phase 17 cutover, and it times each step so the cutover window can be chosen from real numbers (16 D-24 to D-28). One script runs it. You read the output and the reports.
 
@@ -186,6 +186,8 @@ The tool reads both databases fresh and compares them (16 D-14). It never reuses
 | 2 | There are unexplained differences. Cutover is blocked. |
 
 It prints `Reconciliation: passed. Every difference is explained.` or `Reconciliation: n unexplained differences. Cutover is blocked.`, then one line per entity, per sum and per check, then `Written: the private report.` and `Written: the committed summary.` A line that starts `Not written:` says why a report was refused.
+
+It compares counts, sums and the figures of each order, and all imported text. It also compares each order's date and status, and every item, payment and order expense row by row: quantity, price, date, amount, method, reference and category (16 D-132). Company expenses are compared by their old id.
 
 ## How to read the two reports
 
