@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Csps.Application.Users;
 
 namespace Csps.ArchitectureTests;
 
@@ -23,6 +24,7 @@ public sealed partial class RehearsalScriptTests
     private const string GitStatusLine = "$status = Invoke-GitRead @('--no-optional-locks', 'status', '--porcelain')";
     private const string GitUnknownLine = "return 'Commit: unknown (git could not be read)'";
     private const string GitHelpSentence = "git is read only: rev-parse HEAD and status --porcelain, for the commit line. The status call uses --no-optional-locks, so git writes nothing.";
+    private const string AutoCloseHelpSentence = "A later restore with -Replace needs the switch again. It turns the auto close setting off first, so an idle restore is never closed and reopened. If the restore is already read-only with auto close still on, it changes nothing and says to restore again. .EXAMPLE";
     private const string RehearsalName = "CSPS_Rehearsal";
     private const string WorkFolderLine = "[void](New-Item -ItemType Directory -Path $workFolder)";
     private const string PreflightLine = "[void](Invoke-Native 'powershell' @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $preflightPath, '-Ports', '5180,5115,7028,5199'))";
@@ -47,8 +49,21 @@ public sealed partial class RehearsalScriptTests
         "Save-Timings",
         "WriteAllText",
         "Start-Process",
-        "sqllocaldb",
+        "]::CreateDirectory",
+        "]::Copy(",
+        "]::Move(",
+        "]::Delete(",
+        "]::AppendAllText",
+        "]::AppendAllLines",
+        "]::WriteAllLines",
+        "Process]::Start",
     ];
+
+    // The short names PowerShell gives the same calls and the LocalDB tool, looked for as whole words, so the instance name MSSQLLocalDB does not count.
+    private static readonly Regex StateChangeAlias = new(
+        @"(?<![\w$.\-'""])(?:mkdir|md|ni|cp|copy|cpi|mv|move|mi|ren|rni|saps|sqllocaldb)(?![\w\-'""=])",
+        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase,
+        TimeSpan.FromSeconds(2));
 
     [Fact]
     public void TheScriptNamesOnlyTheRehearsalDatabaseAndTheLegacyRestore()
@@ -226,6 +241,9 @@ public sealed partial class RehearsalScriptTests
         code.ShouldContain("$managerFilePath = Join-Path $workFolder 'rehearsal-manager.txt'", Case.Sensitive);
         code.ShouldContain("@('email', 'first-name', 'last-name')", Case.Sensitive);
         code.ShouldContain("The Manager file has no value for the key: $key.", Case.Sensitive);
+        var body = FunctionBody(code, "function Read-ManagerFile {");
+        body.ShouldContain("if ($found['email'] -notmatch '" + BootstrapManagerCommandValidator.PlainEmailPattern.Replace("'", "''", StringComparison.Ordinal) + "') {", Case.Sensitive, "The script and the bootstrap command accept the same addresses.");
+        body.IndexOf("extra punctuation", StringComparison.Ordinal).ShouldBeLessThan(body.IndexOf("return $found", StringComparison.Ordinal), "The values are checked before the script goes on.");
         code.ShouldContain("--confirm-database ' + $rehearsalDatabase", Case.Sensitive);
         code.ShouldContain("tools/Csps.BootstrapManager", Case.Sensitive);
         code.ShouldNotContain("cannot be used as an argument", Case.Sensitive, "No Manager value is an argument, so nothing is refused for being one.");
@@ -427,7 +445,7 @@ public sealed partial class RehearsalScriptTests
 
         foreach (var banned in new[] { "Out-File", "Set-Content", "Add-Content", "[Console]::In", "[Console]::ReadLine", "ReadKey", "$input", "Get-Clipboard", "Invoke-WebRequest", "Invoke-RestMethod", "Remove-Item" })
         {
-            code.ShouldNotContain(banned, Case.Sensitive, $"The script must not use '{banned}'.");
+            code.ShouldNotContain(banned, Case.Insensitive, $"The script must not use '{banned}'.");
         }
 
         Regex.IsMatch(code, @"(?<![-=<>])>{1,2}(?![=>])\s*[$'""A-Za-z]", RegexOptions.CultureInvariant).ShouldBeFalse("No output redirection to a file.");
@@ -512,15 +530,37 @@ public sealed partial class RehearsalScriptTests
 
         Regex.Count(code, Regex.Escape(AutoCloseOnReadOnlySentence), RegexOptions.CultureInvariant).ShouldBe(1);
         Lines(code).Count(static line => PartsInOrderOnALine(line, AutoCloseFailedStart, AutoCloseFailedEnd)).ShouldBe(1, "The auto close failure has its own sentence.");
+        var sent = trimmed.IndexOf("[void]$autoClose.ExecuteNonQuery()");
+        trimmed[(sent + 1)..(sent + 3)].ShouldBe(["}", "catch {"]);
+        trimmed[sent + 3].ShouldStartWith("return \"", Case.Sensitive, "A failed auto close change returns its sentence, so the read-only statement is never sent after it.");
+        PartsInOrderOnALine(trimmed[sent + 3], AutoCloseFailedStart, AutoCloseFailedEnd).ShouldBeTrue();
+        trimmed[readOnly + 1].ShouldBe("return $null", "A restore that was marked read-only has no problem to report.");
     }
+
+    [Fact]
+    public void TheRestoreFailureLinesShowTheDatabasesOwnMessage()
+    {
+        var code = CodeOnly(RestoreScriptText());
+
+        Lines(code).Single(static line => PartsInOrderOnALine(line, AutoCloseFailedStart, AutoCloseFailedEnd))
+            .ShouldContain(AutoCloseFailedStart + "$($_.Exception.GetBaseException().Message)" + AutoCloseFailedEnd, Case.Sensitive);
+        Lines(code).Select(static line => line.Trim()).ShouldContain("$readOnlyProblem = $_.Exception.GetBaseException().Message");
+        code.ShouldNotContain("$_.Exception.Message", Case.Insensitive, "PowerShell's own wrapper text is not shown (16 D-111).");
+    }
+
+    [Fact]
+    public void TheRestoreHelpEndsTheReadOnlySwitchWithTheAutoCloseText() =>
+        Regex.Replace(HelpBlock().Match(RestoreScriptText()).Value, @"\s+", " ").ShouldContain(AutoCloseHelpSentence, Case.Sensitive);
 
     [Fact]
     public void BothRestorePathsStopOnAnAutoCloseProblemBeforeTheirSuccessLine()
     {
         var code = CodeOnly(RestoreScriptText());
 
-        var stops = Lines(code).Select(static line => line.Trim()).Count(static line => line == "Stop-Script $autoCloseProblem");
-        stops.ShouldBe(2);
+        var trimmed = Lines(code).Select(static line => line.Trim()).ToList();
+        var stops = Enumerable.Range(0, trimmed.Count).Where(index => trimmed[index] == "Stop-Script $autoCloseProblem").ToList();
+        stops.Count.ShouldBe(2);
+        stops.ShouldAllBe(index => trimmed[index - 1] == "if ($null -ne $autoCloseProblem) {", "Each stop runs only when there is a problem.");
         var first = code.IndexOf("Stop-Script $autoCloseProblem", StringComparison.Ordinal);
         var last = code.LastIndexOf("Stop-Script $autoCloseProblem", StringComparison.Ordinal);
         first.ShouldBeLessThan(code.IndexOf("Write-Output 'CSPS_Legacy_Restore is now read-only.'", StringComparison.Ordinal), "The -MakeReadOnly path stops before it says the restore is read-only.");
@@ -551,6 +591,15 @@ public sealed partial class RehearsalScriptTests
     [InlineData("Copy-Item a b\n" + PromptLine, "Copy-Item a b")]
     [InlineData("    $x = sqllocaldb start\n" + PromptLine, "$x = sqllocaldb start")]
     [InlineData("function Foo {\n    Invoke-Tool @('import')\n}\n" + PromptLine, null)]
+    [InlineData("mkdir x\n" + PromptLine, "mkdir x")]
+    [InlineData("cp a b\n" + PromptLine, "cp a b")]
+    [InlineData("new-item x\n" + PromptLine, "new-item x")]
+    [InlineData("[void][System.IO.Directory]::CreateDirectory($x)\n" + PromptLine, "[void][System.IO.Directory]::CreateDirectory($x)")]
+    [InlineData("[System.IO.File]::Copy($a, $b)\n" + PromptLine, "[System.IO.File]::Copy($a, $b)")]
+    [InlineData("[void][System.Diagnostics.Process]::Start($x)\n" + PromptLine, "[void][System.Diagnostics.Process]::Start($x)")]
+    [InlineData("function Get-X { 1 }\nInvoke-Tool @('import')\n" + PromptLine, "Invoke-Tool @('import')")]
+    [InlineData("function Foo {\n    1\n} # end\nInvoke-Tool @('import')\n" + PromptLine, "Invoke-Tool @('import')")]
+    [InlineData("$copy = 'move'\n" + PromptLine, null)]
     [InlineData("    " + WorkFolderLine + "\n" + PromptLine, null)]
     [InlineData(PreflightLine + "\n" + PromptLine, null)]
     [InlineData(PromptLine + "\nInvoke-Tool @('import')", null)]
@@ -645,18 +694,18 @@ public sealed partial class RehearsalScriptTests
         {
             if (inFunction)
             {
-                inFunction = line != "}";
+                inFunction = !ClosesAFunction(line);
                 continue;
             }
 
-            if (line.StartsWith("function ", StringComparison.Ordinal))
+            if (line.StartsWith("function ", StringComparison.OrdinalIgnoreCase))
             {
-                inFunction = true;
+                inFunction = !line.TrimEnd().EndsWith('}');
                 continue;
             }
 
             var trimmed = line.Trim();
-            if (trimmed != WorkFolderLine && trimmed != PreflightLine && StateChangeTokens.Any(token => trimmed.Contains(token, StringComparison.Ordinal)))
+            if (trimmed != WorkFolderLine && trimmed != PreflightLine && ChangesState(trimmed))
             {
                 found.Add(trimmed);
             }
@@ -664,6 +713,13 @@ public sealed partial class RehearsalScriptTests
 
         return found;
     }
+
+    // A brace at the start of the line with nothing after it but spaces or a comment.
+    private static bool ClosesAFunction(string line) =>
+        line.StartsWith('}') && line[1..].TrimStart() is var rest && (rest.Length == 0 || rest.StartsWith('#'));
+
+    private static bool ChangesState(string line) =>
+        StateChangeTokens.Any(token => line.Contains(token, StringComparison.OrdinalIgnoreCase)) || StateChangeAlias.IsMatch(line);
 
     // The help block and comment lines describe the rules in words; only the code is judged.
     internal static string CodeOnly(string script)

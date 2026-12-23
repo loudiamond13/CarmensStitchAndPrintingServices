@@ -93,6 +93,12 @@ public sealed class BootstrapManagerHandlerTests
     [Theory]
     [InlineData(null, "Carmen", "Reyes", "email", "Enter your email.")]
     [InlineData("not-an-email", "Carmen", "Reyes", "email", "Enter a valid email, like name@gmail.com")]
+    [InlineData("carmen@csps.test,", "Carmen", "Reyes", "email", "Enter a valid email, like name@gmail.com")]
+    [InlineData("\"carmen@csps.test\"", "Carmen", "Reyes", "email", "Enter a valid email, like name@gmail.com")]
+    [InlineData("carmen reyes@csps.test", "Carmen", "Reyes", "email", "Enter a valid email, like name@gmail.com")]
+    [InlineData("carmen@csps.test.", "Carmen", "Reyes", "email", "Enter a valid email, like name@gmail.com")]
+    [InlineData("carmen@csps.test", "Carmen,", "Reyes", "firstName", "First name must not end with a comma, semicolon, colon or quotation mark.")]
+    [InlineData("carmen@csps.test", "Carmen", "Reyes; ", "lastName", "Last name must not end with a comma, semicolon, colon or quotation mark.")]
     [InlineData("carmen@csps.test", null, "Reyes", "firstName", "Enter a first name.")]
     [InlineData("carmen@csps.test", "  ", "Reyes", "firstName", "Enter a first name.")]
     [InlineData("carmen@csps.test", "Carmen", null, "lastName", "Enter a last name.")]
@@ -106,6 +112,18 @@ public sealed class BootstrapManagerHandlerTests
         result.Error.FieldErrors.ShouldNotBeNull()[field].ShouldBe([message]);
         await harness.Accounts.DidNotReceive().AnyActiveManagerAsync(Arg.Any<CancellationToken>());
         await harness.AssertNothingCreatedAsync();
+    }
+
+    [Theory]
+    [InlineData("carmen.reyes+shop@mail.csps.test", "Carmen", "Reyes Jr.")]
+    [InlineData("carmen_1@csps.test", "Ma. Carmen", "D'Souza")]
+    public async Task PlainAddressesAndNamesWithADotOrAnApostropheAreAccepted(string email, string first, string last)
+    {
+        var harness = Harness.Create();
+
+        var result = await harness.Handler.HandleAsync(new BootstrapManagerCommand(email, first, last), TestContext.Current.CancellationToken);
+
+        result.IsSuccess.ShouldBeTrue();
     }
 
     [Fact]

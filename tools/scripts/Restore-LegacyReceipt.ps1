@@ -48,9 +48,9 @@
     (localdb)\MSSQLLocalDB. Nothing was changed." when the restore is absent. It names only CSPS_Legacy_Restore and
     never turns the flag off. It cuts off any open connection to the restore. It also briefly empties the
     query plan cache of the shared instance, so the other project recompiles its next queries. No data changes.
+    A later restore with -Replace needs the switch again.
     It turns the auto close setting off first, so an idle restore is never closed and reopened. If the restore is
     already read-only with auto close still on, it changes nothing and says to restore again.
-    A later restore with -Replace needs the switch again.
 
 .EXAMPLE
     powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-LegacyReceipt.ps1 -BakPath _local\legacy.bak
@@ -169,7 +169,7 @@ function Set-RestoreReadOnly($openConnection) {
             [void]$autoClose.ExecuteNonQuery()
         }
         catch {
-            return "The auto close setting of CSPS_Legacy_Restore could not be turned off, so it was not marked read-only: $($_.Exception.Message) Run the script with -MakeReadOnly on its own to try again."
+            return "The auto close setting of CSPS_Legacy_Restore could not be turned off, so it was not marked read-only: $($_.Exception.GetBaseException().Message) Run the script with -MakeReadOnly on its own to try again."
         }
     }
 
@@ -379,7 +379,7 @@ ORDER BY s.name, t.name;
             $autoCloseProblem = Set-RestoreReadOnly $connection
         }
         catch {
-            $readOnlyProblem = $_.Exception.Message
+            $readOnlyProblem = $_.Exception.GetBaseException().Message
         }
     }
 }

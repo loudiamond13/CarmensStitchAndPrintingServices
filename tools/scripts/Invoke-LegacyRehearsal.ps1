@@ -201,6 +201,15 @@ function Read-ManagerFile {
             Stop-Script "The Manager file has no value for the key: $key."
         }
     }
+    # The same rules as the bootstrap command, checked here before anything is dropped.
+    if ($found['email'] -notmatch '^[^\s@,;:"<>()]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$') {
+        Stop-Script 'The email in the Manager file is not a plain address. Nothing was dropped.'
+    }
+    foreach ($key in @('first-name', 'last-name')) {
+        if ($found[$key] -match '[,;:"]$') {
+            Stop-Script "The Manager file has extra punctuation at the end of the key: $key. Nothing was dropped."
+        }
+    }
     return $found
 }
 
