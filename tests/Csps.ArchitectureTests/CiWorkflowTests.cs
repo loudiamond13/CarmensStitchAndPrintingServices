@@ -385,9 +385,35 @@ public sealed partial class CiWorkflowTests
 
         run.ShouldBe(
             "dotnet test --project tests/Csps.Infrastructure.IntegrationTests --no-build\n"
-            + "dotnet test --project tests/Csps.Server.IntegrationTests --no-build",
-            "The gate's integration step runs the Infrastructure and Server tests only; the legacy projects have their own job (16 D-116).");
+            + "dotnet test --project tests/Csps.Server.IntegrationTests --no-build\n"
+            + "dotnet test --project tests/Csps.CiMailbox.Tests --no-build",
+            "The gate's integration step runs the Infrastructure, Server and CI mailbox tests, which need a database; the legacy projects have their own job (16 D-116).");
     }
+
+    [Fact]
+    public void EveryTestProjectOfTheSolutionRunsInOneCiJob()
+    {
+        var projects = SolutionTestProject().Matches(File.ReadAllText(RepoRoot.PathOf("Csps.slnx")))
+            .Select(static match => match.Groups["project"].Value)
+            .Where(static project => project is not ("Csps.Testing" or "Csps.Legacy.Testing"))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        var run = WorkflowText.Jobs(WorkflowText.Lines(CiPath))
+            .SelectMany(static job => WorkflowText.RunBlocks(job.Lines))
+            .SelectMany(static block => TestedProject().Matches(block))
+            .Select(static match => match.Groups["project"].Value)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        projects.Count.ShouldBeGreaterThan(5, "The solution lists its test projects.");
+        run.ShouldBe(projects, "Every test project runs once in ci.yml; the two shared helper projects hold no tests (16 D-119).");
+    }
+
+    [GeneratedRegex(@"Path=""tests/[^/""]+/(?<project>[^/""]+)\.csproj""", RegexOptions.CultureInvariant)]
+    private static partial Regex SolutionTestProject();
+
+    [GeneratedRegex(@"dotnet test --project tests/(?<project>\S+)", RegexOptions.CultureInvariant)]
+    private static partial Regex TestedProject();
 
     [Fact]
     public void GateRunsNoLegacyTestProject()
@@ -454,10 +480,17 @@ public sealed partial class CiWorkflowTests
                 $"The legacy job's '{name}' step uses the exact action commit the gate uses.");
         }
 
-        WorkflowText.Section(JobStep(legacy, "cache nuget packages"), "with").Select(line => line.Trim()).ToList()
+        // The legacy job ends first. With the gate's own key it would save a cache without the gate's runtime packs and tools.
+        WorkflowText.Section(JobStep(legacy, "cache nuget packages"), "with").Select(line => line.Trim()).Where(static line => line.Length > 0).ToList()
             .ShouldBe(
-                WorkflowText.Section(JobStep(GateJob(), "cache nuget packages"), "with").Select(line => line.Trim()).ToList(),
-                "Both jobs share one NuGet cache key.");
+            [
+                "path: ~/.nuget/packages",
+                "key: nuget-legacy-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}",
+                "restore-keys: |",
+                "nuget-legacy-${{ runner.os }}-",
+                "nuget-${{ runner.os }}-",
+            ]);
+        JobStep(GateJob(), "cache nuget packages").Select(line => line.Trim()).ShouldContain("key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}");
 
         JobStep(legacy, "checkout").Select(line => line.Trim()).ShouldContain("persist-credentials: false");
         JobStep(legacy, "setup dotnet").Select(line => line.Trim()).ShouldContain("global-json-file: global.json");
@@ -518,7 +551,7 @@ public sealed partial class CiWorkflowTests
     {
         var names = WorkflowText.Jobs(WorkflowText.Lines(CiPath))
             .Where(job => job.Id != "gate")
-            .Select(job => (job.Id, Name: job.Lines.Select(line => line.Trim()).Single(line => line.StartsWith("name: ", StringComparison.Ordinal))))
+            .Select(static job => (job.Id, Name: JobName(job.Lines)))
             .ToList();
 
         names.ShouldNotBeEmpty();
@@ -528,6 +561,27 @@ public sealed partial class CiWorkflowTests
         JobById("legacy").Lines.Select(line => line.Trim()).ShouldNotContain(
             line => line.StartsWith("name: gate", StringComparison.Ordinal),
             "The legacy job's name must never look like the gate's.");
+    }
+
+    // The job's own name: the "name:" line before its steps. A step or an action input may have a name of its own.
+    private static string JobName(IEnumerable<string> lines)
+    {
+        var names = lines.Select(static line => line.Trim()).TakeWhile(static line => line != "steps:").Where(static line => line.StartsWith("name: ", StringComparison.Ordinal)).ToList();
+        names.Count.ShouldBe(1, "Every job in ci.yml gives itself one name before its steps.");
+        return names[0];
+    }
+
+    [Fact]
+    public void TheJobNameReaderIgnoresNamesInsideSteps() =>
+        JobName(["    name: some job", "    steps:", "      - name: upload", "        with:", "          name: some-report"]).ShouldBe("name: some job");
+
+    [Fact]
+    public void TheGuidesSayBothProofChecksComeFromOneCiRun()
+    {
+        foreach (var guide in new[] { CiGuide, BranchRulesGuide })
+        {
+            WorkflowText.Lines(guide).ShouldContain(line => line.Contains("Both must pass in the same CI run.", StringComparison.Ordinal), $"{guide} must say that gate (full) and legacy tests come from one CI run (16 D-123).");
+        }
     }
 
     [Fact]

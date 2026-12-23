@@ -413,6 +413,18 @@ describe('decide: the ship note rule (parent-rule, T-03-12)', () => {
     ]);
   });
 
+  it.each([
+    ['failure', 'completed', 'did not succeed (failure).'],
+    ['cancelled', 'completed', 'did not succeed (cancelled).'],
+    [null, 'in_progress', 'is still running.'],
+  ])('refuses when legacy tests on the parent ended as %s (%s)', (conclusion, status, ending) => {
+    const parentChecks = [run('gate (full)'), run('legacy tests', conclusion, status)];
+
+    expect(decide(shipped({ parentChecks })).reasons).toEqual([
+      `Ship note rule: the check "legacy tests" on the commit before it ${ending}`,
+    ]);
+  });
+
   it('refuses when the parent gate check did not pass', () => {
     expect(decide(shipped({ parentChecks: [run('gate (full)', 'failure')] })).reasons).toEqual([
       'Ship note rule: the check "gate (full)" on the commit before it did not succeed (failure).',

@@ -138,6 +138,7 @@ jobs:
         run: |
           dotnet test --project tests/Csps.Infrastructure.IntegrationTests --no-build
           dotnet test --project tests/Csps.Server.IntegrationTests --no-build
+          dotnet test --project tests/Csps.CiMailbox.Tests --no-build
 
       - name: 3 architecture tests
         run: dotnet test --project tests/Csps.ArchitectureTests --no-build
@@ -357,12 +358,14 @@ jobs:
         with:
           global-json-file: global.json
 
+      # Its own key: this job ends before the gate, so a shared key would save a cache without the gate's runtime packs and tools.
       - name: cache nuget packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
+          key: nuget-legacy-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
           restore-keys: |
+            nuget-legacy-${{ runner.os }}-
             nuget-${{ runner.os }}-
 
       - name: 1 restore (locked)
