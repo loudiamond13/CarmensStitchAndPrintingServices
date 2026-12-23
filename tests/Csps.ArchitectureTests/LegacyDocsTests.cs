@@ -74,6 +74,7 @@ public sealed class LegacyDocsTests
     private static readonly (string[] Parts, string Shown)[] ScriptSentencesWithAPlaceholder =
     [
         (["The Manager file has no value for the key: ", "$key."], "The Manager file has no value for the key: {key}."),
+        (["The Manager file has a value that is longer than ", "100 characters for the key: $key. Nothing was dropped."], "The Manager file has a value that is longer than 100 characters for the key: {key}. Nothing was dropped."),
         (["The Manager file has extra punctuation at the end of the key: ", "$key. Nothing was dropped."], "The Manager file has extra punctuation at the end of the key: {key}. Nothing was dropped."),
         (["The build of ", " failed (exit code ", "). Nothing was changed."], "The build of {project} failed (exit code {n}). Nothing was changed."),
         (["The local tools could not be restored (exit code ", "). Nothing was changed."], "The local tools could not be restored (exit code {n}). Nothing was changed."),

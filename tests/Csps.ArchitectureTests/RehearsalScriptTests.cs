@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
+using Csps.Application.Auth;
 using Csps.Application.Users;
 
 namespace Csps.ArchitectureTests;
@@ -59,9 +61,11 @@ public sealed partial class RehearsalScriptTests
         "Process]::Start",
     ];
 
-    // The short names PowerShell gives the same calls and the LocalDB tool, looked for as whole words, so the instance name MSSQLLocalDB does not count.
+    // The short names PowerShell gives the same calls and the LocalDB tool, looked for where a command starts, so a word in a text does not count.
+    private const string ShortNames = "mkdir|md|ni|cp|copy|cpi|mv|move|mi|ren|rni|rm|ri|rd|rmdir|del|erase|sc|ac|clc|kill|spps|start|saps|sqllocaldb";
+
     private static readonly Regex StateChangeAlias = new(
-        @"(?<![\w$.\-'""])(?:mkdir|md|ni|cp|copy|cpi|mv|move|mi|ren|rni|saps|sqllocaldb)(?![\w\-'""=])",
+        $@"(?:(?:^|[|;({{=])\s*(?:{ShortNames})|&\s*['""]?(?:{ShortNames})['""]?)(?=[\s;)|}}]|$)",
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase,
         TimeSpan.FromSeconds(2));
 
@@ -242,8 +246,16 @@ public sealed partial class RehearsalScriptTests
         code.ShouldContain("@('email', 'first-name', 'last-name')", Case.Sensitive);
         code.ShouldContain("The Manager file has no value for the key: $key.", Case.Sensitive);
         var body = FunctionBody(code, "function Read-ManagerFile {");
-        body.ShouldContain("if ($found['email'] -notmatch '" + BootstrapManagerCommandValidator.PlainEmailPattern.Replace("'", "''", StringComparison.Ordinal) + "') {", Case.Sensitive, "The script and the bootstrap command accept the same addresses.");
-        body.IndexOf("extra punctuation", StringComparison.Ordinal).ShouldBeLessThan(body.IndexOf("return $found", StringComparison.Ordinal), "The values are checked before the script goes on.");
+        body.ShouldContain("if ($found['email'].Length -gt " + SignInRequestValidator.EmailMaxLength.ToString(CultureInfo.InvariantCulture) + " -or $found['email'] -cnotmatch '" + BootstrapManagerCommandValidator.PlainEmailPattern.Replace("'", "''", StringComparison.Ordinal) + "') {", Case.Sensitive, "The script and the bootstrap command accept the same addresses.");
+        body.ShouldContain("if ($found[$key].Length -gt " + BootstrapManagerCommandValidator.NameMaxLength.ToString(CultureInfo.InvariantCulture) + ") {", Case.Sensitive);
+        body.ShouldContain("if ($found[$key] -match '[,;:\"]$') {", Case.Sensitive);
+        foreach (var sentence in new[] { "is not a plain address", "is longer than", "extra punctuation" })
+        {
+            var at = body.IndexOf(sentence, StringComparison.Ordinal);
+            at.ShouldBeGreaterThan(0, $"The script says '{sentence}'.");
+            at.ShouldBeLessThan(body.IndexOf("return $found", StringComparison.Ordinal), "The values are checked before the script goes on.");
+        }
+
         code.ShouldContain("--confirm-database ' + $rehearsalDatabase", Case.Sensitive);
         code.ShouldContain("tools/Csps.BootstrapManager", Case.Sensitive);
         code.ShouldNotContain("cannot be used as an argument", Case.Sensitive, "No Manager value is an argument, so nothing is refused for being one.");
@@ -543,8 +555,9 @@ public sealed partial class RehearsalScriptTests
         var code = CodeOnly(RestoreScriptText());
 
         Lines(code).Single(static line => PartsInOrderOnALine(line, AutoCloseFailedStart, AutoCloseFailedEnd))
-            .ShouldContain(AutoCloseFailedStart + "$($_.Exception.GetBaseException().Message)" + AutoCloseFailedEnd, Case.Sensitive);
-        Lines(code).Select(static line => line.Trim()).ShouldContain("$readOnlyProblem = $_.Exception.GetBaseException().Message");
+            .ShouldContain(AutoCloseFailedStart + "$(Get-DatabaseMessage $_)" + AutoCloseFailedEnd, Case.Sensitive);
+        Lines(code).Select(static line => line.Trim()).ShouldContain("$readOnlyProblem = Get-DatabaseMessage $_");
+        FunctionBody(code, "function Get-DatabaseMessage(").ShouldContain("if ($problem -is [System.Data.SqlClient.Sql" + "Exception]) { return $problem.Message }", Case.Sensitive, "The database's own message comes before the Windows error under it.");
         code.ShouldNotContain("$_.Exception.Message", Case.Insensitive, "PowerShell's own wrapper text is not shown (16 D-111).");
     }
 
@@ -599,6 +612,12 @@ public sealed partial class RehearsalScriptTests
     [InlineData("[void][System.Diagnostics.Process]::Start($x)\n" + PromptLine, "[void][System.Diagnostics.Process]::Start($x)")]
     [InlineData("function Get-X { 1 }\nInvoke-Tool @('import')\n" + PromptLine, "Invoke-Tool @('import')")]
     [InlineData("function Foo {\n    1\n} # end\nInvoke-Tool @('import')\n" + PromptLine, "Invoke-Tool @('import')")]
+    [InlineData("function Get-X { 1 } # note\nInvoke-Tool @('import')\n" + PromptLine, "Invoke-Tool @('import')")]
+    [InlineData("& 'sqllocaldb' stop\n" + PromptLine, "& 'sqllocaldb' stop")]
+    [InlineData("rm x\n" + PromptLine, "rm x")]
+    [InlineData("if ($x) { del y }\n" + PromptLine, "if ($x) { del y }")]
+    [InlineData("start notepad\n" + PromptLine, "start notepad")]
+    [InlineData("Write-Host 'Copy it, then start again'\n" + PromptLine, null)]
     [InlineData("$copy = 'move'\n" + PromptLine, null)]
     [InlineData("    " + WorkFolderLine + "\n" + PromptLine, null)]
     [InlineData(PreflightLine + "\n" + PromptLine, null)]
@@ -700,7 +719,7 @@ public sealed partial class RehearsalScriptTests
 
             if (line.StartsWith("function ", StringComparison.OrdinalIgnoreCase))
             {
-                inFunction = !line.TrimEnd().EndsWith('}');
+                inFunction = !ClosesOnOneLine(line);
                 continue;
             }
 
@@ -717,6 +736,10 @@ public sealed partial class RehearsalScriptTests
     // A brace at the start of the line with nothing after it but spaces or a comment.
     private static bool ClosesAFunction(string line) =>
         line.StartsWith('}') && line[1..].TrimStart() is var rest && (rest.Length == 0 || rest.StartsWith('#'));
+
+    // The last brace of the line has nothing after it but spaces or a comment.
+    private static bool ClosesOnOneLine(string line) =>
+        line.LastIndexOf('}') is var at && at > 0 && ClosesAFunction(line[at..]);
 
     private static bool ChangesState(string line) =>
         StateChangeTokens.Any(token => line.Contains(token, StringComparison.OrdinalIgnoreCase)) || StateChangeAlias.IsMatch(line);

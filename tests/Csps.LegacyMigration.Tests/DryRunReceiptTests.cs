@@ -257,6 +257,18 @@ public sealed class DryRunReceiptTests
         Should.Throw<ShouldAssertException>(() => ReceiptHoldsNoSecret(receipt + "name=Sample\n"));
     }
 
+    [Theory]
+    [InlineData("250,800", "250", true)]
+    [InlineData("250,800", "800", true)]
+    [InlineData("(2,550.00)", "550", true)]
+    [InlineData("1,600.00", "1600", true)]
+    [InlineData("12,450.00", "450", true)]
+    [InlineData("1,601.00", "1600", false)]
+    [InlineData("target=x|CSPS_Test_1a2b3c4d-0000-a200-b800-000000000450|y", "200", false)]
+    [InlineData("target=x|CSPS_Test_1a2b3c4d-0120-1200-9800-000000000450|y", "800", false)]
+    public void AnAmountIsSeenInAListAndNotInADatabaseName(string text, string amount, bool seen) =>
+        FakeAmounts.HoldsWholeNumber(FakeAmounts.WithoutHashes(text), amount).ShouldBe(seen);
+
     [Fact]
     public void EveryAmountTheHarnessWritesIsCaughtAsAWholeNumberAndIgnoredInsideAHashOrATime()
     {

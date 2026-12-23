@@ -4,7 +4,7 @@
     {
       "id": "GHSA-3g3m-2fjr-6pw4",
       "packages": ["glob"],
-      "reason": "Moderate. glob 13.0.6 is pulled in only by the lint and license tools (typescript-eslint, license-checker-rseidelsohn) and never ships to the browser. A second copy, glob 11.1.0, is also pulled in by workbox-build through vite-plugin-pwa (build only). The fix (glob 14.0.2+) is a major version. eslint 10.15.0 and typescript-eslint 8.73.0 now accept the fix, but license-checker-rseidelsohn, eslint-plugin-jsx-a11y-x and workbox-build do not yet. Published 2026-10-30. Extended 30 days by owner ruling 11 D-45 (2026-11-11). Renewed by owner ruling 14 D-47 (2026-11-28). Renewed 30 days by owner ruling 16 D-131 (2026-12-23): eslint-plugin-jsx-a11y-x 0.2.1 no longer needs minimatch, but workbox-build 7.4.1 (newest) still needs glob 11 and license-checker-rseidelsohn 5.0.1 (newest) still pins glob 13 and minimatch 10. Check again on 2027-01-27.",
+      "reason": "Moderate. Build tools only, never shipped to the browser. glob 13.0.6 comes from the license tool (license-checker-rseidelsohn 5.0.1), and glob 11.1.0 from workbox-build 7.4.1 through vite-plugin-pwa. The fix is glob 14.0.2 or later, a new major version. Still blocking on 2026-12-23: the newest workbox-build (7.4.1) needs glob 11, and the newest license-checker-rseidelsohn (5.0.1) needs glob 13. Published 2026-10-30. Accepted by owner ruling 07.1 D-46, renewed by 11 D-45 (2026-11-11), 14 D-47 (2026-11-28) and 16 D-131 (2026-12-23). Check again on 2027-01-27.",
       "approved": "2026-12-23",
       "approvedBy": "owner",
       "reviewBy": "2027-01-27"
@@ -12,7 +12,7 @@
     {
       "id": "GHSA-g3hv-75wg-m249",
       "packages": ["minimatch"],
-      "reason": "Moderate. minimatch 10.2.6 is pulled in only by the ESLint stack, the license tool and openapi-gen tooling and never ships to the browser. It is also pulled in by workbox-build through vite-plugin-pwa (build only). The fix (minimatch 11.0.1+) is a major version. eslint 10.15.0 and typescript-eslint 8.73.0 now accept the fix, but license-checker-rseidelsohn, eslint-plugin-jsx-a11y-x and workbox-build do not yet. Published 2026-10-30. Extended 30 days by owner ruling 11 D-45 (2026-11-11). Renewed by owner ruling 14 D-47 (2026-11-28). Renewed 30 days by owner ruling 16 D-131 (2026-12-23): eslint-plugin-jsx-a11y-x 0.2.1 no longer needs minimatch, but workbox-build 7.4.1 (newest) still needs glob 11 and license-checker-rseidelsohn 5.0.1 (newest) still pins glob 13 and minimatch 10. Check again on 2027-01-27.",
+      "reason": "Moderate. Build tools only, never shipped to the browser. minimatch 10.2.6 comes from eslint 10.11.0, typescript-eslint 8.70.1, eslint-plugin-jsx-a11y-x 0.2.0, the license tool (license-checker-rseidelsohn 5.0.1) and workbox-build 7.4.1 through its glob. The fix is minimatch 11.0.1 or later, a new major version. Still blocking on 2026-12-23: the newest license-checker-rseidelsohn (5.0.1) and the newest workbox-build (7.4.1) need minimatch 10. Newer eslint and typescript-eslint accept the fix and eslint-plugin-jsx-a11y-x 0.2.1 no longer needs minimatch, but those updates are not taken here. Published 2026-10-30. Accepted by owner ruling 07.1 D-46, renewed by 11 D-45 (2026-11-11), 14 D-47 (2026-11-28) and 16 D-131 (2026-12-23). Check again on 2027-01-27.",
       "approved": "2026-12-23",
       "approvedBy": "owner",
       "reviewBy": "2027-01-27"
@@ -20,7 +20,7 @@
     {
       "id": "GHSA-qxr8-q827-836c",
       "packages": ["glob"],
-      "reason": "Moderate. glob 13.0.6 is pulled in only by the lint and license tools and never ships to the browser. The fix (glob 14.0.6+) is a major version the tools do not support yet, the same case as GHSA-3g3m-2fjr-6pw4. Published 2026-12-01. Accepted by owner ruling 2026-12-02 (14 D-126, PR #34) to the same review date. Renewed by owner ruling 14 D-175 (2026-12-09): the fixed versions exist and are past the cool-down, but workbox-build 7.4.1 (newest) still needs glob 11 and license-checker-rseidelsohn 5.0.1 (newest stable) pins @npmcli/arborist 9.6.0, which needs minimatch 10 and glob 13. Renewed 30 days by owner ruling 16 D-131 (2026-12-23): eslint-plugin-jsx-a11y-x 0.2.1 no longer needs minimatch, but workbox-build 7.4.1 (newest) still needs glob 11 and license-checker-rseidelsohn 5.0.1 (newest) still pins glob 13 and minimatch 10. Check again on 2027-01-27.",
+      "reason": "Moderate. Build tools only, never shipped to the browser. glob 13.0.6 comes from the license tool (license-checker-rseidelsohn 5.0.1), and glob 11.1.0 from workbox-build 7.4.1 through vite-plugin-pwa. The fix is glob 14.0.6 or later, a new major version. Still blocking on 2026-12-23: the newest workbox-build (7.4.1) needs glob 11, and the newest license-checker-rseidelsohn (5.0.1) needs glob 13. Published 2026-12-01. Accepted by owner ruling 14 D-126 (2026-12-02), renewed by 14 D-175 (2026-12-09) and 16 D-131 (2026-12-23). Check again on 2027-01-27.",
       "approved": "2026-12-23",
       "approvedBy": "owner",
       "reviewBy": "2027-01-27"
@@ -28,7 +28,7 @@
     {
       "id": "GHSA-c859-jr93-m5j4",
       "packages": ["minimatch"],
-      "reason": "Moderate. minimatch 10.2.6 is pulled in only by the ESLint stack and the license tool and never ships to the browser. The fix (minimatch 11.0.8+) is a major version; ESLint 10.11.0 still requires ^10.2.6, the same case as GHSA-g3hv-75wg-m249. Published 2026-12-01. Accepted by owner ruling 2026-12-02 (14 D-126, PR #34) to the same review date. Renewed by owner ruling 14 D-175 (2026-12-09): the fixed versions exist and are past the cool-down, but workbox-build 7.4.1 (newest) still needs glob 11 and license-checker-rseidelsohn 5.0.1 (newest stable) pins @npmcli/arborist 9.6.0, which needs minimatch 10 and glob 13. Renewed 30 days by owner ruling 16 D-131 (2026-12-23): eslint-plugin-jsx-a11y-x 0.2.1 no longer needs minimatch, but workbox-build 7.4.1 (newest) still needs glob 11 and license-checker-rseidelsohn 5.0.1 (newest) still pins glob 13 and minimatch 10. Check again on 2027-01-27.",
+      "reason": "Moderate. Build tools only, never shipped to the browser. minimatch 10.2.6 comes from eslint 10.11.0, typescript-eslint 8.70.1, eslint-plugin-jsx-a11y-x 0.2.0, the license tool (license-checker-rseidelsohn 5.0.1) and workbox-build 7.4.1 through its glob. The fix is minimatch 11.0.8 or later, a new major version. Still blocking on 2026-12-23: the newest license-checker-rseidelsohn (5.0.1) and the newest workbox-build (7.4.1) need minimatch 10. Newer eslint and typescript-eslint accept the fix and eslint-plugin-jsx-a11y-x 0.2.1 no longer needs minimatch, but those updates are not taken here. Published 2026-12-01. Accepted by owner ruling 14 D-126 (2026-12-02), renewed by 14 D-175 (2026-12-09) and 16 D-131 (2026-12-23). Check again on 2027-01-27.",
       "approved": "2026-12-23",
       "approvedBy": "owner",
       "reviewBy": "2027-01-27"

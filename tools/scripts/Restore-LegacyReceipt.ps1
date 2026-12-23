@@ -139,6 +139,16 @@ function ConvertTo-SqlLiteral([string]$value) {
     return "N'" + $value.Replace("'", "''") + "'"
 }
 
+# The database's own message (16 D-111), not PowerShell's wrapper and not the Windows error a lost connection carries under it.
+function Get-DatabaseMessage($failure) {
+    $problem = $failure.Exception
+    while ($null -ne $problem) {
+        if ($problem -is [System.Data.SqlClient.SqlException]) { return $problem.Message }
+        $problem = $problem.InnerException
+    }
+    return $failure.Exception.GetBaseException().Message
+}
+
 # The restore's flags (D-20, 16 D-97, D-104): reads them first. AUTO_CLOSE goes off before read-only, so an idle restore never
 # closes and reopens looking writable. A restore that is already read-only with auto close on is left as it is, because a
 # read-only database cannot change that setting. Returns a sentence to stop with, or $null. Both statements name the fixed restore.
@@ -169,7 +179,7 @@ function Set-RestoreReadOnly($openConnection) {
             [void]$autoClose.ExecuteNonQuery()
         }
         catch {
-            return "The auto close setting of CSPS_Legacy_Restore could not be turned off, so it was not marked read-only: $($_.Exception.GetBaseException().Message) Run the script with -MakeReadOnly on its own to try again."
+            return "The auto close setting of CSPS_Legacy_Restore could not be turned off, so it was not marked read-only: $(Get-DatabaseMessage $_) Run the script with -MakeReadOnly on its own to try again."
         }
     }
 
@@ -379,7 +389,7 @@ ORDER BY s.name, t.name;
             $autoCloseProblem = Set-RestoreReadOnly $connection
         }
         catch {
-            $readOnlyProblem = $_.Exception.GetBaseException().Message
+            $readOnlyProblem = Get-DatabaseMessage $_
         }
     }
 }

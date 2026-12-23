@@ -407,10 +407,21 @@ public sealed partial class CiWorkflowTests
 
         projects.Count.ShouldBeGreaterThan(5, "The solution lists its test projects.");
         run.ShouldBe(projects, "Every test project runs once in ci.yml; the two shared helper projects hold no tests (16 D-119).");
+
+        WorkflowText.Lines(CiPath).Select(static line => line.Trim()).Select(static line => line.StartsWith("run: ", StringComparison.Ordinal) ? line["run: ".Length..] : line)
+            .Where(static line => line.Contains("dotnet test", StringComparison.Ordinal) && !line.StartsWith('#'))
+            .ShouldAllBe(static line => PlainTestCall().IsMatch(line), "No filter or listing switch may leave tests out.");
+        foreach (var name in new[] { "3 unit tests", "3 architecture tests" })
+        {
+            JobStep(GateJob(), name).Select(static line => line.Trim()).ShouldNotContain(static line => line.StartsWith("if:", StringComparison.Ordinal), $"The step '{name}' runs in every mode.");
+        }
     }
 
     [GeneratedRegex(@"Path=""tests/[^/""]+/(?<project>[^/""]+)\.csproj""", RegexOptions.CultureInvariant)]
     private static partial Regex SolutionTestProject();
+
+    [GeneratedRegex(@"^dotnet test --project tests/\S+ --no-build$", RegexOptions.CultureInvariant)]
+    private static partial Regex PlainTestCall();
 
     [GeneratedRegex(@"dotnet test --project tests/(?<project>\S+)", RegexOptions.CultureInvariant)]
     private static partial Regex TestedProject();

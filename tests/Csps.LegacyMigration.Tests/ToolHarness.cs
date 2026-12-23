@@ -57,14 +57,17 @@ internal static partial class FakeAmounts
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(number);
 
-        var plain = GroupComma().Replace(text, string.Empty);
         var endingZeros = number.Contains('.', StringComparison.Ordinal) ? "0*" : string.Empty;
-        return Regex.IsMatch(plain, "(?<![0-9.])" + Regex.Escape(number) + endingZeros + "(?![0-9])", RegexOptions.None, TimeSpan.FromSeconds(2));
+        var whole = "(?<![0-9.])" + Regex.Escape(number) + endingZeros + "(?![0-9])";
+
+        // Both forms, because a comma can part two amounts in a list as well as the thousands of one.
+        return new[] { text, GroupComma().Replace(text, string.Empty) }
+            .Any(form => Regex.IsMatch(form, whole, RegexOptions.None, TimeSpan.FromSeconds(2)));
     }
 
-    /// <summary>Replaces every run of 32 or more hex characters with a space.</summary>
+    /// <summary>Replaces every run of 32 or more hex characters and every guid (as in a test database name) with a space.</summary>
     /// <param name="text">The text.</param>
-    /// <returns>The text without its hashes.</returns>
+    /// <returns>The text without its hashes and guids.</returns>
     public static string WithoutHashes(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -75,7 +78,7 @@ internal static partial class FakeAmounts
     [GeneratedRegex("(?<=[0-9]),(?=[0-9]{3}(?![0-9]))", RegexOptions.None, 2000)]
     private static partial Regex GroupComma();
 
-    [GeneratedRegex("[0-9a-fA-F]{32,}", RegexOptions.None, 2000)]
+    [GeneratedRegex("[0-9a-fA-F]{32,}|[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", RegexOptions.None, 2000)]
     private static partial Regex HexRun();
 }
 
@@ -198,9 +201,9 @@ internal sealed class ReadOnlyFlagLog
 /// deletes the folder.
 /// </summary>
 /// <remarks>
-/// The tool gets the restore through an unpooled connection, as in production. The throwaway databases close themselves when no connection is open
-/// and a read-only one can then read as writable when it starts up again, so the harness keeps one connection open to the restore from its
-/// confirmed read-only switch until it switches back. Only <see cref="SwitchRestoreReadOnlyAsync"/> switches the restore to read-only.
+/// The tool gets the restore through an unpooled connection, as in production. A database that closes itself when no connection is open can read
+/// as writable when it starts up again, so the kit turns that setting off before the first read-only switch, and the harness also keeps one
+/// connection open to the restore from its confirmed read-only switch until it switches back. Only <see cref="SwitchRestoreReadOnlyAsync"/> switches the restore to read-only.
 /// </remarks>
 internal sealed class ToolHarness : IAsyncDisposable
 {
@@ -221,6 +224,7 @@ internal sealed class ToolHarness : IAsyncDisposable
     private Exception? _armedViewReadFailure;
     private int _readsBeforeViewReadFailure;
     private Exception? _armedReadOnlySwitchFailure;
+    private int _switchesBeforeReadOnlySwitchFailure;
     private readonly List<ReadSpan> _reads = [];
     private bool _lossArmedForRun;
     private int _toolCalls;
@@ -571,7 +575,8 @@ internal sealed class ToolHarness : IAsyncDisposable
     private async Task MakeReadOnlyAndPinAsync(CancellationToken token)
     {
         await ClosePinAsync();
-        if (Interlocked.Exchange(ref _armedReadOnlySwitchFailure, null) is { } failure)
+        if (Volatile.Read(ref _armedReadOnlySwitchFailure) is not null && Interlocked.Decrement(ref _switchesBeforeReadOnlySwitchFailure) < 0
+            && Interlocked.Exchange(ref _armedReadOnlySwitchFailure, null) is { } failure)
         {
             throw failure;
         }
@@ -680,9 +685,14 @@ internal sealed class ToolHarness : IAsyncDisposable
         Volatile.Write(ref _armedViewReadFailure, error);
     }
 
-    /// <summary>Makes the next switch to read-only throw this error before it is sent. Test-only.</summary>
+    /// <summary>Makes a switch to read-only throw this error before it is sent. Test-only.</summary>
     /// <param name="error">The error to throw.</param>
-    public void ArmReadOnlySwitchFailure(Exception error) => Volatile.Write(ref _armedReadOnlySwitchFailure, error);
+    /// <param name="afterSwitches">How many read-only switches are sent normally first.</param>
+    public void ArmReadOnlySwitchFailure(Exception error, int afterSwitches = 0)
+    {
+        Volatile.Write(ref _switchesBeforeReadOnlySwitchFailure, afterSwitches);
+        Volatile.Write(ref _armedReadOnlySwitchFailure, error);
+    }
 
     /// <summary>Makes the next reads of the flag report a lag without touching the database. Test-only; <see cref="int.MaxValue"/> never ends.</summary>
     /// <param name="reads">How many of the next reads lag.</param>

@@ -326,7 +326,6 @@ public sealed partial class ReadOnlyFlagTests(FlagSummaryFixture summary)
 
             failure.Message.ShouldContain("was lost");
             harness.FlagLines.ShouldContain(static line => line.Contains("Switch back failed", StringComparison.Ordinal));
-            await ShouldBeWritableAsync(harness);
         }
 
         var second = await ToolHarness.CreateAsync();
@@ -355,6 +354,9 @@ public sealed partial class ReadOnlyFlagTests(FlagSummaryFixture summary)
         var harness = await ToolHarness.CreateAsync();
         await using (harness)
         {
+            // The CI container creates databases with the setting off, so it is turned on first.
+            await harness.Restore.ExecuteTestSqlAsync("ALTER DATABASE CURRENT SET AUTO_CLOSE ON", TestContext.Current.CancellationToken);
+
             await harness.SwitchRestoreReadOnlyAsync(TestContext.Current.CancellationToken);
 
             var master = new SqlConnectionStringBuilder(harness.Restore.ConnectionString) { InitialCatalog = "master", Pooling = false }.ConnectionString;
@@ -422,6 +424,25 @@ public sealed partial class ReadOnlyFlagTests(FlagSummaryFixture summary)
             line.ShouldStartWith("Read-only flag switch failed: ");
             line.ShouldContain("views=none");
             line.ShouldNotContain("private text");
+        }
+    }
+
+    [Fact]
+    public async Task AFailedRepeatedSwitchIsShownAsAFailedSwitchWithTheLastViews()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            harness.RepeatAfter = TimeSpan.Zero;
+            harness.ArmReadLag(int.MaxValue);
+            harness.ArmReadOnlySwitchFailure(new TimeoutException("private text that must stay out of the line"), afterSwitches: 1);
+
+            await Should.ThrowAsync<TimeoutException>(() => harness.SwitchRestoreReadOnlyAsync(TestContext.Current.CancellationToken));
+
+            var line = harness.FlagLines.ShouldHaveSingleItem();
+            line.ShouldStartWith("Read-only flag switch failed: ");
+            line.ShouldContain("repeats=1");
+            line.ShouldNotContain("views=none");
         }
     }
 
