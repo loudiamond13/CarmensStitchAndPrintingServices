@@ -1,7 +1,7 @@
 ---
 phase: 16-legacy-data-import
 created: 2026-12-15T19:30:00-06:00
-updated: 2026-12-22T12:58:46-06:00
+updated: 2026-12-23T01:36:31-06:00
 reviewed: 2026-12-15T19:45:53-06:00
 depth: standard
 files_reviewed: 98
@@ -2476,3 +2476,39 @@ Scope: `web/scripts/ci-classify.mjs`, `ci-classify.test.ts`, `CiWorkflowTests.cs
 | ID | Outcome |
 |---|---|
 | (none) | No findings. The guide sentence that the two checks must come from one CI run is new wording; asked of the owner with the push. |
+
+## Wave 19 review (16-34 to 16-36 and the 16-23 record)
+
+*Created: 2026-12-23T01:36:31-06:00 · Updated: 2026-12-23T01:36:31-06:00*
+
+**Depth:** standard. **Diff:** `0d2c0691..HEAD` over src, tools, tests, docs, web and .github. **Findings:** 0 Critical, 4 Warning, 9 Info. The reviewer ran no build, test, database or script.
+
+### Warnings
+
+- **WR18-01** (`ToolHarness.cs`, `FakeAmounts`): taking out thousands commas also joins comma lists, so `250,800` or `(2,550.00)` hides 250, 800 and 550, which the old check caught. Fix: search the original text and the text without commas.
+- **WR18-02** (`DryRunReceiptTests.cs`, `FakeAmounts`): the receipt holds a test database name with a hyphenated guid. A guid part such as `-a200-` can match a short amount, in about 0.85% of runs (0.2% before). Fix: take guids out before the search.
+- **WR18-03** (`Invoke-LegacyRehearsal.ps1`, `Read-ManagerFile`): the comment says the rules are the command's, but the length limits (name 100, email 256) are missing. A too long value would stop the run only after the database was dropped. Fix: check the lengths too.
+- **WR18-04** (`docs/audit-exceptions.json`): the renewed reasons contradict themselves and keep older wrong facts (the installed jsx-a11y plugin, the ESLint range, where glob comes from). Fix: rewrite each from the lock file.
+
+### Info
+
+- **IN18-01:** the auto close fact cannot fail in CI, where new databases have the setting off. Turn it on first in the test.
+- **IN18-02:** the first `ShouldBeWritableAsync` call cannot fail, because the armed loss already made the restore writable. The second one is real.
+- **IN18-03:** no fact covers the "switch failed" label on a repeated switch, and the class remarks still say the databases close themselves.
+- **IN18-04:** the script's punctuation pattern is not pinned, one order check passes when its text is missing, and `-notmatch` ignores letter case.
+- **IN18-05:** the name rule accepts `'Carmen'` and a curly quote at the end, refuses `Carmen "Baby"`, and `bootstrap-manager.md` does not mention the new refusals.
+- **IN18-06:** on a timeout or a dropped link, `GetBaseException()` can show the Windows text under the database's message, which is not what D-111 asks. Fix: take the first SQL exception in the chain.
+- **IN18-07:** the Enter prompt scanner misses a one-line function with a comment after it, a quoted `'sqllocaldb'`, and a few more short names.
+- **IN18-08:** the live dry run record shows masked forms that were not pasted, does not say that the use of the app login was not confirmed, and lacks the `Encrypt` value.
+- **IN18-09:** the "every test project runs" fact passes with a filter, `--list-tests` or a step-level `if:` on the unit tests.
+
+**Holds:** the armed failures and read times, the wait counts, the shared counters, the importer facts, every call order of the auto close step, ordinary addresses and names, the CI step and cache key, the audit dates and the checklist. The dry run record holds no live detail.
+
+## Wave 19 outcomes (orchestrator, 2026-12-23)
+
+| Finding | Outcome |
+|---|---|
+| WR18-01 to WR18-04 | To fix in this pull request. |
+| IN18-01 to IN18-04, IN18-06, IN18-07, IN18-09 | To fix in this pull request. |
+| IN18-05 | Owner question P16-BL-01: it is about which names are refused, and the wording. |
+| IN18-08 | Record to be corrected. The login and the `Encrypt` value are owner question P16-BL-03. |
