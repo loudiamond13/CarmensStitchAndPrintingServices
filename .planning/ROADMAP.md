@@ -1,6 +1,6 @@
 # Roadmap: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-23T08:38:56-06:00*
+*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-23T09:01:54-06:00*
 
 ## Overview
 
@@ -1675,7 +1675,7 @@ Plans:
 
 **Research flag:** Needs research. The import route into the live database (the host's one database has been CSPS's since Phase 3) is LOW confidence, and whether the image mapping can resume depends on how legacy images turn out to be stored.
 
-**Plans**: 37/37 plans executed in 20 waves (planned 2026-12-12, revised the same day to keep each plan small; code plans lead with an end-to-end tracer task; TDD; no UI contract (16 D-42); owner gates in 16-12, 16-22 and 16-23)
+**Plans**: 38/38 plans executed in 21 waves (planned 2026-12-12, revised the same day to keep each plan small; code plans lead with an end-to-end tracer task; TDD; no UI contract (16 D-42); owner gates in 16-12, 16-22 and 16-23)
 **Wave 1**
 - [x] 16-01-PLAN.md (wave 1): company expense import factory and the `LegacyId` column with its filtered unique index (MIG-03)
 - [x] 16-02-PLAN.md (wave 1): audit lines keep `L` order numbers (P1) and one attribution helper shows "Legacy import" (P5)
@@ -1752,6 +1752,9 @@ Plans:
 
 **Wave 20** *(gap closure)*
 - [x] 16-37-PLAN.md (wave 20): the reconcile compares payment notes, and the wave 19 review fixes (16 D-65)
+
+**Wave 21** *(gap closure)*
+- [x] 16-38-PLAN.md (wave 21): the reconcile compares every order row (16 D-132)
 
 ### Phase 17: Legacy Data Cutover
 
@@ -1859,7 +1862,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 17. Decimal insertion
 | 13. Quote Inquiries | 27/27 | Complete    | 2026-11-26 |
 | 14. Hardening & Release Readiness | 43/43 | Complete    | 2026-12-09 |
 | 15. Legacy Discovery & Mapping | 19/19 | Complete    | 2026-12-11 |
-| 16. Legacy Data Import | 37/37 | In Progress | - |
+| 16. Legacy Data Import | 38/38 | In Progress | - |
 | 17. Legacy Data Cutover | 0/TBD | Not started | - |
 
 ## Backlog

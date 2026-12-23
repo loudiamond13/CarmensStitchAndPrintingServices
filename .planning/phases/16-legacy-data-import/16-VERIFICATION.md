@@ -149,7 +149,7 @@ human_verification:
 
 # Phase 16: Legacy Data Import: Verification Report
 
-*Created: 2026-12-23T08:24:42-06:00 · Updated: 2026-12-23T08:38:56-06:00*
+*Created: 2026-12-23T08:24:42-06:00 · Updated: 2026-12-23T09:01:54-06:00*
 
 **Phase Goal:** Every legacy order, payment, discount and expense in the verified `.bak` is proven to land in the EF-migrated CSPS schema with 100% reconciliation by a timed local dress rehearsal, ready for the Phase 17 import. The legacy images and users are listed and not migrated.
 **Verified:** 2026-12-23 at HEAD d164c165. The code is the same as at 1e385417. The two later commits change planning files only.
@@ -289,4 +289,4 @@ _Verifier: Claude (gsd-verifier)_
 
 ## After this report (coordinator, 2026-12-23)
 
-The payment note gap is fixed in code by plan 16-37. The verdict above stays `gaps_found` until the owner has run reconcile again and signed off the new report (P16-BL-04), and has ruled on the unchecked fields (P16-BL-06). Then this verification runs again.
+The payment note gap is fixed in code by plan 16-37. The verdict above stays `gaps_found` until the owner has run reconcile again and signed off the new report (P16-BL-04). The unchecked fields are ruled on (16 D-132) and compared since plan 16-38. After the sign-off, this verification runs again.
