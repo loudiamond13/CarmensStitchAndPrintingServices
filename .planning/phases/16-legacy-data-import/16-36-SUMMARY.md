@@ -2,7 +2,7 @@
 phase: 16-legacy-data-import
 plan: 36
 created: "2026-12-23T01:29:03-06:00"
-updated: "2026-12-23T01:29:03-06:00"
+updated: "2026-12-23T09:26:28-06:00"
 status: complete
 key-decisions: []
 ---
@@ -28,4 +28,4 @@ The four CI facts failed first.
 
 ## Deviations
 
-- D-119 says "the gate unit tests". The CI mailbox tests need a database, and that step also runs in modes without one, so they run in the integration step (full mode only): P16-BL-02.
+- D-119 says "the gate unit tests". The CI mailbox tests need a database, and that step also runs in modes without one, so they run in the integration step (full mode only). The owner kept it that way (16 D-135).

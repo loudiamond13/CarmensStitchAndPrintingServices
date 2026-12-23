@@ -6,12 +6,12 @@ status: verified
 threats_open: 0
 asvs_level: 1
 created: "2026-12-23T08:36:04-06:00"
-updated: "2026-12-23T09:25:54-06:00"
+updated: "2026-12-23T09:26:28-06:00"
 ---
 
 # Phase 16: Security
 
-*Created: 2026-12-23T08:36:04-06:00 · Updated: 2026-12-23T09:25:54-06:00*
+*Created: 2026-12-23T08:36:04-06:00 · Updated: 2026-12-23T09:26:28-06:00*
 
 > Per-phase security contract: threat register, accepted risks, and audit trail.
 
@@ -176,16 +176,16 @@ Path short forms: `D` = src/Csps.Domain, `A` = src/Csps.Application, `I` = src/C
 
 ## Accepted Risks Log
 
-T-16-87 and T-16-103 were accepted in their plans with no ruling number of their own. The owner is asked to confirm them: P16-BL-05.
+T-16-87 and T-16-103 were accepted in their plans, and the owner confirmed both on 2026-12-23 (16 D-136).
 
 | Threat | Ruling | Note |
 |---|---|---|
 | T-16-21 | 16 D-29 | One summary entry per run, none per record |
 | T-16-50 | Existing append-only audit trigger (project D-32) | No new trigger |
 | T-16-76 | 16 D-66, D-70 | Digit-only values are not searched in the committed summary |
-| T-16-87 | Accepted in plan 16-27, basis 16 D-68 | No D-number names the acceptance. The code refuses, so nothing leaks |
+| T-16-87 | Accepted in plan 16-27, basis 16 D-68 | Confirmed by 16 D-136. The code refuses, so nothing leaks |
 | T-16-90 | 16 D-86 | The current sentence is true, so little is left to accept |
-| T-16-103 | Accepted in plan 16-29, follows 16 D-91 | No D-number names the leftover exposure. Ask the owner to confirm |
+| T-16-103 | Accepted in plan 16-29, follows 16 D-91 | Confirmed by 16 D-136 |
 | T-16-127 | Accepted in plan 16-32 | Removed by the separate cache key. No risk left |
 
 ## Follow-up plans 16-34 to 16-36 (no threat table)

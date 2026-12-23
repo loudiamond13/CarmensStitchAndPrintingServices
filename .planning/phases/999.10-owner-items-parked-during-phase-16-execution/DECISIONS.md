@@ -1,6 +1,6 @@
 # Owner items parked during Phase 16 execution
 
-*Created: 2026-12-23T01:29:03-06:00 · Updated: 2026-12-23T09:25:54-06:00*
+*Created: 2026-12-23T01:29:03-06:00 · Updated: 2026-12-23T09:26:28-06:00*
 
 The owner went away on 2026-12-23 while the rest of Phase 16 was being added to PR #50 (16 D-129). Anything that needs the owner is parked here. Nothing here was decided for the owner: where the code had to pick something, the pick is labelled "built" and can be changed. PR #50 is not merged.
 
@@ -34,7 +34,8 @@ Also, which names to refuse (review IN18-05). Today `Carmen,` is refused, `'Carm
 
 ## P16-BL-02 · Where the CI mailbox tests run (plan 16-36, D-119)
 
-**Status:** open · **Blocks:** nothing. Built as A.
+**Status:** answered.
+**Answer:** A, kept as built (owner, 2026-12-23, 16 D-135).
 
 D-119 says to add them to the gate's unit tests. They need a database, and the unit test step also runs in modes that have none.
 
@@ -75,7 +76,8 @@ Then read the new private report and say whether you sign it off. Paste only the
 
 ## P16-BL-05 · Confirm two accepted risks
 
-**Status:** open · **Blocks:** nothing. Both were accepted in their plans, with no ruling number.
+**Status:** answered.
+**Answer:** A, both accepted (owner, 2026-12-23, 16 D-136).
 
 1. **T-16-87 (low):** a private report could be written through a linked folder. The tool refuses a linked folder, so little is left.
 2. **T-16-103 (low):** during a rehearsal the Manager's email and name are in the environment of one short child process on your PC.

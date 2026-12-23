@@ -1,6 +1,6 @@
 # Phase 16: Legacy Data Import - Context
 
-*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-23T09:15:44-06:00*
+*Created: 2026-12-12T13:00:00-06:00 · Updated: 2026-12-23T09:26:28-06:00*
 
 **Gathered:** 2026-12-12
 **Status:** Ready for planning
@@ -182,6 +182,8 @@ The data rules are fixed by the approved `.planning/LEGACY-MAPPING.md` (15 D-55)
 - **D-132:** The reconciliation also compares, row by row on the real data: order status and order date; the quantity and price of each item; the date, method and reference of each payment; and the date and category of each order expense (P16-BL-06, option A). Any difference is unexplained and fails the result. (owner, 2026-12-23)
 - **D-133:** The owner signed off the reconciliation report of 2026-12-23, made by the stricter check of D-65 and D-132 on the database of the last rehearsal: 100%, zero unexplained differences, 104 changed rows. It replaces the report signed off in D-126 (P16-BL-04, option A: no new rehearsal run). (owner, 2026-12-23)
 - **D-134:** The wording of the new Manager file messages, the first Manager command messages and the "Order rows" report lines is approved as built. A name that ends in a single or curly quotation mark is refused too, with the same sentence (P16-BL-01, IN18-05). (owner, 2026-12-23)
+- **D-135:** The CI mailbox tests stay in the gate's integration step, in full mode only, because they need a database. This changes the step named in D-119 (P16-BL-02). (owner, 2026-12-23)
+- **D-136:** Two low risks are accepted: T-16-87 (a private report written through a linked folder, which the tool refuses) and T-16-103 (the Manager's email and name in the environment of one short child process during a rehearsal) (P16-BL-05). (owner, 2026-12-23)
 - **Not asked, kept as locked:** `MoneyTransfer.Import` (P4) is built and unit-tested as approved but not called by the tool; any transfer outside the 15 D-36 skip class (LEGACY-MAPPING) is a D-01 rejected row. Note: 16 D-36 above is a different ruling from 15 D-36. Company expense writes go through a small `ImportCompanyExpensesHandler` in Application (Claude's call, research Q8).
 
 ### Claude's Discretion
