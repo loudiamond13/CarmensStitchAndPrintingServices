@@ -1,5 +1,5 @@
 # Phase 16 deferred items
-*Created: 2026-12-22T07:43:17-06:00 · Updated: 2026-12-22T18:02:12-06:00*
+*Created: 2026-12-22T07:43:17-06:00 · Updated: 2026-12-22T18:20:16-06:00*
 
 Work the owner chose to do after the practice import (16-22). Each item names its ruling.
 
@@ -42,3 +42,4 @@ Full text of each finding: 16-REVIEW.md, "Wave 13 review (16-30)" and "Wave 14 r
 
 - **Manager file values are not checked for shape.** A line written as `email=address,` kept the comma, and the bootstrap command accepted an email ending in a comma. The dry run then refused, correctly, because the pairs no longer matched 15 D-30, but the message did not point at the file. Fix: the rehearsal script and the bootstrap command refuse an email that is not a plain address, and refuse stray punctuation at the end of a name, with a plain message before anything is dropped. Test first.
 - **The guide should say the Manager email must be Legacy staff 5's address,** the account confirmed by email in 15 D-30, so people matching behaves as it will live (16 D-25).
+- **Two moderate Dependabot alerts in dev tooling (seen 2026-12-22).** GHSA-c859-jr93-m5j4 (minimatch 10.2.6, fixed in 11.0.8) and GHSA-qxr8-q827-836c (glob 13.0.6, fixed in 14.0.6), both in `web/package-lock.json`, dev dependencies only (`npm audit --omit=dev` finds 0). Both fixes are major versions, so each needs the package check and the owner's yes before any override. CI passed with them present (run 51181285681).
