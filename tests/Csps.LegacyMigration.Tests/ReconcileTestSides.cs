@@ -56,8 +56,8 @@ internal sealed class ReconcileTestSides
             new FullOrderItemsRow { OrderItemId = 2, OrderId = 1, Description = "Cap", Quantity = 5, Price = 40m, IsDone = true },
             new FullOrderItemsRow { OrderItemId = 3, OrderId = 2, Description = "Shirt", Quantity = 3, Price = 200m });
         sides.Payments.AddRange(
-            new FullPaymentsRow { PaymentId = 1, OrderId = 1, Amount = 800m, IsDeleted = false },
-            new FullPaymentsRow { PaymentId = 2, OrderId = 1, Amount = 400m, IsDeleted = true, PaymentDate = date },
+            new FullPaymentsRow { PaymentId = 1, OrderId = 1, PaidBy = "Payer One", Amount = 800m, IsDeleted = false },
+            new FullPaymentsRow { PaymentId = 2, OrderId = 1, PaidBy = "Payer Gone", Amount = 400m, IsDeleted = true, PaymentDate = date },
             new FullPaymentsRow { PaymentId = 3, OrderId = 2, Amount = 100m, IsDeleted = false });
         sides.Discounts.AddRange(
             new FullDiscountsRow { OrderDiscountId = 1, OrderId = 1, Description = "Club", Amount = 100m },
@@ -70,7 +70,7 @@ internal sealed class ReconcileTestSides
             new CspsOrder(
                 "ORD-2025-L0001", 1, false, 1600m, 800m, 800m, 100m, 200m, Staff,
                 [new CspsItem(10, 150m, Staff, "Polo"), new CspsItem(5, 40m, Staff, "Cap")],
-                [new CspsPayment(800m, LegacyHolder.Id, Staff)],
+                [new CspsPayment(800m, LegacyHolder.Id, Staff, "Payer One")],
                 [new CspsDiscount(true, 100m, Staff, "Club")],
                 [new CspsOrderExpense(200m, LegacyHolder.Id, Staff, "Thread")],
                 0,

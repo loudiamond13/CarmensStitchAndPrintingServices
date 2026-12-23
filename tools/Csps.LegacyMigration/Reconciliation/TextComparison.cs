@@ -9,8 +9,8 @@ namespace Csps.LegacyMigration.Reconciliation;
 internal sealed record TextResult(IReadOnlyList<TransformedRow> Transformed, IReadOnlyList<UnexplainedLine> Unexplained);
 
 /// <summary>
-/// Compares all imported text with the legacy text (16 D-65): order names and notes, and item, discount, order expense and company expense
-/// descriptions. Only two clean-ups are explained: trimmed edge spaces, and the note lines of removed payments and discount givers (15 D-34).
+/// Compares all imported text with the legacy text (16 D-65): order names and notes, payment notes (the legacy payer text), and item, discount,
+/// order expense and company expense descriptions. Only two clean-ups are explained: trimmed edge spaces, and the note lines of removed payments and discount givers (15 D-34).
 /// Any other difference is unexplained. The expected note is built here from the raw legacy rows and the approved wording.
 /// </summary>
 internal static class TextComparison
@@ -51,6 +51,7 @@ internal static class TextComparison
             Notes(found, order, target, removed, given, names);
             RemovedPaymentLines(found, order, target, removed, names);
             Children(found, ReconcileEntity.OrderItems, "item text differs", items[order.OrderId].Select(static row => (row.OrderItemId, (string?)row.Description)), target.Items.Select(static row => row.Description));
+            Children(found, ReconcileEntity.Payments, "payment note differs", payments[order.OrderId].Where(static row => row.IsDeleted != true).Select(static row => (row.PaymentId, (string?)row.PaidBy)), target.Payments.Select(static row => row.Note));
             Children(found, ReconcileEntity.Discounts, "discount text differs", given.Select(static row => (row.OrderDiscountId, (string?)row.Description)), target.Discounts.Select(static row => row.Reason));
             Children(found, ReconcileEntity.OrderExpenses, "order expense text differs", expenses[order.OrderId].Select(static row => (row.ExpenseId, (string?)row.Description)), target.Expenses.Select(static row => row.Description));
         }

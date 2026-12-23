@@ -15,7 +15,8 @@ internal sealed record CspsItem(int Quantity, decimal UnitPrice, Guid? CreatedBy
 /// <param name="Amount">The amount.</param>
 /// <param name="ReceivedByUserId">Who received it.</param>
 /// <param name="CreatedById">Who created it, or null.</param>
-internal sealed record CspsPayment(decimal Amount, Guid ReceivedByUserId, Guid? CreatedById);
+/// <param name="Note">The stored note, which holds the legacy payer text, or null when there is none.</param>
+internal sealed record CspsPayment(decimal Amount, Guid ReceivedByUserId, Guid? CreatedById, string? Note = null);
 
 /// <summary>One discount of a legacy-numbered order in the target.</summary>
 /// <param name="IsFixed">True for a fixed amount, which is the only kind a legacy discount becomes.</param>
@@ -145,11 +146,12 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
         };
     }
 
-    /// <summary>Gets every text value the run read from the target: order numbers, customer names, note lines, descriptions, staff emails and names. The committed summary must hold none of them.</summary>
+    /// <summary>Gets every text value the run read from the target: order numbers, customer names, note lines, payment notes, descriptions, staff emails and names. The committed summary must hold none of them.</summary>
     /// <returns>The values; some may be blank.</returns>
     public IEnumerable<string?> ReadValues() =>
         Orders.SelectMany(static order => new[] { order.Number, order.CustomerName }.Concat(order.Notes?.Split('\n') ?? []))
             .Concat(Orders.SelectMany(static order => order.Items.Select(static item => item.Description)))
+            .Concat(Orders.SelectMany(static order => order.Payments.Select(static payment => payment.Note)))
             .Concat(Orders.SelectMany(static order => order.Discounts.Select(static discount => discount.Reason)))
             .Concat(Orders.SelectMany(static order => order.Expenses.Select(static expense => expense.Description)))
             .Concat(CompanyExpenses.Select(static expense => expense.Description))
@@ -169,7 +171,7 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
             row.ExpensesTotal,
             row.CreatedById,
             [.. row.Items.Select(static item => new CspsItem(item.Quantity, item.UnitPrice, item.CreatedById, item.Description))],
-            [.. row.Payments.Select(static payment => new CspsPayment(payment.Amount, payment.ReceivedByUserId, payment.CreatedById))],
+            [.. row.Payments.Select(static payment => new CspsPayment(payment.Amount, payment.ReceivedByUserId, payment.CreatedById, payment.Notes))],
             [.. row.Discounts.Select(static discount => new CspsDiscount(discount.Kind == DiscountKind.Fixed, discount.Value, discount.CreatedById, discount.Reason))],
             [.. row.Expenses.Select(static expense => new CspsOrderExpense(expense.Amount, expense.PaidByUserId, expense.CreatedById, expense.Description))],
             row.Images.Count,
