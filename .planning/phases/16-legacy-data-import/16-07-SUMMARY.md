@@ -4,7 +4,7 @@ plan: 07
 subsystem: infrastructure
 tags: [stamp-seam, import, security, sec-08, legacy-import]
 created: "2026-12-15T19:35:00-06:00"
-updated: "2026-12-15T19:35:00-06:00"
+updated: "2026-12-23T01:32:38-06:00"
 
 requires:
   - phase: 16-legacy-data-import
@@ -65,10 +65,10 @@ coverage:
     description: "The server never names ImportedAttribution, never implements IImportStampScope, only NoImportStampScope implements it under src, and the running API resolves only the inactive scope"
     requirement: MIG-10
     verification:
-      - kind: architecture
+      - kind: other
         ref: "tests/Csps.ArchitectureTests/LayerTests.cs"
         status: pass
-      - kind: architecture
+      - kind: other
         ref: "tests/Csps.ArchitectureTests/ImportStampSeamTests.cs"
         status: pass
       - kind: integration
