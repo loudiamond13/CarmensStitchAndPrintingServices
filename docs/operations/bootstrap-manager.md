@@ -1,6 +1,6 @@
 # Runbook: create the first Manager on an empty database
 
-*Created: 2026-10-15T07:36:00-05:00 · Updated: 2026-11-28T20:50:00-06:00*
+*Created: 2026-10-15T07:36:00-05:00 · Updated: 2026-12-22T07:26:03-06:00*
 
 A new CSPS database has no staff accounts, so nobody can sign in. The `bootstrap-manager` command creates the first Manager and queues one email invite. The Manager opens the link, sets a password, and signs in with the 6-digit code that CSPS emails (AUTH-12, D-29).
 
@@ -43,7 +43,23 @@ dotnet run --project tools/Csps.BootstrapManager -- --email carmen@example.com -
 | `--confirm-database` | The database name again, exactly as in the connection string. A mismatch is refused, so a wrong connection string cannot slip through. |
 | `--public-base-url` | The site address the invite link points to. Optional if `App:PublicBaseUrl` is already set. |
 
-A connection argument such as `--connection` is rejected. Close the terminal, or run `Remove-Item Env:CSPS_BOOTSTRAP_CONNECTION`, when you are done.
+A connection argument such as `--connection` is rejected.
+
+The email and the two names may also come from variables, so they stay off the command line. Set them for this terminal only, and leave the matching argument out:
+
+| Variable | Used instead of |
+|---|---|
+| `CSPS_BOOTSTRAP_EMAIL` | `--email` |
+| `CSPS_BOOTSTRAP_FIRST_NAME` | `--first-name` |
+| `CSPS_BOOTSTRAP_LAST_NAME` | `--last-name` |
+
+An argument wins over its variable, and a blank variable counts as not set. `--confirm-database` always comes from the command line. The legacy rehearsal script (`tools/scripts/Invoke-LegacyRehearsal.ps1`) runs the command this way on `CSPS_Rehearsal`, setting the variables on that one command only.
+
+No error message repeats a value taken from a variable. On success the command still prints the email it queued.
+
+The variables keep the values off the command line, so other programs cannot read them from the process list. A `$env:` line you type by hand still goes into the PowerShell history, like any other command.
+
+When you are done, close the terminal or run `Remove-Item Env:CSPS_BOOTSTRAP_CONNECTION, Env:CSPS_BOOTSTRAP_EMAIL, Env:CSPS_BOOTSTRAP_FIRST_NAME, Env:CSPS_BOOTSTRAP_LAST_NAME -ErrorAction SilentlyContinue`, so a later run in this terminal cannot reuse them.
 
 ## What you see
 
@@ -56,7 +72,7 @@ A connection argument such as `--connection` is rejected. Close the terminal, or
 
 If the only Manager is locked or deleted, the command runs and creates a new Manager. That is the recovery path.
 
-The command never touches a `BetsLLC_*` database, `CSPS_Legacy_Restore` or a SQL Server system database. On this machine it works only on `CSPS_Dev`, `CSPS_E2E` and `CSPS_Test_<guid>`. One more name is allowed (14 D-102): `CSPS_Zap`, the throwaway database of the CI security scan, only on a SQL Server container addressed as `127.0.0.1,<port>` or `localhost,<port>`. On LocalDB or any other server it is refused, and it still needs `--confirm-database CSPS_Zap`.
+The command never touches a `BetsLLC_*` database, `CSPS_Legacy_Restore` or a SQL Server system database. On this machine it works only on `CSPS_Dev`, `CSPS_E2E`, `CSPS_Rehearsal` and `CSPS_Test_<guid>` (`CSPS_Rehearsal` is the throwaway database of the legacy rehearsal, 16 D-89). One more name is allowed (14 D-102): `CSPS_Zap`, the throwaway database of the CI security scan, only on a SQL Server container addressed as `127.0.0.1,<port>` or `localhost,<port>`. On LocalDB or any other server it is refused, and it still needs `--confirm-database CSPS_Zap`.
 
 ## After it runs
 

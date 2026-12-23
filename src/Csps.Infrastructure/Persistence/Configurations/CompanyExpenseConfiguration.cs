@@ -25,6 +25,7 @@ internal sealed class CompanyExpenseConfiguration : IEntityTypeConfiguration<Com
         builder.Property(expense => expense.Amount).HasPrecision(18, 2);
         builder.Property(expense => expense.Notes).IsUnicode().HasMaxLength(ExpenseRules.NotesMaxLength);
         builder.Property(expense => expense.CreatedAtUtc).IsRequired();
+        builder.Property(expense => expense.LegacyId);
         builder.Property(expense => expense.RowVersion).IsRowVersion();
 
         // D-01: every default query leaves out soft-deleted rows; the Deleted view and restore opt out by name.
@@ -48,6 +49,12 @@ internal sealed class CompanyExpenseConfiguration : IEntityTypeConfiguration<Com
         builder.HasIndex(expense => expense.CreatedById).HasDatabaseName("IX_CompanyExpenses_CreatedById");
         builder.HasIndex(expense => expense.UpdatedById).HasDatabaseName("IX_CompanyExpenses_UpdatedById");
         builder.HasIndex(expense => expense.DeletedById).HasDatabaseName("IX_CompanyExpenses_DeletedById");
+
+        // MIG-03: a legacy id appears once; staff-made rows have none, and the filter keeps them out of the check.
+        builder.HasIndex(expense => expense.LegacyId)
+            .IsUnique()
+            .HasFilter("[LegacyId] IS NOT NULL")
+            .HasDatabaseName("UX_CompanyExpenses_LegacyId");
 
         // The Deleted view sorts by the delete time.
         builder.HasIndex(expense => expense.DeletedAtUtc)

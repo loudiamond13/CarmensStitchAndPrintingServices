@@ -1,6 +1,6 @@
+using Csps.Legacy.Shared.Source;
+using Csps.Legacy.Testing;
 using Csps.LegacyFitCheck.Discovery;
-using Csps.LegacyFitCheck.Source;
-using Csps.LegacyFitCheck.Tests.Fakes;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Csps.LegacyFitCheck.Tests;
@@ -23,6 +23,67 @@ public sealed class ConstraintCatalogTests
             var facts = await ReadAsync(fake, token);
 
             facts.ForeignKeys.ShouldHaveSingleItem().ShouldBe(new ForeignKeyFact("OrderItems", "OrderId", "Orders", "OrderId", "CASCADE"));
+        }
+    }
+
+    [Fact]
+    public async Task AForeignKeyThatListsTheParentColumnsInAnotherOrderThanThePrimaryKeyPairsEachChildColumnWithItsOwnParentColumn()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyRestore.CreateAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            await fake.ExecuteTestSqlAsync("CREATE TABLE SentinelParent ([A] int NOT NULL, [B] int NOT NULL, CONSTRAINT PK_SentinelParent PRIMARY KEY ([A], [B]))", token);
+            await fake.ExecuteTestSqlAsync("CREATE UNIQUE INDEX UX_SentinelParent_BA ON SentinelParent ([B], [A])", token);
+            await fake.ExecuteTestSqlAsync("CREATE TABLE SentinelChild ([X] int NOT NULL, [Y] int NOT NULL)", token);
+            await fake.ExecuteTestSqlAsync("ALTER TABLE SentinelChild ADD CONSTRAINT FK_SentinelChild FOREIGN KEY ([X], [Y]) REFERENCES SentinelParent ([B], [A])", token);
+
+            var facts = await ReadAsync(fake, token);
+
+            facts.ForeignKeys.ShouldBe(
+            [
+                new ForeignKeyFact("SentinelChild", "X", "SentinelParent", "B", "NO ACTION"),
+                new ForeignKeyFact("SentinelChild", "Y", "SentinelParent", "A", "NO ACTION"),
+            ]);
+        }
+    }
+
+    [Fact]
+    public async Task AForeignKeyInAnotherSchemaThatReusesADboForeignKeyNameIsNotAddedToTheDboFact()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyRestore.CreateAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            await fake.ExecuteTestSqlAsync("CREATE TABLE SentinelParent ([A] int NOT NULL CONSTRAINT PK_SentinelParent PRIMARY KEY)", token);
+            await fake.ExecuteTestSqlAsync("CREATE TABLE SentinelChild ([X] int NOT NULL)", token);
+            await fake.ExecuteTestSqlAsync("ALTER TABLE SentinelChild ADD CONSTRAINT FK_SentinelSame FOREIGN KEY ([X]) REFERENCES SentinelParent ([A])", token);
+            await fake.ExecuteTestSqlAsync("CREATE SCHEMA SentinelOther", token);
+            await fake.ExecuteTestSqlAsync("CREATE TABLE SentinelOther.OtherParent ([P] int NOT NULL CONSTRAINT PK_OtherParent PRIMARY KEY)", token);
+            await fake.ExecuteTestSqlAsync("CREATE TABLE SentinelOther.OtherChild ([Q] int NOT NULL)", token);
+            await fake.ExecuteTestSqlAsync("ALTER TABLE SentinelOther.OtherChild ADD CONSTRAINT FK_SentinelSame FOREIGN KEY ([Q]) REFERENCES SentinelOther.OtherParent ([P])", token);
+
+            var facts = await ReadAsync(fake, token);
+
+            facts.ForeignKeys.ShouldHaveSingleItem().ShouldBe(new ForeignKeyFact("SentinelChild", "X", "SentinelParent", "A", "NO ACTION"));
+        }
+    }
+
+    [Fact]
+    public async Task AForeignKeyToAUniqueIndexShowsTheParentTableAndColumn()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = await FakeLegacyRestore.CreateAsync(token);
+        await using (fake.ConfigureAwait(true))
+        {
+            await fake.ExecuteTestSqlAsync("CREATE TABLE SentinelTarget ([Code] int NOT NULL)", token);
+            await fake.ExecuteTestSqlAsync("CREATE UNIQUE INDEX UX_SentinelTarget ON SentinelTarget ([Code])", token);
+            await fake.ExecuteTestSqlAsync("CREATE TABLE SentinelRef ([Code] int NOT NULL)", token);
+            await fake.ExecuteTestSqlAsync("ALTER TABLE SentinelRef ADD CONSTRAINT FK_SentinelRef FOREIGN KEY ([Code]) REFERENCES SentinelTarget ([Code]) ON DELETE CASCADE", token);
+
+            var facts = await ReadAsync(fake, token);
+
+            facts.ForeignKeys.ShouldHaveSingleItem().ShouldBe(new ForeignKeyFact("SentinelRef", "Code", "SentinelTarget", "Code", "CASCADE"));
         }
     }
 

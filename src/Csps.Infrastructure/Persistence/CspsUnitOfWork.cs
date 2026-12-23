@@ -30,16 +30,16 @@ internal sealed class CspsUnitOfWork(CspsDbContext context) : IUnitOfWork
         catch (DbUpdateException exception)
         {
             // A category, order list or order number constraint (unique name, a row still using the entry, or a number another order
-            // holds) becomes a typed error the handler maps. The failed row leaves the context, or the next save on this request would try it again.
+            // holds) becomes a typed error the handler maps. Every failed save empties the tracker, or the next save would try the rows again.
             var translated = ExpenseCategoryStore.TranslateSaveFailure(exception)
                 ?? OrderListStore.TranslateSaveFailure(exception)
                 ?? OrderStore.TranslateSaveFailure(exception);
+            context.ChangeTracker.Clear();
             if (translated is null && !IsDeadlockVictim(exception))
             {
                 throw;
             }
 
-            context.ChangeTracker.Clear();
             throw translated ?? new ConcurrencyConflictException(exception);
         }
         catch (InvalidOperationException exception) when (IsDeadlockVictim(exception))
@@ -48,6 +48,12 @@ internal sealed class CspsUnitOfWork(CspsDbContext context) : IUnitOfWork
             // server already rolled the transaction back, so the caller may read the rows again and decide afresh.
             context.ChangeTracker.Clear();
             throw new ConcurrencyConflictException(exception);
+        }
+        catch (Exception)
+        {
+            // A cancelled save or an interceptor refusal ends here. The rows of this attempt must not ride into the next save.
+            context.ChangeTracker.Clear();
+            throw;
         }
     }
 

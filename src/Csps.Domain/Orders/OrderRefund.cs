@@ -4,11 +4,14 @@ namespace Csps.Domain.Orders;
 
 /// <summary>
 /// One refund on an order (ORD-18, D-07): money handed back to the customer on a day, for a short reason, by one staff member.
-/// The refunder is who gave the money back, not who typed the refund in; who recorded it and when are set only by the database
-/// layer (SEC-08).
+/// The refunder is who gave the money back, not who typed the refund in; who recorded it and when are set by the database
+/// layer, or by the import factory (SEC-08, 16 D-40).
 /// </summary>
-public sealed class OrderRefund : IAttributedRecord
+public sealed class OrderRefund : IAttributedRecord, IImportStamped
 {
+    // Set only by Order.Import; never stored.
+    private bool _carriesImportStamp;
+
     // Used by EF Core (constructor binding) and by Order.
     internal OrderRefund(
         Guid id,
@@ -63,6 +66,19 @@ public sealed class OrderRefund : IAttributedRecord
 
     /// <inheritdoc />
     public DateTimeOffset? UpdatedAtUtc { get; private set; }
+
+    /// <inheritdoc />
+    public bool CarriesImportStamp => _carriesImportStamp;
+
+    // Sets the legacy stamps and the marker; only Order.Import calls it.
+    internal void ApplyImportStamp(ImportedAttribution attribution)
+    {
+        CreatedById = attribution.CreatedById;
+        CreatedAtUtc = attribution.CreatedAtUtc.ToUniversalTime();
+        UpdatedById = attribution.UpdatedById;
+        UpdatedAtUtc = attribution.UpdatedAtUtc?.ToUniversalTime();
+        _carriesImportStamp = true;
+    }
 
     // Takes the new values, already checked and trimmed by Order.UpdateRefund.
     internal void Apply(NewOrderRefund values)

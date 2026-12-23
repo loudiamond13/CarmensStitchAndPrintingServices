@@ -17,6 +17,7 @@ public sealed class CompanyExpensesMigrationTests(CspsDatabase database) : IClas
         "IX_CompanyExpenses_List",
         "IX_CompanyExpenses_PaidByUserId",
         "IX_CompanyExpenses_UpdatedById",
+        "UX_CompanyExpenses_LegacyId",
     ];
 
     [Fact]
@@ -68,13 +69,14 @@ public sealed class CompanyExpensesMigrationTests(CspsDatabase database) : IClas
     }
 
     [Fact]
-    public async Task TheIndexSetIsInPlaceWithTheTwoFilteredIndexes()
+    public async Task TheIndexSetIsInPlaceWithTheThreeFilteredIndexes()
     {
         var indexes = await ReadIndexesAsync();
 
         indexes.Keys.Order(StringComparer.Ordinal).ShouldBe(ExpectedIndexes);
         indexes["IX_CompanyExpenses_List"].ShouldBe("([DeletedAtUtc] IS NULL)");
         indexes["IX_CompanyExpenses_Deleted"].ShouldBe("([DeletedAtUtc] IS NOT NULL)");
+        indexes["UX_CompanyExpenses_LegacyId"].ShouldBe("([LegacyId] IS NOT NULL)");
     }
 
     [Fact]

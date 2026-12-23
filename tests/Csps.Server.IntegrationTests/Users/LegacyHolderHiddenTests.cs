@@ -173,7 +173,7 @@ public sealed class LegacyHolderHiddenTests(CspsDatabase database) : IClassFixtu
     }
 
     [Fact]
-    public async Task AnAuditEntryThatNamesTheHolderStillShowsLegacySlashUnassignedAndNotFormerStaff()
+    public async Task AnAuditEntryByTheHolderShowsLegacyImportAndAnEntryAboutTheHolderShowsLegacySlashUnassigned()
     {
         await using var factory = CspsApiFactory.ForDatabase(database.ConnectionString);
         using var client = factory.CreateClient();
@@ -194,7 +194,7 @@ public sealed class LegacyHolderHiddenTests(CspsDatabase database) : IClassFixtu
         var entry = document.RootElement.GetProperty("items").EnumerateArray().Single(item => item.GetProperty("reference").GetString() == reference);
         var by = entry.GetProperty("doneBy").GetProperty("person");
         by.GetProperty("id").GetGuid().ShouldBe(LegacyHolder.Id);
-        by.GetProperty("name").GetString().ShouldBe(LegacyHolder.DisplayName);
+        by.GetProperty("name").GetString().ShouldBe(LegacyHolder.ImportDisplayName);
         by.GetProperty("formerStaff").GetBoolean().ShouldBeFalse();
         entry.GetProperty("doneTo").GetProperty("name").GetString().ShouldBe(LegacyHolder.DisplayName);
     }

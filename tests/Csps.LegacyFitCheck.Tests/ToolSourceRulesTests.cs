@@ -3,16 +3,17 @@ using System.Text.RegularExpressions;
 namespace Csps.LegacyFitCheck.Tests;
 
 /// <summary>
-/// The fit check holds no hand-written SQL (owner rule, D-50) and no EF logging hooks (D-02, T-07.1-06). Every C# file under
-/// tools/Csps.LegacyFitCheck is scanned. Reading the command text EF generated is allowed, because the read-only guard needs it;
+/// The legacy tools hold no hand-written SQL (owner rule, D-50) and no EF logging hooks (D-02, T-07.1-06). Every C# file under
+/// tools/Csps.LegacyFitCheck and tools/Csps.Legacy.Shared is scanned. Reading the command text EF generated is allowed, because the read-only guard needs it;
 /// assigning it is not. Raw commands and connections are banned in every form, and only the read-only guard may name DbCommand.
 /// It also scans tests/ for raw SQL calls outside the named files (D-64, D-68).
 /// </summary>
 public sealed partial class ToolSourceRulesTests
 {
-    private const string ToolFolder = "tools/Csps.LegacyFitCheck";
-    private const string GuardFile = "Source/ReadOnlyCommandGuard.cs";
+    private const string GuardFile = "tools/Csps.Legacy.Shared/Source/ReadOnlyCommandGuard.cs";
     private const string TestsFolder = "tests";
+
+    private static readonly string[] ToolFolders = ["tools/Csps.LegacyFitCheck", "tools/Csps.Legacy.Shared"];
 
     private static readonly string[] RawSqlTokens = ["ExecuteSql", "FromSql", "SqlQuery"];
 
@@ -20,13 +21,10 @@ public sealed partial class ToolSourceRulesTests
     private static readonly string[] AllowedRawSqlTestFiles =
     [
         // D-64: the one raw SQL helper in the fakes, used only on throwaway CSPS_Test databases.
-        "Csps.LegacyFitCheck.Tests/Fakes/FakeLegacyRestore.cs",
+        "Csps.Legacy.Testing/FakeLegacyRestore.cs",
 
         // 07.1 D-86: proves the read-only guard refuses raw SQL.
-        "Csps.LegacyFitCheck.Tests/ReadOnlyGuardTests.cs",
-
-        // D-68: same purpose as the D-86 proof, against the discovery context.
-        "Csps.LegacyFitCheck.Tests/DiscoveryModelTests.cs",
+        "Csps.Legacy.Shared.Tests/ReadOnlyGuardTests.cs",
 
         // D-68: SET DEADLOCK_PRIORITY LOW has no EF call.
         "Csps.Server.IntegrationTests/Users/CreateUserDeadlockTests.cs",
@@ -50,50 +48,26 @@ public sealed partial class ToolSourceRulesTests
     [Fact]
     public void NoToolFileHoldsHandWrittenSqlOrLogging()
     {
-        var root = FindRepoRoot();
-        var toolRoot = Path.Combine(root, ToolFolder);
-        Directory.Exists(toolRoot).ShouldBeTrue();
-
-        var files = Directory.EnumerateFiles(toolRoot, "*.cs", SearchOption.AllDirectories)
-            .Where(file => IsScanned(Path.GetRelativePath(toolRoot, file).Replace('\\', '/')))
-            .ToList();
+        var files = ToolFiles();
         files.ShouldNotBeEmpty();
 
         var offenders = files
-            .SelectMany(file =>
-            {
-                var relative = Path.GetRelativePath(toolRoot, file).Replace(Path.DirectorySeparatorChar, '/');
-                return FileOffences(File.ReadLines(file), relative).Select(offence => $"{relative}: {offence}");
-            })
+            .SelectMany(relative => FileOffences(File.ReadLines(Path.Combine(FindRepoRoot(), relative)), relative).Select(offence => $"{relative}: {offence}"))
             .ToList();
 
-        offenders.ShouldBeEmpty("The tool holds no raw SQL and no EF logging hooks.");
-    }
-
-    [Fact]
-    public void TheRunnerNeverCommitsTheReadTransaction()
-    {
-        var runner = File.ReadAllText(Path.Combine(FindRepoRoot(), ToolFolder, "FitCheckRunner.cs"));
-
-        runner.ShouldContain("BeginTransactionAsync");
-        runner.ShouldNotContain("CommitAsync");
-        runner.ShouldNotContain(".Commit(");
+        offenders.ShouldBeEmpty("The tools hold no raw SQL and no EF logging hooks.");
     }
 
     [Fact]
     public void EveryRunnerHoldsAReadTransactionItNeverCommits()
     {
-        var toolRoot = Path.Combine(FindRepoRoot(), ToolFolder);
-        var runners = Directory.EnumerateFiles(toolRoot, "*Runner.cs", SearchOption.AllDirectories)
-            .Select(file => Path.GetRelativePath(toolRoot, file).Replace(Path.DirectorySeparatorChar, '/'))
-            .Where(IsScanned)
-            .ToList();
+        var runners = ToolFiles().Where(relative => relative.EndsWith("Runner.cs", StringComparison.Ordinal)).ToList();
 
-        runners.ShouldContain("FitCheckRunner.cs");
-        runners.ShouldContain("Discovery/DiscoveryRunner.cs");
+        runners.ShouldContain("tools/Csps.LegacyFitCheck/FitCheckRunner.cs");
+        runners.ShouldContain("tools/Csps.LegacyFitCheck/Discovery/DiscoveryRunner.cs");
 
         var offenders = runners
-            .SelectMany(relative => RunnerOffences(File.ReadAllText(Path.Combine(toolRoot, relative))).Select(offence => $"{relative}: {offence}"))
+            .SelectMany(relative => RunnerOffences(File.ReadAllText(Path.Combine(FindRepoRoot(), relative))).Select(offence => $"{relative}: {offence}"))
             .ToList();
 
         offenders.ShouldBeEmpty("Every runner holds one read transaction and never commits it.");
@@ -151,9 +125,12 @@ public sealed partial class ToolSourceRulesTests
     {
         const string GuardLine = "public override InterceptionResult<int> NonQueryExecuting(DbCommand command, CommandEventData eventData, InterceptionResult<int> result) =>";
 
-        FileOffences([GuardLine], "Source/ReadOnlyCommandGuard.cs").ShouldBeEmpty();
-        FileOffences([GuardLine], "Source/LegacySource.cs").ShouldNotBeEmpty();
-        FileOffences(["var command = connection.CreateCommand();"], "Source/ReadOnlyCommandGuard.cs").ShouldNotBeEmpty();
+        const string SharedGuard = "tools/Csps.Legacy.Shared/Source/ReadOnlyCommandGuard.cs";
+
+        FileOffences([GuardLine], SharedGuard).ShouldBeEmpty();
+        FileOffences([GuardLine], "tools/Csps.LegacyFitCheck/Source/ReadOnlyCommandGuard.cs").ShouldNotBeEmpty();
+        FileOffences([GuardLine], "tools/Csps.Legacy.Shared/Source/LegacySource.cs").ShouldNotBeEmpty();
+        FileOffences(["var command = connection.CreateCommand();"], SharedGuard).ShouldNotBeEmpty();
     }
 
     [Fact]
@@ -334,6 +311,23 @@ public sealed partial class ToolSourceRulesTests
         }
 
         return found;
+    }
+
+    // Every scanned C# file of both tool folders, as a path relative to the repository root.
+    private static List<string> ToolFiles()
+    {
+        var root = FindRepoRoot();
+        return ToolFolders
+            .SelectMany(folder =>
+            {
+                var toolRoot = Path.Combine(root, folder);
+                Directory.Exists(toolRoot).ShouldBeTrue($"{folder} must exist.");
+                return Directory.EnumerateFiles(toolRoot, "*.cs", SearchOption.AllDirectories);
+            })
+            .Select(file => Path.GetRelativePath(root, file).Replace('\\', '/'))
+            .Where(IsScanned)
+            .Order(StringComparer.Ordinal)
+            .ToList();
     }
 
     private static bool IsScanned(string relativePath)

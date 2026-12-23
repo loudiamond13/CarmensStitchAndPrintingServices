@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Shared fakes for the legacy test projects (Phase 16, D-33): made-up rows in throwaway CSPS_Test databases only. Not a test project itself. -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\tools\Csps.Legacy.Shared\Csps.Legacy.Shared.csproj" />
+    <ProjectReference Include="..\Csps.Testing\Csps.Testing.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Csps.LegacyFitCheck.Tests" />
+    <InternalsVisibleTo Include="Csps.Legacy.Shared.Tests" />
+    <InternalsVisibleTo Include="Csps.LegacyMigration.Tests" />
+  </ItemGroup>
+
+</Project>

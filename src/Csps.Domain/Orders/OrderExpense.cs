@@ -4,11 +4,14 @@ namespace Csps.Domain.Orders;
 
 /// <summary>
 /// One expense of an order (ORD-05, ORD-23): money the shop spent on the order on a day, in one category, paid by one staff
-/// member. The payer is who spent the money, not who typed the expense in; who recorded it and when are set only by the database
-/// layer (SEC-08).
+/// member. The payer is who spent the money, not who typed the expense in; who recorded it and when are set by the database
+/// layer, or by the import factory (SEC-08, 16 D-40).
 /// </summary>
-public sealed class OrderExpense : IAttributedRecord
+public sealed class OrderExpense : IAttributedRecord, IImportStamped
 {
+    // Set only by Order.Import; never stored.
+    private bool _carriesImportStamp;
+
     // Used by EF Core (constructor binding) and by Order.
     internal OrderExpense(
         Guid id,
@@ -68,6 +71,19 @@ public sealed class OrderExpense : IAttributedRecord
 
     /// <inheritdoc />
     public DateTimeOffset? UpdatedAtUtc { get; private set; }
+
+    /// <inheritdoc />
+    public bool CarriesImportStamp => _carriesImportStamp;
+
+    // Sets the legacy stamps and the marker; only Order.Import calls it.
+    internal void ApplyImportStamp(ImportedAttribution attribution)
+    {
+        CreatedById = attribution.CreatedById;
+        CreatedAtUtc = attribution.CreatedAtUtc.ToUniversalTime();
+        UpdatedById = attribution.UpdatedById;
+        UpdatedAtUtc = attribution.UpdatedAtUtc?.ToUniversalTime();
+        _carriesImportStamp = true;
+    }
 
     // Takes the new values, already checked and trimmed by Order.UpdateExpense.
     internal void Apply(NewOrderExpense values)

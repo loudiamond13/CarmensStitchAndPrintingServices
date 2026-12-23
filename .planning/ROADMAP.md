@@ -1,6 +1,6 @@
 # Roadmap: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-12T08:15:00-06:00*
+*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-22T12:37:44-06:00*
 
 ## Overview
 
@@ -1644,7 +1644,7 @@ Plans:
 **Depends on**: Phase 15 (approved mapping)
 **Requirements**: MIG-03, MIG-04, MIG-05, MIG-06, MIG-07, MIG-08, MIG-09, MIG-10
 **Success Criteria** (what must be TRUE):
-  1. **Legacy columns.** The approved legacy-only columns (`LegacyId`, legacy order number) exist as nullable columns, added through normal migrations. The app still builds, tests and runs on an empty database.
+  1. **Legacy columns.** The approved legacy-only column (`CompanyExpenses.LegacyId`) exists as a nullable column, added through a normal migration. Legacy order numbers are kept in `Orders.Number` in the `L` form (15 D-01, 16 D-43), not in a separate column. The app still builds, tests and runs on an empty database.
   2. **ETL.** The `tools/Csps.LegacyMigration` ETL:
      - supports `--dry-run`
      - runs in batched transactions with clear logs
@@ -1675,7 +1675,75 @@ Plans:
 
 **Research flag:** Needs research. The import route into the live database (the host's one database has been CSPS's since Phase 3) is LOW confidence, and whether the image mapping can resume depends on how legacy images turn out to be stored.
 
-**Plans**: TBD
+**Plans**: 32/33 plans executed in 18 waves (planned 2026-12-12, revised the same day to keep each plan small; code plans lead with an end-to-end tracer task; TDD; no UI contract (16 D-42); owner gates in 16-12, 16-22 and 16-23)
+**Wave 1**
+- [x] 16-01-PLAN.md (wave 1): company expense import factory and the `LegacyId` column with its filtered unique index (MIG-03)
+- [x] 16-02-PLAN.md (wave 1): audit lines keep `L` order numbers (P1) and one attribution helper shows "Legacy import" (P5)
+- [x] 16-03-PLAN.md (wave 1): shared legacy library, part 1a: the project, one source guard (IN-04), source rules over both tool folders
+- [x] 16-06-PLAN.md (wave 1): docs wording for phases 15 to 17 and the `CSPS_Rehearsal` name (16 D-24, D-41)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [x] 16-04-PLAN.md (wave 2): shared legacy library, part 1b: both read-only contexts and their models behind one base (IN-04)
+- [x] 16-07-PLAN.md (wave 2): the import stamp seam (P2), fail-closed, server can never activate it; SEC-08 amended (16 D-40)
+- [x] 16-08-PLAN.md (wave 2): order import snapshot carries each part's legacy attribution (P3)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [x] 16-05-PLAN.md (wave 3): shared legacy library, part 1c: test kit, shared test project, one raw-SQL refusal Theory (IN-04)
+- [x] 16-10-PLAN.md (wave 3): company expense import handler in batches, and the money transfer import factory
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [x] 16-09-PLAN.md (wave 4): shared library, part 2: approved people matcher and readers; IN-05 foreign key pairing
+- [x] 16-12-PLAN.md (wave 4): focused security review of the P2 seam; owner gate before any import code runs (16 D-31)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [x] 16-11-PLAN.md (wave 5): the pure approved mapping: values, note lines, attribution, ties and every reject class
+- [x] 16-13-PLAN.md (wave 5): import tool skeleton: projects, seams, test harness, bad usage exits 64, the tool's source rules
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [x] 16-14-PLAN.md (wave 6): import tool tracer: dry run, one order and one company expense end to end, second run changes nothing
+- [x] 16-24-PLAN.md (wave 6): owner-ruled server-side fixes, part 1 (16 D-48, D-49): tighter import stamp checks and up-front id checks with a plain 400 for orders and expenses
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [x] 16-15-PLAN.md (wave 7): every row checked before any write; totals compare; resume; second full import refused
+- [x] 16-16-PLAN.md (wave 7): independent reconciler: counts, sums, per-order totals, attribution, explained classes
+- [x] 16-25-PLAN.md (wave 7): owner-ruled server-side fixes, part 2 (16 D-48, D-49): the save-once rule, "Legacy import" display fixes and the seam guards
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [x] 16-17-PLAN.md (wave 8): source guards: verified backup, read-only restore, fresh dry-run receipt (16 D-06, D-07)
+- [x] 16-18-PLAN.md (wave 8): private full report and committed counts-only summary with the privacy self-check
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [x] 16-19-PLAN.md (wave 9): target guard, encrypted live route with the hidden prompt, `reconcile` verb
+- [x] 16-20-PLAN.md (wave 9): one summary audit entry per real run; audit log label "Legacy data imported" (16 D-44)
+- [x] 16-26-PLAN.md (wave 9): reconciler and report fixes (16 D-57, D-65 to D-70): company expenses and note lines checked row by row, changed text blocks, guard and folder fixes, import and reconciler agree on the used order type and dropped-category statuses
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [x] 16-27-PLAN.md (wave 10): wave 9 review fixes (16 D-71 to D-77): the audit entry saved with the last batch, a public unit-of-work step in place of the tool's internals grant, a fresh read before the first write, target guard and prompt fixes, staff names in note lines compared
+
+**Wave 11** *(blocked on Wave 10 completion)*
+- [x] 16-21-PLAN.md (wave 11): timed rehearsal script into `CSPS_Rehearsal` from the production script, and the owner's steps
+- [x] 16-28-PLAN.md (wave 11): wave 10 review fixes (16 D-83 to D-85): the read-only flag flake found and fixed (diagnostic first, then three clean full runs), a fresh read inside the first-write check, the final audit-entry check tested with the approved sentence, direct test runs covered, the 1700 receipt-test flake and the last review ids removed
+
+**Wave 12** *(blocked on Wave 11 completion)*
+- [x] 16-29-PLAN.md (wave 12): wave 11 review fixes and the rehearsal's Manager step (16 D-89, D-91 to D-93): the first-Manager command may seed `CSPS_Rehearsal` and reads the Manager's email and names from variables set only on its own process, the rehearsal script waits for Enter after the preflight, records the commit and checks every native call, the reset checks its own server and name and has its own cancel sentence, the denied-name tests cannot reach a real database, and the steps and bootstrap runbook are corrected and cross-checked against the tool and the script
+
+**Wave 13** *(blocked on Wave 12 completion)*
+- [x] 16-30-PLAN.md (wave 13): wave 11 review fixes (16 D-98, D-99): a stop-limit run's audit entry counts every order the run saved, a lost entry prints one sentence, the repeated read-only switch has its own fact and its repeat count in the failure line, the harness source rule and amount checks are tightened, and the last review ids are removed
+
+**Wave 14** *(blocked on Wave 13 completion)*
+- [x] 16-31-PLAN.md (wave 14): wave 12 review fixes (16 D-102 to D-104): the reset tests aim at an address that fails the same way on the Linux CI and a source rule keeps local instance addresses out of them, the reset refuses an attached file or a failover partner, git status takes no lock, the restore reads its auto close setting first and never unlocks, nothing changes before the Enter prompt, and the runbooks and doc facts are corrected
+
+**Wave 15** *(blocked on Wave 14 completion)*
+- [x] 16-32-PLAN.md (wave 15): the legacy test projects get their own CI job beside the gate (16 D-116): the gate keeps its 120-minute limit and runs no legacy project, `gate result` needs both jobs on a full run, a push to main skips the heavy suite only when both passed on the pull request, the merge gate case is pinned, and the CI guides and their doc facts are updated
+
+**Wave 16** *(blocked on Wave 15 completion)*
+- [x] 16-33-PLAN.md (wave 16): 16-32 review fixes before the push (16 D-121): the package proof matches legacy tests to the green gate (full) by check suite, and facts forbid the legacy bypass edits and pin the gate result case block
+
+**Wave 17** *(blocked on Wave 16 completion)*
+- [x] 16-22-PLAN.md (wave 17): owner rehearsal runs (two clean plus one interrupted) and sign-off (SC5)
+
+**Wave 18** *(blocked on Wave 17 completion)*
+- [ ] 16-23-PLAN.md (wave 18): owner's look-only dry run against the live database (16 D-22)
 
 ### Phase 17: Legacy Data Cutover
 
@@ -1783,7 +1851,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 17. Decimal insertion
 | 13. Quote Inquiries | 27/27 | Complete    | 2026-11-26 |
 | 14. Hardening & Release Readiness | 43/43 | Complete    | 2026-12-09 |
 | 15. Legacy Discovery & Mapping | 19/19 | Complete    | 2026-12-11 |
-| 16. Legacy Data Import | 0/TBD | Not started | - |
+| 16. Legacy Data Import | 32/33 | In Progress | - |
 | 17. Legacy Data Cutover | 0/TBD | Not started | - |
 
 ## Backlog

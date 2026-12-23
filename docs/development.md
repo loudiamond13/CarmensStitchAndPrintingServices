@@ -1,6 +1,6 @@
 # Developer guide: from a fresh clone to a running API
 
-*Created: 2026-10-07T13:02:24-05:00 · Updated: 2026-12-10T12:00:00-06:00*
+*Created: 2026-10-07T13:02:24-05:00 · Updated: 2026-12-22T12:10:33-06:00*
 
 This page takes a new developer from `git clone` to a running, tested CSPS API on a Windows machine. Follow the steps in order. Every command runs from the repository root in a normal terminal (Windows PowerShell 5.1 or PowerShell 7).
 
@@ -220,10 +220,10 @@ Never reach a gate by lowering a threshold, excluding production code from cover
 
 ## Shared-machine rules
 
-- **Databases:** use only the `CSPS_` databases on `(localdb)\MSSQLLocalDB` (`CSPS_Dev`, `CSPS_E2E`, `CSPS_Test_<guid>`, `CSPS_Legacy_Restore`). TheBETSLLC shares that instance, so never create, reset, restore over or drop any `BetsLLC_*` database.
+- **Databases:** use only the `CSPS_` databases on `(localdb)\MSSQLLocalDB` (`CSPS_Dev`, `CSPS_E2E`, `CSPS_Test_<guid>`, `CSPS_Legacy_Restore`, `CSPS_Rehearsal`). TheBETSLLC shares that instance, so never create, reset, restore over or drop any `BetsLLC_*` database.
 - **Ports:** see [Ports](#ports). Run the preflight check before a dev server, Playwright or a full test run, and wait if another project is busy.
 - **Environment variables:** never set `ASPNETCORE_URLS`, `ASPNETCORE_HTTPS_PORT`, `ASPNETCORE_ENVIRONMENT`, `CSPS_TEST_SQL` or any other variable at User or Machine level, and never change system settings. Set them only inside one terminal or process.
-- **`_local/`** holds a production database backup. Never commit, upload or deploy it, and never open it outside the legacy-discovery phase. It is restored only into `(localdb)\MSSQLLocalDB` as `CSPS_Legacy_Restore`, never over `CSPS_Dev`.
+- **`_local/`** holds a production database backup. Never commit, upload or deploy it, and never open it outside the legacy discovery and import phases (15 to 17). It is restored only into `(localdb)\MSSQLLocalDB` as `CSPS_Legacy_Restore`, never over `CSPS_Dev`.
 - **One session per folder.** Never work in `C:\Work\TheBETSLLC` from a CSPS session.
 
 ## How CI/CD works
@@ -264,7 +264,7 @@ Each check is defined in a workflow file in `.github/workflows/`. The file says 
   | `docs` | Only documentation or planning files changed | A quick sanity pass |
   | `fast` | The PR is a draft | The core .NET and web checks, about 10 minutes |
   | `full` | The PR is ready for review | Everything, including the slow browser and coverage stages |
-  | `package` | A push to `main` whose PR already passed the full gate on the same files | Reuses that proof and only builds the deploy package |
+  | `package` | A push to `main` whose PR already passed the full gate and the legacy tests on the same files | Reuses that proof and only builds the deploy package |
 
   When the classifier is unsure, it chooses `full`. It never chooses a cheaper mode by mistake.
 - **`gate (<mode>)`** runs the stages in a fixed order and stops at the first failure:
@@ -277,6 +277,7 @@ Each check is defined in a workflow file in `.github/workflows/`. The file says 
   7. **Package (full and package mode):** builds the deploy package, checks that it holds no logs, development settings, keys or secret files, scans it with gitleaks and writes the idempotent database script. This runs on a ready pull request too, so a packaging failure shows before the merge. Only a push to `main` stores the package, for 14 days as `csps-package-<commit sha>`.
 
   If a full run fails in the browser stage, the Playwright report is kept for 7 days to show what went wrong.
+- **`legacy tests`** runs in full mode only, beside the gate: the three legacy test projects in their own job with a 60-minute limit, so the gate stays inside its 120 minutes (16 D-116).
 
 **Hygiene (`hygiene.yml`)**
 
@@ -296,7 +297,7 @@ Each check is defined in a workflow file in `.github/workflows/`. The file says 
 ### How `main` is protected
 
 - **The merge command.** `Merge-PullRequest.ps1` refuses to merge unless every check on the PR's newest commit passed and the Definition of Done checklist is ticked. It squash-merges, so `main` stays a straight line of one commit per PR. Never use GitHub's merge button or `gh pr merge` directly.
-- **GitHub's rules on `main`.** Because the repository is public, GitHub can enforce the same rules itself: required checks, linear history, no force-push, no deletion and no bypass. The required checks are `gate result` (a small last job in `ci.yml` that passes only when the mode's own gate succeeded, so a docs-only PR can satisfy it too) plus the Hygiene and Security checks. The ruleset was switched on in plan 03-16 once the full gate had passed on GitHub (`docs/operations/branch-rules.md` has the read-back).
+- **GitHub's rules on `main`.** Because the repository is public, GitHub can enforce the same rules itself: required checks, linear history, no force-push, no deletion and no bypass. The required checks are `gate result` (a small last job in `ci.yml` that passes only when the mode's own gate succeeded, and in full mode `legacy tests` too, so a docs-only PR can satisfy it too) plus the Hygiene and Security checks. The ruleset was switched on in plan 03-16 once the full gate had passed on GitHub (`docs/operations/branch-rules.md` has the read-back).
 - **Pinned actions.** Every third-party action is pinned to an exact, owner-approved commit (listed in `docs/dependencies.json`), so a moved tag can never swap in different code. Architecture tests (`CiWorkflowTests`) enforce this.
 - **Least privilege.** Every workflow starts with no rights (`permissions: {}`), and each job asks only for what it needs, usually just reading the code.
 

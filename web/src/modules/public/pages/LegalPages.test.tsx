@@ -4,10 +4,10 @@
 // built here.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { routes } from '@/core/routes/router';
 import { inStrictMode } from '@/test/strictMode';
 import { LegalPage } from '../components/LegalPage';
@@ -48,6 +48,11 @@ function versionLine(key: LegalPageKey): string {
 function expectDraftNoticeFollowsFixture(key: LegalPageKey) {
   expect(screen.queryAllByText(DRAFT_NOTICE)).toHaveLength(shared(key).approved ? 0 : 1);
 }
+
+// The title is set in an effect after the page draws, so every test starts blank and waits for it.
+beforeEach(() => {
+  document.title = '';
+});
 
 /** The real route tree at a legal path, settled once the h1 is on screen. */
 async function renderLegal(path: string, name: string) {
@@ -96,7 +101,9 @@ describe('PrivacyPolicyPage at /privacy (LEGAL-01, LEGAL-05, D-14)', { timeout: 
 
   it('sets the document title the server sends', async () => {
     await renderLegal('/privacy', 'Privacy policy.');
-    expect(document.title).toBe('Privacy Policy · CSPS');
+    await waitFor(() => {
+      expect(document.title).toBe('Privacy Policy · CSPS');
+    });
   });
 
   it('sits inside the public layout with the base footer', async () => {
@@ -111,7 +118,9 @@ describe('the old Cookie Policy address (D-72)', { timeout: 20_000 }, () => {
     const { router } = await renderLegal('/cookies', 'Out of bounds.');
     expect(screen.getByText('Error 404')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/cookies');
-    expect(document.title).toBe('Page Not Found · CSPS');
+    await waitFor(() => {
+      expect(document.title).toBe('Page Not Found · CSPS');
+    });
   });
 });
 

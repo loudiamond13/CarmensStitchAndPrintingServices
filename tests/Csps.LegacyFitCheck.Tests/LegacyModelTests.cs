@@ -1,6 +1,6 @@
+using Csps.Legacy.Shared.Source;
+using Csps.Legacy.Testing;
 using Csps.LegacyFitCheck.Mapping;
-using Csps.LegacyFitCheck.Source;
-using Csps.LegacyFitCheck.Tests.Fakes;
 using Microsoft.EntityFrameworkCore;
 
 namespace Csps.LegacyFitCheck.Tests;

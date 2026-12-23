@@ -48,6 +48,8 @@
     (localdb)\MSSQLLocalDB. Nothing was changed." when the restore is absent. It names only CSPS_Legacy_Restore and
     never turns the flag off. It cuts off any open connection to the restore. It also briefly empties the
     query plan cache of the shared instance, so the other project recompiles its next queries. No data changes.
+    It turns the auto close setting off first, so an idle restore is never closed and reopened. If the restore is
+    already read-only with auto close still on, it changes nothing and says to restore again.
     A later restore with -Replace needs the switch again.
 
 .EXAMPLE
@@ -137,12 +139,45 @@ function ConvertTo-SqlLiteral([string]$value) {
     return "N'" + $value.Replace("'", "''") + "'"
 }
 
-# The one statement that sets a read-only flag (D-20). It names the fixed restore and nothing else.
+# The restore's flags (D-20, 16 D-97, D-104): reads them first. AUTO_CLOSE goes off before read-only, so an idle restore never
+# closes and reopens looking writable. A restore that is already read-only with auto close on is left as it is, because a
+# read-only database cannot change that setting. Returns a sentence to stop with, or $null. Both statements name the fixed restore.
 function Set-RestoreReadOnly($openConnection) {
+    $alreadyReadOnly = $false
+    $autoCloseOn = $false
+    $flags = $openConnection.CreateCommand()
+    $flags.CommandText = 'SELECT is_read_only, is_auto_close_on FROM master.sys.databases WHERE name = N''CSPS_Legacy_Restore'';'
+    $flagReader = $flags.ExecuteReader()
+    try {
+        if ($flagReader.Read()) {
+            $alreadyReadOnly = [bool]$flagReader.GetBoolean(0)
+            $autoCloseOn = [bool]$flagReader.GetBoolean(1)
+        }
+    }
+    finally {
+        $flagReader.Dispose()
+    }
+
+    if ($autoCloseOn -and $alreadyReadOnly) {
+        return 'CSPS_Legacy_Restore is read-only and its auto close setting is still on. A read-only database cannot turn that setting off, so it was left as it is. Restore it again from the backup with -Replace and -MakeReadOnly.'
+    }
+    if ($autoCloseOn) {
+        $autoClose = $openConnection.CreateCommand()
+        $autoClose.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET AUTO_CLOSE OFF;'
+        $autoClose.CommandTimeout = 0
+        try {
+            [void]$autoClose.ExecuteNonQuery()
+        }
+        catch {
+            return "The auto close setting of CSPS_Legacy_Restore could not be turned off, so it was not marked read-only: $($_.Exception.Message) Run the script with -MakeReadOnly on its own to try again."
+        }
+    }
+
     $readOnly = $openConnection.CreateCommand()
     $readOnly.CommandText = 'ALTER DATABASE [CSPS_Legacy_Restore] SET READ_ONLY WITH ROLLBACK IMMEDIATE;'
     $readOnly.CommandTimeout = 0
     [void]$readOnly.ExecuteNonQuery()
+    return $null
 }
 
 # Every refusal that depends only on the arguments happens here, before any connection is opened.
@@ -201,7 +236,10 @@ if ($PSCmdlet.ParameterSetName -eq 'MarkReadOnly') {
             Write-Output 'CSPS_Legacy_Restore is not on (localdb)\MSSQLLocalDB. Nothing was changed.'
         }
         else {
-            Set-RestoreReadOnly $markConnection
+            $autoCloseProblem = Set-RestoreReadOnly $markConnection
+            if ($null -ne $autoCloseProblem) {
+                Stop-Script $autoCloseProblem
+            }
             Write-Output 'CSPS_Legacy_Restore is now read-only.'
         }
     }
@@ -214,6 +252,7 @@ if ($PSCmdlet.ParameterSetName -eq 'MarkReadOnly') {
 Add-Type -AssemblyName System.Data
 $connection = New-Object System.Data.SqlClient.SqlConnection $connectionString
 $readOnlyProblem = $null
+$autoCloseProblem = $null
 try {
     $bakFile = Get-Item -LiteralPath $bakFull
     Write-Host "Hashing $($bakFile.Name) ($([math]::Round($bakFile.Length / 1MB, 1)) MB)..."
@@ -337,7 +376,7 @@ ORDER BY s.name, t.name;
     # Last, after the catalog reads, because the flag cuts off open connections.
     if ($MakeReadOnly) {
         try {
-            Set-RestoreReadOnly $connection
+            $autoCloseProblem = Set-RestoreReadOnly $connection
         }
         catch {
             $readOnlyProblem = $_.Exception.Message
@@ -396,6 +435,9 @@ Write-Host "Tables: $($tables.Count). Total rows: $($totalRows.ToString('N0', $c
 Write-Host "SHA-256: $sha256"
 Write-Host "Receipt: $receiptFull"
 if ($MakeReadOnly) {
+    if ($null -ne $autoCloseProblem) {
+        Stop-Script $autoCloseProblem
+    }
     if ($null -ne $readOnlyProblem) {
         Stop-Script "The restore is in place, but it could not be marked read-only: $readOnlyProblem Run the script with -MakeReadOnly on its own to try again."
     }

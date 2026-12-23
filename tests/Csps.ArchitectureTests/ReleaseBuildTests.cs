@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Csps.Application.Orders;
 
 namespace Csps.ArchitectureTests;
 
@@ -9,6 +10,10 @@ namespace Csps.ArchitectureTests;
 /// every other type declared inside an <c>#if CSPS_TESTING</c> branch in src) exist only in Debug builds. Each test file that
 /// names one in code a Release build compiles (not in a comment, a string or an <c>#if DEBUG</c> branch) is left out of Release
 /// builds through its project file, and only there. CI builds no Release tests (14 D-119), so this guard is the check.
+/// The Testing host cannot start in a Release build, and only its Debug-only registration adds the import handlers, so a
+/// Server test class that starts that host (<c>CspsApiFactory</c>) and names an import handler is Debug only too. The convention is the
+/// same two ways out: wrap the class in <c>#if DEBUG</c> when it names no Testing-only type (as <c>ImportOrderEndToEndTests</c> does), or
+/// list it in the project's Release <c>Compile Remove</c> group.
 /// </summary>
 public sealed partial class ReleaseBuildTests
 {
@@ -95,6 +100,36 @@ public sealed partial class ReleaseBuildTests
         error.Message.ShouldContain("found no Debug-only types");
     }
 
+    [Fact]
+    public void TheImportHandlerNamesAreReadFromTheApplicationLayer()
+    {
+        ImportHandlerNames.Value.ShouldContain(nameof(ImportOrderHandler));
+        ImportHandlerNames.Value.ShouldContain("ImportCompanyExpensesHandler");
+    }
+
+    [Theory]
+    [InlineData("var f = CspsApiFactory.ForDatabase(x); var h = p.GetRequiredService<ImportOrderHandler>();", true)]
+    [InlineData("var f = new CspsApiFactory(); var h = p.GetRequiredService<ImportCompanyExpensesHandler>();", true)]
+    [InlineData("#if DEBUG\nvar f = new CspsApiFactory(); var h = p.GetRequiredService<ImportOrderHandler>();\n#endif", false)]
+    [InlineData("var f = new CspsApiFactory();", false)]
+    [InlineData("var h = p.GetRequiredService<ImportOrderHandler>();", false)]
+    [InlineData("// new CspsApiFactory(); ImportOrderHandler", false)]
+    [InlineData("var a = \"CspsApiFactory ImportOrderHandler\";", false)]
+    public void ATestThatStartsTheTestingHostAndNamesAnImportHandlerInReleaseCodeIsFlagged(string source, bool flagged) =>
+        UsesTheTestingHostAndAnImportHandlerInRelease(source).ShouldBe(flagged, source);
+
+    // The positive control: the real end-to-end class does start the host and name the handler, and is Debug only through #if DEBUG.
+    [Fact]
+    public void TheImportEndToEndClassStartsTheTestingHostAndNamesTheHandlerButIsDebugOnly()
+    {
+        var source = File.ReadAllText(RepoRoot.PathOf("tests/Csps.Server.IntegrationTests/Orders/ImportOrderEndToEndTests.cs"));
+
+        var everything = CodeOnly(source);
+        TestingHost().IsMatch(everything).ShouldBeTrue();
+        ImportHandlerPattern.Value.IsMatch(everything).ShouldBeTrue();
+        UsesTheTestingHostAndAnImportHandlerInRelease(source).ShouldBeFalse();
+    }
+
     [Theory]
     [InlineData("tests/Csps.Server.IntegrationTests", "Csps.Server.IntegrationTests.csproj")]
     [InlineData("tests/Csps.Infrastructure.IntegrationTests", "Csps.Infrastructure.IntegrationTests.csproj")]
@@ -110,11 +145,11 @@ public sealed partial class ReleaseBuildTests
         var naming = Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories)
             .Select(path => Path.GetRelativePath(folder, path).Replace('\\', '/'))
             .Where(static path => !path.StartsWith("bin/", StringComparison.Ordinal) && !path.StartsWith("obj/", StringComparison.Ordinal))
-            .Where(path => NamesTestingTypeInRelease(File.ReadAllText(Path.Combine(folder, path))))
+            .Where(path => NamesTheTestingTypesInRelease(File.ReadAllText(Path.Combine(folder, path))))
             .Order(StringComparer.Ordinal)
             .ToList();
 
-        listed.ShouldBe(naming, $"{projectFile}: the Release-only Compile Remove list must match the files that name a Testing-only type.");
+        listed.ShouldBe(naming, $"{projectFile}: the Release-only Compile Remove list must match the files that name a Testing-only type, or start the Testing host and name an import handler.");
         listed.ShouldAllBe(path => File.Exists(Path.Combine(folder, path)));
     }
 
@@ -142,6 +177,25 @@ public sealed partial class ReleaseBuildTests
     // Only code a Release build compiles counts: no comments, no string text, no Debug-only branch.
     private static bool NamesTestingTypeInRelease(string source) =>
         TestingType.Value.IsMatch(SplitByBuild(CodeOnly(source)).Release);
+
+    private static bool NamesTheTestingTypesInRelease(string source) =>
+        NamesTestingTypeInRelease(source) || UsesTheTestingHostAndAnImportHandlerInRelease(source);
+
+    // The Testing host runs only in a Debug build, and only its Debug-only registration adds an import handler.
+    internal static bool UsesTheTestingHostAndAnImportHandlerInRelease(string source)
+    {
+        var release = SplitByBuild(CodeOnly(source)).Release;
+        return TestingHost().IsMatch(release) && ImportHandlerPattern.Value.IsMatch(release);
+    }
+
+    // The import handlers are the public Import...Handler types of the Application layer, so a new one is covered without an edit here.
+    private static readonly Lazy<IReadOnlyList<string>> ImportHandlerNames = new(static () =>
+        [.. typeof(Csps.Application.AssemblyMarker).Assembly.GetExportedTypes()
+            .Select(static type => type.Name)
+            .Where(static name => name.StartsWith("Import", StringComparison.Ordinal) && name.EndsWith("Handler", StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal)]);
+
+    private static readonly Lazy<Regex> ImportHandlerPattern = new(static () => TypePattern(ImportHandlerNames.Value));
 
     private static Regex BuildTestingTypePattern() =>
         TypePattern(DebugOnlyTypeNames(
@@ -445,6 +499,9 @@ public sealed partial class ReleaseBuildTests
 
     [GeneratedRegex(@"\b(public|internal)\b", RegexOptions.CultureInvariant)]
     private static partial Regex AccessModifier();
+
+    [GeneratedRegex(@"\bCspsApiFactory\b", RegexOptions.CultureInvariant)]
+    private static partial Regex TestingHost();
 
     [GeneratedRegex(
         @"^[ \t]*(?<modifiers>(?:(?:public|internal|protected|private|file|sealed|static|abstract|partial|readonly|ref|unsafe|new|required)\s+)*)(?:record\s+struct|record\s+class|record|class|interface|enum|struct|delegate\s+[^\s(]+)\s+(?<name>[A-Za-z_][A-Za-z0-9_]*)",

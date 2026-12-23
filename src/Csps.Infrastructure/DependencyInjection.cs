@@ -87,9 +87,9 @@ public static class DependencyInjection
         services.AddScoped<IBusinessCalendar, BusinessCalendar>();
 
         // Needs IRequestContext, which the host registers (the Server reads it from HttpContext, plan 07).
-        services.AddScoped<IAuditTrail, AuditTrail>();
+        services.AddCspsAuditTrail();
         services.AddScoped<IAuditLogReader, AuditLogReader>();
-        services.AddScoped<IUnitOfWork, CspsUnitOfWork>();
+        services.AddCspsUnitOfWork();
 
         services.AddCspsIdentity();
         services.AddCspsExpenses();
@@ -144,6 +144,9 @@ public static class DependencyInjection
         // tools) gets the no-actor default, so its writes read as System.
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<ICurrentActor, NoCurrentActor>();
+
+        // Only the import tool registers an active scope first; every other host gets the inactive one.
+        services.TryAddSingleton<IImportStampScope, NoImportStampScope>();
         services.TryAddSingleton<RecordStampInterceptor>();
         services.AddDbContextFactory<CspsDbContext>((provider, options) =>
             CspsDbContextOptions.Configure(options, connectionString).AddInterceptors(

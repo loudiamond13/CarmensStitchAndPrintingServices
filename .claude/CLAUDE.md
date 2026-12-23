@@ -2,7 +2,7 @@
 
 ## Project
 
-*Created: 2026-10-06T23:52:01-05:00 · Updated: 2026-12-03T22:40:00-06:00*
+*Created: 2026-10-06T23:52:01-05:00 · Updated: 2026-12-15T17:47:09-06:00*
 
 **CSPS — Carmen's Stitch & Printing Services** replaces the production system of a Philippine shop that makes custom full-sublimation jerseys and does tailoring.
 
@@ -97,7 +97,7 @@ Full detail: `.planning/PROJECT.md` · `CSPS-PRD.md` (behavior, security, a11y, 
 
 Owner conventions set 2026-10-14 (quick 261014-ctx). A short copy sits in the root `CLAUDE.md`; this is the full detail.
 
-- **LocalDB (OR-1):** the default instance `(localdb)\MSSQLLocalDB` with separate `CSPS_*` databases (`CSPS_Dev`, `CSPS_E2E`, `CSPS_Test_<guid>`, `CSPS_Legacy_Restore`). The dedicated CSPS instance is retired. TheBETSLLC shares the instance, so never create, reset, restore over or drop a `BetsLLC_*` database. Cleanup may drop only `^CSPS_Test_[0-9a-f-]{36}$`.
+- **LocalDB (OR-1):** the default instance `(localdb)\MSSQLLocalDB` with separate `CSPS_*` databases (`CSPS_Dev`, `CSPS_E2E`, `CSPS_Test_<guid>`, `CSPS_Legacy_Restore`, `CSPS_Rehearsal`). The dedicated CSPS instance is retired. TheBETSLLC shares the instance, so never create, reset, restore over or drop a `BetsLLC_*` database. Cleanup may drop only `^CSPS_Test_[0-9a-f-]{36}$`.
 - **Comments (OR-2):** minimal, concise and on point. They say what the code does, enough for the owner to follow it in review. No history narration.
 - **Client-side validation first (OR-3):** each form has a zod schema that mirrors the API validator, so every rule the backend validates is also checked in the browser before any request is sent. Errors show inline before submit. Checks only the server can make stay server-side: uniqueness, the breached-password lookup, rate limits and concurrency.
 - **No long dash in the client (OR-4):** no em dash (U+2014), en dash or similar in `web/src`: code, copy and comments. Use a colon or period for an aside, "to" for a range in prose, a hyphen for a compact range (`Mon-Sat`, `9:00 AM - 6:00 PM`). Where a long dash would be used as a symbol, use an icon: an empty or missing value renders `EmptyValue` from `@/components` (the `minus` icon, hidden from assistive technology, plus visually hidden "Not set"), and formatters return `null` for it, never a dash string (owner, 2026-10-14; quick 261014-g0q). The minus sign U+2212 in money stays. UI-SPEC copy that contains a dash is rewritten in the client.

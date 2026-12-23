@@ -1,4 +1,6 @@
 #if CSPS_TESTING
+using Csps.Application.Orders;
+
 namespace Csps.Server.Testing;
 
 /// <summary>Wires the Testing-only features into the host (QUAL-05, D-37). Debug builds only.</summary>
@@ -8,8 +10,8 @@ public static class TestingHostRegistration
     public const string AllowProductionKey = "Csps:Testing:AllowProductionEnvironment";
 
     /// <summary>
-    /// Keeps the Testing-only controllers in the Testing environment and removes them everywhere else. A Debug build
-    /// refuses to start as Production.
+    /// Keeps the Testing-only controllers in the Testing environment and removes them everywhere else, and registers the legacy order import
+    /// handler their orders controller uses (owner D-45): a Release build never registers it. A Debug build refuses to start as Production.
     /// </summary>
     /// <param name="mvc">The MVC builder.</param>
     /// <param name="builder">The web application builder.</param>
@@ -24,6 +26,8 @@ public static class TestingHostRegistration
         {
             throw new InvalidOperationException("A Debug build with Testing features must never run in Production (D-37).");
         }
+
+        mvc.Services.AddScoped<ImportOrderHandler>();
 
         var isTesting = builder.Environment.IsEnvironment("Testing");
         return mvc.ConfigureApplicationPartManager(manager => manager.FeatureProviders.Add(new TestingControllersFeatureProvider(isTesting)));

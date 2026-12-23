@@ -213,6 +213,126 @@ public sealed class ImportOrderHandlerTests
     }
 
     [Fact]
+    public async Task AStampPersonWithNoAccountIsRefusedOnTheStampPathForTheOrderAndEveryKindOfPart()
+    {
+        var harness = new Harness();
+        var snapshot = Stamped() with
+        {
+            Attribution = Stamp(UnknownId, InactiveId),
+            ItemAttributions = [Stamp(ActiveId, UnknownId)],
+            DiscountAttributions = [],
+            PaymentAttributions = [Stamp(UnknownId, null)],
+            RefundAttributions = [Stamp(UnknownId, ActiveId)],
+            ExpenseAttributions = [Stamp(ActiveId, null)],
+        };
+
+        var result = await harness.Handler.HandleAsync(snapshot, OrderImportRules.Default, TestContext.Current.CancellationToken);
+
+        Fields(result).Keys.Order(StringComparer.Ordinal)
+            .ShouldBe(["attribution.createdById", "itemAttributions[0].updatedById", "paymentAttributions[0].createdById", "refundAttributions[0].createdById"]);
+        foreach (var messages in Fields(result).Values)
+        {
+            messages.ShouldBe([ImportedAttribution.PersonNotFound]);
+        }
+
+        harness.Numbers.ReceivedCalls().ShouldBeEmpty();
+        harness.Orders.DidNotReceiveWithAnyArgs().Add(default!);
+        harness.Unit.Saves.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task AStampPersonWhoLeftOrTheLegacyHolderPassesEvenUnderTheStrictRules()
+    {
+        var harness = new Harness();
+        var snapshot = Stamped() with
+        {
+            Attribution = Stamp(InactiveId, LegacyHolder.Id),
+            ItemAttributions = [Stamp(LegacyHolder.Id, InactiveId)],
+            DiscountAttributions = [],
+            PaymentAttributions = [Stamp(InactiveId, null)],
+            RefundAttributions = [Stamp(LegacyHolder.Id, null)],
+            ExpenseAttributions = [Stamp(InactiveId, null)],
+        };
+
+        var result = await harness.Handler.HandleAsync(snapshot, OrderImportRules.Strict, TestContext.Current.CancellationToken);
+
+        result.IsSuccess.ShouldBeTrue();
+        await harness.Staff.DidNotReceive().GetStaffStateAsync(LegacyHolder.Id, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task APersonNamedByAFieldAndByStampsIsLookedUpOnceAndBothFailuresAreReported()
+    {
+        var harness = new Harness();
+        var snapshot = Stamped() with
+        {
+            Payments = [Payment(UnknownId)],
+            Attribution = Stamp(UnknownId, null),
+            ItemAttributions = [Stamp(UnknownId, null)],
+            DiscountAttributions = [],
+            PaymentAttributions = [Stamp(ActiveId, null)],
+            RefundAttributions = [Stamp(ActiveId, null)],
+            ExpenseAttributions = [Stamp(ActiveId, null)],
+        };
+
+        var result = await harness.Handler.HandleAsync(snapshot, OrderImportRules.Default, TestContext.Current.CancellationToken);
+
+        Fields(result).Keys.Order(StringComparer.Ordinal)
+            .ShouldBe(["attribution.createdById", "itemAttributions[0].createdById", "payments[0].receivedByUserId"]);
+        await harness.Staff.Received(1).GetStaffStateAsync(UnknownId, Arg.Any<CancellationToken>());
+        await harness.Staff.Received(1).GetStaffStateAsync(ActiveId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AStampThatBreaksADomainRuleDoesNoLookupAndSavesNothing()
+    {
+        var harness = new Harness();
+        var snapshot = Stamped() with { Attribution = Stamp(UnknownId, null) with { CreatedAtUtc = default } };
+
+        var result = await harness.Handler.HandleAsync(snapshot, OrderImportRules.Default, TestContext.Current.CancellationToken);
+
+        result.Error.Kind.ShouldBe(ErrorKind.Validation);
+        result.Error.FieldErrors.ShouldNotBeNull().Keys.ShouldBe(["attribution.createdAtUtc"]);
+        harness.Staff.ReceivedCalls().ShouldBeEmpty();
+        harness.Unit.Saves.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task ADiscountStampAndAnExpenseStampWithNoAccountAreRefusedOnTheirOwnPaths()
+    {
+        var harness = new Harness();
+        var snapshot = Stamped() with
+        {
+            Discounts = [new NewOrderDiscount(DiscountKind.Fixed, 100.00m, "Team deal")],
+            DiscountAttributions = [Stamp(UnknownId, null)],
+            ExpenseAttributions = [Stamp(ActiveId, UnknownId)],
+        };
+
+        var result = await harness.Handler.HandleAsync(snapshot, OrderImportRules.Default, TestContext.Current.CancellationToken);
+
+        Fields(result).Keys.Order(StringComparer.Ordinal).ShouldBe(["discountAttributions[0].createdById", "expenseAttributions[0].updatedById"]);
+        foreach (var messages in Fields(result).Values)
+        {
+            messages.ShouldBe([ImportedAttribution.PersonNotFound]);
+        }
+
+        harness.Unit.Saves.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task TheOrderStampsOwnUpdaterWithNoAccountIsRefusedOnTheAttributionPath()
+    {
+        var harness = new Harness();
+        var snapshot = Stamped() with { Attribution = Stamp(ActiveId, UnknownId) };
+
+        var result = await harness.Handler.HandleAsync(snapshot, OrderImportRules.Default, TestContext.Current.CancellationToken);
+
+        Fields(result).Keys.ShouldBe(["attribution.updatedById"]);
+        Fields(result)["attribution.updatedById"].ShouldBe([ImportedAttribution.PersonNotFound]);
+        harness.Unit.Saves.ShouldBe(0);
+    }
+
+    [Fact]
     public async Task ATakenNumberIsA422OrdersNumberTakenAndNothingIsLockedOrSaved()
     {
         var harness = new Harness();
@@ -330,6 +450,20 @@ public sealed class ImportOrderHandlerTests
 
     private static NewOrderExpense Expense(Guid paidBy) =>
         new(Today.AddDays(-2), 300.00m, FabricId, null, paidBy);
+
+    private static ImportedAttribution Stamp(Guid creator, Guid? updater) =>
+        new(creator, Now.AddYears(-1), updater, updater is null ? null : Now.AddMonths(-6));
+
+    // Valid() plus one stamp for the order and for each of its parts, all by people who can be found.
+    private static OrderImportSnapshot Stamped() =>
+        Valid() with
+        {
+            Attribution = Stamp(ActiveId, null),
+            ItemAttributions = [Stamp(ActiveId, null)],
+            PaymentAttributions = [Stamp(ActiveId, null)],
+            RefundAttributions = [Stamp(ActiveId, null)],
+            ExpenseAttributions = [Stamp(ActiveId, null)],
+        };
 
     private static OrderImportSnapshot Valid() =>
         new("ORD-2026-0148", Details(), OrderStatus.InProduction, [Item(ProductTypeId)])

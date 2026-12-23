@@ -14,7 +14,17 @@ public sealed class LegacyDocsTests
     private const string NotMigrated = "Not migrated:";
     private const string RunbookPath = "docs/operations/legacy-fit-check.md";
     private const string RunbookHeading = "## Discovery runs (Phase 15)";
+    private const string RootRulesPath = "CLAUDE.md";
+    private const string ProjectRulesPath = ".claude/CLAUDE.md";
+    private const string DevelopmentGuidePath = "docs/development.md";
     private const string TablesHeading = "## Tables";
+    private const string RehearsalPath = "docs/operations/legacy-rehearsal.md";
+    private const string RehearsalScript = "tools/scripts/Invoke-LegacyRehearsal.ps1";
+    private const string ToolFolder = "tools/Csps.LegacyMigration";
+    private const string LiveDryRunPath = "docs/operations/legacy-live-dry-run.md";
+    private const string SqlHostSuffix = "site4now.net";
+    private const string MaskedSqlHost = "sql####.site4now.net";
+    private const string MaskedDatabase = "db_…_cspsdb";
     private const char PesoSign = '₱';
 
     private static readonly string[] RequiredSections =
@@ -34,6 +44,47 @@ public sealed class LegacyDocsTests
     ];
 
     private static readonly string[] RequiredTables = ["Orders", "MoneyTransfers", "OrderImages", "__EFMigrationsHistory"];
+
+    // Tool sentences that hold a number: the doc shows {n}, the tool holds the fixed halves around its own number.
+    private static readonly (string Before, string After)[] ToolSentencesWithANumber =
+    [
+        ("The target database is missing migrations: ", " to apply. Apply the reviewed script first."),
+        ("The target database has migrations this tool does not know: ", ". Use the tool build that matches the database."),
+    ];
+
+    // The rehearsal script's own sentences: each is quoted in the steps exactly as the script prints it.
+    private static readonly string[] ScriptSentences =
+    [
+        "The _local folder was not found. Put the verified backup in it first.",
+        "Refusing to run: the _local folder must not be a link.",
+        @"Refusing to run: _local\legacy-migration must not be a link.",
+        "The shared-machine preflight script was not found. Run the rehearsal on the owner PC.",
+        "sqlcmd was not found. Install the SQL Server command-line tools, then run this again.",
+        @"The Manager file was not found: _local\legacy-migration\rehearsal-manager.txt. Create it with the keys email, first-name and last-name.",
+        "LocalDB could not be started.",
+        "The step stopped with an error. No details are printed.",
+        "The bootstrap command did not seed the Manager (exit codes: 2 refused, 64 a problem with the arguments or settings, 1 failed).",
+        @"The rehearsal finished and the reconciliation passed. The step times are saved in _local\legacy-migration.",
+        "Read the preflight lines above. If another project is busy, press Ctrl+C now and wait. Nothing has been changed yet.",
+        "Press Enter to start the rehearsal, or Ctrl+C to stop",
+    ];
+
+    // Script sentences with a variable in them: the fixed parts the script holds, and how the steps show the sentence.
+    private static readonly (string[] Parts, string Shown)[] ScriptSentencesWithAPlaceholder =
+    [
+        (["The Manager file has no value for the key: ", "$key."], "The Manager file has no value for the key: {key}."),
+        (["The build of ", " failed (exit code ", "). Nothing was changed."], "The build of {project} failed (exit code {n}). Nothing was changed."),
+        (["The local tools could not be restored (exit code ", "). Nothing was changed."], "The local tools could not be restored (exit code {n}). Nothing was changed."),
+        (["The rehearsal stopped at the step '", "' (exit code ", "). Nothing after it was run."], "The rehearsal stopped at the step '{name}' (exit code {n}). Nothing after it was run."),
+    ];
+
+    // The three forms of the commit line, with a placeholder for the 40 hex characters.
+    private static readonly string[] CommitLineForms =
+    [
+        "Commit: {40 hex characters} (working tree clean)",
+        "Commit: {40 hex characters} (working tree has changes)",
+        "Commit: unknown (git could not be read)",
+    ];
 
     // The final order of the '## ' headings of LEGACY-MAPPING.md.
     private static readonly string[] MappingSections =
@@ -318,6 +369,383 @@ public sealed class LegacyDocsTests
         {
             row[1].ShouldNotBeNullOrWhiteSpace($"The current text of '{row[0]}' is empty.");
             row[2].ShouldNotBeNullOrWhiteSpace($"The proposed text of '{row[0]}' is empty.");
+        }
+    }
+
+    [Fact]
+    public void RehearsalStepsExistWithTheirTimestampAndNoPrivateDetail()
+    {
+        var doc = MarkdownDoc.Read(RehearsalPath);
+
+        MarkdownDoc.HasTimestampLine(doc).ShouldBeTrue("The rehearsal steps need their created and updated line under the title.");
+        MarkdownDoc.PrivateDetailsIn(doc).ShouldBeEmpty("The rehearsal steps are public: no email, path, server, address or host.");
+        doc.Contains('\u2014', StringComparison.Ordinal).ShouldBeFalse("No em dash.");
+        doc.Contains('\u2013', StringComparison.Ordinal).ShouldBeFalse("No en dash.");
+        doc.Contains(PesoSign, StringComparison.Ordinal).ShouldBeFalse("The steps hold no amount.");
+    }
+
+    [Fact]
+    public void RehearsalStepsNameTheScriptTheManagerFileItsKeysAndThePassBar()
+    {
+        var doc = MarkdownDoc.Read(RehearsalPath);
+
+        foreach (var phrase in new[]
+        {
+            "Invoke-LegacyRehearsal.ps1",
+            "-StopAfterOrders",
+            "rehearsal-manager.txt",
+            "email=",
+            "first-name=",
+            "last-name=",
+            "Manager seeded",
+            "two clean runs in a row",
+            "one interrupted run",
+            "Never run the import against a database staff have started using.",
+            "Result: pass",
+            "exit code",
+        })
+        {
+            doc.ShouldContain(phrase, Case.Sensitive, $"The rehearsal steps must mention '{phrase}'.");
+        }
+
+        var paste = string.Join('\n', MarkdownDoc.SectionAfter(doc, "## What to paste back"));
+        foreach (var phrase in new[] { "exit codes", "step times", "result line", "never" })
+        {
+            paste.ShouldContain(phrase, Case.Insensitive, $"'What to paste back' must say '{phrase}'.");
+        }
+
+        paste.ShouldContain("names, amounts or connection strings", Case.Insensitive);
+    }
+
+    [Fact]
+    public void RehearsalStepsQuoteTheMessagesTheToolPrintsAndTheRulingsAgree()
+    {
+        var doc = MarkdownDoc.Read(RehearsalPath);
+        var tool = ToolSource();
+
+        // Each sentence is quoted in the steps exactly as the tool prints it.
+        foreach (var sentence in new[]
+        {
+            "Rehearsal database ready.",
+            "This backup is not the verified file.",
+            "The restore does not match the receipt.",
+            "The legacy restore is not read-only. Run Restore-LegacyReceipt.ps1 -MakeReadOnly first.",
+            "Run a dry run first: no recent passing dry run matches this backup and target.",
+            "The matched staff accounts are not the ones the dry run saw. Run the dry run again and check the people.",
+            "Refusing: this database is not the rehearsal database.",
+            "Refusing: a server that is not on this PC needs --live.",
+            "Refusing: the live connection must be encrypted (Encrypt=True or Strict).",
+            "Refusing: the typed name is not the database name.",
+            "Refusing: AttachDBFilename is not allowed.",
+            "Refusing: Failover Partner is not allowed.",
+            "Type the database name to continue:",
+            "Connection string (hidden): ",
+            "This database already holds the full legacy import.",
+            "The run was cancelled. Nothing partial was written: an order or batch being saved was rolled back, and a second run skips what is already saved.",
+            "orders, as asked. Run import again to finish the rest.",
+            "Reconciliation: passed. Every difference is explained.",
+            "The import stopped before its summary entry was saved. Records saved before this stay saved. Ask for help before running it again.",
+            "--stop-after-orders works only on the local rehearsal database, not with --live.",
+            "The rehearsal database's compatibility level is not 170.",
+            "The rehearsal database could not be reset. No details are printed. Check that LocalDB is running and that nothing else is using the rehearsal database, then run it again.",
+            "The reset was stopped. Run rehearsal-reset again before the next step.",
+            "The reconcile failed with an unexpected error. No details are printed. Check that both databases can be reached and run it again.",
+            "The people pairs are not the ones the owner confirmed (15 D-30). Nothing was written.",
+        })
+        {
+            doc.ShouldContain(sentence.TrimEnd(), Case.Sensitive, $"The steps must quote: {sentence}");
+            tool.ShouldContain(sentence.TrimEnd(), Case.Sensitive, $"The tool no longer prints: {sentence}");
+        }
+
+        // A sentence with a number in it: the doc shows the placeholder, the tool holds the fixed halves around its own number.
+        foreach (var (before, after) in ToolSentencesWithANumber)
+        {
+            doc.ShouldContain(before + "{n}" + after, Case.Sensitive, $"The steps must quote: {before}{{n}}{after}");
+            tool.ShouldContain(before, Case.Sensitive, $"The tool no longer prints: {before}");
+            tool.ShouldContain(after, Case.Sensitive, $"The tool no longer prints: {after}");
+        }
+
+        doc.ShouldNotContain("The import was undone", Case.Sensitive, "The D-84 wording was replaced by D-86.");
+        doc.ShouldContain("Legacy data imported", Case.Sensitive, "The audit entry's label.");
+        doc.ShouldContain("D-62", Case.Sensitive);
+        doc.ShouldContain("D-81", Case.Sensitive);
+    }
+
+    [Fact]
+    public void RehearsalStepsQuoteTheScriptsOwnSentencesAndTheScriptStillPrintsThem()
+    {
+        var doc = MarkdownDoc.Read(RehearsalPath);
+        var script = RehearsalScriptTests.CodeOnly(File.ReadAllText(RepoRoot.PathOf(RehearsalScript)).ReplaceLineEndings("\n"));
+
+        foreach (var sentence in ScriptSentences)
+        {
+            doc.ShouldContain(sentence, Case.Sensitive, $"The steps must quote the script's sentence: {sentence}");
+            script.ShouldContain(sentence, Case.Sensitive, $"The script code no longer prints: {sentence}");
+        }
+
+        // Sentences with a placeholder: the doc shows {key}, {project}, {name} or {n}; the script holds the fixed parts around its own variable, in order on one line.
+        foreach (var (parts, shown) in ScriptSentencesWithAPlaceholder)
+        {
+            doc.ShouldContain(shown, Case.Sensitive, $"The steps must quote the script's sentence: {shown}");
+            CodeHoldsPartsInOrder(script, parts).ShouldBeTrue($"The script code no longer prints, on one line and in this order: {string.Join(" | ", parts)}");
+        }
+
+        foreach (var form in CommitLineForms)
+        {
+            doc.ShouldContain(form, Case.Sensitive, $"The steps must show the commit line: {form}");
+        }
+
+        script.ShouldContain("Commit: unknown (git could not be read)", Case.Sensitive);
+        script.ShouldContain(" (working tree clean)", Case.Sensitive);
+        script.ShouldContain(" (working tree has changes)", Case.Sensitive);
+    }
+
+    [Theory]
+    [InlineData("function F {\n    Stop-Script \"The build of $p failed (exit code $n). Nothing was changed.\"\n}", true)]
+    [InlineData("Stop-Script \"The build of $p failed (exit code $n). Nothing was changed.\"", true)]
+    [InlineData("Stop-Script \"The build of $p failed\n(exit code $n). Nothing was changed.\"", false)]
+    [InlineData("Stop-Script \"Nothing was changed. The build of $p failed (exit code $n).\"", false)]
+    [InlineData("# Stop-Script \"The build of $p failed (exit code $n). Nothing was changed.\"", false)]
+    [InlineData("<#\n    The build of $p failed (exit code $n). Nothing was changed.\n#>\nWrite-Host 'x'", false)]
+    public void ThePlaceholderSentenceScannerReadsOnlyCodeAndNeedsEveryPartInOrderOnOneLine(string script, bool found) =>
+        CodeHoldsPartsInOrder(RehearsalScriptTests.CodeOnly(script), ["The build of ", " failed (exit code ", "). Nothing was changed."]).ShouldBe(found);
+
+    private static bool CodeHoldsPartsInOrder(string code, string[] parts) =>
+        code.Split('\n').Any(line => RehearsalScriptTests.PartsInOrderOnALine(line, parts));
+
+    [Fact]
+    public void RehearsalStepsTellTheOwnerAboutTheEnterWaitTheCommitLineAndTheInterruptedRunRule()
+    {
+        var doc = MarkdownDoc.Read(RehearsalPath);
+        doc.ShouldContain("The Total row starts after you press Enter, so your waiting time is not in it, and it includes the LocalDB start and the builds, which have no row of their own.", Case.Sensitive);
+
+        doc.ShouldContain("waits for you to press Enter", Case.Sensitive);
+        MarkdownDoc.SectionAfter(doc, "## What you see").ShouldContain(static line => line.Contains("the end of the run or when a step fails", StringComparison.Ordinal), "'What you see' says when the table is printed.");
+        MarkdownDoc.SectionAfter(doc, "## What you see").ShouldContain(static line => line.Contains("commit line", StringComparison.Ordinal), "'What you see' names the commit line.");
+        var paste = string.Join('\n', MarkdownDoc.SectionAfter(doc, "## What to paste back"));
+        paste.ShouldContain("commit line", Case.Sensitive);
+
+        var checklist = string.Join('\n', MarkdownDoc.SectionAfter(doc, "## Before you start"));
+        checklist.ShouldContain("preflight command from the project rules", Case.Sensitive);
+        checklist.ShouldNotContain("preflight.ps1", Case.Sensitive);
+
+        var interrupted = string.Join('\n', MarkdownDoc.SectionAfter(doc, "## Run an interrupted rehearsal"));
+        interrupted.ShouldContain("must be lower than the number of orders the dry run reports", Case.Sensitive);
+        interrupted.ShouldContain("`import (resume)` stops with exit code 2", Case.Sensitive);
+        interrupted.ShouldContain("This database already holds the full legacy import.", Case.Sensitive);
+
+        doc.ShouldContain("the same command CI uses", Case.Sensitive);
+        doc.ShouldContain("from the files in this checkout", Case.Sensitive);
+    }
+
+    [Fact]
+    public void RehearsalStepsCoverTheSchemaReconcileAndCtrlCFailures()
+    {
+        var doc = MarkdownDoc.Read(RehearsalPath);
+
+        var schema = string.Join('\n', SubsectionLines(doc, "### Step `schema`"));
+        schema.ShouldContain("The rehearsal database could not be reset.", Case.Sensitive);
+        schema.ShouldContain("sqlcmd error", Case.Sensitive);
+
+        var reconcile = string.Join('\n', SubsectionLines(doc, "### Step `reconciliation`"));
+        reconcile.ShouldContain("unexpected error", Case.Sensitive);
+        reconcile.ShouldContain("The reconcile failed with an unexpected error.", Case.Sensitive);
+
+        var failures = string.Join('\n', SubsectionLines(doc, "### Failures and Ctrl+C"));
+        failures.ShouldContain("The reset was stopped. Run rehearsal-reset again before the next step.", Case.Sensitive);
+        failures.ShouldContain("`schema` step starts with the reset", Case.Sensitive);
+    }
+
+    [Fact]
+    public void BootstrapRunbookNamesTheRehearsalDatabaseAndTheThreeVariables()
+    {
+        const string path = "docs/operations/bootstrap-manager.md";
+        var doc = MarkdownDoc.Read(path);
+
+        MarkdownDoc.HasTimestampLine(doc).ShouldBeTrue("The runbook needs its created and updated line under the title.");
+        doc.ShouldContain("`CSPS_Rehearsal`", Case.Sensitive);
+        doc.ShouldNotContain("works only on `CSPS_Dev`, `CSPS_E2E` and `CSPS_Test_<guid>`.", Case.Sensitive);
+        foreach (var variable in new[] { "CSPS_BOOTSTRAP_EMAIL", "CSPS_BOOTSTRAP_FIRST_NAME", "CSPS_BOOTSTRAP_LAST_NAME" })
+        {
+            doc.ShouldContain(variable, Case.Sensitive, $"The runbook must name {variable}.");
+        }
+
+        doc.ShouldContain("an argument wins over its variable", Case.Insensitive);
+        doc.ShouldContain("Invoke-LegacyRehearsal.ps1", Case.Sensitive);
+
+        doc.ShouldContain("No error message repeats a value taken from a variable. On success the command still prints the email it queued.", Case.Sensitive);
+        doc.ShouldNotContain("No message repeats a value taken from a variable.", Case.Sensitive);
+        File.ReadAllText(RepoRoot.PathOf("tools/Csps.BootstrapManager/Program.cs")).ShouldContain("Invite queued for ", Case.Sensitive, "The success claim is tied to the command's own line.");
+        doc.ShouldContain("`Remove-Item Env:CSPS_BOOTSTRAP_CONNECTION, Env:CSPS_BOOTSTRAP_EMAIL, Env:CSPS_BOOTSTRAP_FIRST_NAME, Env:CSPS_BOOTSTRAP_LAST_NAME -ErrorAction SilentlyContinue`, so a later run in this terminal cannot reuse them.", Case.Sensitive);
+        doc.ShouldNotContain("run `Remove-Item Env:CSPS_BOOTSTRAP_CONNECTION`, when you are done", Case.Sensitive);
+        doc.ShouldContain("so other programs cannot read them from the process list. A `$env:` line you type by hand still goes into the PowerShell history, like any other command.", Case.Sensitive);
+        doc.Contains('\u2014', StringComparison.Ordinal).ShouldBeFalse("No em dash.");
+        doc.Contains('\u2013', StringComparison.Ordinal).ShouldBeFalse("No en dash.");
+    }
+
+    [Fact]
+    public void RehearsalStepsHaveNoKnownStopUnderTheManagerStep()
+    {
+        var doc = MarkdownDoc.Read(RehearsalPath);
+
+        doc.ShouldNotContain("does not yet accept the rehearsal database", Case.Sensitive);
+        doc.ShouldNotContain("open question 1", Case.Sensitive);
+        doc.ShouldNotContain("If the step stops with exit code 2", Case.Sensitive);
+        doc.ShouldContain("### Step `manager`", Case.Sensitive);
+        doc.ShouldContain("2 refused, 64 a problem with the arguments or settings, 1 failed", Case.Sensitive);
+    }
+
+    [Fact]
+    public void RehearsalScriptAndStepsAgreeOnTheStepNames()
+    {
+        var doc = MarkdownDoc.Read(RehearsalPath);
+        var script = File.ReadAllText(RepoRoot.PathOf(RehearsalScript));
+
+        foreach (var step in new[] { "restore and fingerprint", "schema script", "schema", "manager", "dry run", "import", "reconciliation" })
+        {
+            script.ShouldContain($"Invoke-Step '{step}'", Case.Sensitive);
+            doc.ShouldContain($"`{step}`", Case.Sensitive, $"The steps must name the timed step '{step}'.");
+        }
+    }
+    [Fact]
+    public void LiveDryRunStepsGiveTheOwnerTheCommandTheIpChecklistAndAMaskedPasteBack()
+    {
+        var doc = MarkdownDoc.Read(LiveDryRunPath);
+
+        MarkdownDoc.HasTimestampLine(doc).ShouldBeTrue("The live dry run steps need their created and updated line under the title.");
+        MarkdownDoc.PrivateDetailsIn(doc).ShouldBeEmpty("The live dry run steps are public: no email, path, server, address or host.");
+        doc.ShouldContain(MaskedSqlHost, Case.Sensitive);
+        Regex.Count(doc, Regex.Escape(SqlHostSuffix), RegexOptions.IgnoreCase).ShouldBe(Regex.Count(doc, Regex.Escape(MaskedSqlHost)), "Every host is the masked one.");
+        Regex.Matches(doc, @"\bdb_[^\s`,.)]*").Select(static match => match.Value)
+            .ShouldAllBe(static name => name == MaskedDatabase || name == "db_datareader" || name == "db_datawriter" || name == "db_owner");
+        doc.ShouldNotContain("Password=", Case.Insensitive);
+        doc.Contains('\u2014', StringComparison.Ordinal).ShouldBeFalse("No em dash.");
+        doc.Contains('\u2013', StringComparison.Ordinal).ShouldBeFalse("No en dash.");
+        doc.Contains(PesoSign, StringComparison.Ordinal).ShouldBeFalse("The steps hold no amount.");
+
+        foreach (var phrase in new[]
+        {
+            "dotnet run --project tools/Csps.LegacyMigration -- dry-run --live",
+            "hidden prompt",
+            "Encrypt=True",
+            "Strict",
+            "TrustServerCertificate=True",
+            "app login",
+            "Never use the owner login",
+            "writes nothing to the live database",
+            "AddCompanyExpenseLegacyId",
+        })
+        {
+            doc.ShouldContain(phrase, Case.Sensitive, $"The live dry run steps must mention '{phrase}'.");
+        }
+
+        var cannot = string.Join('\n', MarkdownDoc.SectionAfter(doc, "## If it cannot connect"));
+        foreach (var phrase in new[] { "control panel", "IP address", "after Phase 17", ",1433" })
+        {
+            cannot.ShouldContain(phrase, Case.Sensitive, $"'If it cannot connect' must say '{phrase}'.");
+        }
+
+        var blocked = string.Join('\n', MarkdownDoc.SectionAfter(doc, "## If remote SQL is blocked"));
+        foreach (var phrase in new[] { "Stop", "tell Claude", "Nothing else is tried" })
+        {
+            blocked.ShouldContain(phrase, Case.Sensitive, $"'If remote SQL is blocked' must say '{phrase}'.");
+        }
+
+        var paste = string.Join('\n', MarkdownDoc.SectionAfter(doc, "## What to paste back"));
+        foreach (var phrase in new[]
+        {
+            "exit code",
+            $"Target server: {MaskedSqlHost}",
+            $"Target database: {MaskedDatabase}",
+            "mask",
+            "Encrypt=True",
+            "Strict",
+            "TrustServerCertificate=True",
+            "would be imported",
+            "no separate pass line",
+            "leave the address out",
+        })
+        {
+            paste.ShouldContain(phrase, Case.Sensitive, $"'What to paste back' must say '{phrase}'.");
+        }
+    }
+
+    [Fact]
+    public void LiveDryRunStepsQuoteTheMessagesTheToolPrints()
+    {
+        var doc = MarkdownDoc.Read(LiveDryRunPath);
+        var tool = ToolSource();
+
+        foreach (var sentence in new[]
+        {
+            "Connection string (hidden): ",
+            "Target server: ",
+            "Target database: ",
+            "Warning: the server certificate is not checked (TrustServerCertificate=True). Record this choice.",
+            "No connection string was entered.",
+            "Refusing: the connection string could not be read.",
+            "Refusing: the connection string must name the database.",
+            "Refusing: the live connection must be encrypted (Encrypt=True or Strict).",
+            "Refusing: this database is not the rehearsal database.",
+            "Refusing: AttachDBFilename is not allowed.",
+            "Refusing: Failover Partner is not allowed.",
+            "This backup is not the verified file.",
+            "The restore does not match the receipt.",
+            "The backup file or its receipt could not be read.",
+            "The legacy restore is not read-only. Run Restore-LegacyReceipt.ps1 -MakeReadOnly first.",
+            "The receipt of an earlier dry run could not be removed. Close what holds it and run the dry run again.",
+            "The dry run passed, but its receipt could not be saved, so a real run will be refused.",
+            "The people pairs are not the ones the owner confirmed (15 D-30). Nothing was written.",
+            "Ask the owner to confirm the new pairs, then run again.",
+            "Rejected rows: ",
+            "would be imported",
+            "checking the backup and the restore",
+            "The run failed with an unexpected error. No details are printed, because they can hold names or amounts. Fix the problem named by the step and run the dry run again. If it fails the same way, ask for help.",
+            "The run was cancelled. Nothing partial was written: an order or batch being saved was rolled back, and a second run skips what is already saved.",
+        })
+        {
+            doc.ShouldContain(sentence.TrimEnd(), Case.Sensitive, $"The steps must quote: {sentence}");
+            tool.ShouldContain(sentence.TrimEnd(), Case.Sensitive, $"The tool no longer prints: {sentence}");
+        }
+
+        foreach (var (before, after) in ToolSentencesWithANumber)
+        {
+            doc.ShouldContain(before + "{n}" + after, Case.Sensitive, $"The steps must quote: {before}{{n}}{after}");
+            tool.ShouldContain(before, Case.Sensitive, $"The tool no longer prints: {before}");
+            tool.ShouldContain(after, Case.Sensitive, $"The tool no longer prints: {after}");
+        }
+    }
+
+    // Every source file of the import tool, as one text.
+    private static string ToolSource() =>
+        string.Join('\n', Directory.EnumerateFiles(RepoRoot.PathOf(ToolFolder), "*.cs", SearchOption.AllDirectories)
+            .Where(static file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .Select(static file => File.ReadAllText(file)));
+
+    [Fact]
+    public void SharedMachineRulesNameTheRehearsalDatabaseAndTheImportPhases()
+    {
+        const string cleanupPattern = "^CSPS_Test_[0-9a-f-]{36}$";
+        const string newWording = "legacy discovery and import phases (15 to 17)";
+        const string oldWording = "legacy-discovery phase";
+
+        foreach (var path in new[] { RootRulesPath, ProjectRulesPath, DevelopmentGuidePath })
+        {
+            var text = MarkdownDoc.Read(path);
+            text.ShouldContain("CSPS_Rehearsal", Case.Sensitive, $"{path} must list CSPS_Rehearsal as an allowed database.");
+            text.ShouldContain("CSPS_Legacy_Restore", Case.Sensitive, $"{path} must still name CSPS_Legacy_Restore.");
+        }
+
+        foreach (var path in new[] { RootRulesPath, DevelopmentGuidePath })
+        {
+            var text = MarkdownDoc.Read(path);
+            text.ShouldContain(newWording, Case.Sensitive, $"{path} must say the backup may be opened in the {newWording}.");
+            text.ShouldNotContain(oldWording, Case.Sensitive, $"{path} must not go back to '{oldWording}'.");
+        }
+
+        foreach (var path in new[] { RootRulesPath, ProjectRulesPath })
+        {
+            MarkdownDoc.Read(path).ShouldContain(cleanupPattern, Case.Sensitive, $"{path} must keep the cleanup pattern for CSPS_Test databases only.");
         }
     }
 

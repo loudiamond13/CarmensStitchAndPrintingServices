@@ -155,6 +155,7 @@ const API_ACTIONS = [
   'quote-request.note-added',
   'quote-request.deleted',
   'quote-request.converted',
+  'legacy.import-completed',
 ] as const;
 
 describe('the action labels (D-28)', () => {
@@ -178,8 +179,8 @@ describe('the action labels (D-28)', () => {
   });
 
   it('mirrors every code of the API', () => {
-    expect(API_ACTIONS).toHaveLength(137);
-    expect(AUDIT_ACTION_CODES).toHaveLength(137);
+    expect(API_ACTIONS).toHaveLength(138);
+    expect(AUDIT_ACTION_CODES).toHaveLength(138);
   });
 
   it('reads a quote request status change under Orders (D-15)', () => {
@@ -200,6 +201,11 @@ describe('the action labels (D-28)', () => {
   it('reads a quote request turned into an order under Orders (D-20)', () => {
     expect(auditActionLabel('quote-request.converted')).toBe('Quote request turned into an order');
     expect(auditActionGroup('quote-request.converted')).toBe('Orders');
+  });
+
+  it('reads the legacy import summary under Orders (16 D-44)', () => {
+    expect(auditActionLabel('legacy.import-completed')).toBe('Legacy data imported');
+    expect(auditActionGroup('legacy.import-completed')).toBe('Orders');
   });
 
   it('reads the Quote alerts test email under Site content (D-11)', () => {

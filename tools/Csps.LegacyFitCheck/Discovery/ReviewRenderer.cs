@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
-using Csps.LegacyFitCheck.Source;
+using Csps.Legacy.Shared.People;
+using Csps.Legacy.Shared.Source;
 
 namespace Csps.LegacyFitCheck.Discovery;
 

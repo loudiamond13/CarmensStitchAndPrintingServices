@@ -2,9 +2,10 @@ using Csps.Domain.Expenses;
 using Csps.Domain.Identity;
 using Csps.Domain.OrderLists;
 using Csps.Domain.Orders;
+using Csps.Legacy.Shared.Source;
 using Csps.LegacyFitCheck.Findings;
 using Csps.LegacyFitCheck.Mapping;
-using Csps.LegacyFitCheck.Source;
+using LegacyDates = Csps.Legacy.Shared.Mapping.LegacyDates;
 
 namespace Csps.LegacyFitCheck.Tests;
 

@@ -1,17 +1,17 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 9
-current_phase_name: Order Images & Maintenance Jobs
-status: verifying
-stopped_at: Phase 15 complete, ready to verify Phase 9
-last_updated: "2026-12-12T17:38:28.252Z"
-last_activity: 2026-12-12
-last_activity_desc: "Phase 15 shipped as PR #48"
-state_head: cacd5af7cd659fc0f329ceebb7036641bda794f3
+current_phase: 16
+current_phase_name: Legacy Data Import
+status: executing
+stopped_at: Phase 16 context gathered
+last_updated: "2026-12-23T01:47:50.548Z"
+last_activity: 2026-12-15
+last_activity_desc: Phase 16 execution started
+state_head: 54501d4e414789bff29b5902fe3e45e1c852d379
 progress:
   total_phases: 19
   completed_phases: 14
-  total_plans: 479
+  total_plans: 502
   completed_plans: 479
   percent: 74
 created: "2026-10-07T00:08:54-05:00"
@@ -25,14 +25,14 @@ updated: "2026-12-09T19:50:00-06:00"
 See: .planning/PROJECT.md (updated 2026-10-31)
 
 **Core value:** Staff can record every order (items, payments, discounts, expenses, images) and always see correct, server-computed totals and balances. Existing production data is carried over with zero loss.
-**Current focus:** Phase 15 — Legacy Discovery & Mapping
+**Current focus:** Phase 16 — Legacy Data Import
 
 ## Current Position
 
-Phase: 9 — Order Images & Maintenance Jobs
-Plan: 33
-Status: Phase complete — ready for verification
-Last activity: 2026-12-12 -- Phase 15 shipped as PR #48
+Phase: 16 (Legacy Data Import) — EXECUTING
+Plan: 1 of 23
+Status: Executing Phase 16
+Last activity: 2026-12-22 - Completed quick task 261222-rg4: Fix the flaky LegalPages title test
 Previous: 2026-12-09 - Completed plan 14-28: NVDA 89 of 89 Pass, VoiceOver flows 1 and 2 Pass, D.4 and D.5 Pass, staff app install Pass; rulings D-168 to D-171
 Previous: 2026-12-09 - Completed plan 14-27: ZAP on main, deploy, live audit and the live log check all passed; D-39 pin and the maintenance key stay Pending for the owner
 Previous: 2026-12-07 - Completed quick task 261207-7ss: fixed the third PR #36 CI run (worker spec in its own Chromium project with the certificate switch, font settle that skips missing local faces; D-162, D-163)
@@ -1289,6 +1289,7 @@ Phase 12.1 execution backlog (2026-11-18):
 | 54 | Phase 15 map: replace stale passages W1 to W4 with ruling pointers (D-32, D-33, D-36, D-37, D-40, D-46 to D-54) | 2026-12-11 | c06e167f | — |
 | 261212-bv1 | Phase 15 review info findings IN-01 to IN-06 (D-64 to D-70) | 2026-12-12 | 21b98181 | [261212-bv1-phase-15-review-info-findings-in-01-to-i](./quick/261212-bv1-phase-15-review-info-findings-in-01-to-i/) |
 | 261212-d34 | D-68: rewrite raw SQL in three test files with EF Core (D-71, D-72) | 2026-12-12 | de2a5273 | [261212-d34-d-68-rewrite-raw-sql-in-three-test-files](./quick/261212-d34-d-68-rewrite-raw-sql-in-three-test-files/) |
+| 261222-rg4 | Fix the flaky LegalPages title test (wait for the title, reset it per test) and record the flake | 2026-12-22 | 54501d4e | [261222-rg4-fix-flaky-legalpages-not-found-title-tes](./quick/261222-rg4-fix-flaky-legalpages-not-found-title-tes/) |
 
 ### Roadmap Evolution
 
@@ -1304,9 +1305,9 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-11T01:19:34.192Z
-Stopped at: Phase 15 complete, ready to verify Phase 9
-Resume file: .planning/phases/15-legacy-discovery-mapping/15-CONTEXT.md
+Last session: 2026-12-12T20:19:58.943Z
+Stopped at: Phase 16 context gathered
+Resume file: .planning/phases/16-legacy-data-import/16-CONTEXT.md
 
 Handoff for the next `/gsd-execute-phase 9` run (2026-11-04):
 

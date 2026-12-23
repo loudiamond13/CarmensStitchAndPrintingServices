@@ -4,10 +4,13 @@ namespace Csps.Domain.Orders;
 
 /// <summary>
 /// One line of an order (ORD-13): a product type, a description, an optional size or variant, a quantity and a unit price.
-/// The line total is stored with the line. Who added it and when are set only by the database layer (SEC-08).
+/// The line total is stored with the line. Who added it and when are set by the database layer, or by the import factory (SEC-08, 16 D-40).
 /// </summary>
-public sealed class OrderItem : IAttributedRecord
+public sealed class OrderItem : IAttributedRecord, IImportStamped
 {
+    // Set only by Order.Import; never stored.
+    private bool _carriesImportStamp;
+
     // Used by EF Core (constructor binding) and by Order.Create.
     internal OrderItem(Guid id, Guid orderId, Guid productTypeId, string description, string? sizeVariant, int quantity, decimal unitPrice, decimal lineTotal, int position)
     {
@@ -63,6 +66,19 @@ public sealed class OrderItem : IAttributedRecord
 
     /// <inheritdoc />
     public DateTimeOffset? UpdatedAtUtc { get; private set; }
+
+    /// <inheritdoc />
+    public bool CarriesImportStamp => _carriesImportStamp;
+
+    // Sets the legacy stamps and the marker; only Order.Import calls it.
+    internal void ApplyImportStamp(ImportedAttribution attribution)
+    {
+        CreatedById = attribution.CreatedById;
+        CreatedAtUtc = attribution.CreatedAtUtc.ToUniversalTime();
+        UpdatedById = attribution.UpdatedById;
+        UpdatedAtUtc = attribution.UpdatedAtUtc?.ToUniversalTime();
+        _carriesImportStamp = true;
+    }
 
     // Takes the new values, already checked and trimmed by Order.UpdateItem, and works the line total out again.
     internal void Apply(NewOrderItem values)

@@ -1,5 +1,5 @@
 using System.Reflection;
-using Csps.LegacyFitCheck.Source;
+using Csps.Legacy.Shared.Source;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 

@@ -1,7 +1,8 @@
 using Csps.Application.Money;
 using Csps.Domain.Identity;
+using Csps.Legacy.Shared.People;
+using Csps.Legacy.Shared.Source;
 using Csps.LegacyFitCheck.Mapping;
-using Csps.LegacyFitCheck.Source;
 
 namespace Csps.LegacyFitCheck.Discovery;
 

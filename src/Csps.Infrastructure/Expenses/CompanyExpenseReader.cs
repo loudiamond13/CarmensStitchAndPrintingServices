@@ -3,7 +3,9 @@ using Csps.Application.Ports;
 using Csps.Application.Security;
 using Csps.Application.Users;
 using Csps.Domain.Expenses;
+using Csps.Domain.Identity;
 using Csps.Infrastructure.Common;
+using Csps.Infrastructure.Identity;
 using Csps.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -121,13 +123,9 @@ internal sealed class CompanyExpenseReader(CspsDbContext context) : ICompanyExpe
             row.Notes,
             new ActorRef(row.PaidByUserId, $"{row.PayerFirst} {row.PayerLast}", row.PayerFormer),
             row.PayerActive,
-            row.CreatedById is { } creator && row.RecorderFirst is not null
-                ? new ActorRef(creator, $"{row.RecorderFirst} {row.RecorderLast}", row.RecorderFormer)
-                : null,
+            ActorRefs.Named(row.CreatedById, row.RecorderFirst, row.RecorderLast, row.RecorderFormer),
             row.CreatedAtUtc,
-            row.ChangerId is { } changed && row.ChangerFirst is not null
-                ? new ActorRef(changed, $"{row.ChangerFirst} {row.ChangerLast}", row.ChangerFormer)
-                : null,
+            ActorRefs.Named(row.ChangerId, row.ChangerFirst, row.ChangerLast, row.ChangerFormer),
             row.UpdatedAtUtc,
             row.RowVersion,
             row.CreatedById,
@@ -196,9 +194,7 @@ internal sealed class CompanyExpenseReader(CspsDbContext context) : ICompanyExpe
                 row.Description,
                 row.Amount,
                 new ActorRef(row.PaidByUserId, $"{row.PayerFirst} {row.PayerLast}", row.PayerFormer),
-                row.CreatedById is { } creator && row.RecorderFirst is not null
-                    ? new ActorRef(creator, $"{row.RecorderFirst} {row.RecorderLast}", row.RecorderFormer)
-                    : null,
+                ActorRefs.Named(row.CreatedById, row.RecorderFirst, row.RecorderLast, row.RecorderFormer),
                 row.CreatedById,
                 row.PaidByUserId)),
         ];
@@ -285,7 +281,7 @@ internal sealed class CompanyExpenseReader(CspsDbContext context) : ICompanyExpe
     }
 
     // The window, then the optional category and search. The search looks at the description and at the names of the payer and the
-    // recorder, never at the notes (D-19). A typed wildcard stays literal (CWE-943).
+    // recorder (the Legacy holder as the recorder reads "Legacy import"), never at the notes (D-19). A typed wildcard stays literal (CWE-943).
     private IQueryable<CompanyExpense> Filter(IQueryable<CompanyExpense> expenses, CompanyExpenseListQuery query)
     {
         return Narrow(expenses.Where(expense => expense.ExpenseDate >= query.From && expense.ExpenseDate <= query.To), query.CategoryId, query.Search);
@@ -302,8 +298,12 @@ internal sealed class CompanyExpenseReader(CspsDbContext context) : ICompanyExpe
         if (searchText is { } search)
         {
             var pattern = LikePattern.Contains(search);
+
+            // The import's records show the Legacy holder as "Legacy import", so a search for that text also finds what the holder recorded.
+            var matchesImportName = LegacyHolder.ImportDisplayName.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase);
             expenses = expenses.Where(expense =>
                 EF.Functions.Like(expense.Description, pattern, LikePattern.EscapeCharacter)
+                || (matchesImportName && expense.CreatedById == LegacyHolder.Id)
                 || context.Users.Any(person =>
                     (person.Id == expense.PaidByUserId || person.Id == expense.CreatedById)
                     && (EF.Functions.Like(person.FirstName, pattern, LikePattern.EscapeCharacter)

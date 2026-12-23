@@ -1,5 +1,8 @@
+using System.Security.Cryptography;
 using Csps.Application.Common;
+using Csps.Domain.Common;
 using Csps.Domain.Expenses;
+using Csps.Domain.Identity;
 using Csps.Infrastructure.Idempotency;
 using Csps.Infrastructure.Persistence;
 using Csps.Testing;
@@ -138,6 +141,100 @@ public sealed class CspsUnitOfWorkTests(CspsDatabase database) : IClassFixture<C
             outcomes.Count(static outcome => outcome is ConcurrencyConflictException).ShouldBe(1, string.Join(" | ", outcomes.Select(static outcome => outcome?.GetType().Name ?? "saved")));
             outcomes.Count(static outcome => outcome is null).ShouldBe(1);
         }
+    }
+
+    [Fact]
+    public async Task AnUntranslatedSaveFailureLeavesTheChangeTrackerEmptySoTheNextSaveStoresOnlyItsOwnRows()
+    {
+        var day = new DateOnly(2026, 10, 15);
+        var bad = NewExpense($"Bad payer {Guid.NewGuid():N}", Guid.NewGuid(), day);
+        var good = NewExpense($"Good payer {Guid.NewGuid():N}", LegacyHolder.Id, day);
+        await using var context = database.CreateContext();
+        var unitOfWork = new CspsUnitOfWork(context);
+        Track(context, bad);
+
+        await Should.ThrowAsync<DbUpdateException>(() => unitOfWork.SaveChangesAsync(TestContext.Current.CancellationToken));
+
+        context.ChangeTracker.Entries().ShouldBeEmpty();
+        Track(context, good);
+        await unitOfWork.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await using var fresh = database.CreateContext();
+        var stored = await fresh.CompanyExpenses.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => row.Id == bad.Id || row.Id == good.Id)
+            .Select(row => row.Id)
+            .ToListAsync(TestContext.Current.CancellationToken);
+        stored.ShouldBe([good.Id]);
+    }
+
+    [Fact]
+    public async Task ACancelledSaveLeavesTheChangeTrackerEmptyAndTheNextSaveStoresOnlyItsOwnRows()
+    {
+        var day = new DateOnly(2026, 10, 15);
+        var cancelledRow = NewExpense($"Cancelled {Guid.NewGuid():N}", LegacyHolder.Id, day);
+        var good = NewExpense($"Good {Guid.NewGuid():N}", LegacyHolder.Id, day);
+        await using var context = database.CreateContext();
+        var unitOfWork = new CspsUnitOfWork(context);
+        Track(context, cancelledRow);
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => unitOfWork.SaveChangesAsync(cancelled.Token));
+
+        context.ChangeTracker.Entries().ShouldBeEmpty();
+        Track(context, good);
+        await unitOfWork.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await AssertStoredOnlyAsync(good.Id, cancelledRow.Id);
+    }
+
+    [Fact]
+    public async Task AnImportRefusalLeavesTheChangeTrackerEmptyAndTheNextSaveStoresOnlyItsOwnRows()
+    {
+        var day = new DateOnly(2026, 10, 15);
+        var refused = NewImportedExpense(day);
+        var good = NewExpense($"Good {Guid.NewGuid():N}", LegacyHolder.Id, day);
+        var stamp = new RecordStampInterceptor(new NoCurrentActor(), TimeProvider.System, new NoImportStampScope());
+        await using var context = database.CreateContext(stamp);
+        var unitOfWork = new CspsUnitOfWork(context);
+        context.CompanyExpenses.Add(refused);
+
+        var thrown = await Should.ThrowAsync<InvalidOperationException>(() => unitOfWork.SaveChangesAsync(TestContext.Current.CancellationToken));
+
+        thrown.Message.ShouldBe("An imported record was saved outside an import.");
+        context.ChangeTracker.Entries().ShouldBeEmpty();
+        context.CompanyExpenses.Add(good);
+        await unitOfWork.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await AssertStoredOnlyAsync(good.Id, refused.Id);
+    }
+
+    private async Task AssertStoredOnlyAsync(Guid expectedId, Guid missingId)
+    {
+        await using var fresh = database.CreateContext();
+        var stored = await fresh.CompanyExpenses.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => row.Id == expectedId || row.Id == missingId)
+            .Select(row => row.Id)
+            .ToListAsync(TestContext.Current.CancellationToken);
+        stored.ShouldBe([expectedId]);
+    }
+
+    private static CompanyExpense NewImportedExpense(DateOnly day)
+    {
+        var attribution = new ImportedAttribution(LegacyHolder.Id, Now, null, null);
+        var imported = CompanyExpense.Import(
+            RandomNumberGenerator.GetInt32(1, int.MaxValue), day, ExpenseCategorySeed.OthersId, "Imported expense", 10.00m, LegacyHolder.Id, null, attribution, Now);
+        imported.IsSuccess.ShouldBeTrue();
+        return imported.Value;
+    }
+
+    private static CompanyExpense NewExpense(string description, Guid paidBy, DateOnly day) =>
+        CompanyExpense.Create(day, ExpenseCategorySeed.OthersId, description, 10.00m, paidBy, null, day, Now).Value;
+
+    // The test context has no stamp interceptor, so the recorder is set by hand.
+    private static void Track(CspsDbContext context, CompanyExpense expense)
+    {
+        context.CompanyExpenses.Add(expense);
+        var entry = context.Entry(expense);
+        entry.Property(row => row.CreatedById).CurrentValue = LegacyHolder.Id;
+        entry.Property(row => row.CreatedAtUtc).CurrentValue = Now;
     }
 
     private static async Task<Exception?> CaptureAsync(Func<Task<int>> save)

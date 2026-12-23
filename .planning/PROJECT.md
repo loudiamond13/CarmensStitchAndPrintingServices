@@ -1,6 +1,6 @@
 # CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-06T23:20:28-05:00 · Updated: 2026-12-09T19:50:00-06:00*
+*Created: 2026-10-06T23:20:28-05:00 · Updated: 2026-12-15T17:47:09-06:00*
 
 ## What This Is
 
@@ -158,7 +158,7 @@ None of it is product code. Phase 1 replaces it with the PRD §3.1 layout (`Csps
 | Replace the VS template scaffold with the PRD §3.1 layout and keep its port config | The template layout (`*.Server` + `*.client` + SpaProxy) doesn't match the onion layout or the build-into-`wwwroot` model | — Pending |
 | `CSPS-UI-SPEC.md` governs visuals, copy and component markup. The PRD governs behavior, security, a11y and data rules | PRD Prime Directive 5. Where they conflict on security or a11y, stop and ask the owner | — Pending |
 | Server is authoritative for all money math. The client uses the UI-spec `orderTotals()` only for live previews | PRD §3.3 and UI-SPEC §9.2 both require it, and both must produce identical figures | — Pending |
-| Legacy `.bak` is opened only in the legacy-discovery phase; one owner-approved exception in Phase 3 reads table names and row counts only, as the backup proof (03-CONTEXT D-04) | Prime Directive 11 and PRD §16 | — Pending |
+| Legacy `.bak` is opened only in the legacy-discovery phase; one owner-approved exception in Phase 3 reads table names and row counts only, as the backup proof (03-CONTEXT D-04); widened to phases 15 to 17 by 16 D-41 | Prime Directive 11 and PRD §16 | — Pending |
 | TDD mode on for every phase | PRD Prime Directive 3 and §14 | ✓ Good |
 | **OD-19 resolved** and owner answers (2026-10-07): only the Manager role deletes money transfers (Admin 403); an Admin sees only their own money on hand and transfers, a Manager sees everyone's; every state-changing form post is idempotent (SEC-06, WEB-09); concurrency guarantees are explicit (SEC-07) | The owner answered in chat. The rulings match PRD §4, where the Manager is the senior role. Duplicate posts and lost updates would break the Core Value of correct, server-computed money | ✓ Owner decided (2026-10-07) |
 | Owner answers on expenses and record attribution (2026-10-07): (1) an expense's "Paid by" reduces that staff member's money on hand, so the balance is payments received + transfers in − transfers out − expenses paid, computed server-side (MONEY-01); (2) every record staff create or edit stores and shows `CreatedBy`, `CreatedAt`, `UpdatedBy` and `UpdatedAt`, set by the server from the signed-in user and the clock and never from the client, with "Legacy import" for migrated records whose creator is unknown (SEC-08, MIG-10); (3) company and order expenses both have a required, server-validated "Paid by" naming an active Admin or Manager, and a payer change is audited (CEXP-05, ORD-23) | The owner asked that a payment show who received it and who entered it, and that expenses record who paid them, then answered three follow-up questions in chat. Received by (ORD-22) and Recorded by (SEC-08) are separate fields. Attribution that the client can't forge, plus audited payer changes, keeps staff balances explainable (Core Value) | ✓ Owner decided (2026-10-07) |

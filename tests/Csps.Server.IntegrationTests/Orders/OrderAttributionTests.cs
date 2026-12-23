@@ -111,6 +111,40 @@ public sealed class OrderAttributionTests(CspsDatabase database) : IClassFixture
     }
 
     [Fact]
+    public async Task ForgedImportMembersInTheBodyAreIgnored()
+    {
+        await database.ResetAsync();
+        await using var factory = CspsApiFactory.ForDatabase(database.ConnectionString);
+        using var client = factory.CreateClient();
+        var caller = await TestSessions.StartAsync(factory, Roles.Admin);
+        var other = await TestSessions.StartAsync(factory, Roles.Manager);
+        var today = await OrderFixtures.TodayAsync(factory);
+        var body = OrderFixtures.ValidBody(OrderFixtures.BasketballId, today);
+        body["legacyId"] = 7;
+        body["carriesImportStamp"] = true;
+        body["attribution"] = new Dictionary<string, object?>
+        {
+            ["createdById"] = other.UserId,
+            ["createdAtUtc"] = "1999-01-01T00:00:00Z",
+            ["updatedById"] = other.UserId,
+            ["updatedAtUtc"] = "1999-01-01T00:00:00Z",
+        };
+        caller.UserId.ShouldNotBe(other.UserId);
+        var before = TimeProvider.System.GetUtcNow();
+
+        var created = await OrderFixtures.CreateAsync(client, caller.AccessToken, body);
+
+        var after = TimeProvider.System.GetUtcNow();
+        await using var context = database.CreateContext();
+        var id = created.GetProperty("id").GetGuid();
+        var row = await context.Orders.AsNoTracking().SingleAsync(order => order.Id == id, TestContext.Current.CancellationToken);
+        row.CreatedById.ShouldBe(caller.UserId);
+        row.CreatedAtUtc.ShouldBeInRange(before.AddSeconds(-1), after.AddSeconds(1));
+        row.UpdatedById.ShouldBeNull();
+        row.UpdatedAtUtc.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task ForgedItemAttributionInTheRequestBodyIsIgnored()
     {
         await database.ResetAsync();

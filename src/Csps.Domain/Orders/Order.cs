@@ -11,8 +11,11 @@ namespace Csps.Domain.Orders;
 /// order's details or children starts with <c>EnsureEditable</c>, so a Completed or Cancelled order is locked until it is reopened (D-05).
 /// The one exception is a refund on a Cancelled order, which may be recorded, edited and removed without a reopen (D-05, D-35).
 /// </summary>
-public sealed class Order : IAttributedRecord, IEditVersioned
+public sealed class Order : IAttributedRecord, IEditVersioned, IImportStamped
 {
+    // Set only by Import; never stored.
+    private bool _carriesImportStamp;
+
     private readonly List<OrderItem> _items = [];
     private readonly List<OrderImage> _images = [];
     private readonly List<OrderDiscount> _discounts = [];
@@ -151,6 +154,19 @@ public sealed class Order : IAttributedRecord, IEditVersioned
 
     /// <inheritdoc />
     public DateTimeOffset? UpdatedAtUtc { get; private set; }
+
+    /// <inheritdoc />
+    public bool CarriesImportStamp => _carriesImportStamp;
+
+    // Sets the legacy stamps and the marker; only Order.Import calls it.
+    internal void ApplyImportStamp(ImportedAttribution attribution)
+    {
+        CreatedById = attribution.CreatedById;
+        CreatedAtUtc = attribution.CreatedAtUtc.ToUniversalTime();
+        UpdatedById = attribution.UpdatedById;
+        UpdatedAtUtc = attribution.UpdatedAtUtc?.ToUniversalTime();
+        _carriesImportStamp = true;
+    }
 
     /// <summary>Gets when the order was soft-deleted; null while it counts (D-26).</summary>
     public DateTimeOffset? DeletedAtUtc { get; private set; }
@@ -352,7 +368,8 @@ public sealed class Order : IAttributedRecord, IEditVersioned
     /// <summary>
     /// Builds an order from legacy data (ORD-21). The number is kept as given with spaces around it dropped, the children keep their list order as their position,
     /// and every money figure is worked out again by <see cref="OrderMath"/> from the children, so none can be brought in. With no
-    /// status history one row is written (no earlier status, no person, at <paramref name="now"/>). Nothing is saved and nothing is audited.
+    /// status history one row is written (no earlier status, no person, at <paramref name="now"/>). With an attribution, the order and each part
+    /// carry the legacy creator and times and are marked, and only an import scope lets a save keep them (16 D-40). Nothing is saved and nothing is audited.
     /// </summary>
     /// <param name="snapshot">The legacy order.</param>
     /// <param name="rules">The relaxations to apply; <see cref="OrderImportRules.Default"/> for the migration.</param>
@@ -418,6 +435,7 @@ public sealed class Order : IAttributedRecord, IEditVersioned
             order._statusChanges.Add(new OrderStatusChange(Guid.CreateVersion7(now), order.Id, row.FromStatus, row.ToStatus, row.ChangedById, row.ChangedAtUtc) { Order = order });
         }
 
+        order.ApplyImportStamps(snapshot);
         try
         {
             order.Recalculate();
@@ -1571,6 +1589,41 @@ public sealed class Order : IAttributedRecord, IEditVersioned
         if (!string.Equals(stored, edited, StringComparison.Ordinal))
         {
             fields.Add(name);
+        }
+    }
+
+    // Puts the legacy stamps on the order and on each child, by position. The checks have already matched the list lengths.
+    private void ApplyImportStamps(OrderImportSnapshot snapshot)
+    {
+        if (snapshot.Attribution is not { } stamp)
+        {
+            return;
+        }
+
+        ApplyImportStamp(stamp);
+        for (var position = 0; position < _items.Count; position++)
+        {
+            _items[position].ApplyImportStamp(snapshot.ItemAttributions[position]);
+        }
+
+        for (var position = 0; position < _discounts.Count; position++)
+        {
+            _discounts[position].ApplyImportStamp(snapshot.DiscountAttributions[position]);
+        }
+
+        for (var position = 0; position < _payments.Count; position++)
+        {
+            _payments[position].ApplyImportStamp(snapshot.PaymentAttributions[position]);
+        }
+
+        for (var position = 0; position < _refunds.Count; position++)
+        {
+            _refunds[position].ApplyImportStamp(snapshot.RefundAttributions[position]);
+        }
+
+        for (var position = 0; position < _expenses.Count; position++)
+        {
+            _expenses[position].ApplyImportStamp(snapshot.ExpenseAttributions[position]);
         }
     }
 

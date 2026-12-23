@@ -45,6 +45,9 @@ public static class MoneyRules
     /// <summary>The message for a missing recipient.</summary>
     public const string ToRequired = "Choose who got the cash.";
 
+    /// <summary>The message for a missing sender, used only by the import.</summary>
+    public const string FromRequired = "Choose who sent the cash.";
+
     /// <summary>The message for a recipient who is the sender.</summary>
     public const string ToSelf = "Choose someone other than yourself.";
 

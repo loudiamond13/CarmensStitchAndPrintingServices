@@ -5,10 +5,17 @@ namespace Csps.Domain.Expenses;
 /// <summary>
 /// One company expense (CEXP-02): something the shop paid for, who paid it and which category it belongs to. The amount is
 /// money in whole centavos (<c>decimal(18,2)</c>), never a float. The row is soft-deleted rather than removed (D-01), and
-/// the attribution members are set only by the database layer from the token and the clock (SEC-08).
+/// the attribution members are set only by the database layer from the token and the clock (SEC-08), except on a row made by
+/// <see cref="Import"/>, which carries the legacy stamps and the legacy id (MIG-03, MIG-10).
 /// </summary>
-public sealed class CompanyExpense : IAttributedRecord
+public sealed class CompanyExpense : IAttributedRecord, IImportStamped
 {
+    private const string LegacyIdField = "legacyId";
+    private const string LegacyIdInvalid = "The legacy id must be 1 or more.";
+
+    // Set only by Import; never stored.
+    private bool _carriesImportStamp;
+
     // Used by EF Core (constructor binding) and by Create.
     private CompanyExpense(Guid id, DateOnly expenseDate, Guid categoryId, string description, decimal amount, Guid paidByUserId, string? notes)
     {
@@ -55,6 +62,12 @@ public sealed class CompanyExpense : IAttributedRecord
     /// <inheritdoc />
     public DateTimeOffset? UpdatedAtUtc { get; private set; }
 
+    /// <summary>The id of the row in the old system; null for a staff-made expense. Set only by <see cref="Import"/>.</summary>
+    public int? LegacyId { get; private set; }
+
+    /// <inheritdoc />
+    public bool CarriesImportStamp => _carriesImportStamp;
+
     /// <summary>When the expense was soft-deleted; null while it counts (D-01).</summary>
     public DateTimeOffset? DeletedAtUtc { get; private set; }
 
@@ -87,7 +100,7 @@ public sealed class CompanyExpense : IAttributedRecord
         DateOnly today,
         DateTimeOffset now)
     {
-        var checkedFields = CheckFields(date, categoryId, description, amount, paidByUserId, notes, today, stored: null);
+        var checkedFields = CheckFields(date, categoryId, description, amount, paidByUserId, notes, today, stored: null, limitDate: true);
         if (checkedFields.IsFailure)
         {
             return Result.Failure<CompanyExpense>(checkedFields.Error);
@@ -101,6 +114,68 @@ public sealed class CompanyExpense : IAttributedRecord
             amount,
             paidByUserId,
             checkedFields.Value.Notes));
+    }
+
+    /// <summary>
+    /// Records an expense from the old system (MIG-03). Every rule of <see cref="Create"/> applies except the future-date limit,
+    /// because an old row may be dated far ahead. Text over a limit is refused, never cut (D-02). The legacy id and the four
+    /// legacy stamp values are carried, and the row is marked so the stamp seam keeps them.
+    /// </summary>
+    /// <param name="legacyId">The row's id in the old system; 1 or more.</param>
+    /// <param name="date">The day the money was spent.</param>
+    /// <param name="categoryId">The category.</param>
+    /// <param name="description">What it was for; required after trimming, at most 200 characters.</param>
+    /// <param name="amount">The amount; more than 0.00, at most 1,000,000.00, at most two decimal places.</param>
+    /// <param name="paidByUserId">The payer.</param>
+    /// <param name="notes">Optional notes; empty means none, at most 1,000 characters.</param>
+    /// <param name="attribution">The legacy creator, updater and times.</param>
+    /// <param name="now">The current instant, which makes the key.</param>
+    /// <returns>The new, unsaved expense, or a validation error naming the first broken field.</returns>
+    public static Result<CompanyExpense> Import(
+        int legacyId,
+        DateOnly date,
+        Guid categoryId,
+        string description,
+        decimal amount,
+        Guid paidByUserId,
+        string? notes,
+        ImportedAttribution attribution,
+        DateTimeOffset now)
+    {
+        if (legacyId <= 0)
+        {
+            return Reject<CompanyExpense>(LegacyIdField, LegacyIdInvalid);
+        }
+
+        var stamps = ImportedAttribution.Check(attribution);
+        if (stamps.IsFailure)
+        {
+            return Result.Failure<CompanyExpense>(stamps.Error);
+        }
+
+        var checkedFields = CheckFields(date, categoryId, description, amount, paidByUserId, notes, today: default, stored: null, limitDate: false);
+        if (checkedFields.IsFailure)
+        {
+            return Result.Failure<CompanyExpense>(checkedFields.Error);
+        }
+
+        var expense = new CompanyExpense(
+            Guid.CreateVersion7(now),
+            date,
+            categoryId,
+            checkedFields.Value.Description,
+            amount,
+            paidByUserId,
+            checkedFields.Value.Notes)
+        {
+            LegacyId = legacyId,
+            CreatedById = attribution.CreatedById,
+            CreatedAtUtc = attribution.CreatedAtUtc.ToUniversalTime(),
+            UpdatedById = attribution.UpdatedById,
+            UpdatedAtUtc = attribution.UpdatedAtUtc?.ToUniversalTime(),
+            _carriesImportStamp = true,
+        };
+        return Result.Success(expense);
     }
 
     /// <summary>
@@ -125,7 +200,7 @@ public sealed class CompanyExpense : IAttributedRecord
         string? notes,
         DateOnly today)
     {
-        var checkedFields = CheckFields(date, categoryId, description, amount, paidByUserId, notes, today, stored: this);
+        var checkedFields = CheckFields(date, categoryId, description, amount, paidByUserId, notes, today, stored: this, limitDate: true);
         if (checkedFields.IsFailure)
         {
             return Result.Failure<ExpenseChanges>(checkedFields.Error);
@@ -188,11 +263,12 @@ public sealed class CompanyExpense : IAttributedRecord
         Guid paidByUserId,
         string? notes,
         DateOnly today,
-        CompanyExpense? stored)
+        CompanyExpense? stored,
+        bool limitDate)
     {
         ArgumentNullException.ThrowIfNull(description);
 
-        if (date > ExpenseRules.Latest(today))
+        if (limitDate && date > ExpenseRules.Latest(today))
         {
             return Reject(ExpenseRules.DateField, ExpenseRules.DateTooFar(ExpenseRules.Latest(today)));
         }
@@ -243,8 +319,10 @@ public sealed class CompanyExpense : IAttributedRecord
         return Result.Success(new CheckedFields(trimmedDescription, string.IsNullOrEmpty(trimmedNotes) ? null : trimmedNotes));
     }
 
-    private static Result<CheckedFields> Reject(string field, string message) =>
-        Result.Failure<CheckedFields>(Error.Validation(
+    private static Result<CheckedFields> Reject(string field, string message) => Reject<CheckedFields>(field, message);
+
+    private static Result<T> Reject<T>(string field, string message) =>
+        Result.Failure<T>(Error.Validation(
             ExpenseRules.InvalidCode,
             ExpenseRules.InvalidMessage,
             new Dictionary<string, string[]> { [field] = [message] }));
