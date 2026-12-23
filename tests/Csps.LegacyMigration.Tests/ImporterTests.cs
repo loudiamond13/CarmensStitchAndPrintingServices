@@ -87,6 +87,37 @@ public sealed class ImporterTests
     }
 
     [Fact]
+    public async Task AClosingOrderWhoseNumberIsTakenAtSaveEndsTheRunThere()
+    {
+        await using var run = await Provider.CreateAsync();
+        var written = new List<string>();
+        var closing = new ClosingEntry(
+            2,
+            null,
+            static (saved, expenses) => new RunCounts(saved.Count, 0, 0, 0, 0, expenses, 0, 0),
+            new DateTimeOffset(2026, 12, 20, 10, 0, 0, TimeSpan.Zero),
+            static () => Task.CompletedTask,
+            endsRunAtClosingOrder: true);
+
+        var counts = await OrderImporter.RunAsync(
+            run.Services,
+            [Order(1), Order(2), Order(3)],
+            dryRun: false,
+            new RunProgress(),
+            TestContext.Current.CancellationToken,
+            stopAfter: 2,
+            writer: (_, snapshot, _) =>
+            {
+                written.Add(snapshot.Number);
+                return Task.FromResult(snapshot.Number.EndsWith("L0002", StringComparison.Ordinal) ? Result.Failure<Guid>(OrderErrors.NumberTaken) : Result.Success(Guid.NewGuid()));
+            },
+            closing: closing);
+
+        counts.ShouldBe(new ImportCounts(1, 1, null, StoppedEarly: true));
+        written.ShouldBe(["ORD-2025-L0001", "ORD-2025-L0002"]);
+    }
+
+    [Fact]
     public async Task ARefusedOrderStopsTheRunAndTheStopLineHoldsOnlyTheIdTheCodeAndPlainPaths()
     {
         await using var run = await Provider.CreateAsync();

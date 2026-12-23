@@ -103,6 +103,8 @@ internal static partial class CommittedSummary
         Line(text, $"| Transformed | {Count(rows.Transformed.Count)} |");
         Line(text, $"| Skipped | {Count(result.Explained.Sum(static line => line.Count))} |");
         Line(text, $"| Rejected | {Count(result.Unexplained.Count)} |");
+        Line(text);
+        Line(text, result.OrderRowsLine);
 
         Line(text);
         Line(text, "## Transformed by reason");

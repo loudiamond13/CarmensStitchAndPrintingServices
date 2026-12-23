@@ -1,6 +1,6 @@
 # Runbook: the legacy rehearsal
 
-*Created: 2026-12-17T06:40:00-06:00 · Updated: 2026-12-22T07:26:03-06:00*
+*Created: 2026-12-17T06:40:00-06:00 · Updated: 2026-12-23T09:01:54-06:00*
 
 The rehearsal moves the whole legacy database into a throwaway CSPS database on this PC, then checks the result. It proves the migration on the real backup before the Phase 17 cutover, and it times each step so the cutover window can be chosen from real numbers (16 D-24 to D-28). One script runs it. You read the output and the reports.
 
@@ -38,7 +38,9 @@ The schema script comes from the files in this checkout, so run the script from 
    last-name=<family name>
    ```
 
-   A missing key or a blank value stops the script before anything is dropped. The script never prints the values. The file never goes in git.
+   The email must be the address of `Legacy staff 5`, the one old account you confirmed by email (15 D-30). With another address the people do not match the way they do live, and the dry run refuses.
+
+   A missing key, a blank value, an email that is not a plain address, a name over 100 characters, or a name that ends in a comma, semicolon, colon or quotation mark stops the script before anything is dropped. The script never prints the values. The file never goes in git.
 4. Run the preflight command from the project rules first, and wait if another project is busy. Then the import tool's whole test suite must be green, with no failure that passes only when run again alone (16 D-85):
 
    ```powershell
@@ -154,6 +156,9 @@ The script itself stops, before or between the steps, with one of these sentence
 | sqlcmd was not found. Install the SQL Server command-line tools, then run this again. | Install them. Nothing was changed. |
 | The Manager file was not found: _local\legacy-migration\rehearsal-manager.txt. Create it with the keys email, first-name and last-name. | Create the file as in "Before you start". |
 | The Manager file has no value for the key: {key}. | Add the key or fill in its value. Nothing was dropped. |
+| The email in the Manager file is not a plain address. Nothing was dropped. | Fix the `email` line. Take out any comma, quotation mark or space. |
+| The Manager file has a value that is longer than 100 characters for the key: {key}. Nothing was dropped. | Shorten that value, then run the script again. |
+| The Manager file has extra punctuation at the end of the key: {key}. Nothing was dropped. | Fix that line, then run the script again. |
 | Read the preflight lines above. If another project is busy, press Ctrl+C now and wait. Nothing has been changed yet. | Read the preflight. If another project is busy, stop and wait. |
 | Press Enter to start the rehearsal, or Ctrl+C to stop | Press Enter to start. Ctrl+C stops with nothing changed. |
 | LocalDB could not be started. | Ask for help. Nothing was changed. |
@@ -181,6 +186,8 @@ The tool reads both databases fresh and compares them (16 D-14). It never reuses
 | 2 | There are unexplained differences. Cutover is blocked. |
 
 It prints `Reconciliation: passed. Every difference is explained.` or `Reconciliation: n unexplained differences. Cutover is blocked.`, then one line per entity, per sum and per check, then `Written: the private report.` and `Written: the committed summary.` A line that starts `Not written:` says why a report was refused.
+
+It compares counts, sums and the figures of each order, and all imported text. It also compares each order's date and status, and every item, payment, discount and order expense row by row: quantity, price, date, amount, method, reference and category (16 D-132). Company expenses are compared by their old id.
 
 ## How to read the two reports
 

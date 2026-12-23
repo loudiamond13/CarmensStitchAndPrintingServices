@@ -187,7 +187,7 @@ public sealed class ReconcileCompanyExpenseTests
     [Fact]
     public void TheAreaNamesAreTheOnesTheReportsAlreadyPrint()
     {
-        ReconcileArea.All.ShouldBe(["Counts", "Sums", "Order figures", "Extra orders", "Attribution", "Company expenses", "Text", "Order types"]);
+        ReconcileArea.All.ShouldBe(["Counts", "Sums", "Order figures", "Extra orders", "Attribution", "Company expenses", "Text", "Order types", "Order rows"]);
     }
 
     private static List<UnexplainedLine> Lines(ReconcileTestSides sides) =>

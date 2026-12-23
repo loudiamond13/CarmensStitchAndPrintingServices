@@ -1,6 +1,6 @@
 # Requirements: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-06T23:54:39-05:00 · Updated: 2026-12-15T19:30:00-06:00*
+*Created: 2026-10-06T23:54:39-05:00 · Updated: 2026-12-23T09:43:16-06:00*
 
 **Defined:** 2026-10-06
 **Core Value:** Staff can record every order (items, payments, discounts, expenses, images) and always see correct, server-computed totals and balances. Existing production data is carried over with zero loss.
@@ -261,13 +261,13 @@ Added by the owner on 2026-10-07: "Every user can have money tied to them and us
 - [x] **MIG-01**: The legacy `.bak` is restored read-only into a local, `CSPS_`-prefixed disposable database, and `.planning/LEGACY-SCHEMA.md` documents every table, column, type, key, relationship, row count, value shape (no real customer data), data-quality issues, image storage and user accounts ⚑ C-28
 - [x] **MIG-02**: `.planning/LEGACY-MAPPING.md` maps every legacy field to the new model (or "not migrated — reason"), proposing any new columns/tables. The owner approves it before any ETL code is written
 - [x] **MIG-03**: Approved legacy-only columns (`LegacyId` on the tables the approved mapping names, proposal P6) are added as nullable via normal migrations. No legacy order number column is added: each legacy order carries its number in `Orders.Number` (15 D-01).
-- [ ] **MIG-04**: The `tools/Csps.LegacyMigration` ETL is test-driven, idempotent and re-runnable, with `--dry-run`, batched transactions and clear logs. It writes through the domain into the EF-migrated database that already serves CSPS (live since Phase 3), gives each legacy order the number `ORD-{year}-L{id}` (15 D-01) and leaves the per-year order counters untouched. Every legacy order is imported (15 D-02).
-- [ ] **MIG-05**: The 3 legacy order images are not migrated (15 D-17). They are listed in the reconciliation report with their legacy order.
-- [ ] **MIG-06**: No legacy account is migrated (15 D-09): no CSPS user, no password and no email. Legacy people are matched to existing CSPS staff (15 D-07, D-08) or to the Legacy / unassigned holder.
-- [ ] **MIG-07**: An automated reconciliation report compares legacy source vs new: row counts per entity; Σ items, payments, discounts, order expenses and company expenses; per-order Total/Paid/Balance. Every transformed or rejected row is listed with a reason. Cutover is blocked unless it is 100% with zero unexplained differences
-- [ ] **MIG-08**: A timed local dress rehearsal with the verified legacy `.bak` kept in Phase 3 succeeds end to end (the Basic plan has only the live site)
-- [ ] **MIG-09**: Every migrated payment gets a Received by (ORD-22) under the rule in the approved `LEGACY-MAPPING.md`, because legacy payments probably name no receiver. Example rules: a designated "Legacy / unassigned" holder that can't sign in, or an owner-chosen staff user. No migrated payment is dropped or changed (amount, date, reference and order link stay exact, and the method is Cash, 15 D-15), and MIG-07 reconciliation covers every one. The same ruling says whether migrated payments count toward money on hand (MONEY-01). The 3 deleted legacy payments are kept as order notes, not as payments (15 D-18, proposal P9). Migrated payments count toward money on hand (15 D-11). ⚑ OD-15
-- [ ] **MIG-10**: Every migrated company expense and order expense gets a Paid by (CEXP-05, ORD-23), and every migrated record gets its SEC-08 attribution, under the rules in the approved `LEGACY-MAPPING.md` (owner, 2026-10-07). A record whose legacy creator is unknown is attributed to a fixed "Legacy import" identity that can't sign in. Its CreatedAt comes from the legacy timestamp where the mapping finds one (converted to UTC), otherwise from its order's created time for an item or a discount, or from its own date for a payment, an expense or a transfer (15 D-33, D-57). No migrated expense or record is dropped or changed (amount, date, description and order link stay exact, and the category is Others, 15 D-16), and MIG-07 reconciliation covers every one. Paid by and creator follow 15 D-07 and D-10. Migrated expenses count toward money on hand (15 D-11). No legacy user is migrated (15 D-09). ⚑ OD-15
+- [x] **MIG-04**: The `tools/Csps.LegacyMigration` ETL is test-driven, idempotent and re-runnable, with `--dry-run`, batched transactions and clear logs. It writes through the domain into the EF-migrated database that already serves CSPS (live since Phase 3), gives each legacy order the number `ORD-{year}-L{id}` (15 D-01) and leaves the per-year order counters untouched. Every legacy order is imported (15 D-02).
+- [x] **MIG-05**: The 3 legacy order images are not migrated (15 D-17). They are listed in the reconciliation report with their legacy order.
+- [x] **MIG-06**: No legacy account is migrated (15 D-09): no CSPS user, no password and no email. Legacy people are matched to existing CSPS staff (15 D-07, D-08) or to the Legacy / unassigned holder.
+- [x] **MIG-07**: An automated reconciliation report compares legacy source vs new: row counts per entity; Σ items, payments, discounts, order expenses and company expenses; per-order Total/Paid/Balance. Every transformed or rejected row is listed with a reason. Cutover is blocked unless it is 100% with zero unexplained differences
+- [x] **MIG-08**: A timed local dress rehearsal with the verified legacy `.bak` kept in Phase 3 succeeds end to end (the Basic plan has only the live site)
+- [x] **MIG-09**: Every migrated payment gets a Received by (ORD-22) under the rule in the approved `LEGACY-MAPPING.md`, because legacy payments probably name no receiver. Example rules: a designated "Legacy / unassigned" holder that can't sign in, or an owner-chosen staff user. No migrated payment is dropped or changed (amount, date, reference and order link stay exact, and the method is Cash, 15 D-15), and MIG-07 reconciliation covers every one. The same ruling says whether migrated payments count toward money on hand (MONEY-01). The 3 deleted legacy payments are kept as order notes, not as payments (15 D-18, proposal P9). Migrated payments count toward money on hand (15 D-11). ⚑ OD-15
+- [x] **MIG-10**: Every migrated company expense and order expense gets a Paid by (CEXP-05, ORD-23), and every migrated record gets its SEC-08 attribution, under the rules in the approved `LEGACY-MAPPING.md` (owner, 2026-10-07). A record whose legacy creator is unknown is attributed to a fixed "Legacy import" identity that can't sign in. Its CreatedAt comes from the legacy timestamp where the mapping finds one (converted to UTC), otherwise from its order's created time for an item or a discount, or from its own date for a payment, an expense or a transfer (15 D-33, D-57). No migrated expense or record is dropped or changed (amount, date, description and order link stay exact, and the category is Others, 15 D-16), and MIG-07 reconciliation covers every one. Paid by and creator follow 15 D-07 and D-10. Migrated expenses count toward money on hand (15 D-11). No legacy user is migrated (15 D-09). ⚑ OD-15
 
 ### Cutover (CUT)
 
@@ -502,13 +502,13 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MIG-01 | Phase 15 | Complete |
 | MIG-02 | Phase 15 | Complete |
 | MIG-03 | Phase 16 | Complete |
-| MIG-04 | Phase 16 | Pending |
-| MIG-05 | Phase 16 | Pending |
-| MIG-06 | Phase 16 | Pending |
-| MIG-07 | Phase 16 | Pending |
-| MIG-08 | Phase 16 | Pending |
-| MIG-09 | Phase 16 | Pending |
-| MIG-10 | Phase 16 | Pending |
+| MIG-04 | Phase 16 | Complete |
+| MIG-05 | Phase 16 | Complete |
+| MIG-06 | Phase 16 | Complete |
+| MIG-07 | Phase 16 | Complete |
+| MIG-08 | Phase 16 | Complete |
+| MIG-09 | Phase 16 | Complete |
+| MIG-10 | Phase 16 | Complete |
 | CUT-01 | Phase 17 | Pending |
 | CUT-02 | Phase 17 | Pending |
 | CUT-03 | Phase 17 | Pending |

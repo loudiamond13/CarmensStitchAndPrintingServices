@@ -90,6 +90,7 @@ internal sealed class FakeLegacyRestore : IAsyncDisposable
     public static readonly DateTime TiedOrderDate = new(2025, 3, 4, 2, 30, 0, DateTimeKind.Unspecified);
 
     private readonly CspsDatabase _database;
+    private bool _autoCloseIsOff;
 
     private FakeLegacyRestore(CspsDatabase database) => _database = database;
 
@@ -171,6 +172,14 @@ internal sealed class FakeLegacyRestore : IAsyncDisposable
         if (!TestDatabaseName.IsDisposable(_database.DatabaseName))
         {
             throw new InvalidOperationException("Only a throwaway CSPS_Test database may be marked read-only.");
+        }
+
+        // LocalDB closes an idle database by itself, and then the read-only flag can read as off for a moment. The setting stays, and a read-only
+        // database refuses the change, so it is sent once, before the first switch.
+        if (!_autoCloseIsOff)
+        {
+            await ExecuteOnMasterAsync($"ALTER DATABASE [{_database.DatabaseName}] SET AUTO_CLOSE OFF", cancellationToken).ConfigureAwait(false);
+            _autoCloseIsOff = true;
         }
 
         await ExecuteOnMasterAsync($"ALTER DATABASE [{_database.DatabaseName}] SET READ_ONLY WITH ROLLBACK IMMEDIATE", cancellationToken).ConfigureAwait(false);

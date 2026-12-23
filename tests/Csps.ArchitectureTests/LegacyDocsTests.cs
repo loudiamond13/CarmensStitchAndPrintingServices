@@ -60,6 +60,7 @@ public sealed class LegacyDocsTests
         @"Refusing to run: _local\legacy-migration must not be a link.",
         "The shared-machine preflight script was not found. Run the rehearsal on the owner PC.",
         "sqlcmd was not found. Install the SQL Server command-line tools, then run this again.",
+        "The email in the Manager file is not a plain address. Nothing was dropped.",
         @"The Manager file was not found: _local\legacy-migration\rehearsal-manager.txt. Create it with the keys email, first-name and last-name.",
         "LocalDB could not be started.",
         "The step stopped with an error. No details are printed.",
@@ -73,6 +74,8 @@ public sealed class LegacyDocsTests
     private static readonly (string[] Parts, string Shown)[] ScriptSentencesWithAPlaceholder =
     [
         (["The Manager file has no value for the key: ", "$key."], "The Manager file has no value for the key: {key}."),
+        (["The Manager file has a value that is longer than ", "100 characters for the key: $key. Nothing was dropped."], "The Manager file has a value that is longer than 100 characters for the key: {key}. Nothing was dropped."),
+        (["The Manager file has extra punctuation at the end of the key: ", "$key. Nothing was dropped."], "The Manager file has extra punctuation at the end of the key: {key}. Nothing was dropped."),
         (["The build of ", " failed (exit code ", "). Nothing was changed."], "The build of {project} failed (exit code {n}). Nothing was changed."),
         (["The local tools could not be restored (exit code ", "). Nothing was changed."], "The local tools could not be restored (exit code {n}). Nothing was changed."),
         (["The rehearsal stopped at the step '", "' (exit code ", "). Nothing after it was run."], "The rehearsal stopped at the step '{name}' (exit code {n}). Nothing after it was run."),
@@ -397,6 +400,7 @@ public sealed class LegacyDocsTests
             "email=",
             "first-name=",
             "last-name=",
+            "must be the address of `Legacy staff 5`",
             "Manager seeded",
             "two clean runs in a row",
             "one interrupted run",

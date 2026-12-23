@@ -1,6 +1,8 @@
 using System.Globalization;
 using Csps.Domain.Expenses;
 using Csps.Domain.Identity;
+using Csps.Domain.OrderLists;
+using Csps.Domain.Orders;
 using Csps.Legacy.Shared.Source;
 using Csps.LegacyMigration.Reconciliation;
 using Microsoft.Extensions.Time.Testing;
@@ -25,7 +27,16 @@ internal sealed class ReconcileTestSides
 
     public List<FullExpensesRow> Expenses { get; } = [];
 
+    public static Guid CashId { get; } = OrderListSeed.PaymentMethods.Single(static row => row.Name == "Cash").Id;
+
     public List<int> OrderTypeIds { get; } = [1, 2];
+
+    public List<FullStatusesRow> Statuses { get; } =
+    [
+        new() { StatusId = 1, StatusName = "Open" },
+        new() { StatusId = 2, StatusName = "In Progress" },
+        new() { StatusId = 3, StatusName = "Completed" },
+    ];
 
     public List<CspsOrder> Csps { get; } = [];
 
@@ -49,47 +60,51 @@ internal sealed class ReconcileTestSides
         var date = new DateTime(2025, 3, 4, 2, 30, 0, DateTimeKind.Unspecified);
         var sides = new ReconcileTestSides();
         sides.Orders.AddRange(
-            new FullOrdersRow { OrderId = 1, OrderName = "A", OrderDate = date, TotalAmount = 1600m, PaidAmount = 800m, TotalDiscount = 100m, TotalBalance = 800m, TotalExpenses = 200m, OrderTypeId = 1, IsDeleted = false },
-            new FullOrdersRow { OrderId = 2, OrderName = "B", OrderDate = date, TotalAmount = 550m, PaidAmount = 100m, TotalDiscount = 50m, TotalBalance = 450m, TotalExpenses = 55.25m, OrderTypeId = 1, IsDeleted = false });
+            new FullOrdersRow { OrderId = 1, OrderName = "A", OrderDate = date, TotalAmount = 1600m, PaidAmount = 800m, TotalDiscount = 100m, TotalBalance = 800m, TotalExpenses = 200m, OrderTypeId = 1, StatusId = 3, IsDeleted = false },
+            new FullOrdersRow { OrderId = 2, OrderName = "B", OrderDate = date, TotalAmount = 550m, PaidAmount = 100m, TotalDiscount = 50m, TotalBalance = 450m, TotalExpenses = 55.25m, OrderTypeId = 1, StatusId = 2, IsDeleted = false });
         sides.Items.AddRange(
             new FullOrderItemsRow { OrderItemId = 1, OrderId = 1, Description = "Polo", Quantity = 10, Price = 150m },
             new FullOrderItemsRow { OrderItemId = 2, OrderId = 1, Description = "Cap", Quantity = 5, Price = 40m, IsDone = true },
             new FullOrderItemsRow { OrderItemId = 3, OrderId = 2, Description = "Shirt", Quantity = 3, Price = 200m });
         sides.Payments.AddRange(
-            new FullPaymentsRow { PaymentId = 1, OrderId = 1, Amount = 800m, IsDeleted = false },
-            new FullPaymentsRow { PaymentId = 2, OrderId = 1, Amount = 400m, IsDeleted = true, PaymentDate = date },
-            new FullPaymentsRow { PaymentId = 3, OrderId = 2, Amount = 100m, IsDeleted = false });
+            new FullPaymentsRow { PaymentId = 1, OrderId = 1, PaidBy = "Payer One", Amount = 800m, IsDeleted = false, PaymentDate = date.AddDays(1) },
+            new FullPaymentsRow { PaymentId = 2, OrderId = 1, PaidBy = "Payer Gone", Amount = 400m, IsDeleted = true, PaymentDate = date },
+            new FullPaymentsRow { PaymentId = 3, OrderId = 2, Amount = 100m, IsDeleted = false, PaymentDate = date.AddDays(2) });
         sides.Discounts.AddRange(
             new FullDiscountsRow { OrderDiscountId = 1, OrderId = 1, Description = "Club", Amount = 100m },
             new FullDiscountsRow { OrderDiscountId = 2, OrderId = 2, Description = "Promo", Amount = 50m });
         sides.Expenses.AddRange(
             new FullExpensesRow { ExpenseId = 1, IsCompanyExpenses = true, Description = "Rent", Amount = 120m, SpentDate = date },
-            new FullExpensesRow { ExpenseId = 2, OrderId = 1, Description = "Thread", Amount = 200m },
-            new FullExpensesRow { ExpenseId = 3, OrderId = 2, Description = "Ink", Amount = 55.25m });
+            new FullExpensesRow { ExpenseId = 2, OrderId = 1, Description = "Thread", Amount = 200m, SpentDate = date.AddDays(3) },
+            new FullExpensesRow { ExpenseId = 3, OrderId = 2, Description = "Ink", Amount = 55.25m, SpentDate = date.AddDays(4) });
         sides.Csps.AddRange(
             new CspsOrder(
                 "ORD-2025-L0001", 1, false, 1600m, 800m, 800m, 100m, 200m, Staff,
                 [new CspsItem(10, 150m, Staff, "Polo"), new CspsItem(5, 40m, Staff, "Cap")],
-                [new CspsPayment(800m, LegacyHolder.Id, Staff)],
+                [new CspsPayment(800m, LegacyHolder.Id, Staff, "Payer One", new DateOnly(2025, 3, 5), CashId)],
                 [new CspsDiscount(true, 100m, Staff, "Club")],
-                [new CspsOrderExpense(200m, LegacyHolder.Id, Staff, "Thread")],
+                [new CspsOrderExpense(200m, LegacyHolder.Id, Staff, "Thread", new DateOnly(2025, 3, 7), OrderExpenseCategory.OthersId)],
                 0,
                 "A",
-                RemovedLine("Mar 4, 2025", "400.00") + "\n" + DiscountLine("Club")),
+                RemovedLine("Mar 4, 2025", "400.00") + "\n" + DiscountLine("Club"),
+                new DateOnly(2025, 3, 4),
+                OrderStatus.Completed),
             new CspsOrder(
                 "ORD-2025-L0002", 2, false, 550m, 100m, 450m, 50m, 55.25m, Staff,
                 [new CspsItem(3, 200m, Staff, "Shirt")],
-                [new CspsPayment(100m, LegacyHolder.Id, Staff)],
+                [new CspsPayment(100m, LegacyHolder.Id, Staff, null, new DateOnly(2025, 3, 6), CashId)],
                 [new CspsDiscount(true, 50m, Staff, "Promo")],
-                [new CspsOrderExpense(55.25m, LegacyHolder.Id, Staff, "Ink")],
+                [new CspsOrderExpense(55.25m, LegacyHolder.Id, Staff, "Ink", new DateOnly(2025, 3, 8), OrderExpenseCategory.OthersId)],
                 0,
                 "B",
-                DiscountLine("Promo")));
+                DiscountLine("Promo"),
+                new DateOnly(2025, 3, 4),
+                OrderStatus.InProduction));
         sides.Company.Add(new CspsCompanyExpense(1, 120m, LegacyHolder.Id, Staff, new DateOnly(2025, 3, 4), ExpenseCategory.OthersId, "Rent"));
         return sides;
     }
 
-    public LegacySide BuildLegacy() => new(Orders, Items, Payments, Discounts, Expenses, OrderTypeIds, 2, 1, 3, 3) { Users = Users };
+    public LegacySide BuildLegacy() => new(Orders, Items, Payments, Discounts, Expenses, OrderTypeIds, 2, 1, 3, 3) { Users = Users, Statuses = Statuses };
 
     public CspsSide BuildCsps() => new(Csps, Company, 1) { MalformedLegacyNumbers = MalformedLegacyNumbers, Staff = StaffAccounts, UserNames = UserNames };
 

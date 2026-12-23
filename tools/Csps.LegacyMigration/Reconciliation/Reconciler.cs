@@ -33,6 +33,7 @@ internal static class Reconciler
         unexplained.AddRange(sums.Where(static sum => !sum.Matches).Select(static sum => new UnexplainedLine(ReconcileArea.Sums, sum.Name, "legacy and CSPS differ")));
         unexplained.AddRange(rows.Where(static row => !row.Matches).Select(static row => new UnexplainedLine(ReconcileArea.OrderFigures, row.Number ?? Text($"legacy order {row.LegacyId}"), string.Join(", ", row.Differences))));
         unexplained.AddRange(extras.Select(static number => new UnexplainedLine(ReconcileArea.ExtraOrders, number, "no legacy order has this number")));
+        unexplained.AddRange(OrderRowComparison.Compare(legacy, csps));
         unexplained.AddRange(CompanyExpenseRows.Compare(legacy, csps));
         unexplained.AddRange(TextComparison.Compare(legacy, csps).Unexplained);
         unexplained.AddRange(OrderTypeLines(legacy));

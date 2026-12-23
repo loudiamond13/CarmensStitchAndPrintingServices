@@ -1,7 +1,7 @@
 ---
 phase: 16-legacy-data-import
 created: 2026-12-15T19:30:00-06:00
-updated: 2026-12-22T12:58:46-06:00
+updated: 2026-12-23T09:43:16-06:00
 reviewed: 2026-12-15T19:45:53-06:00
 depth: standard
 files_reviewed: 98
@@ -2476,3 +2476,68 @@ Scope: `web/scripts/ci-classify.mjs`, `ci-classify.test.ts`, `CiWorkflowTests.cs
 | ID | Outcome |
 |---|---|
 | (none) | No findings. The guide sentence that the two checks must come from one CI run is new wording; asked of the owner with the push. |
+
+## Wave 19 review (16-34 to 16-36 and the 16-23 record)
+
+*Created: 2026-12-23T01:36:31-06:00 · Updated: 2026-12-23T01:36:31-06:00*
+
+**Depth:** standard. **Diff:** `0d2c0691..HEAD` over src, tools, tests, docs, web and .github. **Findings:** 0 Critical, 4 Warning, 9 Info. The reviewer ran no build, test, database or script.
+
+### Warnings
+
+- **WR18-01** (`ToolHarness.cs`, `FakeAmounts`): taking out thousands commas also joins comma lists, so `250,800` or `(2,550.00)` hides 250, 800 and 550, which the old check caught. Fix: search the original text and the text without commas.
+- **WR18-02** (`DryRunReceiptTests.cs`, `FakeAmounts`): the receipt holds a test database name with a hyphenated guid. A guid part such as `-a200-` can match a short amount, in about 0.85% of runs (0.2% before). Fix: take guids out before the search.
+- **WR18-03** (`Invoke-LegacyRehearsal.ps1`, `Read-ManagerFile`): the comment says the rules are the command's, but the length limits (name 100, email 256) are missing. A too long value would stop the run only after the database was dropped. Fix: check the lengths too.
+- **WR18-04** (`docs/audit-exceptions.json`): the renewed reasons contradict themselves and keep older wrong facts (the installed jsx-a11y plugin, the ESLint range, where glob comes from). Fix: rewrite each from the lock file.
+
+### Info
+
+- **IN18-01:** the auto close fact cannot fail in CI, where new databases have the setting off. Turn it on first in the test.
+- **IN18-02:** the first `ShouldBeWritableAsync` call cannot fail, because the armed loss already made the restore writable. The second one is real.
+- **IN18-03:** no fact covers the "switch failed" label on a repeated switch, and the class remarks still say the databases close themselves.
+- **IN18-04:** the script's punctuation pattern is not pinned, one order check passes when its text is missing, and `-notmatch` ignores letter case.
+- **IN18-05:** the name rule accepts `'Carmen'` and a curly quote at the end, refuses `Carmen "Baby"`, and `bootstrap-manager.md` does not mention the new refusals.
+- **IN18-06:** on a timeout or a dropped link, `GetBaseException()` can show the Windows text under the database's message, which is not what D-111 asks. Fix: take the first SQL exception in the chain.
+- **IN18-07:** the Enter prompt scanner misses a one-line function with a comment after it, a quoted `'sqllocaldb'`, and a few more short names.
+- **IN18-08:** the live dry run record shows masked forms that were not pasted, does not say that the use of the app login was not confirmed, and lacks the `Encrypt` value.
+- **IN18-09:** the "every test project runs" fact passes with a filter, `--list-tests` or a step-level `if:` on the unit tests.
+
+**Holds:** the armed failures and read times, the wait counts, the shared counters, the importer facts, every call order of the auto close step, ordinary addresses and names, the CI step and cache key, the audit dates and the checklist. The dry run record holds no live detail.
+
+## Wave 19 outcomes (orchestrator, 2026-12-23)
+
+| Finding | Outcome |
+|---|---|
+| WR18-01 to WR18-04 | Fixed in 16-37. |
+| IN18-01 to IN18-04, IN18-06, IN18-07, IN18-09 | Fixed in 16-37. |
+| IN18-05 | Fixed (16 D-134): single and curly quotation marks at the end are refused. A quoted nickname at the end stays refused. |
+| IN18-08 | Record corrected. The login and the `Encrypt` value are owner question P16-BL-03. |
+
+## Wave 19 fixes (16-37, orchestrator, 2026-12-23)
+
+These checks ran after the fixes:
+
+- `Csps.LegacyMigration.Tests`: 779 passed, 0 failed, 0 skipped. `Csps.ArchitectureTests`: 841 passed.
+- Build with `-warnaserror`: 0 warnings. Format check clean. Coverage gate passed (Domain 100%, Application 97.6%).
+- Both script functions were tried alone in Windows PowerShell with made-up values.
+
+These fixes have had no second review.
+
+## Wave 20 review (16-37, 16-38 and the wave 19 fixes)
+
+*Created: 2026-12-23T09:43:16-06:00 · Updated: 2026-12-23T09:43:16-06:00*
+
+**Diff:** `d164c165..HEAD` over src, tools, tests and docs. **Findings:** 0 Critical, 2 Warning, 6 Info. The reviewer ran no build, test or database. No changed value in a field named by D-132 can give a pass. The wave 19 findings are fixed, two of them only partly (IN18-07, IN18-09), which IN19 and WR19 below finish.
+
+| Finding | Outcome |
+|---|---|
+| WR19-01: discount amounts were not compared row by row, so two amounts could be swapped in one order | Fixed (16 D-137) |
+| WR19-02: the script scanner missed `sqllocaldb.exe` and a command after `return` | Fixed |
+| IN19-01: a text change could hide the reason "values are on other rows" | Fixed |
+| IN19-02: the payment reference was not among the values the committed summary must not hold | Fixed |
+| IN19-03: a passing run did not say that the row check ran | Fixed (16 D-137) |
+| IN19-04: who received or paid is not compared per row | Phase 17 (16 D-139) |
+| IN19-05: the CI fact missed a step written as `- if:` | Fixed |
+| IN19-06: the security checklist does not name the renewal | Not a finding: the row names 16 D-131 and 2027-01-27 |
+
+Checks after the fixes: `Csps.LegacyMigration.Tests` 810 passed and `Csps.ArchitectureTests` 845 passed. After the added output line, the reconcile, report and end-to-end tests passed again (222 and 72). Build 0 warnings. These last fixes had no third review.

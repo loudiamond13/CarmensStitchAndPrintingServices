@@ -42,6 +42,9 @@ internal sealed record LegacySide(
     /// <summary>Gets the id of every money transfer.</summary>
     public IReadOnlyList<int> TransferIds { get; init; } = [];
 
+    /// <summary>Gets every legacy status with its name.</summary>
+    public IReadOnlyList<FullStatusesRow> Statuses { get; init; } = [];
+
     /// <summary>Gets every order image by id and order.</summary>
     public IReadOnlyList<LegacyImageRef> Images { get; init; } = [];
 
@@ -79,6 +82,7 @@ internal sealed record LegacySide(
                     await source.Statuses.CountAsync(static row => row.StatusCategory != null && row.StatusCategory != string.Empty, cancellationToken).ConfigureAwait(false))
                 {
                     TransferIds = await source.MoneyTransfers.OrderBy(static row => row.MoneyTransfersId).Select(static row => row.MoneyTransfersId).ToListAsync(cancellationToken).ConfigureAwait(false),
+                    Statuses = await source.Statuses.OrderBy(static row => row.StatusId).ToListAsync(cancellationToken).ConfigureAwait(false),
                     Images = await source.OrderImages.OrderBy(static row => row.ImageId).Select(static row => new LegacyImageRef(row.ImageId, row.OrderId)).ToListAsync(cancellationToken).ConfigureAwait(false),
                     Users = await source.AspNetUsers.OrderBy(static row => row.Id)
                         .Select(static row => new FullAspNetUsersRow { Id = row.Id, UserName = row.UserName, Email = row.Email, FirstName = row.FirstName, LastName = row.LastName })

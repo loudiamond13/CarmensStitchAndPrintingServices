@@ -4,7 +4,7 @@ using Csps.LegacyMigration.Reconciliation;
 namespace Csps.LegacyMigration.Tests;
 
 /// <summary>
-/// Imported text is compared (16 D-65): order names and notes, and item, discount and expense descriptions. Only trimmed edge spaces and the
+/// Imported text is compared (16 D-65): order names and notes, payment notes, and item, discount and expense descriptions. Only trimmed edge spaces and the
 /// approved note lines are explained; any other difference is unexplained. Removed payments must appear as their note lines (16 D-57).
 /// </summary>
 public sealed class ReconcileTextTests
@@ -103,6 +103,69 @@ public sealed class ReconcileTextTests
         lines.Select(static line => (line.Subject, line.Reason)).ToList().ShouldContain((FirstOrder, reason));
         sides.Rows().Transformed.ShouldContain(new TransformedRow(entity, legacyId, key));
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("Payer Two")]
+    [InlineData("payer one")]
+    [InlineData("Payer Gone")]
+    public void ALostOrChangedPaymentNoteIsUnexplained(string? stored)
+    {
+        var sides = ReconcileTestSides.Clean();
+        sides.Csps[0] = sides.Csps[0] with { Payments = [sides.Csps[0].Payments[0] with { Note = stored }] };
+
+        TextLines(sides).ShouldBe([new UnexplainedLine(ReconcileArea.Text, FirstOrder, "payment note differs")]);
+        sides.Rows().Transformed.ShouldContain(new TransformedRow(ReconcileEntity.Payments, 1, RowComparison.TextChanged));
+        sides.Compare().Passed.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ANoteOnAPaymentWhoseLegacyPayerIsBlankIsUnexplained()
+    {
+        var sides = ReconcileTestSides.Clean();
+        sides.Csps[1] = sides.Csps[1] with { Payments = [sides.Csps[1].Payments[0] with { Note = "Payer Two" }] };
+
+        TextLines(sides).ShouldBe([new UnexplainedLine(ReconcileArea.Text, "ORD-2025-L0002", "payment note differs")]);
+    }
+
+    [Theory]
+    [InlineData(" Payer One")]
+    [InlineData("Payer One ")]
+    public void APayerTextStoredTrimmedIsExplainedAndListedAsTrimmed(string legacy)
+    {
+        var sides = ReconcileTestSides.Clean();
+        sides.Payments[0].PaidBy = legacy;
+
+        TextLines(sides).ShouldBeEmpty();
+        sides.Rows().Transformed.ShouldContain(new TransformedRow(ReconcileEntity.Payments, 1, RowComparison.TextTrimmed));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void ABlankLegacyPayerEqualsNoStoredNote(string legacy)
+    {
+        var sides = ReconcileTestSides.Clean();
+        sides.Payments[2].PaidBy = legacy;
+
+        TextLines(sides).ShouldBeEmpty();
+        sides.Rows().Transformed.ShouldNotContain(static row => row.Entity == ReconcileEntity.Payments);
+    }
+
+    [Fact]
+    public void TheNoteOfARemovedPaymentIsNotComparedBecauseItBecomesANoteLine()
+    {
+        var sides = ReconcileTestSides.Clean();
+        sides.Payments[1].PaidBy = " Other ";
+
+        TextLines(sides).ShouldBeEmpty();
+        sides.Rows().Transformed.ShouldNotContain(static row => row.Entity == ReconcileEntity.Payments);
+    }
+
+    [Fact]
+    public void ThePaymentNotesAreAmongTheValuesTheCommittedSummaryMustNotHold() =>
+        ReconcileTestSides.Clean().BuildCsps().ReadValues().ShouldContain("Payer One");
 
     [Fact]
     public void ADiscountReasonThatDiffersFromTheLegacyOneIsOnlyADiscountTextLine()

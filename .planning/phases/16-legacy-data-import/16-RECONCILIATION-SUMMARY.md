@@ -1,5 +1,5 @@
 # Legacy reconciliation summary
-*Created: 2026-12-22T17:53:13-06:00 · Updated: 2026-12-22T17:59:05-06:00*
+*Created: 2026-12-22T17:53:13-06:00 · Updated: 2026-12-23T09:46:43-06:00*
 
 This file holds counts only. It has no amounts, names, emails or order numbers (16 D-09, D-11). The full report is private.
 
@@ -51,16 +51,18 @@ Result: pass
 | Orders compared | 91 |
 | Orders matching | 91 |
 | Orders differing | 0 |
-| Transformed | 99 |
+| Transformed | 104 |
 | Skipped | 23 |
 | Rejected | 0 |
+
+Order rows: 91 orders compared, 0 differ.
 
 ## Transformed by reason
 
 | Reason | Rows |
 |---|---|
 | notes.lines-added | 49 |
-| text.trimmed | 50 |
+| text.trimmed | 55 |
 
 ## Rejected by area
 

@@ -1,6 +1,6 @@
 # Guide: what CI runs, and when
 
-*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-12-22T12:10:33-06:00*
+*Created: 2026-10-16T01:12:00-05:00 · Updated: 2026-12-23T01:16:05-06:00*
 
 GitHub Actions checks every pull request and every push to `main`. One workflow, `.github/workflows/ci.yml`, holds the whole pipeline (OPS-02). A small second workflow, `.github/workflows/weekly.yml`, runs the same pipeline once a week with every browser engine (D-15). This page says which checks run in which situation, how to read a failed run, how many of the free minutes it should use, and what to do when the minutes run out. The last section, "Workflows at a glance", describes every workflow file and Dependabot one by one, including when each runs, what rights it has and what every job and step checks.
 
@@ -42,7 +42,7 @@ If every changed file is under `.planning/` or is a Markdown file outside `src`,
 
 ## Pushes to main
 
-When a pull request is merged, the push to `main` is classified again. If that exact tree already passed a check named exactly `gate (full)` and a check named exactly `legacy tests` on the pull request's head commit, the mode is `package` and only the fast part runs. A `gate (docs)` run or `gate result` is never accepted as that proof. In any other case the mode is `full`. So a pull request whose newest commit is docs-only (for example a final notes commit) gets the full gate when it lands on `main`.
+When a pull request is merged, the push to `main` is classified again. If that exact tree already passed a check named exactly `gate (full)` and a check named exactly `legacy tests` on the pull request's head commit, the mode is `package` and only the fast part runs. Both must pass in the same CI run. A `gate (docs)` run or `gate result` is never accepted as that proof. In any other case the mode is `full`. So a pull request whose newest commit is docs-only (for example a final notes commit) gets the full gate when it lands on `main`.
 
 ## Weekly run
 
@@ -212,7 +212,7 @@ One job whose name carries the mode. It sets `DOTNET_NOLOGO` and `DOTNET_CLI_TEL
 | `2 build` | All modes | `dotnet build`. Any compiler or analyzer warning fails it, because warnings are errors | Run `dotnet build Csps.slnx` and fix what it prints |
 | `2 format check` | All modes | Fails when `dotnet format` would change any file | Run `dotnet format Csps.slnx` and commit the result |
 | `3 unit tests` | All modes | Domain, Application and HostProbe unit tests | Run `dotnet test --project tests/Csps.Domain.UnitTests` (or the other two projects) |
-| `3 integration tests` | Full only | Infrastructure and Server integration tests, with made-up rows in throwaway databases only. With `CSPS_TEST_SQL=container` the tests start their own throwaway SQL Server 2025 container on the runner (through Testcontainers), from a fixed image version | Run the same projects on your machine (they use LocalDB there). A container download or start-up problem, which is not a test failure, may be re-run once |
+| `3 integration tests` | Full only | Infrastructure and Server integration tests and the CI mailbox tool tests, with made-up rows in throwaway databases only. With `CSPS_TEST_SQL=container` the tests start their own throwaway SQL Server 2025 container on the runner (through Testcontainers), from a fixed image version | Run the same projects on your machine (they use LocalDB there). A container download or start-up problem, which is not a test failure, may be re-run once |
 | `3 architecture tests` | All modes | The layer rules, plus the tests that read repository files: `CiWorkflowTests`, `HygieneWorkflowTests`, `SecurityWorkflowTests`, `DeployWorkflowTests`, `MaintenanceWorkflowTests`, `DependencyRegistryTests`, `HostingRecordTests` and `RepoRulesTests` | Run `dotnet test --project tests/Csps.ArchitectureTests`. The message names the file and the rule |
 | `4 web typecheck` | All modes | TypeScript type check | `npm --prefix web run typecheck` |
 | `4 web lint` | All modes | ESLint with zero warnings allowed | `npm --prefix web run lint` |
@@ -250,7 +250,7 @@ Runs only in `full` mode, beside the gate, and needs only `classify`. It sets `D
 |---|---|---|
 | `checkout` | Fetches the commit being tested, without history, because these tests use none | A GitHub outage. Re-run the job |
 | `setup dotnet` | Installs the .NET SDK named in `global.json` | A download problem can be re-run once. A wrong version means `global.json` needs fixing |
-| `cache nuget packages` | Keeps downloaded .NET packages between runs, keyed on `packages.lock.json` | A cache miss only makes the run slower |
+| `cache nuget packages` | Keeps downloaded .NET packages between runs, keyed on `packages.lock.json`. It has its own key and falls back to the gate's cache | A cache miss only makes the run slower |
 | `1 restore (locked)` | Restores the .NET packages in locked mode. A lock file that disagrees with the project files fails, and so does a package with a known security problem (NuGet audit, level low and up) | Run `dotnet restore Csps.slnx --force-evaluate` and commit the changed `packages.lock.json`. For a package with a known problem, pick another version with the owner's OK |
 | `2 build` | Builds the three legacy test projects and what they use. Any warning fails it | Run `dotnet build` on the project it names and fix what it prints |
 | `3 legacy tests` | The legacy fit check tests, the shared legacy tests and the legacy import tool tests, with made-up rows in throwaway databases only. The tests start their own throwaway SQL Server 2025 container through Testcontainers | Run the same projects on your machine (they use LocalDB there). A container download or start-up problem, which is not a test failure, may be re-run once |

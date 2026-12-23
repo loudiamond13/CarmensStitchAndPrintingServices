@@ -1,6 +1,6 @@
 # Roadmap: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-22T12:37:44-06:00*
+*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-23T09:55:22-06:00*
 
 ## Overview
 
@@ -69,7 +69,7 @@ Decimal phases appear between their surrounding integers in numeric order.
  (completed 2026-11-26)
 - [x] **Phase 14: Hardening & Release Readiness** - Full security review and ZAP, manual accessibility passes, PWA, View Transitions, runbooks and DSR/breach procedures (completed 2026-12-09)
 - [x] **Phase 15: Legacy Discovery & Mapping** - Read-only restore, `LEGACY-SCHEMA.md`, owner-approved `LEGACY-MAPPING.md` (completed 2026-12-11)
-- [ ] **Phase 16: Legacy Data Import** - Test-driven idempotent ETL from the verified `.bak`, image and user migration, 100% reconciliation, a timed local dress rehearsal
+- [x] **Phase 16: Legacy Data Import** - Test-driven idempotent ETL from the verified `.bak`, image and user migration, 100% reconciliation, a timed local dress rehearsal (completed 2026-12-23)
 - [ ] **Phase 17: Legacy Data Cutover** - The legacy data import runs on the live CSPS database with the owner present, with a rollback plan and post-go-live monitoring; CSPS has served the live site since Phase 3
 
 ## Phase Details
@@ -1675,7 +1675,7 @@ Plans:
 
 **Research flag:** Needs research. The import route into the live database (the host's one database has been CSPS's since Phase 3) is LOW confidence, and whether the image mapping can resume depends on how legacy images turn out to be stored.
 
-**Plans**: 32/33 plans executed in 18 waves (planned 2026-12-12, revised the same day to keep each plan small; code plans lead with an end-to-end tracer task; TDD; no UI contract (16 D-42); owner gates in 16-12, 16-22 and 16-23)
+**Plans**: 38/38 plans complete in 21 waves (planned 2026-12-12, revised the same day to keep each plan small; code plans lead with an end-to-end tracer task; TDD; no UI contract (16 D-42); owner gates in 16-12, 16-22 and 16-23)
 **Wave 1**
 - [x] 16-01-PLAN.md (wave 1): company expense import factory and the `LegacyId` column with its filtered unique index (MIG-03)
 - [x] 16-02-PLAN.md (wave 1): audit lines keep `L` order numbers (P1) and one attribution helper shows "Legacy import" (P5)
@@ -1743,7 +1743,18 @@ Plans:
 - [x] 16-22-PLAN.md (wave 17): owner rehearsal runs (two clean plus one interrupted) and sign-off (SC5)
 
 **Wave 18** *(blocked on Wave 17 completion)*
-- [ ] 16-23-PLAN.md (wave 18): owner's look-only dry run against the live database (16 D-22)
+- [x] 16-23-PLAN.md (wave 18): owner's look-only dry run against the live database (16 D-22)
+
+**Wave 19** *(blocked on Wave 18 completion)*
+- [x] 16-34-PLAN.md (wave 19): import tool test gaps and the test kit change (16 D-108, D-130)
+- [x] 16-35-PLAN.md (wave 19): script facts, Manager file checks and the guide (16 D-110, D-111)
+- [x] 16-36-PLAN.md (wave 19): CI follow-ups and the audit exceptions (16 D-119, D-121, D-131)
+
+**Wave 20** *(gap closure)*
+- [x] 16-37-PLAN.md (wave 20): the reconcile compares payment notes, and the wave 19 review fixes (16 D-65)
+
+**Wave 21** *(gap closure)*
+- [x] 16-38-PLAN.md (wave 21): the reconcile compares every order row (16 D-132)
 
 ### Phase 17: Legacy Data Cutover
 
@@ -1752,6 +1763,7 @@ Plans:
 **Depends on**: Phase 16
 **Requirements**: CUT-01, CUT-02, CUT-03
 **Carried over from Phase 13 (D-52; first Phase 11 D-133, then Phase 12 D-49):** at the end of this phase, the owner adds the first public Gallery photo on the live site, opens `/gallery` on a phone and checks the photo shows, loads from res.cloudinary.com, and the browser shows no CSP error (Phase 13 UAT 23). Owner only, no code. Phase 14 release-gates step 5 (c) and (d) are this same check, moved here by 14 D-168 (owner, 2026-12-09): no orders or photos are created on the live site before the legacy data is migrated. Also carried over by 14 D-169 (owner, 2026-12-09): the phone photo checks D.1 to D.3 (Phase 14 release-gates step 6) and VoiceOver flows 3 to 8 in `docs/operations/a11y-manual-passes.md`, run on the live site after the migration. Release-gates step 6 and the D-76 row of the security checklist close then. Also by 14 D-173 (owner, 2026-12-09): set the Web Deploy certificate pin `WEBDEPLOY_CERT_SHA256` and prove it with a dry run, or rule on it (14 D-39), then the owner signs the Phase 14 security checklist (`docs/operations/security-checklist.md`) once its D-39 and D-76 rows are Done.
+**Carried over from Phase 16 (16 D-139):** before the real import, the reconciliation also checks that each record is credited to the right person (created, received, paid) and has the right created and updated times.
 **Success Criteria** (what must be TRUE):
   1. **Production ready.** Before the window, production has:
      - a least-privilege production SQL login
@@ -1851,7 +1863,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 17. Decimal insertion
 | 13. Quote Inquiries | 27/27 | Complete    | 2026-11-26 |
 | 14. Hardening & Release Readiness | 43/43 | Complete    | 2026-12-09 |
 | 15. Legacy Discovery & Mapping | 19/19 | Complete    | 2026-12-11 |
-| 16. Legacy Data Import | 32/33 | In Progress | - |
+| 16. Legacy Data Import | 38/38 | Complete    | 2026-12-23 |
 | 17. Legacy Data Cutover | 0/TBD | Not started | - |
 
 ## Backlog
@@ -1938,3 +1950,7 @@ Plans:
 ---
 *Roadmap created: 2026-10-07*
 *Last updated: 2026-11-11T06:10:00-06:00 after D-119 moved the open Phase 10 items into Phase 11. Earlier: 2026-10-17T09:30:00-05:00 after plans 03-20 to 03-22 were marked complete (CSPS live, first Manager signed in, owner acceptance 2026-10-17). Earlier: 2026-10-15T22:10:30-05:00 after plan 03-23 amended Phases 3, 16 and 17 to the Phase 3 owner decisions (no staging site; CSPS replaces the legacy site in Phase 3)*
+
+### Phase 999.10: Owner items parked during Phase 16 execution (BACKLOG)
+
+**Goal:** Settle the owner decisions and checks parked while the owner was away during the Phase 16 close-out (2026-12-23 onward). Each item is in `.planning/phases/999.10-owner-items-parked-during-phase-16-execution/DECISIONS.md`.

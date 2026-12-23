@@ -1,7 +1,9 @@
 # Phase 16 deferred items
-*Created: 2026-12-22T07:43:17-06:00 · Updated: 2026-12-22T18:20:16-06:00*
+*Created: 2026-12-22T07:43:17-06:00 · Updated: 2026-12-23T01:29:03-06:00*
 
 Work the owner chose to do after the practice import (16-22). Each item names its ruling.
+
+**Status (2026-12-23):** every item is done in plans 16-34, 16-35 and 16-36. The Dependabot alerts were not fixed: their exceptions were renewed to 2027-01-27 (D-131).
 
 ## Post-rehearsal test follow-up (D-108, D-109)
 

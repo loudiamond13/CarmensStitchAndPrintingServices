@@ -1,21 +1,21 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 16
-current_phase_name: Legacy Data Import
-status: executing
-stopped_at: Phase 16 context gathered
-last_updated: "2026-12-23T01:47:50.548Z"
-last_activity: 2026-12-15
-last_activity_desc: Phase 16 execution started
-state_head: 54501d4e414789bff29b5902fe3e45e1c852d379
+current_phase: 17
+current_phase_name: Legacy Data Cutover
+status: planning
+stopped_at: Phase 16 complete, ready to discuss Phase 17
+last_updated: "2026-12-23T15:54:59.593Z"
+last_activity: 2026-12-23
+last_activity_desc: Phase 16 complete, Phase 17 is next
+state_head: 6ac20110031c1f17a78bca78364a7c5f1859095f
 progress:
   total_phases: 19
-  completed_phases: 14
-  total_plans: 502
-  completed_plans: 479
-  percent: 74
+  completed_phases: 15
+  total_plans: 517
+  completed_plans: 517
+  percent: 79
 created: "2026-10-07T00:08:54-05:00"
-updated: "2026-12-09T19:50:00-06:00"
+updated: "2026-12-23T09:55:22-06:00"
 ---
 
 # Project State
@@ -25,24 +25,25 @@ updated: "2026-12-09T19:50:00-06:00"
 See: .planning/PROJECT.md (updated 2026-10-31)
 
 **Core value:** Staff can record every order (items, payments, discounts, expenses, images) and always see correct, server-computed totals and balances. Existing production data is carried over with zero loss.
-**Current focus:** Phase 16 — Legacy Data Import
+**Current focus:** Phase 17 — Legacy Data Cutover
 
 ## Current Position
 
-Phase: 16 (Legacy Data Import) — EXECUTING
-Plan: 1 of 23
-Status: Executing Phase 16
-Last activity: 2026-12-22 - Completed quick task 261222-rg4: Fix the flaky LegalPages title test
+Phase: 17 — Legacy Data Cutover
+Plan: not planned yet
+Status: Phase 16 complete, Phase 17 not started
+Last activity: 2026-12-23 — Phase 16 complete, Phase 17 is next
+Previous: 2026-12-22 - Completed quick task 261222-rg4: Fix the flaky LegalPages title test
 Previous: 2026-12-09 - Completed plan 14-28: NVDA 89 of 89 Pass, VoiceOver flows 1 and 2 Pass, D.4 and D.5 Pass, staff app install Pass; rulings D-168 to D-171
 Previous: 2026-12-09 - Completed plan 14-27: ZAP on main, deploy, live audit and the live log check all passed; D-39 pin and the maintenance key stay Pending for the owner
 Previous: 2026-12-07 - Completed quick task 261207-7ss: fixed the third PR #36 CI run (worker spec in its own Chromium project with the certificate switch, font settle that skips missing local faces; D-162, D-163)
 
-Progress: [███████░░░] 74%
+Progress: [████████░░] 79%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 446
+- Total plans completed: 484
 - Average duration: -
 - Total execution time: 0.0 hours
 
@@ -66,6 +67,7 @@ Progress: [███████░░░] 74%
 | 11 | 39 | - | - |
 | 14 | 43 | - | - |
 | 15 | 19 | - | - |
+| 16 | 38 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -1306,7 +1308,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-12T20:19:58.943Z
-Stopped at: Phase 16 context gathered
+Stopped at: Phase 16 complete, ready to discuss Phase 17
 Resume file: .planning/phases/16-legacy-data-import/16-CONTEXT.md
 
 Handoff for the next `/gsd-execute-phase 9` run (2026-11-04):

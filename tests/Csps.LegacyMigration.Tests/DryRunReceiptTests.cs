@@ -1,8 +1,10 @@
+using System.Globalization;
 using Csps.Application.Security;
 using Csps.Infrastructure.Identity;
 using Csps.Legacy.Shared.People;
 using Csps.LegacyMigration.Guards;
 using Csps.LegacyMigration.Importing;
+using Csps.LegacyMigration.Reports;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Time.Testing;
@@ -255,10 +257,22 @@ public sealed class DryRunReceiptTests
         Should.Throw<ShouldAssertException>(() => ReceiptHoldsNoSecret(receipt + "name=Sample\n"));
     }
 
+    [Theory]
+    [InlineData("250,800", "250", true)]
+    [InlineData("250,800", "800", true)]
+    [InlineData("(2,550.00)", "550", true)]
+    [InlineData("1,600.00", "1600", true)]
+    [InlineData("12,450.00", "450", true)]
+    [InlineData("1,601.00", "1600", false)]
+    [InlineData("target=x|CSPS_Test_1a2b3c4d-0000-a200-b800-000000000450|y", "200", false)]
+    [InlineData("target=x|CSPS_Test_1a2b3c4d-0120-1200-9800-000000000450|y", "800", false)]
+    public void AnAmountIsSeenInAListAndNotInADatabaseName(string text, string amount, bool seen) =>
+        FakeAmounts.HoldsWholeNumber(FakeAmounts.WithoutHashes(text), amount).ShouldBe(seen);
+
     [Fact]
     public void EveryAmountTheHarnessWritesIsCaughtAsAWholeNumberAndIgnoredInsideAHashOrATime()
     {
-        FakeAmounts.All.ShouldBe(["1700", "1600", "550", "250", "55.25"]);
+        FakeAmounts.All.ShouldBe(["1700", "1600", "550", "250", "55.25", "800", "450", "120", "125.5", "200"]);
         foreach (var amount in FakeAmounts.All)
         {
             var digits = amount.Replace(".", string.Empty, StringComparison.Ordinal);
@@ -269,6 +283,8 @@ public sealed class DryRunReceiptTests
             ReceiptHoldsNoSecret(receipt);
 
             Should.Throw<ShouldAssertException>(() => ReceiptHoldsNoSecret(receipt + $"amount={amount}\n"), $"the amount {amount} as a number of its own");
+            var money = ReportFormat.Money(decimal.Parse(amount, CultureInfo.InvariantCulture));
+            Should.Throw<ShouldAssertException>(() => ReceiptHoldsNoSecret(receipt + $"amount={money}\n"), $"the amount {amount} in the money format the tool prints");
         }
     }
 

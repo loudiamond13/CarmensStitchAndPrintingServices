@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Csps.LegacyMigration.Hosting;
 using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 
 [assembly: AssemblyFixture(typeof(Csps.LegacyMigration.Tests.FlagSummaryFixture))]
 
@@ -264,9 +265,9 @@ public sealed partial class ReadOnlyFlagTests(FlagSummaryFixture summary)
 
             await harness.SwitchRestoreReadOnlyAsync(TestContext.Current.CancellationToken);
 
-            var times = harness.ReadTimes;
-            times.Count.ShouldBeGreaterThanOrEqualTo(2);
-            (times[^1] - times[^2]).ShouldBeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(300));
+            var reads = harness.Reads;
+            reads.Count.ShouldBeGreaterThanOrEqualTo(2);
+            (reads[^1].Start - reads[^2].End).ShouldBeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(350));
         }
     }
 
@@ -284,7 +285,7 @@ public sealed partial class ReadOnlyFlagTests(FlagSummaryFixture summary)
 
             run.ExitCode.ShouldBe(Program.Succeeded, run.Error);
             harness.Waits.ShouldBeGreaterThanOrEqualTo(waitsBefore + 2);
-            harness.ReadTimes.Count.ShouldBeGreaterThanOrEqualTo(4);
+            harness.Reads.Count.ShouldBeGreaterThanOrEqualTo(4);
         }
     }
 
@@ -335,11 +336,118 @@ public sealed partial class ReadOnlyFlagTests(FlagSummaryFixture summary)
             var failure = await Should.ThrowAsync<InvalidOperationException>(() => second.RunAsync("dry-run"));
 
             failure.Message.ShouldContain("switch back was refused");
+            await ShouldBeWritableAsync(second);
+        }
+    }
+
+    // The armed failure comes after the real switch back, so the restore is writable and nothing holds it open.
+    private static async Task ShouldBeWritableAsync(ToolHarness harness)
+    {
+        harness.PinIsOpen.ShouldBeFalse();
+        harness.Switches[^1].Direction.ShouldBe("writable");
+        (await harness.CatalogFactsAsync(harness.RestoreDatabaseName)).IsReadOnly.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task TheSwitchTurnsAutoCloseOffOnTheFakeRestore()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            // The CI container creates databases with the setting off, so it is turned on first.
+            await harness.Restore.ExecuteTestSqlAsync("ALTER DATABASE CURRENT SET AUTO_CLOSE ON", TestContext.Current.CancellationToken);
+
+            await harness.SwitchRestoreReadOnlyAsync(TestContext.Current.CancellationToken);
+
+            var master = new SqlConnectionStringBuilder(harness.Restore.ConnectionString) { InitialCatalog = "master", Pooling = false }.ConnectionString;
+            var context = new AutoCloseContext(new DbContextOptionsBuilder<AutoCloseContext>().UseSqlServer(master).Options);
+            await using (context)
+            {
+                (await context.Databases.SingleAsync(row => row.Name == harness.RestoreDatabaseName, TestContext.Current.CancellationToken)).IsAutoCloseOn.ShouldBeFalse();
+            }
+        }
+    }
+
+    private sealed class AutoCloseContext(DbContextOptions<AutoCloseContext> options) : DbContext(options)
+    {
+        public DbSet<AutoCloseRow> Databases => Set<AutoCloseRow>();
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder) =>
+            modelBuilder.Entity<AutoCloseRow>(static row =>
+            {
+                row.HasNoKey().ToView("databases", "sys");
+                row.Property(static r => r.Name).HasColumnName("name");
+                row.Property(static r => r.IsAutoCloseOn).HasColumnName("is_auto_close_on");
+            });
+    }
+
+    private sealed class AutoCloseRow
+    {
+        public string Name { get; init; } = string.Empty;
+
+        public bool IsAutoCloseOn { get; init; }
+    }
+
+    [Fact]
+    public async Task AViewReadErrorIsShownWithTheViewsOfTheReadBeforeIt()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            var wholeRun = ReadOnlyFlagLog.Waits;
+            var armed = new TimeoutException("private text that must stay out of the line");
+            harness.ArmReadLag(1);
+            harness.ArmViewReadFailure(armed, afterReads: 1);
+
+            (await Should.ThrowAsync<TimeoutException>(() => harness.SwitchRestoreReadOnlyAsync(TestContext.Current.CancellationToken))).ShouldBeSameAs(armed);
+
+            var line = harness.FlagLines.ShouldHaveSingleItem();
+            line.ShouldStartWith("Read-only flag read failed: ");
+            line.ShouldMatch(@"master=(True|False) own=(True|False) fresh=(True|False) fresh-rows=\d+ waits=1 ");
+            line.ShouldNotContain("private text");
+            harness.Waits.ShouldBe(1);
+            ReadOnlyFlagLog.Waits.ShouldBeGreaterThanOrEqualTo(wholeRun + 1);
         }
     }
 
     [Fact]
-    public async Task AViewReadErrorIsShownWithTheLastViewsAndOnlyItsTypeName()
+    public async Task AFailedSwitchIsNotShownAsAFailedRead()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            harness.ArmReadOnlySwitchFailure(new TimeoutException("private text that must stay out of the line"));
+
+            await Should.ThrowAsync<TimeoutException>(() => harness.SwitchRestoreReadOnlyAsync(TestContext.Current.CancellationToken));
+
+            var line = harness.FlagLines.ShouldHaveSingleItem();
+            line.ShouldStartWith("Read-only flag switch failed: ");
+            line.ShouldContain("views=none");
+            line.ShouldNotContain("private text");
+        }
+    }
+
+    [Fact]
+    public async Task AFailedRepeatedSwitchIsShownAsAFailedSwitchWithTheLastViews()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            harness.RepeatAfter = TimeSpan.Zero;
+            harness.ArmReadLag(int.MaxValue);
+            harness.ArmReadOnlySwitchFailure(new TimeoutException("private text that must stay out of the line"), afterSwitches: 1);
+
+            await Should.ThrowAsync<TimeoutException>(() => harness.SwitchRestoreReadOnlyAsync(TestContext.Current.CancellationToken));
+
+            var line = harness.FlagLines.ShouldHaveSingleItem();
+            line.ShouldStartWith("Read-only flag switch failed: ");
+            line.ShouldContain("repeats=1");
+            line.ShouldNotContain("views=none");
+        }
+    }
+
+    [Fact]
+    public async Task AViewReadErrorOnTheFirstReadHasNoViewsAndOnlyItsTypeName()
     {
         var harness = await ToolHarness.CreateAsync();
         await using (harness)
@@ -386,6 +494,8 @@ public sealed partial class ReadOnlyFlagTests(FlagSummaryFixture summary)
 
     private static bool HoldsASwitch(string line) => SwitchWords.Any(word => line.Contains(word, StringComparison.OrdinalIgnoreCase));
 
+    // This guards against honest mistakes. It reads source text line by line, so it cannot see words built from parts, a call by reflection or
+    // SQL text put together at run time, and it covers this test project only.
     // Every source file of the test project, subfolders included and build output left out, that holds a switch and is not allowed to.
     private static List<string> FilesHoldingASwitch(string[] allowed)
     {

@@ -81,7 +81,7 @@
     {
       "number": "16",
       "name": "Legacy Data Import",
-      "status": "pending"
+      "status": "complete"
     },
     {
       "number": "17",
@@ -91,8 +91,8 @@
   ],
   "next": {
     "command": "/gsd-progress --next",
-    "label": "Advance to the next step",
-    "reason": "Phase 18 of 19 · 74% · executing"
+    "label": "Advance to the next step (discuss)",
+    "reason": "Phase 17 is next · 79% · ready to discuss"
   },
-  "updated_at": "2026-12-15T23:41:50.910Z"
+  "updated_at": "2026-12-23T15:54:59.800Z"
 }

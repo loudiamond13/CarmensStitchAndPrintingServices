@@ -286,6 +286,25 @@ public sealed partial class RunAuditEntryTests
     }
 
     [Fact]
+    public async Task AStopLimitRunThatSavesNothingPrintsTheStopLineAndLeavesNoEntry()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            (await harness.DryRunAsync()).ExitCode.ShouldBe(Program.Succeeded);
+
+            var run = await harness.RunWithSeamsOnReadOnlyRestoreAsync(PlantingOrder(harness, 1, 2), "import", "--stop-after-orders", "2");
+
+            run.ExitCode.ShouldBe(Program.Succeeded, run.Error);
+            run.Output.ShouldContain("The run stopped after 0 orders, as asked.");
+            (await AuditRowsAsync(harness)).ShouldBeEmpty();
+            var target = await TargetCountsAsync(harness);
+            target.Orders.ShouldBe(2);
+            target.CompanyExpenses.ShouldBe(0);
+        }
+    }
+
+    [Fact]
     public async Task AClosingUnitThatIsSkippedOnAStopLimitRunEndsTheRunWithOnlyTheEntryNotSavedSentence()
     {
         var harness = await ToolHarness.CreateAsync();
@@ -444,8 +463,8 @@ public sealed partial class RunAuditEntryTests
             .AddSingleton<IAuditTrail, FakeAuditTrail>()
             .BuildServiceProvider();
 
-    // Puts one order of the run into the target under its own number just before the first save, so the run skips it as taken.
-    private static MigrationSeams PlantingOrder(ToolHarness harness, int legacyNumber)
+    // Puts orders of the run into the target under their own numbers just before the first save, so the run skips them as taken.
+    private static MigrationSeams PlantingOrder(ToolHarness harness, params int[] legacyNumbers)
     {
         var planted = false;
         return harness.Seams with
@@ -463,16 +482,19 @@ public sealed partial class RunAuditEntryTests
                 await using (provider.ConfigureAwait(false))
                 {
                     var garments = await GarmentsProductType.FindAsync(provider, token) ?? throw new InvalidOperationException("Garments was not made before the first save.");
-                    var snapshot = new OrderImportSnapshot(
-                        string.Create(CultureInfo.InvariantCulture, $"ORD-2025-L{legacyNumber:D4}"),
-                        new OrderDetails("Test Team", null, null, null, null, new DateOnly(2025, 3, 1), null, null),
-                        OrderStatus.Pending,
-                        [new NewOrderItem(garments, "Jersey", null, 1, 100m)]);
-                    var scope = provider.CreateAsyncScope();
-                    await using (scope.ConfigureAwait(false))
+                    foreach (var legacyNumber in legacyNumbers)
                     {
-                        var result = await scope.ServiceProvider.GetRequiredService<ImportOrderHandler>().HandleAsync(snapshot, OrderImportRules.Default, token);
-                        result.IsSuccess.ShouldBeTrue();
+                        var snapshot = new OrderImportSnapshot(
+                            string.Create(CultureInfo.InvariantCulture, $"ORD-2025-L{legacyNumber:D4}"),
+                            new OrderDetails("Test Team", null, null, null, null, new DateOnly(2025, 3, 1), null, null),
+                            OrderStatus.Pending,
+                            [new NewOrderItem(garments, "Jersey", null, 1, 100m)]);
+                        var scope = provider.CreateAsyncScope();
+                        await using (scope.ConfigureAwait(false))
+                        {
+                            var result = await scope.ServiceProvider.GetRequiredService<ImportOrderHandler>().HandleAsync(snapshot, OrderImportRules.Default, token);
+                            result.IsSuccess.ShouldBeTrue();
+                        }
                     }
                 }
             },
