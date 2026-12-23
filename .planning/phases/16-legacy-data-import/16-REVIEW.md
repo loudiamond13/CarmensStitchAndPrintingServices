@@ -1,7 +1,7 @@
 ---
 phase: 16-legacy-data-import
 created: 2026-12-15T19:30:00-06:00
-updated: 2026-12-23T01:36:31-06:00
+updated: 2026-12-23T08:43:40-06:00
 reviewed: 2026-12-15T19:45:53-06:00
 depth: standard
 files_reviewed: 98
@@ -2508,7 +2508,17 @@ Scope: `web/scripts/ci-classify.mjs`, `ci-classify.test.ts`, `CiWorkflowTests.cs
 
 | Finding | Outcome |
 |---|---|
-| WR18-01 to WR18-04 | To fix in this pull request. |
-| IN18-01 to IN18-04, IN18-06, IN18-07, IN18-09 | To fix in this pull request. |
+| WR18-01 to WR18-04 | Fixed in 16-37. |
+| IN18-01 to IN18-04, IN18-06, IN18-07, IN18-09 | Fixed in 16-37. |
 | IN18-05 | Owner question P16-BL-01: it is about which names are refused, and the wording. |
-| IN18-08 | Record to be corrected. The login and the `Encrypt` value are owner question P16-BL-03. |
+| IN18-08 | Record corrected. The login and the `Encrypt` value are owner question P16-BL-03. |
+
+## Wave 19 fixes (16-37, orchestrator, 2026-12-23)
+
+These checks ran after the fixes:
+
+- `Csps.LegacyMigration.Tests`: 779 passed, 0 failed, 0 skipped. `Csps.ArchitectureTests`: 841 passed.
+- Build with `-warnaserror`: 0 warnings. Format check clean. Coverage gate passed (Domain 100%, Application 97.6%).
+- Both script functions were tried alone in Windows PowerShell with made-up values.
+
+These fixes have had no second review.

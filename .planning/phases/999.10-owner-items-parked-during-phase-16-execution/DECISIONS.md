@@ -1,6 +1,6 @@
 # Owner items parked during Phase 16 execution
 
-*Created: 2026-12-23T01:29:03-06:00 · Updated: 2026-12-23T01:36:31-06:00*
+*Created: 2026-12-23T01:29:03-06:00 · Updated: 2026-12-23T08:38:56-06:00*
 
 The owner went away on 2026-12-23 while the rest of Phase 16 was being added to PR #50 (16 D-129). Anything that needs the owner is parked here. Nothing here was decided for the owner: where the code had to pick something, the pick is labelled "built" and can be changed. PR #50 is not merged.
 
@@ -12,6 +12,7 @@ The rehearsal script prints, before anything is dropped:
 
 - "The email in the Manager file is not a plain address. Nothing was dropped."
 - "The Manager file has extra punctuation at the end of the key: {key}. Nothing was dropped."
+- "The Manager file has a value that is longer than 100 characters for the key: {key}. Nothing was dropped."
 
 The command that creates the first Manager prints:
 
@@ -45,3 +46,44 @@ D-119 says to add them to the gate's unit tests. They need a database, and the u
 2. Did it have `Encrypt=True` or `Encrypt=Strict`?
 
 Answer in words only. Never paste the string.
+
+## P16-BL-04 · Run the reconciliation again and sign off the new report
+
+**Status:** open · **Blocks:** Phase 16 completion (verification, MIG-07).
+
+**Why:** the check you signed off on 2026-12-22 (16 D-126) did not compare the "paid by" text of payments. Nothing shows that any of it was lost or changed, but the report could not prove it, and it left out 5 payments whose text only had spaces trimmed. The check now covers them.
+
+**What to do,** in your own PowerShell window, from the project folder, with this branch checked out:
+
+```powershell
+dotnet run --project tools/Csps.LegacyMigration -- reconcile
+```
+
+It uses the database of your last rehearsal, so there is no new import. It writes a new private report and updates the committed summary. If it cannot reach LocalDB, wait about ten minutes and try again, because Claude's session may still hold it.
+
+**What a pass looks like:** exit code 0. In `16-RECONCILIATION-SUMMARY.md`: Result: pass, Transformed 104 (was 99), text.trimmed 55 (was 50), and 0 unexplained.
+
+Then read the new private report and say whether you sign it off. Paste only the exit code and the counts.
+
+- **A (recommended):** reconcile only, as above. The import code did not change.
+- **B:** a full new rehearsal run, then the sign-off.
+
+## P16-BL-05 · Confirm two accepted risks
+
+**Status:** open · **Blocks:** nothing. Both were accepted in their plans, with no ruling number.
+
+1. **T-16-87 (low):** a private report could be written through a linked folder. The tool refuses a linked folder, so little is left.
+2. **T-16-103 (low):** during a rehearsal the Manager's email and name are in the environment of one short child process on your PC.
+
+- **A (recommended):** accept both.
+- **B:** ask for a change.
+
+## P16-BL-06 · Should the reconciliation also check these fields on the real data?
+
+**Status:** open · **Blocks:** Phase 16 completion (MIG-09 and MIG-10).
+
+Tests with made-up data show these fields import correctly. The reconciliation does not compare them on your real data: payment date, method and reference, and order expense date and category. Order status, order date, and the quantity and price of each item are not compared row by row either.
+
+- **A (recommended):** add them all now. The check becomes complete, and it gets harder to add once staff edit the records. Best done before P16-BL-04, so you run it only once.
+- **B:** add only payment date, method and reference, and order expense date and category.
+- **C:** accept the tests as proof, as a dated ruling.

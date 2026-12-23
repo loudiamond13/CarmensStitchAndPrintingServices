@@ -1,6 +1,6 @@
 # Phase 16: record of the look-only live dry run
 
-*Created: 2026-12-23T00:55:08-06:00 · Updated: 2026-12-23T00:55:08-06:00*
+*Created: 2026-12-23T00:55:08-06:00 · Updated: 2026-12-23T08:24:59-06:00*
 
 The owner ran `dry-run --live` from their own PC, following [legacy-live-dry-run.md](../../../docs/operations/legacy-live-dry-run.md) (16 D-22). This record is written from what the owner pasted or said. Claude did not run the command, connect to the live database or see the connection string (16 D-19).
 
@@ -15,16 +15,15 @@ Passed. The result was given on 2026-12-23.
 | Company expenses | 189 would be imported, 0 skipped |
 | Rejected rows | none |
 | Warnings | none |
-| Target server | `sql####.site4now.net` (masked) |
-| Target database | `db_…_cspsdb` (masked) |
+| Target server and database | the live ones, confirmed by the owner in words |
 
-The owner confirmed that the two target lines showed the live server and database. Their real names were not pasted. The counts match the rehearsal. A dry run writes nothing to the target.
+The two target lines were not pasted, not even masked. The counts match the rehearsal. A dry run writes nothing to the target.
 
 This was the second run. The first gave the same counts with two warnings: the server certificate was not checked, and the legacy restore on the PC was not read-only. The owner made the restore read-only (`-Status` said `present (read-only: yes)`) and took `TrustServerCertificate=True` out of the pasted string. The exit code of the first run was not noted.
 
 ## Encryption
 
-Encrypted, with the server certificate checked. `TrustServerCertificate=True` is not needed, so there is no exception to rule on (16 D-39). The tool refuses a connection that is not encrypted, and it printed no certificate warning. The owner did not say whether the string has `Encrypt=True` or `Strict`.
+Encrypted, with the server certificate checked. `TrustServerCertificate=True` is not needed, so there is no exception to rule on (16 D-39). The tool refuses a connection that is not encrypted, and it printed no certificate warning. Whether the string has `Encrypt=True` or `Strict` is not confirmed yet (P16-BL-03).
 
 For Phase 17: use the same string, without `TrustServerCertificate=True`.
 
@@ -34,7 +33,7 @@ Current. The tool stops when the live database is missing a migration, and it di
 
 ## Read rights
 
-Proven. The login could read what the dry run needs. The steps call for the app login, never the owner login (16 D-20). The write side is first used in Phase 17.
+Proven. The login could read what the dry run needs. The steps call for the app login, never the owner login (16 D-20). That the app login was used is not confirmed yet (P16-BL-03). The write side is first used in Phase 17.
 
 ## Network
 
