@@ -8,7 +8,8 @@ namespace Csps.ArchitectureTests;
 /// owner decided (17 D-03, D-05, D-08 and 15 D-09), so an old promise cannot come back. The cutover runbook keeps its step
 /// form, stays safe to publish, names only commands that exist and holds the undo and the rebuild in a safe order
 /// (17 D-10, D-11, D-17, D-18). The day runs in a safe order, each message leads to one action and every tool sentence is the
-/// tool's own (17 D-12, D-16, D-19, D-21).
+/// tool's own (17 D-12, D-16, D-19, D-21). After the day, the staff accounts, the old backup and the watch follow the owner's
+/// rulings (17 D-04, D-08, D-09, D-13).
 /// </summary>
 public sealed partial class LegacyCutoverRunbookTests
 {
@@ -37,6 +38,10 @@ public sealed partial class LegacyCutoverRunbookTests
     private const string ScreenHeading = "## What the screen says, and what to do";
     private const string CannotHeading = "### If the day cannot go on";
     private const string AfterUndoHeading = "### After an undo on the day";
+    private const string WatchHeading = "## The watch";
+    private const string ErrorLine = "\"@l\":\"(Error|Fatal)\"";
+
+    private static readonly string[] WatchDays = ["Day 1", "Day 2", "Day 3", "Day 5", "Day 8", "Day 11", "Day 14"];
 
     // What the tool says about the typed text before it opens any connection (17 D-21).
     private static readonly string[] SlipSentences =
@@ -209,7 +214,7 @@ public sealed partial class LegacyCutoverRunbookTests
     {
         var numbers = StepNumbers(MarkdownDoc.Read(RunbookPath));
 
-        string.Join(",", numbers).ShouldBe(string.Join(",", Enumerable.Range(1, 15)), "The runbook needs '## Step 1.' onwards, once each, in order.");
+        string.Join(",", numbers).ShouldBe(string.Join(",", Enumerable.Range(1, 18)), "The runbook needs '## Step 1.' onwards, once each, in order.");
     }
 
     [Fact]
@@ -667,6 +672,81 @@ public sealed partial class LegacyCutoverRunbookTests
 
         rows.Where(static row => row.Exit == "0" && row.First.StartsWith("The reconcile", StringComparison.Ordinal)).ShouldHaveSingleItem();
         rows.ShouldContain(static row => row.First.Contains("Rejected rows:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheNewBackupIsProvenBeforeAHostCopyGoes()
+    {
+        var step = Step(MarkdownDoc.Read(RunbookPath), 16);
+
+        ShouldHoldInOrder(step, "step 15", "14 D-131", "91", "Deleted Orders", DrillScript, "your yes", "`db` folder", "copies on your PC stay");
+    }
+
+    [Fact]
+    public void TheStaffAccountsWaitForTheSignOff()
+    {
+        var step = Step(MarkdownDoc.Read(RunbookPath), 17);
+
+        ShouldHoldInOrder(step, "17 D-04", "after the sign-off", "Users page", "15 D-09", "first real order");
+    }
+
+    [Fact]
+    public void TheOldBackupIsKeptOneYear()
+    {
+        var step = Step(MarkdownDoc.Read(RunbookPath), 18);
+
+        step.ShouldContain("17 D-13");
+        step.ShouldContain("1 year");
+        step.ShouldContain("point of no return");
+        step.ShouldContain("Nothing is deleted without your yes");
+    }
+
+    [Fact]
+    public void TheWatchHasItsDates()
+    {
+        var watch = Section(MarkdownDoc.Read(RunbookPath), WatchHeading);
+
+        watch.ShouldContain("17 D-08");
+        watch.ShouldContain("days 1, 2 and 3 (daily), then days 5, 8, 11 and 14");
+        var table = MarkdownDoc.Lines(watch).Where(static line => line.StartsWith('|')).ToList();
+        table[0].ShouldBe("| Date | Day | Log files | Errors | Sign-in | Order and payment | Maintenance | Result |");
+        table.Skip(2).Select(static line => line.Split('|')[2].Trim())
+            .ShouldBe(WatchDays);
+    }
+
+    [Fact]
+    public void TheWatchAsksForCountsOnly()
+    {
+        var watch = Section(MarkdownDoc.Read(RunbookPath), WatchHeading);
+
+        watch.ShouldContain("Paste numbers and yes or no only");
+        watch.ShouldContain("write `no log`");
+        watch.ShouldContain("never 0");
+    }
+
+    [Fact]
+    public void TheWatchCountsTheServersOwnErrorLines()
+    {
+        var watch = Section(MarkdownDoc.Read(RunbookPath), WatchHeading);
+
+        File.ReadAllText(RepoRoot.PathOf("src/Csps.Server/Composition/LoggingRegistration.cs")).ShouldContain("new CompactJsonFormatter()");
+        File.ReadAllText(RepoRoot.PathOf("src/Csps.Server/Logging/LogFileSettings.cs")).ShouldContain("\"csps-.json\"");
+        ShouldHoldInOrder(watch, "Get-ChildItem", "csps-*.json", "'no log'", ErrorLine, ".Count");
+        watch.ShouldContain("\"@l\":\"Error\"", Case.Sensitive, "The runbook gives a made-up line to try the command on.");
+    }
+
+    [Fact]
+    public void TheWatchRulesAreWritten()
+    {
+        var watch = Section(MarkdownDoc.Read(RunbookPath), WatchHeading);
+
+        foreach (var phrase in new[]
+        {
+            "the next day", "real date", "harmless", "Two people", "above 0", "type only", "day 14 check is recorded", "keeps it open", "17 D-20",
+        })
+        {
+            watch.ShouldContain(phrase, Case.Insensitive);
+        }
     }
 
     private static string Section(string runbook, string heading) => string.Join('\n', MarkdownDoc.SectionAfter(runbook, heading));
