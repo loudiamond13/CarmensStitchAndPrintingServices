@@ -1,6 +1,6 @@
 # Phase 17: Legacy Data Cutover - Context
 
-*Created: 2026-12-23T18:02:03-06:00 · Updated: 2026-12-23T19:42:52-06:00*
+*Created: 2026-12-23T18:02:03-06:00 · Updated: 2026-12-24T07:57:35-06:00*
 
 **Gathered:** 2026-12-23
 **Status:** Ready for planning
@@ -63,6 +63,9 @@ The site switch itself already happened in Phase 3. The mapping and the import r
 - **D-19:** **A reconcile that stops without finding a difference is run again.** It only reads, so it is not a "stop" under D-12. The site stays paused. If it still cannot finish, Claude looks at it with the owner before anything else. A real difference still means undo. (owner, 2026-12-23)
 - **D-20:** **A failed phone or VoiceOver check holds back only the signature.** The import records merge and the two-week watch closes on time. The failed check stays open and visible until it is fixed, and the phase stays open until the owner signs. (owner, 2026-12-23)
 - **D-21:** **A typing slip does not use up the one resume.** If the database name or the connection details are mistyped, the tool refuses and writes nothing. The owner types it again. Only a resume that really ran and stopped counts as the second stop in D-12. (owner, 2026-12-23)
+
+### Rulings during the execution (owner)
+- **D-22:** **The rehearsal report with the complete check is signed off (D-07, D-14).** The owner ran the full rehearsal on 2026-12-24 on commit 909edbdc, was asked to read the private report, and answered "signed off". Runbook step 6 checks before every try that nothing the tool is built from has changed since that commit. (owner, 2026-12-24)
 
 ### Claude's Discretion
 - The layout of the runbook, the watch checklist and the way the 10 sample orders are picked.
