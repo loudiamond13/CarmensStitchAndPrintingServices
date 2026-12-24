@@ -2,6 +2,7 @@ using Csps.Domain.Identity;
 using Csps.Domain.Orders;
 using Csps.Infrastructure.Identity;
 using Csps.Legacy.Shared.Source;
+using Csps.Legacy.Testing;
 using Csps.LegacyMigration.Reconciliation;
 using Csps.LegacyMigration.Reports;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +18,7 @@ public sealed class ReconcileAttributionTests
     private const string Area = "People and times";
     private const string FirstOrder = "ORD-2025-L0001";
     private const string SecondOrder = "ORD-2025-L0002";
+    private const string CompanyExpense = "Company expense 1";
     private const string WrongCreator = "order: created by differs";
     private const string Email = "ada@example.invalid";
 
@@ -80,14 +82,15 @@ public sealed class ReconcileAttributionTests
     }
 
     [Fact]
-    public void TheCheckCountsTheOrdersItCompared()
+    public void TheCheckCountsTheRecordsItCompared()
     {
         var sides = ReconcileTestSides.Clean();
 
-        sides.Compare().PeopleAndTimesCompared.ShouldBe(2);
+        // 2 orders, 3 items, 2 kept payments, 2 discounts, 2 order expenses and 1 company expense.
+        sides.Compare().PeopleAndTimesCompared.ShouldBe(12);
         Reconciler.Compare(LegacySide.Empty, CspsSide.Empty).PeopleAndTimesCompared.ShouldBe(0);
         sides.Csps.RemoveAt(1);
-        sides.Compare().PeopleAndTimesCompared.ShouldBe(1);
+        sides.Compare().PeopleAndTimesCompared.ShouldBe(7);
     }
 
     [Fact]
@@ -95,10 +98,10 @@ public sealed class ReconcileAttributionTests
     {
         var sides = ReconcileTestSides.Clean();
 
-        ShouldSay(sides.Compare(), sides.Rows(), "People and times: 2 records compared, 0 differences.");
+        ShouldSay(sides.Compare(), sides.Rows(), "People and times: 12 records compared, 0 differences.");
         ShouldSay(Reconciler.Compare(LegacySide.Empty, CspsSide.Empty), RowComparisonResult.Empty, "People and times: 0 records compared, 0 differences.");
         sides.Csps[0] = sides.Csps[0] with { CreatedById = ReconcileTestSides.Staff };
-        ShouldSay(sides.Compare(), sides.Rows(), "People and times: 2 records compared, 1 differences.");
+        ShouldSay(sides.Compare(), sides.Rows(), "People and times: 12 records compared, 1 differences.");
     }
 
     [Theory]
@@ -145,7 +148,7 @@ public sealed class ReconcileAttributionTests
 
         sides.Stamp(1, sides.Csps[0].CreatedAtUtc, sides.Csps[1].StatusChangedAtUtc);
 
-        Lines(sides).ShouldBe([new UnexplainedLine(Area, SecondOrder, "order: created time differs")]);
+        Lines(sides).ShouldBe(CreatedTimeLines(SecondOrder));
     }
 
     [Fact]
@@ -155,7 +158,7 @@ public sealed class ReconcileAttributionTests
         sides.Orders.Add(new FullOrdersRow { OrderId = 3, OrderDate = sides.Orders[0].OrderDate.GetValueOrDefault().AddMilliseconds(1) });
 
         // Two orders share the time and the next one is 1 ms later, so the step is half of that.
-        Lines(sides).ShouldBe([new UnexplainedLine(Area, SecondOrder, "order: created time differs")]);
+        Lines(sides).ShouldBe(CreatedTimeLines(SecondOrder));
         sides.Stamp(1, sides.Csps[0].CreatedAtUtc.AddTicks(TimeSpan.TicksPerMillisecond / 2), sides.Csps[1].StatusChangedAtUtc);
         Lines(sides).ShouldBeEmpty();
     }
@@ -194,13 +197,16 @@ public sealed class ReconcileAttributionTests
         var sides = ReconcileTestSides.Clean();
         var later = new DateTime(2025, 6, 1, 8, 0, 0, DateTimeKind.Unspecified);
         SetDate(sides, part, later);
+        var time = new DateTimeOffset(later, TimeSpan.Zero);
 
         Lines(sides).ShouldBe(
         [
             new UnexplainedLine(Area, FirstOrder, "order: status-changed time differs"),
             new UnexplainedLine(Area, FirstOrder, "status history: time differs"),
+            new UnexplainedLine(Area, FirstOrder, PartReason(part)),
         ]);
-        sides.Stamp(0, sides.Csps[0].CreatedAtUtc, new DateTimeOffset(later, TimeSpan.Zero));
+        sides.Stamp(0, sides.Csps[0].CreatedAtUtc, time);
+        StampPart(sides, part, time);
         Lines(sides).ShouldBeEmpty();
     }
 
@@ -211,7 +217,19 @@ public sealed class ReconcileAttributionTests
     public void ADateThatIsNoPartOfTheImportedOrderDoesNotCount(string part)
     {
         var sides = ReconcileTestSides.Clean();
-        SetDate(sides, part, new DateTime(2025, 6, 1, 8, 0, 0, DateTimeKind.Unspecified));
+        var later = new DateTime(2025, 6, 1, 8, 0, 0, DateTimeKind.Unspecified);
+        SetDate(sides, part, later);
+        // A discount or a company expense is created at its own date; that is its own stamp, not the order's.
+        var time = new DateTimeOffset(later, TimeSpan.Zero);
+        if (part == "discount date")
+        {
+            var order = sides.Csps[0];
+            sides.Csps[0] = order with { Discounts = [order.Discounts[0] with { CreatedAtUtc = time }] };
+        }
+        else if (part == "company expense")
+        {
+            sides.Company[0] = sides.Company[0] with { CreatedAtUtc = time };
+        }
 
         Lines(sides).ShouldBeEmpty();
     }
@@ -264,6 +282,413 @@ public sealed class ReconcileAttributionTests
         sides.Csps[0] = sides.Csps[0] with { Status = OrderStatus.Pending };
 
         sides.Compare().Unexplained.ShouldBe([new UnexplainedLine("Order rows", FirstOrder, "order status differs")]);
+    }
+
+    [Theory]
+    [InlineData(500, 300, "Payer One")]
+    [InlineData(400, 400, "Payer Two")]
+    public void SwappedReceiversOnTwoPaymentsAreUnexplained(int firstAmount, int secondAmount, string secondPayer)
+    {
+        var sides = WithAMatchedUser(null);
+        var paid = sides.Payments[0];
+        paid.Amount = firstAmount;
+        sides.Payments.Add(new FullPaymentsRow { PaymentId = 4, OrderId = 1, PaidBy = secondPayer, PaidTo = "ada.user", Amount = secondAmount, IsDeleted = false, PaymentDate = paid.PaymentDate });
+        var order = sides.Csps[0];
+        var first = order.Payments[0] with { Amount = firstAmount };
+        var second = first with { Amount = secondAmount, Note = secondPayer, ReceivedByUserId = Account };
+        sides.Csps[0] = order with { Payments = [first, second] };
+        sides.Compare().Unexplained.ShouldBeEmpty();
+
+        sides.Csps[0] = order with { Payments = [first with { ReceivedByUserId = Account }, second with { ReceivedByUserId = LegacyHolder.Id }] };
+
+        sides.Compare().Unexplained.ShouldBe([new UnexplainedLine(Area, FirstOrder, "payment rows differ: values are on other rows")]);
+    }
+
+    [Fact]
+    public void ASwapIsStillReportedWhenATextAlsoChanged()
+    {
+        var sides = ReconcileTestSides.Clean();
+        var order = sides.Csps[0];
+        var item = order.Items[0];
+        var other = order.Items[1];
+
+        // The two items trade their last-changed person while one description also moves, which the text area reports.
+        sides.Items[0].UpdatedBy = "nobody";
+        sides.Csps[0] = order with { Items = [item with { Description = "Other" }, other with { UpdatedById = LegacyHolder.Id, UpdatedAtUtc = other.CreatedAtUtc }] };
+
+        Lines(sides).ShouldBe([new UnexplainedLine(Area, FirstOrder, "item rows differ: values are on other rows")]);
+    }
+
+    [Theory]
+    [InlineData("item", "created by")]
+    [InlineData("item", "created time")]
+    [InlineData("item", "last changed by")]
+    [InlineData("item", "last changed time")]
+    [InlineData("payment", "created by")]
+    [InlineData("payment", "created time")]
+    [InlineData("payment", "last changed by")]
+    [InlineData("payment", "last changed time")]
+    [InlineData("payment", "received by")]
+    [InlineData("discount", "created by")]
+    [InlineData("discount", "created time")]
+    [InlineData("discount", "last changed by")]
+    [InlineData("discount", "last changed time")]
+    [InlineData("order expense", "created by")]
+    [InlineData("order expense", "created time")]
+    [InlineData("order expense", "last changed by")]
+    [InlineData("order expense", "last changed time")]
+    [InlineData("order expense", "paid by")]
+    public void AWrongPersonOrTimeOnARowOfAnOrderIsNamed(string kind, string field)
+    {
+        var sides = ReconcileTestSides.Clean();
+        var order = sides.Csps[0];
+        var item = order.Items[0];
+        var payment = order.Payments[0];
+        var discount = order.Discounts[0];
+        var expense = order.Expenses[0];
+        var staff = ReconcileTestSides.Staff;
+        var millisecond = TimeSpan.FromMilliseconds(1);
+
+        sides.Csps[0] = (kind, field) switch
+        {
+            ("item", "created by") => order with { Items = [item with { CreatedById = staff }, order.Items[1]] },
+            ("item", "created time") => order with { Items = [item with { CreatedAtUtc = item.CreatedAtUtc + millisecond }, order.Items[1]] },
+            ("item", "last changed by") => order with { Items = [item with { UpdatedById = staff }, order.Items[1]] },
+            ("item", "last changed time") => order with { Items = [item with { UpdatedAtUtc = item.CreatedAtUtc }, order.Items[1]] },
+            ("payment", "created by") => order with { Payments = [payment with { CreatedById = staff }] },
+            ("payment", "created time") => order with { Payments = [payment with { CreatedAtUtc = payment.CreatedAtUtc + millisecond }] },
+            ("payment", "last changed by") => order with { Payments = [payment with { UpdatedById = staff }] },
+            ("payment", "last changed time") => order with { Payments = [payment with { UpdatedAtUtc = payment.CreatedAtUtc }] },
+            ("payment", "received by") => order with { Payments = [payment with { ReceivedByUserId = staff }] },
+            ("discount", "created by") => order with { Discounts = [discount with { CreatedById = staff }] },
+            ("discount", "created time") => order with { Discounts = [discount with { CreatedAtUtc = discount.CreatedAtUtc + millisecond }] },
+            ("discount", "last changed by") => order with { Discounts = [discount with { UpdatedById = staff }] },
+            ("discount", "last changed time") => order with { Discounts = [discount with { UpdatedAtUtc = discount.CreatedAtUtc }] },
+            ("order expense", "created by") => order with { Expenses = [expense with { CreatedById = staff }] },
+            ("order expense", "created time") => order with { Expenses = [expense with { CreatedAtUtc = expense.CreatedAtUtc + millisecond }] },
+            ("order expense", "last changed by") => order with { Expenses = [expense with { UpdatedById = staff }] },
+            ("order expense", "last changed time") => order with { Expenses = [expense with { UpdatedAtUtc = expense.CreatedAtUtc }] },
+            ("order expense", "paid by") => order with { Expenses = [expense with { PaidByUserId = staff }] },
+            _ => throw new ArgumentOutOfRangeException(nameof(field), field, "Not a checked field."),
+        };
+
+        var result = sides.Compare();
+
+        Lines(sides).ShouldBe([new UnexplainedLine(Area, FirstOrder, $"{kind} rows differ: {field}")]);
+        result.Passed.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("ada.user", false)]
+    [InlineData(null, true)]
+    [InlineData("   ", false)]
+    public void ALastChangedStampTakesWhatTheLegacyRowLacks(string? updatedBy, bool timed)
+    {
+        var sides = WithAMatchedUser(null);
+        var changed = new DateTime(2025, 3, 5, 6, 0, 0, DateTimeKind.Unspecified);
+        sides.Expenses[1].UpdatedBy = updatedBy;
+        sides.Expenses[1].UpdatedDate = timed ? changed : null;
+        var order = sides.Csps[0];
+        var expense = order.Expenses[0];
+        var line = new UnexplainedLine(Area, FirstOrder, "order expense rows differ: last changed by, last changed time");
+
+        // A name with no time takes the row's own created time, a time with no name takes the holder, and neither means no stamp.
+        CspsOrderExpense? expected = (updatedBy?.Trim(), timed) switch
+        {
+            ("ada.user", false) => expense with { UpdatedById = Account, UpdatedAtUtc = expense.CreatedAtUtc },
+            (null, true) => expense with { UpdatedById = LegacyHolder.Id, UpdatedAtUtc = new DateTimeOffset(changed, TimeSpan.Zero) },
+            _ => null,
+        };
+
+        if (expected is null)
+        {
+            Lines(sides).ShouldBeEmpty();
+            sides.Csps[0] = order with { Expenses = [expense with { UpdatedById = LegacyHolder.Id, UpdatedAtUtc = expense.CreatedAtUtc }] };
+            Lines(sides).ShouldBe([line]);
+        }
+        else
+        {
+            Lines(sides).ShouldBe([line]);
+            sides.Csps[0] = order with { Expenses = [expected] };
+            Lines(sides).ShouldBeEmpty();
+        }
+    }
+
+    [Theory]
+    [InlineData("item")]
+    [InlineData("discount")]
+    public void AnItemOrDiscountIsCreatedAtItsOwnDateElseAtItsOrdersCreatedTime(string kind)
+    {
+        var sides = ReconcileTestSides.Clean();
+        var order = sides.Csps[1];
+        var line = new UnexplainedLine(Area, SecondOrder, $"{kind} rows differ: created time");
+        CspsOrder CreatedAt(DateTimeOffset time) => kind == "item"
+            ? order with { Items = [order.Items[0] with { CreatedAtUtc = time }] }
+            : order with { Discounts = [order.Discounts[0] with { CreatedAtUtc = time }] };
+
+        // Without a date of its own it shares its order's created time, the tie step included.
+        sides.Csps[1] = CreatedAt(sides.Csps[0].CreatedAtUtc);
+        Lines(sides).ShouldBe([line]);
+
+        var own = new DateTime(2025, 3, 5, 9, 0, 0, DateTimeKind.Unspecified);
+        if (kind == "item")
+        {
+            sides.Items[2].CreatedDate = own;
+        }
+        else
+        {
+            sides.Discounts[1].DiscountDate = own;
+        }
+
+        sides.Csps[1] = order;
+        Lines(sides).ShouldBe([line]);
+        sides.Csps[1] = CreatedAt(new DateTimeOffset(own, TimeSpan.Zero));
+        Lines(sides).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void AnExpenseWithNoSpentDateDiffersAndDoesNotStopTheCheck()
+    {
+        var sides = ReconcileTestSides.Clean();
+        sides.Expenses[1].SpentDate = null;
+
+        Lines(sides).ShouldContain(new UnexplainedLine(Area, FirstOrder, "order expense rows differ: created time"));
+    }
+
+    [Theory]
+    [InlineData("item price")]
+    [InlineData("item text")]
+    [InlineData("payment amount")]
+    [InlineData("payment date")]
+    [InlineData("payment text")]
+    [InlineData("discount amount")]
+    [InlineData("discount text")]
+    [InlineData("expense amount")]
+    [InlineData("expense date")]
+    [InlineData("expense text")]
+    public void AMovedAmountDateOrTextGivesNoLineHere(string change)
+    {
+        var sides = ReconcileTestSides.Clean();
+        var order = sides.Csps[0];
+        var item = order.Items[0];
+        var payment = order.Payments[0];
+        var discount = order.Discounts[0];
+        var expense = order.Expenses[0];
+
+        sides.Csps[0] = change switch
+        {
+            "item price" => order with { Items = [item with { UnitPrice = item.UnitPrice + 1m }, order.Items[1]] },
+            "item text" => order with { Items = [item with { Description = "Other" }, order.Items[1]] },
+            "payment amount" => order with { Payments = [payment with { Amount = payment.Amount + 1m }] },
+            "payment date" => order with { Payments = [payment with { PaymentDate = payment.PaymentDate.AddDays(1) }] },
+            "payment text" => order with { Payments = [payment with { Note = "Other" }] },
+            "discount amount" => order with { Discounts = [discount with { Value = discount.Value + 1m }] },
+            "discount text" => order with { Discounts = [discount with { Reason = "Other" }] },
+            "expense amount" => order with { Expenses = [expense with { Amount = expense.Amount + 1m }] },
+            "expense date" => order with { Expenses = [expense with { ExpenseDate = expense.ExpenseDate.AddDays(1) }] },
+            "expense text" => order with { Expenses = [expense with { Description = "Other" }] },
+            _ => throw new ArgumentOutOfRangeException(nameof(change), change, "Not a moved value."),
+        };
+
+        Lines(sides).ShouldBeEmpty();
+        sides.Compare().Passed.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("missing item", 2)]
+    [InlineData("extra payment", 1)]
+    [InlineData("missing discount", 1)]
+    [InlineData("extra order expense", 1)]
+    public void AMissingOrExtraRowGivesNoLineHereAndItsKindIsNotCounted(string change, int skipped)
+    {
+        var sides = ReconcileTestSides.Clean();
+        var compared = sides.Compare().PeopleAndTimesCompared;
+        var order = sides.Csps[0];
+        var staff = ReconcileTestSides.Staff;
+
+        // A wrong creator on a remaining row shows that the whole kind is left to the count check.
+        sides.Csps[0] = change switch
+        {
+            "missing item" => order with { Items = [order.Items[1] with { CreatedById = staff }] },
+            "extra payment" => order with { Payments = [order.Payments[0], order.Payments[0] with { CreatedById = staff }] },
+            "missing discount" => order with { Discounts = [] },
+            "extra order expense" => order with { Expenses = [order.Expenses[0], order.Expenses[0] with { CreatedById = staff }] },
+            _ => throw new ArgumentOutOfRangeException(nameof(change), change, "Not a changed row count."),
+        };
+
+        Lines(sides).ShouldBeEmpty();
+        sides.Compare().PeopleAndTimesCompared.ShouldBe(compared - skipped);
+    }
+
+    [Theory]
+    [InlineData("created by")]
+    [InlineData("created time")]
+    [InlineData("last changed by")]
+    [InlineData("last changed time")]
+    [InlineData("paid by")]
+    public void AWrongPersonOrTimeOnACompanyExpenseIsNamed(string field)
+    {
+        var sides = ReconcileTestSides.Clean();
+        var expense = sides.Company[0];
+        var staff = ReconcileTestSides.Staff;
+
+        sides.Company[0] = field switch
+        {
+            "created by" => expense with { CreatedById = staff },
+            "created time" => expense with { CreatedAtUtc = expense.CreatedAtUtc + TimeSpan.FromMilliseconds(1) },
+            "last changed by" => expense with { UpdatedById = staff },
+            "last changed time" => expense with { UpdatedAtUtc = expense.CreatedAtUtc },
+            "paid by" => expense with { PaidByUserId = staff },
+            _ => throw new ArgumentOutOfRangeException(nameof(field), field, "Not a checked field."),
+        };
+
+        var result = sides.Compare();
+
+        Lines(sides).ShouldBe([new UnexplainedLine(Area, CompanyExpense, $"company expense: {field} differs")]);
+        result.Passed.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void TwoWrongFieldsOfACompanyExpenseShareOneLine()
+    {
+        var sides = ReconcileTestSides.Clean();
+        sides.Company[0] = sides.Company[0] with { CreatedById = ReconcileTestSides.Staff, PaidByUserId = ReconcileTestSides.Staff };
+
+        Lines(sides).ShouldBe([new UnexplainedLine(Area, CompanyExpense, "company expense: created by, paid by differ")]);
+    }
+
+    [Fact]
+    public void ACompanyExpenseWithNoSpentDateDiffersAndDoesNotStopTheCheck()
+    {
+        var sides = ReconcileTestSides.Clean();
+        sides.Expenses[0].SpentDate = null;
+
+        Lines(sides).ShouldBe([new UnexplainedLine(Area, CompanyExpense, "company expense: created time differs")]);
+    }
+
+    [Fact]
+    public void AnotherCompanyExpenseValueOrIdGivesNoLineHere()
+    {
+        var sides = ReconcileTestSides.Clean();
+        var expense = sides.Company[0];
+
+        sides.Company[0] = expense with { Amount = 1m, ExpenseDate = expense.ExpenseDate.AddDays(1), Description = "Other" };
+        Lines(sides).ShouldBeEmpty();
+
+        // The count and row checks report an id that has no twin on the other side.
+        sides.Company[0] = expense with { LegacyId = 77, CreatedById = ReconcileTestSides.Staff };
+        Lines(sides).ShouldBeEmpty();
+        sides.Compare().PeopleAndTimesCompared.ShouldBe(11);
+    }
+
+    [Fact]
+    public async Task AnImportedCompanyExpensesPeopleAndTimesAreReadFromTheTarget()
+    {
+        const int legacyId = 100;
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            var token = TestContext.Current.CancellationToken;
+            await harness.Restore.AddRowAsync(
+                new FullExpensesRow
+                {
+                    ExpenseId = legacyId,
+                    IsCompanyExpenses = true,
+                    Description = "Sample rent",
+                    Amount = 10m,
+                    SpentDate = new DateTime(2025, 6, 1, 4, 0, 0, DateTimeKind.Unspecified),
+                    PaidBy = FakeLegacyRestore.AdminUserName,
+                    UpdatedBy = FakeLegacyRestore.CompanyUserName,
+                    UpdatedDate = new DateTime(2025, 6, 2, 4, 0, 0, DateTimeKind.Unspecified),
+                },
+                token);
+            (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
+            var other = await AddAccountAsync(harness);
+            var request = new ReconcileRequest(harness.Restore.ConnectionString, harness.Target.ConnectionString, null, null);
+            var clean = await ReconcileCommand.RunAsync(request, token);
+            clean.ExitCode.ShouldBe(ReconcileCommand.Passed, string.Join(Environment.NewLine, clean.Result.Unexplained));
+
+            var context = harness.Target.CreateContext();
+            await using (context.ConfigureAwait(false))
+            {
+                var rows = context.CompanyExpenses.Where(static expense => expense.LegacyId == legacyId);
+                var stored = await rows.AsNoTracking().SingleAsync(token);
+                var target = await TargetReadContext.OpenAsync(harness.Target.ConnectionString, token);
+                await using (target.ConfigureAwait(false))
+                {
+                    var read = (await CspsSide.ReadAsync(target, token)).CompanyExpenses.Single(static expense => expense.LegacyId == legacyId);
+
+                    stored.UpdatedById.ShouldNotBeNull();
+                    stored.UpdatedAtUtc.ShouldNotBeNull();
+                    (read.CreatedById, read.CreatedAtUtc, read.UpdatedById, read.UpdatedAtUtc)
+                        .ShouldBe((stored.CreatedById, stored.CreatedAtUtc, stored.UpdatedById, stored.UpdatedAtUtc));
+                }
+
+                await rows.ExecuteUpdateAsync(
+                    set => set.SetProperty(static expense => expense.CreatedById, other).SetProperty(static expense => expense.CreatedAtUtc, Now)
+                        .SetProperty(static expense => expense.UpdatedById, other).SetProperty(static expense => expense.UpdatedAtUtc, Now)
+                        .SetProperty(static expense => expense.PaidByUserId, other),
+                    token);
+            }
+
+            var outcome = await ReconcileCommand.RunAsync(request, token);
+
+            outcome.ExitCode.ShouldBe(ReconcileCommand.Unexplained);
+            outcome.Result.Unexplained.ShouldBe(
+            [
+                new UnexplainedLine(Area, "Company expense 100", "company expense: created by, created time, last changed by, last changed time, paid by differ"),
+            ]);
+        }
+    }
+
+    [Fact]
+    public async Task AMovedPersonOrTimeOnEachRowOfAnImportedOrderMakesTheReconcileExitTwo()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            var token = TestContext.Current.CancellationToken;
+            (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
+            var other = await AddAccountAsync(harness);
+            var request = new ReconcileRequest(harness.Restore.ConnectionString, harness.Target.ConnectionString, null, null);
+            (await ReconcileCommand.RunAsync(request, token)).ExitCode.ShouldBe(ReconcileCommand.Passed);
+
+            var context = harness.Target.CreateContext();
+            await using (context.ConfigureAwait(false))
+            {
+                var order = await context.Orders.Where(static order => order.Number == FirstOrder).Select(static order => order.Id).SingleAsync(token);
+                await context.Set<OrderItem>().Where(row => row.OrderId == order).ExecuteUpdateAsync(
+                    set => set.SetProperty(static row => row.CreatedById, other).SetProperty(static row => row.CreatedAtUtc, Now)
+                        .SetProperty(static row => row.UpdatedById, other).SetProperty(static row => row.UpdatedAtUtc, Now),
+                    token);
+                await context.Set<OrderPayment>().Where(row => row.OrderId == order).ExecuteUpdateAsync(
+                    set => set.SetProperty(static row => row.CreatedById, other).SetProperty(static row => row.CreatedAtUtc, Now)
+                        .SetProperty(static row => row.UpdatedById, other).SetProperty(static row => row.UpdatedAtUtc, Now)
+                        .SetProperty(static row => row.ReceivedByUserId, other),
+                    token);
+                await context.Set<OrderDiscount>().Where(row => row.OrderId == order).ExecuteUpdateAsync(
+                    set => set.SetProperty(static row => row.CreatedById, other).SetProperty(static row => row.CreatedAtUtc, Now)
+                        .SetProperty(static row => row.UpdatedById, other).SetProperty(static row => row.UpdatedAtUtc, Now),
+                    token);
+                await context.Set<OrderExpense>().Where(row => row.OrderId == order).ExecuteUpdateAsync(
+                    set => set.SetProperty(static row => row.CreatedById, other).SetProperty(static row => row.CreatedAtUtc, Now)
+                        .SetProperty(static row => row.UpdatedById, other).SetProperty(static row => row.UpdatedAtUtc, Now)
+                        .SetProperty(static row => row.PaidByUserId, other),
+                    token);
+            }
+
+            var outcome = await ReconcileCommand.RunAsync(request, token);
+
+            const string stamps = "created by, created time, last changed by, last changed time";
+            outcome.ExitCode.ShouldBe(ReconcileCommand.Unexplained);
+            outcome.Result.Unexplained.ShouldBe(
+            [
+                new UnexplainedLine(Area, FirstOrder, $"item rows differ: {stamps}"),
+                new UnexplainedLine(Area, FirstOrder, $"payment rows differ: {stamps}, received by"),
+                new UnexplainedLine(Area, FirstOrder, $"discount rows differ: {stamps}"),
+                new UnexplainedLine(Area, FirstOrder, $"order expense rows differ: {stamps}, paid by"),
+            ]);
+        }
     }
 
     [Fact]
@@ -333,7 +758,7 @@ public sealed class ReconcileAttributionTests
             var request = folder.RequestFor(harness.Restore.ConnectionString, harness.Target.ConnectionString, Now);
             var clean = await ReconcileCommand.RunAsync(request with { PrivateReportFolder = null }, token);
             clean.ExitCode.ShouldBe(ReconcileCommand.Passed, string.Join(Environment.NewLine, clean.Result.Unexplained));
-            (await File.ReadAllTextAsync(folder.SummaryPath, token)).Split('\n').ShouldContain("People and times: 3 records compared, 0 differences.");
+            (await File.ReadAllTextAsync(folder.SummaryPath, token)).Split('\n').ShouldContain("People and times: 14 records compared, 0 differences.");
 
             var context = harness.Target.CreateContext();
             await using (context.ConfigureAwait(false))
@@ -350,7 +775,7 @@ public sealed class ReconcileAttributionTests
             AreaCells(ReportTempFolder.Section(await folder.ReadPrivateAsync(), "Rejected")).ShouldBe([Area]);
             var summary = await File.ReadAllTextAsync(folder.SummaryPath, token);
             AreaCells(ReportTempFolder.Section(summary, "Rejected by area")).ShouldBe([Area]);
-            summary.Split('\n').ShouldContain("People and times: 3 records compared, 1 differences.");
+            summary.Split('\n').ShouldContain("People and times: 14 records compared, 1 differences.");
         }
     }
 
@@ -403,6 +828,45 @@ public sealed class ReconcileAttributionTests
                 throw new ArgumentOutOfRangeException(nameof(part), part, "Not a dated part.");
         }
     }
+
+    // The line of the row whose date SetDate moved.
+    private static string PartReason(string part) => part switch
+    {
+        "item created" => "item rows differ: created time",
+        "item changed" => "item rows differ: last changed by, last changed time",
+        "payment date" => "payment rows differ: created time",
+        "payment changed" => "payment rows differ: last changed by, last changed time",
+        "discount changed" => "discount rows differ: last changed by, last changed time",
+        "expense spent" => "order expense rows differ: created time",
+        "expense changed" => "order expense rows differ: last changed by, last changed time",
+        _ => throw new ArgumentOutOfRangeException(nameof(part), part, "Not a dated part."),
+    };
+
+    // Stamps the stored row that goes with the date SetDate moved. A time with no name takes the holder.
+    private static void StampPart(ReconcileTestSides sides, string part, DateTimeOffset time)
+    {
+        var order = sides.Csps[0];
+        var holder = LegacyHolder.Id;
+        sides.Csps[0] = part switch
+        {
+            "item created" => order with { Items = [order.Items[0] with { CreatedAtUtc = time }, order.Items[1]] },
+            "item changed" => order with { Items = [order.Items[0] with { UpdatedById = holder, UpdatedAtUtc = time }, order.Items[1]] },
+            "payment date" => order with { Payments = [order.Payments[0] with { CreatedAtUtc = time }] },
+            "payment changed" => order with { Payments = [order.Payments[0] with { UpdatedById = holder, UpdatedAtUtc = time }] },
+            "discount changed" => order with { Discounts = [order.Discounts[0] with { UpdatedById = holder, UpdatedAtUtc = time }] },
+            "expense spent" => order with { Expenses = [order.Expenses[0] with { CreatedAtUtc = time }] },
+            "expense changed" => order with { Expenses = [order.Expenses[0] with { UpdatedById = holder, UpdatedAtUtc = time }] },
+            _ => throw new ArgumentOutOfRangeException(nameof(part), part, "Not a dated part."),
+        };
+    }
+
+    // What a wrong created time on an order gives: the order, and the parts that were created with it.
+    private static List<UnexplainedLine> CreatedTimeLines(string order) =>
+    [
+        new(Area, order, "order: created time differs"),
+        new(Area, order, "item rows differ: created time"),
+        new(Area, order, "discount rows differ: created time"),
+    ];
 
     // The same line on screen, in the committed summary and in the private report's Summary.
     private static void ShouldSay(ReconciliationResult result, RowComparisonResult rows, string line)
