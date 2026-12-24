@@ -1,6 +1,6 @@
 # Runbook: bring the legacy data into the live site
 
-*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-24T01:10:00-06:00*
+*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-24T01:11:39-06:00*
 
 This is the Phase 17 plan for putting the shop's old orders, payments and expenses into the live site. You do every step on the host, on GitHub and on your PC. Claude checks each result before the next step starts.
 
@@ -29,7 +29,7 @@ Words used here: "the panel" is the SmarterASP.NET control panel. "The holding p
 
 ## Before the day
 
-Steps 1 to 3 are done days before the import. They import nothing.
+Steps 1 to 5 are done days before the import. They import nothing. No import happens until a restore has worked once on the live site (17 D-17).
 
 ## Step 1. The certificate fingerprint (17 D-15)
 
@@ -142,3 +142,161 @@ Steps 1 to 3 are done days before the import. They import nothing.
 **Claude checks:** each value against the expected one, and writes it into [HOSTING-RECORD.md](../../.planning/HOSTING-RECORD.md) with today's date. A value that was not seen stays Unverified, with the reason.
 
 **Stop if:** the level is not 170, the snapshot reads 0, the app login has any other role, an email check does not read pass, the certificate ends soon, the database is near its limit, or the live audit is red.
+
+## Step 4. Get ready for the practice (17 D-11, D-18)
+
+**Who:** You. Claude writes down the route.
+
+**What to do:**
+
+1. Send the host's support a free ticket with four questions. If anything would cost money, stop.
+   - Can the panel restore a backup over an existing database, and does that overwrite it?
+   - If not, how is a backup restored into a new database, on a plan with one database?
+   - What happens to the extra database user after that?
+   - Can a deleted database be brought back, and for how long?
+2. Write down or screenshot what lives only in the database, and keep it in `_local`: Business Info, opening hours, closures, product line prices, testimonials, the Gallery entries and page pictures (keep the picture files), the quote alerts address and the quote requests.
+3. Read the three counts from the staff pages and write them down. Do this while the site is open, because the holding page hides these pages.
+   - Orders: the Orders page plus the Deleted Orders list (Manager only), added together.
+   - Users: the Users page with Status set to All statuses.
+   - Quote requests: the Quote Requests page with each Status filter in turn (Open, Converted, Closed and Spam), added together.
+4. In the panel, read the names of the buttons beside the database. Look only and press nothing. The host's help pages show "Backup Database" and "Restore Database". Nobody has seen on this account whether a restore button shows beside a database that is in use.
+
+**Paste back:** support's answers in your own words (no ticket number or account name), "written down: yes", the three counts and the button names.
+
+**Claude checks:** the answers and the button names against the two routes of "The undo" below, and writes down which route the panel offers. If the host does it with other clicks, or support has to do it, Claude first writes those steps under the route with the same result: over the live database, or into a new one.
+
+**Stop if:** support says a restore is not possible on this plan, or it costs money. Then the import waits (17 D-17).
+
+## Step 5. Practise the undo (17 D-11, D-17, D-18)
+
+**Who:** You, one item at a time. Claude checks each answer.
+
+**What to do:**
+
+1. Start only after Claude has said which route the panel offers.
+2. Read the three counts again (step 4, item 3), just before you pause the site.
+3. Wait a few minutes after the last email the site sent. A queued email inside the backup would be sent again after a restore.
+4. Put the holding page up and wait until the run is green. Then open the home page and the staff sign-in page: both show "Updating, back in a minute".
+
+   ```powershell
+   gh workflow run deploy.yml --ref main -f action=offline
+   ```
+
+5. In the panel, back up the database. Download the file into `_local`, named like `csps-live-practice.bak`. The help pages say the file lands in the account's `db` folder, which you reach by FTP. If what you get is not a `.bak` file, stop and tell Claude.
+6. Run the shared-machine check, then prove the file with the drill, in the project folder. Replace `<file>` and each `<n>` with yours. If the drill copy already exists, add `-Replace`.
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-BackupDrill.ps1 -BakPath _local\<file>.bak -ExpectedOrders <n> -ExpectedUsers <n> -ExpectedQuoteRequests <n>
+   ```
+
+7. Do "The undo" below, with the route the panel offers and this backup.
+8. Answer six checks:
+   - Which restore button did you use, and did it warn that it overwrites?
+   - Does `/health` say Healthy, and does sign-in with the emailed code work?
+   - Are the database and user names unchanged, or new? Say only "unchanged" or "new".
+   - Are the level 170 and the snapshot setting 1?
+   - Does the app user have only its two roles?
+   - Is there an "Undelete" button anywhere for databases?
+9. Drop the drill copy.
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-BackupDrill.ps1 -Drop
+   ```
+
+The practice passes when the site is healthy, sign-in works, the counts are equal and the numbers and roles are right. Either route counts (17 D-18). If it fails, the import waits until a restore has worked once on the live site (17 D-17), with host support's help if needed.
+
+**Paste back:** "both pages paused", the three counts, "All checks passed" from the drill, the six answers and the counts you see after the restore.
+
+**Claude checks:** the pause and opening runs are green, the drill passed with those counts, the counts after equal the counts before, the numbers are 170 and 1 and the roles are right. Claude records whether the practice passed, and by which route.
+
+**Stop if:** a run is red, a panel page looks different, a price shows, or `/health` is not Healthy. If the drill does not say "Overall: All checks passed", nothing has changed yet: open the site with action `online` and tell Claude.
+
+## The undo
+
+The undo puts the live database back as it was in the backup. Everything entered after that backup is lost: orders, settings, quote requests, password changes and deactivated accounts. Step 5 uses it for the practice. On the day it can be used until you accept the sample orders. After that, problems are fixed on the live site (17 D-10).
+
+### Before either route
+
+1. **Copy the quote requests.** If the site is open, or was open at any time since the backup, copy by hand every quote request sent since the backup (17 D-10). Use the Quote Requests page and look under all four Status filters. Copy the whole message, save any photo, and keep the copies in `_local`. If the holding page is already up again, open the site once more for this with action `online`, because the alert emails hold only the first 300 characters of a message.
+2. **Put the holding page up.** Then compare your copies with the quote alert emails. If a request came in between, open the site once more and copy it too.
+
+   ```powershell
+   gh workflow run deploy.yml --ref main -f action=offline
+   ```
+
+3. **Check that the backup is proven.** Use the backup from before the import (in the practice, the backup of step 5). It stays as it is, and no new backup is made for an undo. The drill must have said "Overall: All checks passed" for this very file on your PC. If it has not, run `Restore-BackupDrill.ps1` now, as in step 5, item 6, with the counts written down with that backup.
+4. **Follow the route that passed the practice, and no other.** In the practice itself, follow the route Claude named in step 4.
+
+### Route A: over the live database
+
+Use this when the panel can restore a backup over the database that is there.
+
+1. On the panel's database page, find the button that restores a backup beside the live database. The help pages call it "Restore Database". If the page looks different, stop and tell Claude.
+2. Give it the downloaded file. If the panel wants the file in a folder first, the help pages name the account's `db` folder, reached by FTP.
+3. Pick the CSPS backup you proved, by its name and date. Never the old system's backup.
+4. Read what the page says before you confirm: it must be the live database. Then restore. If it asks for an empty or a new database instead, stop and tell Claude. That is Route B, which needs your yes.
+
+### Route B: into a new database
+
+Use this when the panel restores only into a newly created database. The plan allows one database, so the live one is deleted first, and only with the proven backup and your yes at that moment (17 D-18). The site stays paused until the new database works.
+
+- **(a)** The backup is proven (item 3 above), and Claude has said so.
+- **(b)** Claude asks you right then whether the live database may be deleted. Do nothing until you have answered. Only your yes to that question counts (17 D-18). An earlier yes does not. If you say no, open the site again with action `online`.
+- **(c)** Delete the live database in the panel, only after that yes (17 D-18).
+- **(d)** Create a new SQL Server 2025 database. If the panel shows a price, stop and tell Claude: only free options are allowed.
+- **(e)** Put the downloaded file where the panel wants it (the help pages name the account's `db` folder). Then use "Restore Database" beside the new database and pick the CSPS backup you proved. If the page looks different, stop and tell Claude.
+- **(f)** Make the app user work again. The user inside the backup is cut off from the new database's login, even with the same name. If the panel shows that extra user, remove it. Make it again on "Create SQL User / Extra DB User", for the new database, with only `db_datareader` and `db_datawriter`. If the panel refuses the old name, use a new name. A name has at most 32 characters. A password has 8 to 20 letters and digits. Keep both in your password manager.
+- **(g)** Put the new connection details into the host setting `ConnectionStrings__Csps`, built as in [cutover-runbook.md](cutover-runbook.md) Step 4. Never put them into chat. Keep them where you kept the old ones, because the import asks for them too. Restart the app pool.
+
+### After the restore, by either route
+
+1. In the panel's query tool, run the first query of step 3, item 3. Expect 170 and 1. If the level is not 170, stop and tell Claude.
+2. If the snapshot setting reads 0, set it again with the main login, on the live database, in the query tool or SSMS as in [cutover-runbook.md](cutover-runbook.md) Step 6. Then run the query again.
+
+   ```sql
+   ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE;
+   ```
+
+3. Read the roles with the query of step 3, item 4. The app user has only `db_datareader` and `db_datawriter`. If a second user shows, such as the old one from the backup, tell Claude.
+4. Open the site and then `/health`. It must say Healthy. That only proves the site reaches the database, so go on with the next two items.
+
+   ```powershell
+   gh workflow run deploy.yml --ref main -f action=online
+   ```
+
+5. Sign in with the emailed code. Other staff may have to sign in again. A restore can undo what happened to accounts after the backup, so deactivate again any account deactivated since then. A staff member who changed a password since then has the old one again and changes it. Then each staff member opens the user menu and chooses **Sign Out Other Devices**, because a sign-in that was ended after the backup can work again.
+6. Read the three counts (step 4, item 3). They must equal the counts written down with the backup. A quote request sent after the site opened adds one.
+7. Do this before the next daily Maintenance run (about 03:17 Manila time, often later). If a photo was added after the backup, tell Claude: the restored database does not know it, so the run treats it as a stray and removes it for good once it is 2 days old ([maintenance.md](maintenance.md)). If the run went red while the page was up, press Run now after that check.
+
+## The rebuild
+
+Use this only if a restore fails and the site stays down. Go one item at a time with Claude, and keep the proven backup on your PC.
+
+The plan allows one database. If an item here needs a database deleted first, that is done only after the drill has proven the downloaded backup and you say yes right before it (17 D-18), as in Route B.
+
+1. Keep the holding page up.
+2. If the database was deleted, look for an "Undelete" button. The help pages say it works for 7 days. Nobody has seen it on this account. If the database comes back, check the app user's roles (step 3, item 4) and go to item 6.
+3. If there is no working database, make an empty SQL Server 2025 database, or use the new one from Route B. Add the extra app user with only `db_datareader` and `db_datawriter` ([cutover-runbook.md](cutover-runbook.md) Step 3). Stop if a price shows.
+4. Try the panel restore into that empty database, with "Restore Database" and the proven backup. If it works, make the app user again as in Route B (f) and put the connection details in place as in (g). Then do "After the restore, by either route". The rebuild ends there.
+5. Only if that restore does not work, apply `csps-migrations.sql` (the copy saved in step 2) with the main login, as in [cutover-runbook.md](cutover-runbook.md) Step 6. Then run the first query of step 3, item 3, and check the level and that read committed snapshot reads 1. If the snapshot reads 0, run the statement of "After the restore", item 2. If the level is not 170, stop and tell Claude.
+6. If the database name, the user or the password changed, put the new details into `ConnectionStrings__Csps`. Restart the app pool.
+7. Before you open an empty database, tell Claude. It makes every stored photo look like a stray, and the daily Maintenance run would remove them for good ([maintenance.md](maintenance.md)). Claude asks you whether to switch that workflow off (Actions, Maintenance, "Disable workflow") until the photos are settled.
+8. Open the site with action `online` and check `/health`.
+9. Only for an empty database: make the first Manager again with `tools/Csps.BootstrapManager`, as in [bootstrap-manager.md](bootstrap-manager.md), with the same email and the same first and last name as before. It needs the open site, because the site sends the invite. Set the certificate settings first ("What must be ready first" there). The command asks for the connection string at a hidden prompt.
+
+   ```powershell
+   dotnet run --project tools/Csps.BootstrapManager -- --email <your sign-in email> --first-name <first name> --last-name <last name> --confirm-database <database name> --public-base-url <the https address of the site>
+   ```
+
+10. Only for an empty database: Type in again what step 4 wrote down (Business Info, opening hours, closures, product line prices, testimonials, the Gallery, the quote alerts address). Answer the customers in your copied quote requests from your copies.
+
+A rebuild from empty brings the site back, but it is never the way back for the import. The import waits until a restore has worked once on the live site (17 D-17).
+
+## What never goes into chat or git
+
+- Connection strings, passwords, keys, certificate text and the certificate fingerprint.
+- Real server, database, site and account names. In files, only the masked forms `sql####.site4now.net`, `win####.site4now.net` and `db_…_cspsdb`.
+- Customer and staff names, phone numbers, emails, amounts, order details and log lines.
+- Backups, drill receipts, screenshots, your notes and anything else in `_local`.
+
+If one of these slips into chat or a file, tell Claude at once, so it can be changed or removed.
