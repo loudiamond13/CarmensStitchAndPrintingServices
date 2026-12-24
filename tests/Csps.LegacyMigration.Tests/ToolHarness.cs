@@ -249,7 +249,8 @@ internal sealed class ToolHarness : IAsyncDisposable
             LocalDataSource = new SqlConnectionStringBuilder(target.ConnectionString).DataSource,
             RepositoryRoot = folder,
             PrivateReportFolder = Path.Combine(folder, "_local", "legacy-migration"),
-            SummaryPath = Path.Combine(folder, "committed", "16-RECONCILIATION-SUMMARY.md"),
+            SummaryPath = Path.Combine(folder, "committed", "17-REHEARSAL-RECONCILIATION.md"),
+            LiveSummaryPath = Path.Combine(folder, "committed", "17-RECONCILIATION-SUMMARY.md"),
         };
     }
 
@@ -805,8 +806,11 @@ internal sealed class ToolHarness : IAsyncDisposable
     /// <summary>The folder the private report goes into, inside a <c>_local</c> segment of the temp folder.</summary>
     public string PrivateReportFolder => Seams.PrivateReportFolder;
 
-    /// <summary>The file the committed summary goes to, in the temp folder.</summary>
+    /// <summary>The file the committed summary of a rehearsal goes to, in the temp folder.</summary>
     public string SummaryPath => Seams.SummaryPath;
+
+    /// <summary>The file the committed summary of a live run goes to, in the temp folder.</summary>
+    public string LiveSummaryPath => Seams.LiveSummaryPath;
 
     /// <summary>Runs the <c>reconcile</c> verb. It does not need a read-only restore, so the restore is left as it is.</summary>
     /// <param name="extraArgs">Arguments after the verb.</param>

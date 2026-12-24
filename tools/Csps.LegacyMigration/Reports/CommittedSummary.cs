@@ -7,7 +7,7 @@ namespace Csps.LegacyMigration.Reports;
 
 /// <summary>
 /// The counts-only summary that is committed (16 D-09, D-11). It is written from a fixed template: counts, class keys, 15 D-numbers and the
-/// words match, differ, pass and fail. A sum is never shown as a figure. Before it is written, the privacy self-check looks for every value
+/// words match, differ, pass, fail, rehearsal and live. A sum is never shown as a figure. Before it is written, the privacy self-check looks for every value
 /// the run read and for a peso sign, and a clash means no file is written (T-16-41). A read value made only of digits, such as an order named
 /// "2026", cannot identify a person, so it is skipped before the check (16 D-66). The skip is only here (16 D-70): the shared check and the
 /// Phase 15 fit-check still search such values.
@@ -24,8 +24,9 @@ internal static partial class CommittedSummary
     /// <param name="rows">The row lists, of which only the counts are used.</param>
     /// <param name="readValues">Every name, email, id, note, description and server or database name the run read.</param>
     /// <param name="now">The local time, with the PC's offset.</param>
+    /// <param name="database">The kind of database the summary describes.</param>
     /// <returns>The file written, or the refusal with the section of the clash. A refusal leaves any earlier file as it was.</returns>
-    public static ReportWriteResult Save(string path, ReconciliationResult result, RowComparisonResult rows, IEnumerable<string?> readValues, DateTimeOffset now)
+    public static ReportWriteResult Save(string path, ReconciliationResult result, RowComparisonResult rows, IEnumerable<string?> readValues, DateTimeOffset now, ReconcileDatabase database = ReconcileDatabase.Rehearsal)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(result);
@@ -33,7 +34,7 @@ internal static partial class CommittedSummary
         ArgumentNullException.ThrowIfNull(readValues);
 
         var created = KeptCreated(path) ?? ReportFormat.Stamp(now);
-        var text = Render(result, rows, created, ReportFormat.Stamp(now));
+        var text = Render(result, rows, created, ReportFormat.Stamp(now), database);
 
         var privacy = PrivacySelfCheck.Examine(text, readValues.Where(static value => !DigitsOnly(value)), OwnWords.Value);
         if (privacy.Verdict != PrivacyVerdict.Clean)
@@ -50,8 +51,9 @@ internal static partial class CommittedSummary
     /// <param name="rows">The row lists.</param>
     /// <param name="created">The created stamp.</param>
     /// <param name="updated">The updated stamp.</param>
+    /// <param name="database">The kind of database the summary describes.</param>
     /// <returns>The text.</returns>
-    internal static string Render(ReconciliationResult result, RowComparisonResult rows, string created, string updated)
+    internal static string Render(ReconciliationResult result, RowComparisonResult rows, string created, string updated, ReconcileDatabase database = ReconcileDatabase.Rehearsal)
     {
         var text = new StringBuilder();
         Line(text, Title);
@@ -60,6 +62,7 @@ internal static partial class CommittedSummary
         Line(text, "This file holds counts only. It has no amounts, names, emails or order numbers (16 D-09, D-11). The full report is private.");
         Line(text);
         Line(text, result.Passed ? "Result: pass" : "Result: fail");
+        Line(text, "Database: " + Word(database));
 
         Line(text);
         Line(text, "## Counts per entity");
@@ -152,12 +155,16 @@ internal static partial class CommittedSummary
         [
             .. Letters().Matches(fixedText).Select(static match => match.Value)
                 .Concat(reasons.SelectMany(static key => Letters().Matches(key).Select(static match => match.Value)))
+                .Concat(Enum.GetValues<ReconcileDatabase>().Select(Word))
                 .Concat(empty.Entities.Select(static entity => entity.Entity))
                 .Concat(empty.Sums.Select(static sum => sum.Name))
                 .Concat(ReconcileArea.All)
                 .Distinct(StringComparer.OrdinalIgnoreCase),
         ];
     }
+
+    // The only words that say which database the summary describes. A real name is never printed.
+    private static string Word(ReconcileDatabase database) => database == ReconcileDatabase.Live ? "live" : "rehearsal";
 
     private static string? KeptCreated(string path)
     {
