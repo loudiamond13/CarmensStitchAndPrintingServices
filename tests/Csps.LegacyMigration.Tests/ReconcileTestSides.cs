@@ -79,28 +79,28 @@ internal sealed class ReconcileTestSides
             new FullExpensesRow { ExpenseId = 3, OrderId = 2, Description = "Ink", Amount = 55.25m, SpentDate = date.AddDays(4) });
         sides.Csps.AddRange(
             new CspsOrder(
-                "ORD-2025-L0001", 1, false, 1600m, 800m, 800m, 100m, 200m, Staff,
-                [new CspsItem(10, 150m, Staff, "Polo"), new CspsItem(5, 40m, Staff, "Cap")],
-                [new CspsPayment(800m, LegacyHolder.Id, Staff, "Payer One", new DateOnly(2025, 3, 5), CashId)],
-                [new CspsDiscount(true, 100m, Staff, "Club")],
-                [new CspsOrderExpense(200m, LegacyHolder.Id, Staff, "Thread", new DateOnly(2025, 3, 7), OrderExpenseCategory.OthersId)],
+                "ORD-2025-L0001", 1, false, 1600m, 800m, 800m, 100m, 200m, LegacyHolder.Id,
+                [new CspsItem(10, 150m, LegacyHolder.Id, "Polo"), new CspsItem(5, 40m, LegacyHolder.Id, "Cap")],
+                [new CspsPayment(800m, LegacyHolder.Id, LegacyHolder.Id, "Payer One", new DateOnly(2025, 3, 5), CashId)],
+                [new CspsDiscount(true, 100m, LegacyHolder.Id, "Club")],
+                [new CspsOrderExpense(200m, LegacyHolder.Id, LegacyHolder.Id, "Thread", new DateOnly(2025, 3, 7), OrderExpenseCategory.OthersId)],
                 0,
                 "A",
                 RemovedLine("Mar 4, 2025", "400.00") + "\n" + DiscountLine("Club"),
                 new DateOnly(2025, 3, 4),
                 OrderStatus.Completed),
             new CspsOrder(
-                "ORD-2025-L0002", 2, false, 550m, 100m, 450m, 50m, 55.25m, Staff,
-                [new CspsItem(3, 200m, Staff, "Shirt")],
-                [new CspsPayment(100m, LegacyHolder.Id, Staff, null, new DateOnly(2025, 3, 6), CashId)],
-                [new CspsDiscount(true, 50m, Staff, "Promo")],
-                [new CspsOrderExpense(55.25m, LegacyHolder.Id, Staff, "Ink", new DateOnly(2025, 3, 8), OrderExpenseCategory.OthersId)],
+                "ORD-2025-L0002", 2, false, 550m, 100m, 450m, 50m, 55.25m, LegacyHolder.Id,
+                [new CspsItem(3, 200m, LegacyHolder.Id, "Shirt")],
+                [new CspsPayment(100m, LegacyHolder.Id, LegacyHolder.Id, null, new DateOnly(2025, 3, 6), CashId)],
+                [new CspsDiscount(true, 50m, LegacyHolder.Id, "Promo")],
+                [new CspsOrderExpense(55.25m, LegacyHolder.Id, LegacyHolder.Id, "Ink", new DateOnly(2025, 3, 8), OrderExpenseCategory.OthersId)],
                 0,
                 "B",
                 DiscountLine("Promo"),
                 new DateOnly(2025, 3, 4),
                 OrderStatus.InProduction));
-        sides.Company.Add(new CspsCompanyExpense(1, 120m, LegacyHolder.Id, Staff, new DateOnly(2025, 3, 4), ExpenseCategory.OthersId, "Rent"));
+        sides.Company.Add(new CspsCompanyExpense(1, 120m, LegacyHolder.Id, LegacyHolder.Id, new DateOnly(2025, 3, 4), ExpenseCategory.OthersId, "Rent"));
         return sides;
     }
 

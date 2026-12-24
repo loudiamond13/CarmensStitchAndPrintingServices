@@ -31,9 +31,10 @@ internal static class ReconcileArea
     public const string Text = "Text";
     public const string OrderTypes = "Order types";
     public const string OrderRows = "Order rows";
+    public const string PeopleAndTimes = "People and times";
 
     /// <summary>Gets every area name.</summary>
-    public static IReadOnlyList<string> All { get; } = [Counts, Sums, OrderFigures, ExtraOrders, Attribution, CompanyExpenses, Text, OrderTypes, OrderRows];
+    public static IReadOnlyList<string> All { get; } = [Counts, Sums, OrderFigures, ExtraOrders, Attribution, CompanyExpenses, Text, OrderTypes, OrderRows, PeopleAndTimes];
 }
 
 /// <summary>The fixed names of the sums the reconciler compares.</summary>
@@ -166,6 +167,9 @@ internal sealed record ReconciliationResult(
 {
     /// <summary>Gets a value indicating whether nothing is unexplained.</summary>
     public bool Passed => Unexplained.Count == 0;
+
+    /// <summary>Gets how many records the people and times check compared.</summary>
+    public int PeopleAndTimesCompared { get; init; }
 
     /// <summary>Gets the explained classes that apply, each with its count.</summary>
     public IReadOnlyList<ExplainedLine> Explained =>
