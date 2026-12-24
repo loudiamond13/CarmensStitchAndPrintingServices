@@ -6,7 +6,7 @@ status: draft
 nyquist_compliant: false
 wave_0_complete: false
 created: "2026-12-23T18:19:03-06:00"
-updated: "2026-12-23T22:23:01-06:00"
+updated: "2026-12-24T02:40:10-06:00"
 ---
 
 # Phase 17: Validation Strategy
@@ -24,7 +24,7 @@ updated: "2026-12-23T22:23:01-06:00"
 | **Quick run command** | `CSPS_TEST_SQL=localdb dotnet test --project tests/Csps.LegacyMigration.Tests` |
 | **Doc tests** | `dotnet test --project tests/Csps.ArchitectureTests` |
 | **Full suite command** | the CI gate on the pull request (run the preflight before a full local run) |
-| **Estimated runtime** | not measured yet; plan 17-20 writes the measured time here |
+| **Estimated runtime** | 8 min 21 s for the whole LegacyMigration test project (936 tests), measured by plan 17-20 on the owner's PC while other tests ran |
 
 ---
 
