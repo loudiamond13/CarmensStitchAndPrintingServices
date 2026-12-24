@@ -383,6 +383,19 @@ public sealed partial class LegacyCutoverRunbookTests
     }
 
     [Fact]
+    public void ASecondCopyAndTheUploadComeBeforeTheDeletion()
+    {
+        var runbook = MarkdownDoc.Read(RunbookPath);
+        var undo = Section(runbook, UndoHeading);
+
+        ShouldHoldInOrder(
+            undo[undo.IndexOf(RouteB, StringComparison.Ordinal)..],
+            "- **(a)**", "second place off this PC", "17 D-24", "`db` folder", "same size", "Claude has said so", "- **(b)**", "- **(c)**", "Delete the live database",
+            "- **(e)**", "still in", "Restore Database");
+        ShouldHoldInOrder(Between(runbook, RebuildHeading, "1. Keep the holding page up"), "the drill has proven", "Route B (a)", "17 D-24", "yes");
+    }
+
+    [Fact]
     public void Step4CountsEveryOrder()
     {
         var step = Step(MarkdownDoc.Read(RunbookPath), 4);
