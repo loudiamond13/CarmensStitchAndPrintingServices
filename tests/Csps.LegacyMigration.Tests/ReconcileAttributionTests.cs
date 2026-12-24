@@ -2,6 +2,7 @@ using Csps.Domain.Identity;
 using Csps.Infrastructure.Identity;
 using Csps.Legacy.Shared.Source;
 using Csps.LegacyMigration.Reconciliation;
+using Csps.LegacyMigration.Reports;
 using Microsoft.EntityFrameworkCore;
 
 namespace Csps.LegacyMigration.Tests;
@@ -88,6 +89,17 @@ public sealed class ReconcileAttributionTests
     }
 
     [Fact]
+    public void TheCountLineSaysHowManyRecordsWereCompared()
+    {
+        var sides = ReconcileTestSides.Clean();
+
+        ShouldSay(sides.Compare(), sides.Rows(), "People and times: 2 records compared, 0 differences.");
+        ShouldSay(Reconciler.Compare(LegacySide.Empty, CspsSide.Empty), RowComparisonResult.Empty, "People and times: 0 records compared, 0 differences.");
+        sides.Csps[0] = sides.Csps[0] with { CreatedById = ReconcileTestSides.Staff };
+        ShouldSay(sides.Compare(), sides.Rows(), "People and times: 2 records compared, 1 differences.");
+    }
+
+    [Fact]
     public async Task AWrongCreatorOnAnImportedOrderMakesTheReconcileExitTwo()
     {
         var harness = await ToolHarness.CreateAsync();
@@ -98,8 +110,9 @@ public sealed class ReconcileAttributionTests
             var other = await AddAccountAsync(harness);
             using var folder = new ReportTempFolder();
             var request = folder.RequestFor(harness.Restore.ConnectionString, harness.Target.ConnectionString, Now);
-            var clean = await ReconcileCommand.RunAsync(request with { PrivateReportFolder = null, SummaryPath = null }, token);
+            var clean = await ReconcileCommand.RunAsync(request with { PrivateReportFolder = null }, token);
             clean.ExitCode.ShouldBe(ReconcileCommand.Passed, string.Join(Environment.NewLine, clean.Result.Unexplained));
+            (await File.ReadAllTextAsync(folder.SummaryPath, token)).Split('\n').ShouldContain("People and times: 3 records compared, 0 differences.");
 
             var context = harness.Target.CreateContext();
             await using (context.ConfigureAwait(false))
@@ -116,7 +129,17 @@ public sealed class ReconcileAttributionTests
             AreaCells(ReportTempFolder.Section(await folder.ReadPrivateAsync(), "Rejected")).ShouldBe([Area]);
             var summary = await File.ReadAllTextAsync(folder.SummaryPath, token);
             AreaCells(ReportTempFolder.Section(summary, "Rejected by area")).ShouldBe([Area]);
+            summary.Split('\n').ShouldContain("People and times: 3 records compared, 1 differences.");
         }
+    }
+
+    // The same line on screen, in the committed summary and in the private report's Summary.
+    private static void ShouldSay(ReconciliationResult result, RowComparisonResult rows, string line)
+    {
+        result.SummaryLines().ShouldContain(line);
+        CommittedSummary.Render(result, rows, "created", "updated").Split('\n').ShouldContain(line);
+        var report = PrivateReport.Render(result, rows, new Dictionary<Guid, string>(), "stamp");
+        ReportTempFolder.Section(report, "Summary").Split('\n').ShouldContain("- " + line);
     }
 
     // The clean pair with one legacy user paired to a staff account, and the first order's creator text set.
