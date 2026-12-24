@@ -1,6 +1,6 @@
 # Phase 17: Legacy Data Cutover - Discussion Log
 
-*Created: 2026-12-23T18:02:03-06:00 · Updated: 2026-12-23T18:02:03-06:00*
+*Created: 2026-12-23T18:02:03-06:00 · Updated: 2026-12-23T18:02:56-06:00*
 
 > **Audit trail only.** Do not use as input to planning, research, or execution agents.
 > Decisions are captured in CONTEXT.md. This log preserves the alternatives considered.
@@ -34,7 +34,7 @@
 
 ## Undo and point of no return
 
-The owner sent the backup message instead of answering, so none of these is a ruling.
+The owner first sent the backup message instead of answering. Asked again in the closing summary, the owner said "yes to all four", which takes every (R) option (D-10 to D-13).
 
 | Question | Options |
 |---|---|

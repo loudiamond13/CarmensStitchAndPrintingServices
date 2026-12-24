@@ -1,9 +1,9 @@
 # Phase 17: Legacy Data Cutover - Context
 
-*Created: 2026-12-23T18:02:03-06:00 · Updated: 2026-12-23T18:02:03-06:00*
+*Created: 2026-12-23T18:02:03-06:00 · Updated: 2026-12-23T18:02:56-06:00*
 
 **Gathered:** 2026-12-23
-**Status:** Ready for planning, with four undo questions still open (OPEN-1 to OPEN-4)
+**Status:** Ready for planning
 
 <domain>
 ## Phase Boundary
@@ -48,12 +48,11 @@ The site switch itself already happened in Phase 3. The mapping and the import r
 - **D-08:** **The live site is watched closely for 2 weeks.** Daily for the first 3 days, then twice a week. (owner, 2026-12-23)
 - **D-09:** **The owner does the watching with a short checklist, about 5 minutes each time.** Look for errors in the host log, sign in, open an order and a payment. The owner pastes counts only, never log lines with personal data, and Claude looks into anything odd. (owner, 2026-12-23)
 
-### Open: shown to the owner, not answered, not rulings
-The owner answered these four with the backup message (D-05). The "Suggested" text is Claude's recommendation only. **The planner must not treat it as approved.** Put one owner checkpoint before the runbook is final, and never run the live import while OPEN-1 or OPEN-3 is unanswered.
-- **OPEN-1, point of no return.** Suggested: when the owner accepts the sample orders. The holding page must come down for those checks, so a quote request sent in that gap is copied by hand before any undo. Other choices: when the page comes down, or at the first new staff order. — **Reversibility:** one-way — after this point, restoring the backup would lose newer live data.
-- **OPEN-2, practise the undo.** Suggested: once on the live site before the import, while the database is nearly empty. The control-panel restore has never been tried on this site. The risk: if it fails, the site could be down until the database is rebuilt. Other choice: only ask the host how it works.
-- **OPEN-3, a failed import.** Suggested: resume once if the run stops partway. After a second stop, or any difference in the report, restore the backup, reopen the site and try another day. Other choices: undo at the first problem, or fix on the spot.
-- **OPEN-4, how long to keep the legacy backup and the old site's files.** Suggested: 1 year, then ask the owner. Other choices: 90 days, or 10 years. Nothing is deleted until the owner rules.
+### Undo and point of no return
+- **D-10:** **The point of no return is when the owner accepts the sample orders** (D-06). The holding page comes down for those checks, so any quote request sent in that gap is copied by hand before an undo. After the owner's yes, problems are fixed forward. (owner, 2026-12-23) — **Reversibility:** one-way — after this point, restoring the backup would lose newer live data.
+- **D-11:** **The undo is practised once on the live site before the import,** while the database is nearly empty: holding page up, make and download a host backup, restore it in the control panel, check that the owner can sign in. The control-panel restore has never been tried on this site. The owner accepted the risk that a failed restore could keep the site down until the database is rebuilt. The rebuild steps are written down before the practice. (owner, 2026-12-23)
+- **D-12:** **A failed import gets one resume, then the undo.** If the run stops partway, resume it once. After a second stop, or any difference in the report, restore the backup, reopen the site and try another day. Nothing is fixed on the spot. (owner, 2026-12-23)
+- **D-13:** **The legacy backup and the old site's files are kept for 1 year after go-live, then the owner is asked.** Nothing is deleted without the owner's yes. (owner, 2026-12-23) — **Reversibility:** one-way — a deleted backup is the only full record of what was not imported.
 
 ### Claude's Discretion
 - The layout of the runbook, the watch checklist and the way the 10 sample orders are picked.
