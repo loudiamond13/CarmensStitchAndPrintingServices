@@ -4,10 +4,10 @@ current_phase: 17
 current_phase_name: Legacy Data Cutover
 status: executing
 stopped_at: Phase 17 planned (24 plans)
-last_updated: "2026-12-24T04:24:12.186Z"
-last_activity: 2026-12-23
-last_activity_desc: Phase 16 complete, Phase 17 is next
-state_head: 062bd8c46c016fd20b76fd869b62ac3792e7e1be
+last_updated: "2026-12-24T06:21:04.152Z"
+last_activity: 2026-12-24
+last_activity_desc: Phase 17 execution started
+state_head: b80434d76faa67c3bc7c27c81db8a044bfe15172
 progress:
   total_phases: 19
   completed_phases: 15
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 
 ## Current Position
 
-Phase: 17 (Legacy Data Cutover) — READY TO EXECUTE
-Plan: 24 plans ready, next is 17-01 and 17-02
-Status: Ready to execute
-Last activity: 2026-12-23 — Phase 16 complete, Phase 17 is next
+Phase: 17 (Legacy Data Cutover) — EXECUTING
+Plan: 1 of 24
+Status: Executing Phase 17
+Last activity: 2026-12-24 — Phase 17 execution started
 Previous: 2026-12-22 - Completed quick task 261222-rg4: Fix the flaky LegalPages title test
 Previous: 2026-12-09 - Completed plan 14-28: NVDA 89 of 89 Pass, VoiceOver flows 1 and 2 Pass, D.4 and D.5 Pass, staff app install Pass; rulings D-168 to D-171
 Previous: 2026-12-09 - Completed plan 14-27: ZAP on main, deploy, live audit and the live log check all passed; D-39 pin and the maintenance key stay Pending for the owner
