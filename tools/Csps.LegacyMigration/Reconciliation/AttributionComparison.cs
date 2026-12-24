@@ -18,7 +18,7 @@ internal static class AttributionComparison
     /// <summary>Compares the people and times of every legacy order that is in the target.</summary>
     /// <param name="legacy">The legacy rows.</param>
     /// <param name="csps">The target.</param>
-    /// <returns>The number of orders compared and one line per order that differs. A reason names the fields, never a value.</returns>
+    /// <returns>The number of orders compared and, per order, one line for its own fields and one for its status history. A reason names the fields, never a value.</returns>
     public static AttributionCheck Compare(LegacySide legacy, CspsSide csps)
     {
         ArgumentNullException.ThrowIfNull(legacy);
@@ -27,6 +27,7 @@ internal static class AttributionComparison
         var people = new LegacyPersonLookup(legacy.Users, csps.Staff);
         var byNumber = csps.Orders.ToDictionary(static order => order.Number, StringComparer.Ordinal);
         var createdTimes = CreatedTimes(legacy.Orders);
+        var statuses = legacy.Statuses.ToDictionary(static row => row.StatusId, static row => row.StatusName);
         var items = legacy.Items.ToLookup(static row => row.OrderId);
         var payments = legacy.Payments.Where(static row => row.IsDeleted != true).ToLookup(static row => row.OrderId);
         var discounts = legacy.Discounts.ToLookup(static row => row.OrderId);
@@ -62,6 +63,23 @@ internal static class AttributionComparison
                 (target.UpdatedById == updatedBy, "last changed by"),
                 (target.UpdatedAtUtc == (updatedBy is null ? null : statusChanged), "last changed time"),
                 (target.StatusChangedAtUtc == statusChanged, "status-changed time"));
+
+            // The history holds one row, from nothing to the legacy status, by the updater or else the holder (D-14).
+            if (target.StatusChanges is [var history])
+            {
+                Report(
+                    lines,
+                    number,
+                    "status history",
+                    (history.FromStatus is null, "from status"),
+                    (history.ToStatus == OrderRowComparison.ExpectedStatus(order, statuses), "to status"),
+                    (history.ChangedById == people.IdFor(order.UpdatedBy), "person"),
+                    (history.ChangedAtUtc == statusChanged, "time"));
+            }
+            else
+            {
+                Report(lines, number, "status history", (false, "row count"));
+            }
         }
 
         return new AttributionCheck(compared, lines);

@@ -135,6 +135,7 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
             .Include(static order => order.Payments)
             .Include(static order => order.Discounts)
             .Include(static order => order.Expenses)
+            .Include(static order => order.StatusChanges)
             .Include(static order => order.Images)
             .AsSplitQuery()
             .OrderBy(static order => order.Number)
@@ -208,5 +209,6 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
             row.CreatedAtUtc,
             row.UpdatedById,
             row.UpdatedAtUtc,
-            row.StatusChangedAtUtc);
+            row.StatusChangedAtUtc,
+            [.. row.StatusChanges.Select(static change => new CspsStatusChange(change.FromStatus, change.ToStatus, change.ChangedById, change.ChangedAtUtc))]);
 }

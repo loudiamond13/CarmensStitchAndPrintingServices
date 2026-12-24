@@ -102,7 +102,7 @@ internal static class OrderRowComparison
     }
 
     // Open is Pending, In Progress is In Production and Completed is Completed; any other word has no CSPS status.
-    private static OrderStatus? ExpectedStatus(FullOrdersRow order, Dictionary<int, string?> names) =>
+    internal static OrderStatus? ExpectedStatus(FullOrdersRow order, Dictionary<int, string?> names) =>
         order.StatusId is { } id && names.TryGetValue(id, out var name)
             ? name?.Trim().ToUpperInvariant() switch
             {
