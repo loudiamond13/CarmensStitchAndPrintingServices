@@ -6,8 +6,8 @@ namespace Csps.LegacyMigration.Reports;
 
 /// <summary>
 /// The private reconciliation report (16 D-10): one Markdown file with the sections Summary, Per entity, Per order, Transformed, Skipped,
-/// Rejected and Money on hand. It holds names and amounts, so it is written only inside the repository's own <c>_local</c> folder, which is never committed.
-/// Every list is sorted, so two runs over the same data give the same text apart from the timestamp line.
+/// Rejected, Money on hand and Sample orders. It holds names and amounts, so it is written only inside the repository's own <c>_local</c>
+/// folder, which is never committed. Every list is sorted, so two runs over the same data give the same text apart from the timestamp line.
 /// </summary>
 internal static class PrivateReport
 {
@@ -62,6 +62,7 @@ internal static class PrivateReport
         Skipped(text, result, rows, names);
         Rejected(text, result);
         MoneyOnHand(text, result, names);
+        SampleOrderTable(text, rows);
         return text.ToString();
     }
 
@@ -304,6 +305,26 @@ internal static class PrivateReport
         {
             var name = ReportFormat.Cell(names.GetValueOrDefault(person.UserId, "an account that was not found"));
             Line(text, $"| {name} | {ReportFormat.Money(person.Received)} | {ReportFormat.Money(person.Paid)} | {ReportFormat.Money(person.Change)} |");
+        }
+    }
+
+    // 17 D-06: the owner compares these in the staff pages and ticks each one. The committed summary never reads the list.
+    private static void SampleOrderTable(StringBuilder text, RowComparisonResult rows)
+    {
+        Heading(text, "Sample orders");
+        if (rows.SampleOrders.Count == 0)
+        {
+            Line(text, "No orders to check.");
+            return;
+        }
+
+        Line(text, "Open each order in the staff pages after the import and compare the figures. Look only, change nothing (17 D-06).");
+        Line(text);
+        Line(text, "| Order number | Why | Total | Paid | Balance | OK |");
+        Line(text, "|---|---|---|---|---|---|");
+        foreach (var order in rows.SampleOrders)
+        {
+            Line(text, $"| {ReportFormat.Cell(order.Number)} | {order.Reason} | {ReportFormat.Money(order.Total)} | {ReportFormat.Money(order.Paid)} | {ReportFormat.Money(order.Balance)} |  |");
         }
     }
 

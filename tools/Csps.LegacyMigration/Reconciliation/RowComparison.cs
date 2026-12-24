@@ -48,6 +48,9 @@ internal sealed record RowComparisonResult(
     /// <summary>Gets a result with nothing in it.</summary>
     public static RowComparisonResult Empty { get; } = new([], [], [], []);
 
+    /// <summary>Gets the orders for the owner to check by eye (17 D-06). Only the private report prints them.</summary>
+    public IReadOnlyList<SampleOrder> SampleOrders { get; init; } = [];
+
     /// <summary>Gets how many legacy users have no staff match only because the account they would match is deleted (15 D-58).</summary>
     public int DeletedAccountUsers => Users.Count(static user => user.DeletedAccountOnly);
 }
@@ -104,7 +107,10 @@ internal static class RowComparison
             [.. transformed.Distinct().OrderBy(static row => row.Entity, StringComparer.Ordinal).ThenBy(static row => row.LegacyId).ThenBy(static row => row.ReasonKey, StringComparer.Ordinal)],
             Skipped(legacy, numbers),
             [.. legacy.Images.OrderBy(static image => image.ImageId).Select(image => new ImageRow(image.ImageId, image.OrderId, numbers.GetValueOrDefault(image.OrderId)))],
-            Users(legacy, csps));
+            Users(legacy, csps))
+        {
+            SampleOrders = SampleOrders.Pick(legacy, result.Orders),
+        };
     }
 
     // 16 D-47 item 1: a value is listed alone only when rounding to two decimals changed it. The rest are counted in the result.
