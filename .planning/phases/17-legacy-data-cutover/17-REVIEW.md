@@ -1,11 +1,14 @@
 ---
 phase: 17-legacy-data-cutover
 created: 2026-12-24T01:43:16-06:00
-updated: 2026-12-24T03:28:04-06:00
+updated: 2026-12-24T04:18:05-06:00
 reviewed: 2026-12-24T01:43:16-06:00
 depth: standard
-files_reviewed: 27
+files_reviewed: 30
 files_reviewed_list:
+  - tools/Csps.LegacyMigration/Reconciliation/SampleOrders.cs
+  - tools/Csps.LegacyMigration/Reconciliation/RowComparison.cs
+  - tests/Csps.LegacyMigration.Tests/SampleOrdersTests.cs
   - tools/Csps.LegacyMigration/Reconciliation/AttributionComparison.cs
   - tools/Csps.LegacyMigration/Reconciliation/LegacyPersonLookup.cs
   - tools/Csps.LegacyMigration/Reconciliation/NoteNames.cs
@@ -35,9 +38,9 @@ files_reviewed_list:
   - docs/operations/legacy-rehearsal.md
 findings:
   critical: 0
-  warning: 4
-  info: 5
-  total: 9
+  warning: 8
+  info: 7
+  total: 15
   necessity: 0
 status: issues_found
 ---
@@ -182,3 +185,81 @@ No build or test was run (read-only review).
 **Failure case:** A `--live` string that names a server on this PC another way (`localhost`, a named pipe) with encryption on, or any other remote database such as a newly made or restored copy on the host, writes `17-RECONCILIATION-SUMMARY.md` with `Database: live`. It can replace the live record that was signed off. The change would show in git before a commit.
 **Fix:** Say in the guide that only the LocalDB instance name counts as this PC, and that after the sign-off `reconcile --live` is not run again without saving the signed file. Changing what the guard treats as this PC is the owner's call.
 **Outcome:** fixed in f1892c14: the guide says which name counts as this PC, and warns against a new live reconcile after sign-off. The guard is unchanged
+
+## Waves 5 and 6
+
+**Reviewed:** 2026-12-24T04:16:00-06:00
+**Depth:** standard
+**Range:** `8d410954..e39e3089`
+**Status:** issues_found
+
+**Files:**
+
+- `tools/Csps.LegacyMigration/`: `Reconciliation/SampleOrders.cs`, `Reconciliation/RowComparison.cs`, `Reports/PrivateReport.cs`
+- `tests/Csps.LegacyMigration.Tests/`: `SampleOrdersTests.cs`, `ReportTests.cs`
+- `tests/Csps.ArchitectureTests/LegacyCutoverRunbookTests.cs`
+- `docs/operations/`: `legacy-cutover.md`, `legacy-rehearsal.md`
+
+### Summary
+
+No blocker was found. There are four warnings and two notes. All four warnings are places where the page can send the owner the wrong way on or after the day.
+
+Checked and found sound:
+
+- **Error count command:** the server writes its log with `CompactJsonFormatter`, so an error line holds `"@l":"Error"` or `"@l":"Fatal"`, as the command expects.
+- **Commands:** the script parameters, workflow actions and tool verbs on the page exist. The CI package holds `csps-migrations.sql` where step 2 looks for it.
+- **Tool sentences:** no quoted line was found that the tool does not print.
+- **Sample orders and privacy:** the order numbers go only to the private report. None reaches the screen or the committed summary.
+- **Tests:** no new test was found that cannot fail.
+
+No build or test was run (read-only review).
+
+### WR-05: A command typed without `--live` reads as success, and the stop table can turn it into an undo
+
+**File:** `docs/operations/legacy-cutover.md:569` and `:579`, also `:433-441`, `:457-474` and `:480-486`; `tools/Csps.LegacyMigration/Program.cs:152-164`; `tools/Csps.LegacyMigration/Importing/ImportCommand.cs:74-84` and `:248-252`
+**Issue:** Without `--live`, the tool runs on the rehearsal database, which still holds the full rehearsal import. `import` then prints `This database already holds the full legacy import.` and ends with 2, before it looks for a dry run receipt. Row 569 says "Everything is in. Go on to step 11", and `:579` says the import counts as started. `reconcile` without `--live` can pass with the same numbers as a live pass and prints both `Written:` lines. Neither the screen nor the private report says which database was used. No step checks for the target lines or for `Database: live`.
+**Failure case:** The owner types `import` without `--live`. No hidden prompt shows. The row for the sentence on screen says everything is in, so step 11 runs. A correct `reconcile --live` then compares an empty live database and says `Cutover is blocked`. Row 571 orders the undo: a restore of the live database (or a delete and a new one, on Route B) for a run that wrote nothing. If `--live` is left out of the reconcile too, the rehearsal result is taken as the live proof until the sample orders are not found.
+**Fix:** In row 569 add: "Only if the two `Target` lines showed above it. If they did not, you left out `--live`: the live database was not touched. Type the command again. This does not use up the resume." Say the same in `:579`. In step 11 add to "Stop if": no hidden prompt or no `Target` lines means the command ran on the PC, so run it again with `--live`. In step 12, before the sign-off, have Claude confirm that `17-RECONCILIATION-SUMMARY.md` says `Database: live` and was written by this run. A code change would help too: print the `Database:` line on the screen and in the private report.
+**Outcome:** fixed in baaf53bb (test) and 2cc03538
+
+### WR-06: Step 14 does not say that the Orders page hides old orders, so sample orders look missing
+
+**File:** `docs/operations/legacy-cutover.md:524`, also `:667`; `web/src/modules/admin/hooks/useOrdersListParams.ts:45`; `src/Csps.Infrastructure/Orders/OrderReader.cs:105-125`
+**Issue:** The Orders page opens on "Active + recent". It hides orders that were completed or cancelled more than 30 days ago. A search runs inside that filter, so typing such an order number finds nothing. Imported orders keep their old status dates, so finished old samples, such as the oldest, are hidden. Step 14 only says to open each order in the staff pages.
+**Failure case:** The owner searches for the first sample number and gets no result. It looks like a lost order. The owner follows "Stop if" and does not say yes, or says no in step 15, and the undo throws away a correct import. All this time the site stays open.
+**Fix:** In step 14 add: "On the Orders page, set Status to All statuses first. Then search for the order number." Add a doc fact for it, as for step 4.
+**Outcome:** fixed in baaf53bb (test) and 2cc03538
+
+### WR-07: Ctrl+C at a prompt counts as a stop and can force the undo
+
+**File:** `docs/operations/legacy-cutover.md:565` and `:568`, also `:553` and `:579`; `tools/Csps.LegacyMigration/Program.cs:153-156`, `:174-176` and `:199-204`
+**Issue:** Ctrl+C at `Connection string (hidden):` or at `Type the database name to continue:` ends with exit code 1, `The run was cancelled. Nothing partial was written`, then `The run was in the step "starting"`. Nothing was read or written. Row 565 treats every cancelled import as a stop: use the one resume, or undo if it is used. Ruling 17 D-21 says only a resume that really ran and stopped counts.
+**Failure case:** During the resume the owner sees that the wrong string was pasted and presses Ctrl+C at the database name prompt instead of Enter. Row 565 says the resume is now used, so the undo follows. A first import cancelled the same way counts as started and uses up the resume.
+**Fix:** In row 565 add: "If the next line names the step "starting", you stopped at a prompt. Nothing was read or written. Type the command again. This does not use up the resume (17 D-21)." Add the same exception to `:579`.
+**Outcome:** fixed in baaf53bb (test) and 2cc03538
+
+### WR-08: The watch can skip log files that hold errors
+
+**File:** `docs/operations/legacy-cutover.md:658`; `src/Csps.Server/Logging/LogFileSettings.cs:48-52`
+**Issue:** Each check downloads the `csps-<date>.json` files "from the day of your last check up to today". Two gaps follow.
+
+1. The date in the file name is the host's local date. The host's time zone is not recorded. If the host is behind Manila, as a server set to US time would be, the file of the day before is still being written after a morning check. The next check starts one date later and never downloads it again.
+2. A full file rolls over at 10 MB to a name such as `csps-<date>_001.json`. That does not match `csps-<date>.json`.
+
+**Failure case:** The host is on US time. The owner checks at 9 in the morning. An error three hours later goes into the file dated the day before. The next check skips that file, and the watch can close with 0 errors. The hours right after the import can be missed the same way, because day 1 starts at day 0.
+**Fix:** Say: "download every `csps-*.json` file dated from the day before your last check up to the newest one, also those ending in `_001` and so on". For day 1, start one day before day 0. The page already allows a line to be counted twice.
+**Outcome:** fixed in baaf53bb (test) and 2cc03538
+
+### IN-06: A sample case with no fitting order is left out without a word
+
+**File:** `tools/Csps.LegacyMigration/Reconciliation/SampleOrders.cs:57-60`; `tools/Csps.LegacyMigration/Reports/PrivateReport.cs:312-329`
+**Issue:** `Take` returns when no order fits a case. The report then lists its orders with no hint that, for example, none of them has a deleted payment. 17 D-06 names these cases. A wrong legacy flag or an empty lookup would look the same as a full list. With the expected real data each case should find an order.
+**Fix:** Keep the names of the cases that found no order and print them under the table, for example "No order fits: has a deleted payment kept as a note."
+**Outcome:** deferred: the real backup has an order for every case, the Why column shows which cases are covered, and the owner checks them in the rehearsal (plan 17-08, Task 2). Take it up if the rehearsal report misses a case
+
+### IN-07: No instruction if the counts are wrong after a restore
+
+**File:** `docs/operations/legacy-cutover.md:268` and `:585-587`
+**Issue:** Item 6 says the counts must equal the counts written with the backup, but not what to do if they do not. "After an undo on the day" covers only the case where the counts are right. By then item 4 has already opened the site.
+**Fix:** Add to item 6: "If they differ by more than new quote requests, put the holding page up again and tell Claude. Do not start another try."
+**Outcome:** fixed in baaf53bb (test) and 2cc03538
