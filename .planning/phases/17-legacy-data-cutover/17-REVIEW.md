@@ -255,7 +255,7 @@ No build or test was run (read-only review).
 **File:** `tools/Csps.LegacyMigration/Reconciliation/SampleOrders.cs:57-60`; `tools/Csps.LegacyMigration/Reports/PrivateReport.cs:312-329`
 **Issue:** `Take` returns when no order fits a case. The report then lists its orders with no hint that, for example, none of them has a deleted payment. 17 D-06 names these cases. A wrong legacy flag or an empty lookup would look the same as a full list. With the expected real data each case should find an order.
 **Fix:** Keep the names of the cases that found no order and print them under the table, for example "No order fits: has a deleted payment kept as a note."
-**Outcome:** deferred: the real backup has an order for every case, the Why column shows which cases are covered, and the owner checks them in the rehearsal (plan 17-08, Task 2). Take it up if the rehearsal report misses a case
+**Outcome:** deferred: the known counts show discounts, deleted payments and expenses in the real data (an unpaid balance is not confirmed yet), the Why column shows which cases are covered, and the owner checks them in the rehearsal (plan 17-08, Task 2). Take it up if the rehearsal report misses a case
 
 ### IN-07: No instruction if the counts are wrong after a restore
 
