@@ -195,5 +195,9 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
             row.CustomerName,
             row.Notes,
             row.OrderDate,
-            row.Status);
+            row.Status,
+            row.CreatedAtUtc,
+            row.UpdatedById,
+            row.UpdatedAtUtc,
+            row.StatusChangedAtUtc);
 }
