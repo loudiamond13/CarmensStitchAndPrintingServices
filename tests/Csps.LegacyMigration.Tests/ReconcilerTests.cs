@@ -360,6 +360,10 @@ public sealed partial class ReconcilerTests
         var snapshot = ReconcileTestSides.Clean();
         snapshot.Orders[0].OrderDate = new DateTime(2025, 12, 31, 17, 0, 0, DateTimeKind.Unspecified);
         snapshot.Csps[0] = snapshot.Csps[0] with { Number = "ORD-2026-L0001", OrderDate = new DateOnly(2026, 1, 1) };
+        // Order 1 is now later than every part of it, and order 2 no longer shares its stored time.
+        var moved = new DateTimeOffset(2025, 12, 31, 17, 0, 0, TimeSpan.Zero);
+        snapshot.Stamp(0, moved, moved);
+        snapshot.Stamp(1, new DateTimeOffset(2025, 3, 4, 2, 30, 0, TimeSpan.Zero), snapshot.Csps[1].StatusChangedAtUtc);
 
         var result = snapshot.Compare();
 

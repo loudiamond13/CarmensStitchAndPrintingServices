@@ -88,7 +88,9 @@ internal sealed class ReconcileTestSides
                 "A",
                 RemovedLine("Mar 4, 2025", "400.00") + "\n" + DiscountLine("Club"),
                 new DateOnly(2025, 3, 4),
-                OrderStatus.Completed),
+                OrderStatus.Completed,
+                CreatedAtUtc: new DateTimeOffset(2025, 3, 4, 2, 30, 0, TimeSpan.Zero),
+                StatusChangedAtUtc: new DateTimeOffset(2025, 3, 7, 2, 30, 0, TimeSpan.Zero)),
             new CspsOrder(
                 "ORD-2025-L0002", 2, false, 550m, 100m, 450m, 50m, 55.25m, LegacyHolder.Id,
                 [new CspsItem(3, 200m, LegacyHolder.Id, "Shirt")],
@@ -99,10 +101,16 @@ internal sealed class ReconcileTestSides
                 "B",
                 DiscountLine("Promo"),
                 new DateOnly(2025, 3, 4),
-                OrderStatus.InProduction));
+                OrderStatus.InProduction,
+                // The two orders share a stored time, so the second is created one millisecond later.
+                CreatedAtUtc: new DateTimeOffset(2025, 3, 4, 2, 30, 0, 1, TimeSpan.Zero),
+                StatusChangedAtUtc: new DateTimeOffset(2025, 3, 8, 2, 30, 0, TimeSpan.Zero)));
         sides.Company.Add(new CspsCompanyExpense(1, 120m, LegacyHolder.Id, LegacyHolder.Id, new DateOnly(2025, 3, 4), ExpenseCategory.OthersId, "Rent"));
         return sides;
     }
+
+    public void Stamp(int index, DateTimeOffset created, DateTimeOffset statusChanged) =>
+        Csps[index] = Csps[index] with { CreatedAtUtc = created, StatusChangedAtUtc = statusChanged };
 
     public LegacySide BuildLegacy() => new(Orders, Items, Payments, Discounts, Expenses, OrderTypeIds, 2, 1, 3, 3) { Users = Users, Statuses = Statuses };
 

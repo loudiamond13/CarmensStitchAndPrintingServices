@@ -56,6 +56,10 @@ internal sealed record CspsOrderExpense(decimal Amount, Guid PaidByUserId, Guid?
 /// <param name="Notes">The stored order notes, or null when there are none.</param>
 /// <param name="OrderDate">The stored order date; the default date stands for a value that was not read.</param>
 /// <param name="Status">The stored status, or null when it was not read.</param>
+/// <param name="CreatedAtUtc">When it was created; the default time stands for a value that was not read, and never equals a real one.</param>
+/// <param name="UpdatedById">Who last changed it, or null when nobody did.</param>
+/// <param name="UpdatedAtUtc">When it was last changed, or null when it never was.</param>
+/// <param name="StatusChangedAtUtc">When its status last changed; the default time stands for a value that was not read, and never equals a real one.</param>
 internal sealed record CspsOrder(
     string Number,
     int LegacyId,
@@ -74,7 +78,11 @@ internal sealed record CspsOrder(
     string CustomerName = "",
     string? Notes = null,
     DateOnly OrderDate = default,
-    OrderStatus? Status = null);
+    OrderStatus? Status = null,
+    DateTimeOffset CreatedAtUtc = default,
+    Guid? UpdatedById = null,
+    DateTimeOffset? UpdatedAtUtc = null,
+    DateTimeOffset StatusChangedAtUtc = default);
 
 /// <summary>One company expense of the target that carries a legacy id.</summary>
 /// <param name="LegacyId">The legacy expense id.</param>

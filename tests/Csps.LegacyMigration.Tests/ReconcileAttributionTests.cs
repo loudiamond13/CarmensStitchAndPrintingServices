@@ -15,6 +15,7 @@ public sealed class ReconcileAttributionTests
 {
     private const string Area = "People and times";
     private const string FirstOrder = "ORD-2025-L0001";
+    private const string SecondOrder = "ORD-2025-L0002";
     private const string WrongCreator = "order: created by differs";
     private const string Email = "ada@example.invalid";
 
@@ -99,6 +100,146 @@ public sealed class ReconcileAttributionTests
         ShouldSay(sides.Compare(), sides.Rows(), "People and times: 2 records compared, 1 differences.");
     }
 
+    [Theory]
+    [InlineData("created time")]
+    [InlineData("last changed by")]
+    [InlineData("last changed time")]
+    [InlineData("status-changed time")]
+    public void AStampOfAnOrderThatDiffersByItselfIsNamed(string field)
+    {
+        var sides = ReconcileTestSides.Clean();
+        // A person text that matches nobody: the holder changed the order, at its status-changed time.
+        sides.Orders[0].UpdatedBy = "nobody";
+        var order = sides.Csps[0] with { UpdatedById = LegacyHolder.Id, UpdatedAtUtc = sides.Csps[0].StatusChangedAtUtc };
+        sides.Csps[0] = order;
+        Lines(sides).ShouldBeEmpty();
+        var millisecond = TimeSpan.FromMilliseconds(1);
+
+        sides.Csps[0] = field switch
+        {
+            "created time" => order with { CreatedAtUtc = order.CreatedAtUtc + millisecond },
+            "last changed by" => order with { UpdatedById = ReconcileTestSides.Staff },
+            "last changed time" => order with { UpdatedAtUtc = order.UpdatedAtUtc + millisecond },
+            _ => order with { StatusChangedAtUtc = order.StatusChangedAtUtc + millisecond },
+        };
+
+        Lines(sides).ShouldBe([new UnexplainedLine(Area, FirstOrder, $"order: {field} differs")]);
+    }
+
+    [Fact]
+    public void TwoWrongFieldsOfAnOrderShareOneLine()
+    {
+        var sides = ReconcileTestSides.Clean();
+        sides.Csps[0] = sides.Csps[0] with { CreatedById = ReconcileTestSides.Staff, CreatedAtUtc = default };
+
+        Lines(sides).ShouldBe([new UnexplainedLine(Area, FirstOrder, "order: created by, created time differ")]);
+    }
+
+    [Fact]
+    public void OrdersThatShareAStoredTimeStepInLegacyIdOrder()
+    {
+        var sides = ReconcileTestSides.Clean();
+        sides.Orders.Reverse();
+        Lines(sides).ShouldBeEmpty();
+
+        sides.Stamp(1, sides.Csps[0].CreatedAtUtc, sides.Csps[1].StatusChangedAtUtc);
+
+        Lines(sides).ShouldBe([new UnexplainedLine(Area, SecondOrder, "order: created time differs")]);
+    }
+
+    [Fact]
+    public void ATiedGroupStaysBelowTheNextStoredTime()
+    {
+        var sides = ReconcileTestSides.Clean();
+        sides.Orders.Add(new FullOrdersRow { OrderId = 3, OrderDate = sides.Orders[0].OrderDate.GetValueOrDefault().AddMilliseconds(1) });
+
+        // Two orders share the time and the next one is 1 ms later, so the step is half of that.
+        Lines(sides).ShouldBe([new UnexplainedLine(Area, SecondOrder, "order: created time differs")]);
+        sides.Stamp(1, sides.Csps[0].CreatedAtUtc.AddTicks(TimeSpan.TicksPerMillisecond / 2), sides.Csps[1].StatusChangedAtUtc);
+        Lines(sides).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ANamedUpdaterIsExpectedAtTheStatusChangedTime()
+    {
+        var sides = WithAMatchedUser(null);
+        sides.Orders[0].UpdatedBy = "   ";
+        Lines(sides).ShouldBeEmpty();
+        sides.Orders[0].UpdatedBy = "ada.user";
+
+        Lines(sides).ShouldBe([new UnexplainedLine(Area, FirstOrder, "order: last changed by, last changed time differ")]);
+        sides.Csps[0] = sides.Csps[0] with { UpdatedById = Account, UpdatedAtUtc = sides.Csps[0].StatusChangedAtUtc };
+        Lines(sides).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("item created")]
+    [InlineData("item changed")]
+    [InlineData("payment date")]
+    [InlineData("payment changed")]
+    [InlineData("discount changed")]
+    [InlineData("expense spent")]
+    [InlineData("expense changed")]
+    public void TheLatestDateOnAPartOfAnOrderIsItsStatusChangedTime(string part)
+    {
+        var sides = ReconcileTestSides.Clean();
+        var later = new DateTime(2025, 6, 1, 8, 0, 0, DateTimeKind.Unspecified);
+        SetDate(sides, part, later);
+
+        Lines(sides).ShouldBe([new UnexplainedLine(Area, FirstOrder, "order: status-changed time differs")]);
+        sides.Stamp(0, sides.Csps[0].CreatedAtUtc, new DateTimeOffset(later, TimeSpan.Zero));
+        Lines(sides).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("deleted payment")]
+    [InlineData("discount date")]
+    [InlineData("company expense")]
+    public void ADateThatIsNoPartOfTheImportedOrderDoesNotCount(string part)
+    {
+        var sides = ReconcileTestSides.Clean();
+        SetDate(sides, part, new DateTime(2025, 6, 1, 8, 0, 0, DateTimeKind.Unspecified));
+
+        Lines(sides).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void AnOrderWithNoDateOrNoTargetOrderGivesNoLineHere()
+    {
+        var sides = ReconcileTestSides.Clean();
+        sides.Orders[0].OrderDate = null;
+        sides.Csps[0] = sides.Csps[0] with { CreatedAtUtc = default };
+        sides.Csps.RemoveAt(1);
+
+        Lines(sides).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task AnImportedOrdersStampsAreReadFromTheTarget()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            var token = TestContext.Current.CancellationToken;
+            (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
+            var context = harness.Target.CreateContext();
+            await using (context.ConfigureAwait(false))
+            {
+                var stored = await context.Orders.AsNoTracking().SingleAsync(static order => order.Number == FirstOrder, token);
+                var target = await TargetReadContext.OpenAsync(harness.Target.ConnectionString, token);
+                await using (target.ConfigureAwait(false))
+                {
+                    var read = (await CspsSide.ReadAsync(target, token)).Orders.Single(static order => order.Number == FirstOrder);
+
+                    stored.UpdatedById.ShouldNotBeNull();
+                    stored.UpdatedAtUtc.ShouldNotBeNull();
+                    (read.CreatedAtUtc, read.UpdatedById, read.UpdatedAtUtc, read.StatusChangedAtUtc)
+                        .ShouldBe((stored.CreatedAtUtc, stored.UpdatedById, stored.UpdatedAtUtc, stored.StatusChangedAtUtc));
+                }
+            }
+        }
+    }
+
     [Fact]
     public async Task AWrongCreatorOnAnImportedOrderMakesTheReconcileExitTwo()
     {
@@ -130,6 +271,48 @@ public sealed class ReconcileAttributionTests
             var summary = await File.ReadAllTextAsync(folder.SummaryPath, token);
             AreaCells(ReportTempFolder.Section(summary, "Rejected by area")).ShouldBe([Area]);
             summary.Split('\n').ShouldContain("People and times: 3 records compared, 1 differences.");
+        }
+    }
+
+    // Gives one dated part of the first order the given date. The deleted payment and the company expense are no part of the imported order.
+    private static void SetDate(ReconcileTestSides sides, string part, DateTime date)
+    {
+        switch (part)
+        {
+            case "item created":
+                sides.Items[0].CreatedDate = date;
+                break;
+            case "item changed":
+                sides.Items[0].UpdatedDate = date;
+                break;
+            case "payment date":
+                sides.Payments[0].PaymentDate = date;
+                break;
+            case "payment changed":
+                sides.Payments[0].UpdatedDate = date;
+                break;
+            case "deleted payment":
+                sides.Payments[1].PaymentDate = date;
+                sides.Payments[1].UpdatedDate = date;
+                break;
+            case "discount changed":
+                sides.Discounts[0].UpdateDate = date;
+                break;
+            case "discount date":
+                sides.Discounts[0].DiscountDate = date;
+                break;
+            case "expense spent":
+                sides.Expenses[1].SpentDate = date;
+                break;
+            case "expense changed":
+                sides.Expenses[1].UpdatedDate = date;
+                break;
+            case "company expense":
+                sides.Expenses[0].OrderId = 1;
+                sides.Expenses[0].SpentDate = date;
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(part), part, "Not a dated part.");
         }
     }
 
