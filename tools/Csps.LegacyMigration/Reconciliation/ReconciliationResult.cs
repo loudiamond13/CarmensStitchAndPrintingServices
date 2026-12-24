@@ -31,9 +31,10 @@ internal static class ReconcileArea
     public const string Text = "Text";
     public const string OrderTypes = "Order types";
     public const string OrderRows = "Order rows";
+    public const string PeopleAndTimes = "People and times";
 
     /// <summary>Gets every area name.</summary>
-    public static IReadOnlyList<string> All { get; } = [Counts, Sums, OrderFigures, ExtraOrders, Attribution, CompanyExpenses, Text, OrderTypes, OrderRows];
+    public static IReadOnlyList<string> All { get; } = [Counts, Sums, OrderFigures, ExtraOrders, Attribution, CompanyExpenses, Text, OrderTypes, OrderRows, PeopleAndTimes];
 }
 
 /// <summary>The fixed names of the sums the reconciler compares.</summary>

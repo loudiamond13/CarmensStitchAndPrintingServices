@@ -36,6 +36,7 @@ internal static class Reconciler
         unexplained.AddRange(OrderRowComparison.Compare(legacy, csps));
         unexplained.AddRange(CompanyExpenseRows.Compare(legacy, csps));
         unexplained.AddRange(TextComparison.Compare(legacy, csps).Unexplained);
+        unexplained.AddRange(AttributionComparison.Compare(legacy, csps).Lines);
         unexplained.AddRange(OrderTypeLines(legacy));
         unexplained.AddRange(gaps.Select(static gap => new UnexplainedLine(ReconcileArea.Attribution, gap.Record, gap.Kind)));
 
