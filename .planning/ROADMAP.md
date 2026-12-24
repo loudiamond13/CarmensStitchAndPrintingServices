@@ -1,6 +1,6 @@
 # Roadmap: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-24T01:41:58-06:00*
+*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-24T02:13:38-06:00*
 
 ## Overview
 
@@ -1794,7 +1794,7 @@ Plans:
 
 **Research flag:** Closed: the tool connects to the live database from the owner's PC, proven by `16-LIVE-DRY-RUN.md`.
 
-**Plans:** 4/24 plans executed
+**Plans:** 5/24 plans executed
 
 Plans:
 **Wave 1**
@@ -1806,7 +1806,7 @@ Plans:
 - [x] 17-04-PLAN.md (wave 2): runbook part 1: before the day, the undo by either restore route, and the rebuild (D-10, D-11, D-15, D-17, D-18)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 17-03-PLAN.md (wave 3): the same check for items, payments, discounts, expenses and company expenses (D-07)
+- [x] 17-03-PLAN.md (wave 3): the same check for items, payments, discounts, expenses and company expenses (D-07)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 17-20-PLAN.md (wave 4): the new check is proven against the real import, column by column
@@ -1936,7 +1936,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 17. Decimal insertion
 | 14. Hardening & Release Readiness | 43/43 | Complete    | 2026-12-09 |
 | 15. Legacy Discovery & Mapping | 19/19 | Complete    | 2026-12-11 |
 | 16. Legacy Data Import | 38/38 | Complete    | 2026-12-23 |
-| 17. Legacy Data Cutover | 4/24 | In Progress | - |
+| 17. Legacy Data Cutover | 5/24 | In Progress | - |
 
 ## Backlog
 
