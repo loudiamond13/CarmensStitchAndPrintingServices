@@ -679,7 +679,7 @@ public sealed partial class LegacyCutoverRunbookTests
     {
         var step = Step(MarkdownDoc.Read(RunbookPath), 16);
 
-        ShouldHoldInOrder(step, "step 15", "14 D-131", "91", "Deleted Orders", DrillScript, "your yes", "`db` folder", "copies on your PC stay");
+        ShouldHoldInOrder(step, "step 15", "91", "Deleted Orders", "14 D-131", DrillScript, "your yes", "`db` folder", "copies on your PC stay");
     }
 
     [Fact]
