@@ -130,7 +130,7 @@ public sealed class TargetGuardTests
             run.Output.ShouldContain("Written: the private report.");
             run.Output.ShouldContain("Written: the committed summary.");
             run.Error.ShouldBeEmpty();
-            File.Exists(harness.SummaryPath).ShouldBeTrue();
+            (await File.ReadAllTextAsync(harness.SummaryPath, TestContext.Current.CancellationToken)).Split('\n').ShouldContain("Database: rehearsal");
             Directory.EnumerateFiles(harness.PrivateReportFolder, "reconciliation-*.md").Count().ShouldBe(1);
             run.Output.ShouldNotContain(harness.RestoreDatabaseName);
             run.Output.ShouldNotContain(harness.TargetDatabaseName);
@@ -153,8 +153,8 @@ public sealed class TargetGuardTests
             var run = await ToolHarness.RunWithSeamsAsync(seams, "reconcile", "--live");
 
             run.ExitCode.ShouldBe(Program.Succeeded, run.Error + run.Output);
-            File.Exists(harness.LiveSummaryPath).ShouldBeTrue();
             File.Exists(harness.SummaryPath).ShouldBeFalse();
+            (await File.ReadAllTextAsync(harness.LiveSummaryPath, TestContext.Current.CancellationToken)).Split('\n').ShouldContain("Database: live");
         }
     }
 

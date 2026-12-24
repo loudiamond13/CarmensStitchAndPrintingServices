@@ -100,6 +100,35 @@ public sealed partial class ReportTests
         }
     }
 
+    [Theory]
+    [InlineData(false, "Database: rehearsal")]
+    [InlineData(true, "Database: live")]
+    public void TheDatabaseLineFollowsTheResultLine(bool live, string expected)
+    {
+        var lines = CommittedSummary.Render(EmptyResult(), RowComparisonResult.Empty, "created", "updated", Kind(live)).Split('\n').ToList();
+
+        var result = lines.IndexOf("Result: pass");
+        result.ShouldBeGreaterThanOrEqualTo(0);
+        lines[result + 1].ShouldBe(expected);
+        lines.FindIndex(static line => line.StartsWith("## ", StringComparison.Ordinal)).ShouldBeGreaterThan(result + 1);
+    }
+
+    [Theory]
+    [InlineData(false, "live")]
+    [InlineData(false, "rehearsal")]
+    [InlineData(false, "Database")]
+    [InlineData(true, "live")]
+    [InlineData(true, "rehearsal")]
+    [InlineData(true, "Database")]
+    public void ALegacyTextThatIsAWordOfTheDatabaseLineDoesNotStopTheSummary(bool live, string word)
+    {
+        using var folder = new ReportTempFolder();
+
+        var outcome = CommittedSummary.Save(folder.SummaryPath, EmptyResult(), RowComparisonResult.Empty, [word], FirstRun, Kind(live));
+
+        outcome.Written.ShouldBeTrue();
+    }
+
     [Fact]
     public async Task ThePrivateReportHasTheSevenSectionsInOrder()
     {
@@ -519,6 +548,8 @@ public sealed partial class ReportTests
         outcome.Result.Passed.ShouldBe(!unexplained);
         outcome.ReportsRefused.ShouldBe(refused);
     }
+
+    private static ReconcileDatabase Kind(bool live) => live ? ReconcileDatabase.Live : ReconcileDatabase.Rehearsal;
 
     private static ReconciliationResult EmptyResult() => Reconciler.Compare(LegacySide.Empty, CspsSide.Empty);
 

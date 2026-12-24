@@ -28,6 +28,9 @@ public sealed partial class LegacyCutoverRunbookTests
     private const string BackupGuidePath = "docs/operations/backup-restore.md";
     private const string CloudinaryGuidePath = "docs/operations/cloudinary-setup.md";
     private const string CompanyExpensesPath = "docs/api/company-expenses.md";
+    private const string RehearsalGuidePath = "docs/operations/legacy-rehearsal.md";
+    private const string PhaseFolder = ".planning/phases/17-legacy-data-cutover/";
+    private const string SignedSummary = "16-RECONCILIATION-SUMMARY.md";
 
     [Fact]
     public void TheCutoverRequirementsFollowTheOwnersRulings()
@@ -112,6 +115,33 @@ public sealed partial class LegacyCutoverRunbookTests
 
         guide.ShouldContain("17 D-05");
         guide.ShouldNotContain("backups are deferred", Case.Insensitive);
+    }
+
+    [Fact]
+    public void TheRehearsalGuideNamesThePhase17Files()
+    {
+        var guide = MarkdownDoc.Read(RehearsalGuidePath);
+
+        foreach (var phrase in new[]
+        {
+            PhaseFolder + "17-REHEARSAL-RECONCILIATION.md",
+            PhaseFolder + "17-RECONCILIATION-SUMMARY.md",
+            "`Database: rehearsal`",
+            "`Database: live`",
+            "People and times",
+            "who created, received, paid for and last changed each record",
+            "who set each order's status",
+            "17 D-07, D-14",
+            "0 records compared",
+        })
+        {
+            guide.ShouldContain(phrase, Case.Sensitive, $"The rehearsal guide must mention '{phrase}'.");
+        }
+
+        // The Phase 16 file is named only as the signed record, never as the file a run writes.
+        var signed = MarkdownDoc.Lines(guide).Where(static line => line.Contains(SignedSummary, StringComparison.Ordinal)).ToList();
+        signed.ShouldNotBeEmpty();
+        signed.ShouldAllBe(static line => line.Contains("signed record", StringComparison.Ordinal) && line.Contains("stays as it is", StringComparison.Ordinal));
     }
 
     [Fact]

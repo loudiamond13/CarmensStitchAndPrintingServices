@@ -24,8 +24,9 @@ internal static partial class CommittedSummary
     /// <param name="rows">The row lists, of which only the counts are used.</param>
     /// <param name="readValues">Every name, email, id, note, description and server or database name the run read.</param>
     /// <param name="now">The local time, with the PC's offset.</param>
+    /// <param name="database">The kind of database the summary describes.</param>
     /// <returns>The file written, or the refusal with the section of the clash. A refusal leaves any earlier file as it was.</returns>
-    public static ReportWriteResult Save(string path, ReconciliationResult result, RowComparisonResult rows, IEnumerable<string?> readValues, DateTimeOffset now)
+    public static ReportWriteResult Save(string path, ReconciliationResult result, RowComparisonResult rows, IEnumerable<string?> readValues, DateTimeOffset now, ReconcileDatabase database = ReconcileDatabase.Rehearsal)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(result);
@@ -50,8 +51,9 @@ internal static partial class CommittedSummary
     /// <param name="rows">The row lists.</param>
     /// <param name="created">The created stamp.</param>
     /// <param name="updated">The updated stamp.</param>
+    /// <param name="database">The kind of database the summary describes.</param>
     /// <returns>The text.</returns>
-    internal static string Render(ReconciliationResult result, RowComparisonResult rows, string created, string updated)
+    internal static string Render(ReconciliationResult result, RowComparisonResult rows, string created, string updated, ReconcileDatabase database = ReconcileDatabase.Rehearsal)
     {
         var text = new StringBuilder();
         Line(text, Title);
