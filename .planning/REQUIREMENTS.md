@@ -1,6 +1,6 @@
 # Requirements: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-06T23:54:39-05:00 · Updated: 2026-12-23T09:43:16-06:00*
+*Created: 2026-10-06T23:54:39-05:00 · Updated: 2026-12-24T00:26:38-06:00*
 
 **Defined:** 2026-10-06
 **Core Value:** Staff can record every order (items, payments, discounts, expenses, images) and always see correct, server-computed totals and balances. Existing production data is carried over with zero loss.
@@ -271,9 +271,9 @@ Added by the owner on 2026-10-07: "Every user can have money tied to them and us
 
 ### Cutover (CUT)
 
-- [ ] **CUT-01**: Production hosting is ready: production SQL login with least privilege, scheduled DB backups enabled, a restore procedure tested once, TLS certificate and HSTS active after verification, and SPF/DKIM/DMARC configured on the sender domain
-- [ ] **CUT-02**: A legacy data cutover runbook exists and is executed with the owner present: maintenance notice, a fresh backup of the live CSPS database kept as the rollback, ETL from the verified legacy `.bak` + 100% reconciliation, deploy + smoke test, owner verifies sample orders and totals, a documented point of no return and a rollback plan. The site switch already happened in Phase 3 (owner, 2026-10-15)
-- [ ] **CUT-03**: After go-live, logs, errors and key flows (sign-in, order create, payments) are monitored for an agreed period, and migrated users receive their set-password emails
+- [ ] **CUT-01**: Production hosting is ready: production SQL login with least privilege, a database backup the owner makes by hand on the host every month (17 D-05), a restore tested once on the live site (17 D-11), TLS certificate and HSTS active after verification, and SPF/DKIM/DMARC configured on the sender domain
+- [ ] **CUT-02**: A legacy data cutover runbook exists and is executed with the owner present: the new version is deployed and smoke tested a few days before (17 D-03); then, on the day, a maintenance notice, a fresh backup of the live CSPS database kept as the rollback, ETL from the verified legacy `.bak` + 100% reconciliation, the owner verifies sample orders and totals, a documented point of no return and a rollback plan. The site switch already happened in Phase 3 (owner, 2026-10-15)
+- [ ] **CUT-03**: After go-live, logs, errors and key flows (sign-in, order create, payments) are monitored for the agreed period: 2 weeks (17 D-08)
 
 ## v2 Requirements
 
@@ -522,4 +522,4 @@ Cross-cutting QUAL/SEC/A11Y/PERF requirements are mapped to the phase where thei
 
 ---
 *Requirements defined: 2026-10-06*
-*Last updated: 2026-11-10T09:00:00-06:00 after the v1-through-phase-10 audit and 09-VERIFICATION marked ORD-04, JOB-02, IMG-01..05 and SEC-06 complete and JOB-01 partial. Earlier: 2026-10-19T03:30:00-05:00 after plan 05-49 amended SEC-06 for the keyed request hash and batch purge (05 D-50, D-52). Earlier: 2026-10-18T08:20:00-05:00 after plan 05-26 amended SEC-06 so the two version-free DELETE routes are named (04 D-43; 05 D-21, D-41 Q4). Earlier: 2026-10-18T03:28:00-05:00 after plan 05-19 amended USER-02 to allow the Manager-set temporary-password route (C-4, 04 D-23). Earlier: 2026-10-17T13:42:00-05:00 after Phase 4 completion marked AUTH-08..13 complete and SEC-03, SEC-06 and AUDIT-01 partial. Earlier: 2026-10-17T09:30:00-05:00 after plan 03-22 marked OPS-04 and OPS-05 complete (first live deploy and smoke, owner acceptance). Earlier: 2026-10-15T22:10:30-05:00 after plan 03-23 amended OPS-01, OPS-04, MIG-04, MIG-08 and CUT-02 to the Phase 3 owner decisions. Earlier: 2026-10-14T20:26:27-05:00 after plan 04-04 amended AUTH-11 to the owner's password rule (D-11: 8 to 64 characters with a number and a symbol; AUTH-09 now names the policy). Earlier: 2026-10-07, the owner chose URL query-string state with nuqs (WEB-10; 180/180 mapped)*
+*Last updated: 2026-12-24T00:26:38-06:00 after plan 17-02 amended CUT-01, CUT-02 and CUT-03 to the Phase 17 owner decisions (17 D-03, D-05, D-08; 15 D-09). Earlier: 2026-11-10T09:00:00-06:00 after the v1-through-phase-10 audit and 09-VERIFICATION marked ORD-04, JOB-02, IMG-01..05 and SEC-06 complete and JOB-01 partial. Earlier: 2026-10-19T03:30:00-05:00 after plan 05-49 amended SEC-06 for the keyed request hash and batch purge (05 D-50, D-52). Earlier: 2026-10-18T08:20:00-05:00 after plan 05-26 amended SEC-06 so the two version-free DELETE routes are named (04 D-43; 05 D-21, D-41 Q4). Earlier: 2026-10-18T03:28:00-05:00 after plan 05-19 amended USER-02 to allow the Manager-set temporary-password route (C-4, 04 D-23). Earlier: 2026-10-17T13:42:00-05:00 after Phase 4 completion marked AUTH-08..13 complete and SEC-03, SEC-06 and AUDIT-01 partial. Earlier: 2026-10-17T09:30:00-05:00 after plan 03-22 marked OPS-04 and OPS-05 complete (first live deploy and smoke, owner acceptance). Earlier: 2026-10-15T22:10:30-05:00 after plan 03-23 amended OPS-01, OPS-04, MIG-04, MIG-08 and CUT-02 to the Phase 3 owner decisions. Earlier: 2026-10-14T20:26:27-05:00 after plan 04-04 amended AUTH-11 to the owner's password rule (D-11: 8 to 64 characters with a number and a symbol; AUTH-09 now names the policy). Earlier: 2026-10-07, the owner chose URL query-string state with nuqs (WEB-10; 180/180 mapped)*

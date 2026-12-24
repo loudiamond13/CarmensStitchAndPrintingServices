@@ -1767,27 +1767,32 @@ Plans:
 **Success Criteria** (what must be TRUE):
   1. **Production ready.** Before the window, production has:
      - a least-privilege production SQL login
-     - scheduled DB backups, with one restore tested
+     - a database backup the owner makes by hand on the host every month (17 D-05), with one restore tested on the live site (17 D-11)
      - a live TLS certificate, with HSTS enabled after verification
      - SPF/DKIM/DMARC passing on the sender domain
      - the SQL Server 2025 database created in Phase 3 (D-03), with its compatibility level still matching the pinned `SqlCompatibility.Level`
   2. **Runbook executed.** The cutover runbook is executed with the owner present. The point of no return and the rollback plan are written down beforehand. The steps:
+     - A few days before the import, the new version is deployed and smoke tested (17 D-03).
+
+     Then, on the day:
      1. maintenance notice (`app_offline.htm`)
      2. a fresh backup of the live CSPS database, kept as the rollback
      3. ETL from the verified legacy `.bak` with 100% reconciliation
-     4. deploy and smoke test
-     5. the owner checks sample orders and totals
-  3. **Post-go-live.** After go-live, logs, errors and the key flows (sign-in, order create, payments) are monitored for the agreed period.
+     4. the owner signs off the import
+     5. the site reopens
+     6. the owner checks sample orders and totals
+  3. **Post-go-live.** After go-live, logs, errors and the key flows (sign-in, order create, payments) are monitored for the agreed period: 2 weeks (17 D-08).
 
-**Owner decisions to close at discuss step:** The cutover window, the post-go-live monitoring period, how long to keep the legacy backup, and the point of no return (PRD §19.4).
+**Owner decisions to close at discuss step:** The cutover window (closed by 17 D-01), the post-go-live monitoring period (closed by 17 D-08), how long to keep the legacy backup (closed by 17 D-13), and the point of no return (closed by 17 D-10) (PRD §19.4).
 
 **Owner prerequisites:**
 - The owner is present for the whole cutover.
 - Control of the production domain and DNS.
-- The production SQL login and scheduled backups, enabled in the SmarterASP.NET control panel.
+- The production SQL login, enabled in the SmarterASP.NET control panel.
+- A database backup made by hand in that control panel every month (17 D-05).
 - The production TLS certificate.
 
-**Research flag:** Needs research: how the ETL reaches the live database, since the host's one database has been CSPS's since Phase 3 and a `.bak` restore there would replace it (LOW confidence).
+**Research flag:** Closed: the tool connects to the live database from the owner's PC, proven by `16-LIVE-DRY-RUN.md`.
 
 **Plans:** 24 plans
 
