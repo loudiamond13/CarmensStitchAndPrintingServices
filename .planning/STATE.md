@@ -3,19 +3,19 @@ gsd_state_version: "1.0"
 current_phase: 17
 current_phase_name: Legacy Data Cutover
 status: executing
-stopped_at: Phase 17 wave 6 complete (17-07)
-last_updated: "2026-12-24T10:19:45.517Z"
+stopped_at: Phase 17 wave 7 complete (17-08)
+last_updated: "2026-12-24T13:58:52.669Z"
 last_activity: 2026-12-24
-last_activity_desc: Phase 17 wave 6 complete
-state_head: 12cfc44a41940ffeffb41a72d372e462fc9b4499
+last_activity_desc: Phase 17 wave 7 complete
+state_head: 70bbefb3e56ec90cfb953e4924379d412c038ef0
 progress:
   total_phases: 19
   completed_phases: 15
   total_plans: 541
-  completed_plans: 526
+  completed_plans: 527
   percent: 79
 created: "2026-10-07T00:08:54-05:00"
-updated: "2026-12-24T04:19:45-06:00"
+updated: "2026-12-24T07:58:52-06:00"
 ---
 
 # Project State
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 ## Current Position
 
 Phase: 17 (Legacy Data Cutover) — EXECUTING
-Plan: 10 of 24
+Plan: 11 of 24
 Status: Executing Phase 17
-Last activity: 2026-12-24 - Phase 17 wave 6 complete (17-07)
+Last activity: 2026-12-24 - Phase 17 wave 7 complete (17-08)
 Previous: 2026-12-22 - Completed quick task 261222-rg4: Fix the flaky LegalPages title test
 Previous: 2026-12-09 - Completed plan 14-28: NVDA 89 of 89 Pass, VoiceOver flows 1 and 2 Pass, D.4 and D.5 Pass, staff app install Pass; rulings D-168 to D-171
 Previous: 2026-12-09 - Completed plan 14-27: ZAP on main, deploy, live audit and the live log check all passed; D-39 pin and the maintenance key stay Pending for the owner
@@ -1026,7 +1026,7 @@ Decisions are logged in the PROJECT.md Key Decisions table. Recent decisions tha
 Phase 17 owner backlog (away mode, parked 2026-12-24; nothing here was auto-approved):
 
 - [ ] **Decide before the undo practice (17-10 to 17-12 can go first): a second copy of the backup before the live database is deleted (17-REVIEW.md WR-01).** In the runbook's Route B you delete the live database and only then upload the backup file. If the upload fails, or your PC fails, the only way back is an "Undelete" button nobody has seen on this account. The older cutover runbook asked for two copies first. Choices: (1) **recommended:** before Claude asks for your yes, copy the proven file to a second place off this PC, and put it in the host's `db` folder and check that its size is the same; about 5 more minutes, and no single failure can lose the data; (2) only the upload and size check; (3) leave it as it is. File: `docs/operations/legacy-cutover.md`, Route B and "The rebuild".
-- [ ] **Next step, needs you: plan 17-08, the full rehearsal on this PC and your sign-off (17 D-07).** Waves 1 to 6 (9 plans) are done, merged into the phase branch and green. Start with `/gsd-execute-phase 17`: Claude finishes the review check, stops its own copy of the PC's database server, and names the commit to rehearse. You then run `tools/scripts/Invoke-LegacyRehearsal.ps1` in your own terminal, read the private report and reply "Rehearsal report signed off" with the date. Expected: all exit codes 0 and `People and times: 952 records compared, 0 differences.` Nothing is pushed yet.
+- [x] **Done 2026-12-24, signed off as 17 D-22.** **Plan 17-08, the full rehearsal on this PC and your sign-off (17 D-07).** Waves 1 to 6 (9 plans) are done, merged into the phase branch and green. Start with `/gsd-execute-phase 17`: Claude finishes the review check, stops its own copy of the PC's database server, and names the commit to rehearse. You then run `tools/scripts/Invoke-LegacyRehearsal.ps1` in your own terminal, read the private report and reply "Rehearsal report signed off" with the date. Expected: all exit codes 0 and `People and times: 952 records compared, 0 differences.` Nothing is pushed yet.
 - [ ] **Confirm one reading of 17 D-21 (17-REVIEW.md WR-05, WR-07).** The runbook now treats two more slips like a typing slip, so they do not use up the one resume: a command typed without `--live` (it ran on the practice database on this PC), and a cancel at a prompt before anything was read. Choices: (1) **recommended:** keep it, because nothing reached the live site; (2) count them as the one resume.
 
 PR #39 owner backlog (away mode, parked 2026-12-09; nothing here was auto-approved):
@@ -1313,8 +1313,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-24T10:19:36.939Z
-Stopped at: Phase 17 wave 6 complete (17-07)
+Last session: 2026-12-24T13:58:43.542Z
+Stopped at: Phase 17 wave 7 complete (17-08)
 Resume file: None
 
 Handoff for the next `/gsd-execute-phase 9` run (2026-11-04):
