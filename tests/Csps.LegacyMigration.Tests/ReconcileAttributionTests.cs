@@ -30,6 +30,7 @@ public sealed class ReconcileAttributionTests
 
         result.Unexplained.ShouldBe([new UnexplainedLine(Area, FirstOrder, WrongCreator)]);
         result.Passed.ShouldBeFalse();
+        result.SummaryLines().ShouldContain("Reconciliation: 1 unexplained differences. Cutover is blocked.");
     }
 
     [Theory]
