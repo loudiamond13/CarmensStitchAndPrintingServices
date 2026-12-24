@@ -3,19 +3,19 @@ gsd_state_version: "1.0"
 current_phase: 17
 current_phase_name: Legacy Data Cutover
 status: executing
-stopped_at: Phase 17 planned (24 plans)
-last_updated: "2026-12-24T06:21:04.152Z"
+stopped_at: Phase 17 wave 1 complete (17-01 17-02)
+last_updated: "2026-12-24T06:59:56.222Z"
 last_activity: 2026-12-24
-last_activity_desc: Phase 17 execution started
-state_head: b80434d76faa67c3bc7c27c81db8a044bfe15172
+last_activity_desc: Phase 17 wave 1 complete
+state_head: b0a8f8346920d27e8771ab86bcf6e3c6b8436856
 progress:
   total_phases: 19
   completed_phases: 15
   total_plans: 541
-  completed_plans: 517
+  completed_plans: 519
   percent: 79
 created: "2026-10-07T00:08:54-05:00"
-updated: "2026-12-23T22:24:22-06:00"
+updated: "2026-12-24T00:59:56-06:00"
 ---
 
 # Project State
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 ## Current Position
 
 Phase: 17 (Legacy Data Cutover) — EXECUTING
-Plan: 1 of 24
+Plan: 3 of 24
 Status: Executing Phase 17
-Last activity: 2026-12-24 — Phase 17 execution started
+Last activity: 2026-12-24 - Phase 17 wave 1 complete (17-01 17-02)
 Previous: 2026-12-22 - Completed quick task 261222-rg4: Fix the flaky LegalPages title test
 Previous: 2026-12-09 - Completed plan 14-28: NVDA 89 of 89 Pass, VoiceOver flows 1 and 2 Pass, D.4 and D.5 Pass, staff app install Pass; rulings D-168 to D-171
 Previous: 2026-12-09 - Completed plan 14-27: ZAP on main, deploy, live audit and the live log check all passed; D-39 pin and the maintenance key stay Pending for the owner
@@ -1307,9 +1307,9 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-24T00:02:14.143Z
-Stopped at: Phase 17 context gathered
-Resume file: .planning/phases/17-legacy-data-cutover/17-CONTEXT.md
+Last session: 2026-12-24T06:59:48.631Z
+Stopped at: Phase 17 wave 1 complete (17-01 17-02)
+Resume file: None
 
 Handoff for the next `/gsd-execute-phase 9` run (2026-11-04):
 
