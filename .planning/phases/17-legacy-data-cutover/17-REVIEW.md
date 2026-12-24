@@ -1,7 +1,7 @@
 ---
 phase: 17-legacy-data-cutover
 created: 2026-12-24T01:43:16-06:00
-updated: 2026-12-24T01:45:36-06:00
+updated: 2026-12-24T02:50:24-06:00
 reviewed: 2026-12-24T01:43:16-06:00
 depth: standard
 files_reviewed: 15
@@ -91,7 +91,7 @@ No build or test was run (read-only review).
 **File:** `tools/Csps.LegacyMigration/Reconciliation/AttributionComparison.cs:68-78`; `ReconciliationResult.cs:183-184`; `tests/Csps.LegacyMigration.Tests/ReconcileAttributionTests.cs` (`AWrongOrderStatusIsReportedOnceByTheRowCheck`)
 **Issue:** The test changes only the order's status. The import writes the order status and the history row from the same value, so a real mapping fault gives both "order status differs" and "status history: to status differs". Also, `People and times: {n} records compared, {m} differences` counts lines, up to two per order, while the order-rows line counts orders. A wrong updater on one order reads as "2 differences". Cutover is blocked either way.
 **Fix:** Keep the comparison against the legacy row. Rename the test to say what it covers, or add a second case that changes both values and states that two lines are expected. Optionally count distinct subjects, as the order-rows line does.
-**Outcome:** open: handed to plan 17-20, which edits that test file; counting lines stays, as plan 17-19 words it
+**Outcome:** fixed in 4052b10a (plan 17-20): the test says what it covers, and a second case expects two lines. Counting lines stays as it is
 
 ### IN-02: The account checks after a restore are incomplete
 
