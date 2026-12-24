@@ -9,6 +9,9 @@ public sealed class LegacyCutoverRunbookTests
     private const string RequirementsPath = ".planning/REQUIREMENTS.md";
     private const string RoadmapPath = ".planning/ROADMAP.md";
     private const string PhaseHeading = "### Phase 17: Legacy Data Cutover";
+    private const string BackupGuidePath = "docs/operations/backup-restore.md";
+    private const string CloudinaryGuidePath = "docs/operations/cloudinary-setup.md";
+    private const string CompanyExpensesPath = "docs/api/company-expenses.md";
 
     [Fact]
     public void TheCutoverRequirementsFollowTheOwnersRulings()
@@ -64,6 +67,35 @@ public sealed class LegacyCutoverRunbookTests
 
         section.ShouldNotContain(line => line.Contains("scheduled DB backups", StringComparison.OrdinalIgnoreCase)
             || line.Contains("scheduled backups", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void TheBackupGuideSaysTheMonthlyBackupIsByHand()
+    {
+        var guide = MarkdownDoc.Read(BackupGuidePath);
+
+        guide.ShouldContain("17 D-05");
+        guide.ShouldContain("D-51");
+        guide.ShouldContain("every month");
+        guide.ShouldNotContain("open decision", Case.Insensitive);
+    }
+
+    [Fact]
+    public void NoGuideAsksTheImportToMarkStaff()
+    {
+        // Joined into one line, because the old sentence wraps.
+        var guide = string.Join(' ', MarkdownDoc.Lines(MarkdownDoc.Read(CompanyExpensesPath)));
+
+        guide.ShouldNotContain("legacy import", Case.Insensitive);
+    }
+
+    [Fact]
+    public void TheCloudinaryGuideNamesTheBackupRuling()
+    {
+        var guide = MarkdownDoc.Read(CloudinaryGuidePath);
+
+        guide.ShouldContain("17 D-05");
+        guide.ShouldNotContain("backups are deferred", Case.Insensitive);
     }
 
     private static string RequirementLine(string requirements, string id) =>
