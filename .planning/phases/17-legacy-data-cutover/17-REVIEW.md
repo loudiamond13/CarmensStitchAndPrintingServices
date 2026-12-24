@@ -1,7 +1,7 @@
 ---
 phase: 17-legacy-data-cutover
 created: 2026-12-24T01:43:16-06:00
-updated: 2026-12-24T03:26:34-06:00
+updated: 2026-12-24T03:28:04-06:00
 reviewed: 2026-12-24T01:43:16-06:00
 depth: standard
 files_reviewed: 27
@@ -171,7 +171,7 @@ No build or test was run (read-only review).
 **Issue:** Step 5 item 3 now says that a quote request arriving between the count and the pause makes the drill count one more, and that this is "explained". The drill compares the count exactly and then says "Needs attention" (`tools/scripts/Restore-BackupDrill.ps1:456`). The guide gives no way on from there. The "Stop if" line says to open the site, and "The undo" item 3 and Route B item (a) need "Overall: All checks passed" for this very file.
 **Failure case:** One quote request arrives in the gap. The drill fails on the quote count. The backup is never proven under the guide's own rule, so the practice stops. If the written count is kept, the count after the restore (`:268`) is also one higher than written.
 **Fix:** In item 3 say: "If only the quote count differs, by exactly the new requests, run the drill again with that number and `-Replace`. Write the new number down as the count of this backup." Keep the stop for any other mismatch.
-**Outcome:** open
+**Outcome:** fixed in 96771204 (test) and f1892c14
 
 ### Info
 
@@ -181,4 +181,4 @@ No build or test was run (read-only review).
 **Issue:** A target counts as this PC only when its server text is exactly the LocalDB instance name (letter case ignored). The guide says a `--live` connection that points at this PC counts as a rehearsal. The test covers only that one spelling (`TargetGuardTests.ALiveStringThatPointsAtThisPcStaysARehearsal`). `reconcile` also asks for no typed database name.
 **Failure case:** A `--live` string that names a server on this PC another way (`localhost`, a named pipe) with encryption on, or any other remote database such as a newly made or restored copy on the host, writes `17-RECONCILIATION-SUMMARY.md` with `Database: live`. It can replace the live record that was signed off. The change would show in git before a commit.
 **Fix:** Say in the guide that only the LocalDB instance name counts as this PC, and that after the sign-off `reconcile --live` is not run again without saving the signed file. Changing what the guard treats as this PC is the owner's call.
-**Outcome:** open
+**Outcome:** fixed in f1892c14: the guide says which name counts as this PC, and warns against a new live reconcile after sign-off. The guard is unchanged
