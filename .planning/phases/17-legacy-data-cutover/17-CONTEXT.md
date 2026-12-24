@@ -1,6 +1,6 @@
 # Phase 17: Legacy Data Cutover - Context
 
-*Created: 2026-12-23T18:02:03-06:00 · Updated: 2026-12-23T18:02:56-06:00*
+*Created: 2026-12-23T18:02:03-06:00 · Updated: 2026-12-23T18:19:03-06:00*
 
 **Gathered:** 2026-12-23
 **Status:** Ready for planning
@@ -53,6 +53,12 @@ The site switch itself already happened in Phase 3. The mapping and the import r
 - **D-11:** **The undo is practised once on the live site before the import,** while the database is nearly empty: holding page up, make and download a host backup, restore it in the control panel, check that the owner can sign in. The control-panel restore has never been tried on this site. The owner accepted the risk that a failed restore could keep the site down until the database is rebuilt. The rebuild steps are written down before the practice. (owner, 2026-12-23)
 - **D-12:** **A failed import gets one resume, then the undo.** If the run stops partway, resume it once. After a second stop, or any difference in the report, restore the backup, reopen the site and try another day. Nothing is fixed on the spot. (owner, 2026-12-23)
 - **D-13:** **The legacy backup and the old site's files are kept for 1 year after go-live, then the owner is asked.** Nothing is deleted without the owner's yes. (owner, 2026-12-23) — **Reversibility:** one-way — a deleted backup is the only full record of what was not imported.
+
+### Rulings after the research (owner, 2026-12-23)
+- **D-14:** **The new check also covers who set each order's status.** The person on the order's status history line is compared too, next to the time D-07 names. A difference fails the result. (owner, 2026-12-23)
+- **D-15:** **The certificate fingerprint is set before the pre-import deploy.** The owner sets `WEBDEPLOY_CERT_SHA256`, and the deploy dry run proves it. This settles 14 D-39 and D-173. If the host renews its certificate, deploy, `offline` and `online` stop until the value is updated. (owner, 2026-12-23)
+- **D-16:** **"Ask for help before running it again" counts as the one resume.** The owner pastes the counts and Claude checks them first. If they make sense, use the resume from D-12. If not, undo. (owner, 2026-12-23)
+- **D-17:** **No import until a restore has worked once on the live site.** If the D-11 practice fails, the import waits, with host support's help if needed. "Rebuild from empty" is not accepted as the way back for the import. (owner, 2026-12-23)
 
 ### Claude's Discretion
 - The layout of the runbook, the watch checklist and the way the 10 sample orders are picked.
