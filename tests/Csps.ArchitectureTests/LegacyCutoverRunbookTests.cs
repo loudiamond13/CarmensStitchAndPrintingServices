@@ -63,6 +63,9 @@ public sealed partial class LegacyCutoverRunbookTests
         ("Orders: 91 imported, 0 skipped.", ["\"Orders\"", "\"imported\"", " skipped."]),
         ("Company expenses: 189 imported, 0 skipped.", ["\"Company expenses\"", "\"imported\"", " skipped."]),
         Fixed("Warning:"),
+        Fixed("Transformed:"),
+        Fixed("Listed:"),
+        Fixed("Skipped:"),
         Fixed("Run a dry run first: no recent passing dry run matches this backup and target."),
         Fixed("Fix the problem named by the step and run the dry run again."),
         Fixed("The run failed with an unexpected error."),
@@ -78,6 +81,7 @@ public sealed partial class LegacyCutoverRunbookTests
         Fixed("Nothing was written."),
         Fixed("Refusing:"),
         ("Reconciliation: passed. Every difference is explained.", ["Reconciliation: passed. Every difference is explained."]),
+        Fixed("Every difference is explained."),
         Fixed("unexplained differences"),
         Fixed("Cutover is blocked."),
         ("Order rows: 91 orders compared, 0 differ.", ["Order rows: ", " orders compared, ", " differ."]),
@@ -495,7 +499,7 @@ public sealed partial class LegacyCutoverRunbookTests
         var runbook = MarkdownDoc.Read(RunbookPath);
 
         ShouldHoldInOrder(Step(runbook, 14), "17 D-06", "Sample orders", "Look only", "Save", "dashboard", "money on hand");
-        ShouldHoldInOrder(Step(runbook, 15), "17 D-10", "point of no return", "yes", "The undo");
+        ShouldHoldInOrder(Step(runbook, 15), "17 D-10", "yes", "point of no return", "The undo");
     }
 
     [Fact]
