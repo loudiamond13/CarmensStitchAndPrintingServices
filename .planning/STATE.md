@@ -15,7 +15,7 @@ progress:
   completed_plans: 521
   percent: 79
 created: "2026-10-07T00:08:54-05:00"
-updated: "2026-12-24T01:41:58-06:00"
+updated: "2026-12-24T01:45:36-06:00"
 ---
 
 # Project State
@@ -1022,6 +1022,10 @@ Decisions are logged in the PROJECT.md Key Decisions table. Recent decisions tha
 ### Pending Todos
 
 - [ ] **Owner, before 2026-12-14:** three npm audit exceptions expire on 2026-12-14 (GHSA-qxr8-q827-836c, GHSA-c859-jr93-m5j4, GHSA-c6wh-w8c3-cv3g in docs/audit-exceptions.json). After that date CI fails the audit gate unless each is renewed with a ruling or fixed by an update. Found by the Phase 14 verifier re-run (2026-12-09).
+
+Phase 17 owner backlog (away mode, parked 2026-12-24; nothing here was auto-approved):
+
+- [ ] **Decide before the undo practice (17-10 to 17-12 can go first): a second copy of the backup before the live database is deleted (17-REVIEW.md WR-01).** In the runbook's Route B you delete the live database and only then upload the backup file. If the upload fails, or your PC fails, the only way back is an "Undelete" button nobody has seen on this account. The older cutover runbook asked for two copies first. Choices: (1) **recommended:** before Claude asks for your yes, copy the proven file to a second place off this PC, and put it in the host's `db` folder and check that its size is the same; about 5 more minutes, and no single failure can lose the data; (2) only the upload and size check; (3) leave it as it is. File: `docs/operations/legacy-cutover.md`, Route B and "The rebuild".
 
 PR #39 owner backlog (away mode, parked 2026-12-09; nothing here was auto-approved):
 
