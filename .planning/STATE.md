@@ -3,11 +3,11 @@ gsd_state_version: "1.0"
 current_phase: 17
 current_phase_name: Legacy Data Cutover
 status: planning
-stopped_at: Phase 16 complete, ready to discuss Phase 17
-last_updated: "2026-12-23T15:54:59.593Z"
+stopped_at: Phase 17 context gathered
+last_updated: "2026-12-24T00:02:21.850Z"
 last_activity: 2026-12-23
 last_activity_desc: Phase 16 complete, Phase 17 is next
-state_head: 6ac20110031c1f17a78bca78364a7c5f1859095f
+state_head: b7469d9414d23cdbab4ccc0da8c2f2972385e030
 progress:
   total_phases: 19
   completed_phases: 15
@@ -15,7 +15,7 @@ progress:
   completed_plans: 517
   percent: 79
 created: "2026-10-07T00:08:54-05:00"
-updated: "2026-12-23T09:55:22-06:00"
+updated: "2026-12-23T18:02:12-06:00"
 ---
 
 # Project State
@@ -1125,7 +1125,7 @@ Phase 9 execution backlog (away mode, parked 2026-11-03; nothing here was auto-a
 - [ ] **Ruled 14 D-70 (R-22, owner, 2026-11-28): built in plan 14-18; Excluded from the 14 D-26 review pack: later work owns it (14-REVIEW-PACK.md, Excluded).** **09-30 full e2e not green:** one full `npm run e2e` at ed4b83b6: 1562 passed, 52 skipped, 85 failed (1.8 h); 59 passed when re-run alone. The rest were WebKit and iPhone showcase specs (h1 not found in 5 s); after the fixes about 10 to 15 of ~190 still fail under four WebKit workers, and 4 failed alone but passed with the Order photos section off. Choices: (a) re-run the full suite from the main checkout first, and if those still fail, move the Order photos showcase cases to their own dev route (recommended; changes the plan's file list); (b) accept as flaky. Other flakes seen (re-run alone before recording): dialog-fit, auth-must-change (firefox), orders-two-staff, audit-log, auth-overflow, orders-list, orders-view. **Update 2026-11-04 (you away):** full `npm run e2e` from the main checkout after the merge: 1628 passed, 53 skipped, 23 failed (1.7 h). One was real and is fixed (test only): `orders-list.spec.ts:137` failed on firefox, webkit, pixel and iphone because an order due in 5 days fell off the first 100 rows of the shared database; it now opens the list searched by its number (the 09-30 fix), and passed 5 of 5. The other 22 (17 tests, mostly iphone and webkit: a11y-rulings, showcase, shell, expenses-sweep, audit-log, motion, target-size) all passed when re-run one at a time on their browser (58 of 58). So they are load flakes under parallel workers, not code faults; the showcase WebKit failures did not reproduce alone, so choice (a) above is not needed yet. Recommended: accept as flaky for now and revisit the worker count for webkit and iphone if it grows.
 - [x] **Closed by 14 D-61 (R-13, owner, 2026-11-28): kept as built.** **09-30 edited earlier specs (test only):** the arrange, delete and list photo specs (09-18, 09-27, 09-29) now find the order by its number on the Orders list, because they failed in any run with many orders. Recommended: accept.
 - [x] **09-30 PNG uploads from a browser refused (ruled 2026-11-05):** the owner's real check found that a PNG picked in Chrome or Edge was refused as "isn't a photo we can use". The browser redraws a PNG into about 4 KB IDAT chunks (1,100 to 2,500 for a phone-sized photo), and the shared chunk reader stopped after 512 chunks, so the metadata step gave up. Ruling (owner, 2026-11-05): PNG IDAT chunks no longer count toward the 512 cap; every other chunk still does, and the 10 MB upload limit bounds the walk. Fixed with a test. Also fixed the same day: the Cloudinary setup check read the real account's "format" name for f_ (it expected "fetch_format"), so it now reports 13 exist.
-- [ ] **Excluded from the 14 D-26 review pack: later work owns it (14-REVIEW-PACK.md, Excluded).** **Database backups are manual (D-51, owner 2026-11-05):** no automated backup exists. Make a backup in the SmarterASP.NET control panel and download it by FTP to your PC, at least monthly and before every deploy. Before the Phase 17 cutover (CUT-01) choose an automated way: a hand-built export of every table uploaded by FTP (FluentFTP, MIT; needs a named SQL exception for IDENTITY_INSERT in the restore tool) or DacFx under a license exception.
+- [x] **Closed by 17 D-05 (owner, 2026-12-23): no automatic backup, the owner makes a host backup by hand every month.** **Excluded from the 14 D-26 review pack: later work owns it (14-REVIEW-PACK.md, Excluded).** **Database backups are manual (D-51, owner 2026-11-05):** no automated backup exists. Make a backup in the SmarterASP.NET control panel and download it by FTP to your PC, at least monthly and before every deploy. Before the Phase 17 cutover (CUT-01) choose an automated way: a hand-built export of every table uploaded by FTP (FluentFTP, MIT; needs a named SQL exception for IDENTITY_INSERT in the restore tool) or DacFx under a license exception.
 
 Phase 12 execution backlog (away mode, parked 2026-11-16; nothing here was auto-approved):
 
@@ -1307,9 +1307,9 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-12T20:19:58.943Z
-Stopped at: Phase 16 complete, ready to discuss Phase 17
-Resume file: .planning/phases/16-legacy-data-import/16-CONTEXT.md
+Last session: 2026-12-24T00:02:14.143Z
+Stopped at: Phase 17 context gathered
+Resume file: .planning/phases/17-legacy-data-cutover/17-CONTEXT.md
 
 Handoff for the next `/gsd-execute-phase 9` run (2026-11-04):
 
