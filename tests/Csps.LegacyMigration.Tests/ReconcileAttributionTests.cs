@@ -168,7 +168,11 @@ public sealed class ReconcileAttributionTests
         Lines(sides).ShouldBeEmpty();
         sides.Orders[0].UpdatedBy = "ada.user";
 
-        Lines(sides).ShouldBe([new UnexplainedLine(Area, FirstOrder, "order: last changed by, last changed time differ")]);
+        Lines(sides).ShouldBe(
+        [
+            new UnexplainedLine(Area, FirstOrder, "order: last changed by, last changed time differ"),
+            new UnexplainedLine(Area, FirstOrder, "status history: person differs"),
+        ]);
         sides.Csps[0] = sides.Csps[0] with { UpdatedById = Account, UpdatedAtUtc = sides.Csps[0].StatusChangedAtUtc };
         // The same person made the status history line.
         Lines(sides).ShouldBe([new UnexplainedLine(Area, FirstOrder, "status history: person differs")]);
