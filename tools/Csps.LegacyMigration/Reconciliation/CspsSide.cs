@@ -9,7 +9,10 @@ namespace Csps.LegacyMigration.Reconciliation;
 /// <param name="UnitPrice">The unit price.</param>
 /// <param name="CreatedById">Who created it, or null.</param>
 /// <param name="Description">The stored description.</param>
-internal sealed record CspsItem(int Quantity, decimal UnitPrice, Guid? CreatedById, string Description = "");
+/// <param name="CreatedAtUtc">When it was created; the default time stands for a value that was not read, and never equals a real one.</param>
+/// <param name="UpdatedById">Who last changed it, or null when nobody did.</param>
+/// <param name="UpdatedAtUtc">When it was last changed, or null when it never was.</param>
+internal sealed record CspsItem(int Quantity, decimal UnitPrice, Guid? CreatedById, string Description = "", DateTimeOffset CreatedAtUtc = default, Guid? UpdatedById = null, DateTimeOffset? UpdatedAtUtc = null);
 
 /// <summary>One payment of a legacy-numbered order in the target.</summary>
 /// <param name="Amount">The amount.</param>
@@ -19,14 +22,20 @@ internal sealed record CspsItem(int Quantity, decimal UnitPrice, Guid? CreatedBy
 /// <param name="PaymentDate">The stored payment date; the default date stands for a value that was not read.</param>
 /// <param name="MethodId">The stored payment method; the empty id stands for a value that was not read.</param>
 /// <param name="Reference">The stored reference, or null when there is none.</param>
-internal sealed record CspsPayment(decimal Amount, Guid ReceivedByUserId, Guid? CreatedById, string? Note = null, DateOnly PaymentDate = default, Guid MethodId = default, string? Reference = null);
+/// <param name="CreatedAtUtc">When it was created; the default time stands for a value that was not read, and never equals a real one.</param>
+/// <param name="UpdatedById">Who last changed it, or null when nobody did.</param>
+/// <param name="UpdatedAtUtc">When it was last changed, or null when it never was.</param>
+internal sealed record CspsPayment(decimal Amount, Guid ReceivedByUserId, Guid? CreatedById, string? Note = null, DateOnly PaymentDate = default, Guid MethodId = default, string? Reference = null, DateTimeOffset CreatedAtUtc = default, Guid? UpdatedById = null, DateTimeOffset? UpdatedAtUtc = null);
 
 /// <summary>One discount of a legacy-numbered order in the target.</summary>
 /// <param name="IsFixed">True for a fixed amount, which is the only kind a legacy discount becomes.</param>
 /// <param name="Value">The value.</param>
 /// <param name="CreatedById">Who created it, or null.</param>
 /// <param name="Reason">The stored reason.</param>
-internal sealed record CspsDiscount(bool IsFixed, decimal Value, Guid? CreatedById, string Reason = "");
+/// <param name="CreatedAtUtc">When it was created; the default time stands for a value that was not read, and never equals a real one.</param>
+/// <param name="UpdatedById">Who last changed it, or null when nobody did.</param>
+/// <param name="UpdatedAtUtc">When it was last changed, or null when it never was.</param>
+internal sealed record CspsDiscount(bool IsFixed, decimal Value, Guid? CreatedById, string Reason = "", DateTimeOffset CreatedAtUtc = default, Guid? UpdatedById = null, DateTimeOffset? UpdatedAtUtc = null);
 
 /// <summary>One order expense of a legacy-numbered order in the target.</summary>
 /// <param name="Amount">The amount.</param>
@@ -35,7 +44,10 @@ internal sealed record CspsDiscount(bool IsFixed, decimal Value, Guid? CreatedBy
 /// <param name="Description">The stored description, or null when it is blank.</param>
 /// <param name="ExpenseDate">The stored expense date; the default date stands for a value that was not read.</param>
 /// <param name="CategoryId">The stored category; the empty id stands for a value that was not read.</param>
-internal sealed record CspsOrderExpense(decimal Amount, Guid PaidByUserId, Guid? CreatedById, string? Description = "", DateOnly ExpenseDate = default, Guid CategoryId = default);
+/// <param name="CreatedAtUtc">When it was created; the default time stands for a value that was not read, and never equals a real one.</param>
+/// <param name="UpdatedById">Who last changed it, or null when nobody did.</param>
+/// <param name="UpdatedAtUtc">When it was last changed, or null when it never was.</param>
+internal sealed record CspsOrderExpense(decimal Amount, Guid PaidByUserId, Guid? CreatedById, string? Description = "", DateOnly ExpenseDate = default, Guid CategoryId = default, DateTimeOffset CreatedAtUtc = default, Guid? UpdatedById = null, DateTimeOffset? UpdatedAtUtc = null);
 
 /// <summary>One row of an order's status history in the target.</summary>
 /// <param name="FromStatus">The status the order left, or null for the first row.</param>
