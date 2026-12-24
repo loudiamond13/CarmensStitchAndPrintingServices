@@ -179,6 +179,10 @@ internal sealed record ReconciliationResult(
     public string OrderRowsLine =>
         Text($"Order rows: {Orders.Count(static row => row.CspsTotal is not null)} orders compared, {Unexplained.Where(static line => line.Area == ReconcileArea.OrderRows).DistinctBy(static line => line.Subject).Count()} differ.");
 
+    /// <summary>Gets the line that says the people and times check ran: how many records it compared, and how many differences it found.</summary>
+    public string PeopleAndTimesLine =>
+        Text($"People and times: {PeopleAndTimesCompared} records compared, {Unexplained.Count(static line => line.Area == ReconcileArea.PeopleAndTimes)} differences.");
+
     /// <summary>Writes the committed summary: counts and pass or fail only, never a peso figure, name or legacy id (16 D-11).</summary>
     /// <returns>The summary lines.</returns>
     public IReadOnlyList<string> SummaryLines()
@@ -204,6 +208,7 @@ internal sealed record ReconciliationResult(
 
         lines.Add(Text($"Order figures: {Orders.Count} orders compared, {Orders.Count(static row => !row.Matches)} differ."));
         lines.Add(OrderRowsLine);
+        lines.Add(PeopleAndTimesLine);
         lines.Add(Text($"Orders in the target that match no legacy order: {ExtraTargetOrders.Count}."));
         lines.Add(Text($"Orders with no stored legacy total: {MissingStoredTotals.Count}."));
         lines.Add(Text($"Records with no receiver, payer or creator: {AttributionGaps.Count}."));
