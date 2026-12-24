@@ -48,6 +48,9 @@ internal sealed record RowComparisonResult(
     /// <summary>Gets a result with nothing in it.</summary>
     public static RowComparisonResult Empty { get; } = new([], [], [], []);
 
+    /// <summary>Gets the orders for the owner to check by eye (17 D-06). Only the private report prints them.</summary>
+    public IReadOnlyList<SampleOrder> SampleOrders { get; init; } = [];
+
     /// <summary>Gets how many legacy users have no staff match only because the account they would match is deleted (15 D-58).</summary>
     public int DeletedAccountUsers => Users.Count(static user => user.DeletedAccountOnly);
 }
