@@ -265,10 +265,42 @@ public sealed partial class LegacyCutoverRunbookTests
         UnguardedDeletions("- Delete the live database after your yes (17 D-18).\n\n" + proof).Count.ShouldBe(1);
         UnguardedDeletions(proof + "\n\n- The live database is deleted first.\n- Nothing else is deleted.").Count.ShouldBe(1);
         UnguardedDeletions(proof + "\n\n- Delete the live database, only after your yes\n  (17 D-18).").ShouldBeEmpty();
+        UnguardedDeletions("- Delete the live database after your yes (17 D-18).").Count.ShouldBe(1);
+        UnguardedDeletions(proof + "\n\n## Another part\n\n- Delete the live database after your yes (17 D-18).").Count.ShouldBe(1);
 
         var runbook = MarkdownDoc.Read(RunbookPath);
         Section(runbook, UndoHeading).ShouldContain("Delete the live database");
         UnguardedDeletions(runbook).ShouldBeEmpty("Every step that deletes a database needs the proven backup before it, 17 D-18 and the owner's yes.");
+    }
+
+    [Fact]
+    public void RouteBProvesAndAsksBeforeItDeletes()
+    {
+        var undo = Section(MarkdownDoc.Read(RunbookPath), UndoHeading);
+        var routeB = undo[undo.IndexOf(RouteB, StringComparison.Ordinal)..];
+        ShouldHoldInOrder(routeB, "- **(a)**", "- **(b)**", "- **(c)**", "- **(d)**");
+        string Item(char from, char to) => routeB[routeB.IndexOf($"- **({from})**", StringComparison.Ordinal)..routeB.IndexOf($"- **({to})**", StringComparison.Ordinal)];
+
+        ShouldHoldInOrder(Item('a', 'b'), "proven", "Claude has said so");
+        ShouldHoldInOrder(Item('b', 'c'), "whether the live database may be deleted", "Only your yes", "17 D-18", "An earlier yes does not");
+        ShouldHoldInOrder(Item('c', 'd'), "Delete the live database", "only after that yes", "17 D-18");
+    }
+
+    [Fact]
+    public void Step4CountsEveryOrder()
+    {
+        var step = Step(MarkdownDoc.Read(RunbookPath), 4);
+
+        ShouldHoldInOrder(step, "Orders: ", "under the page title", "Deleted Orders");
+        File.ReadAllText(RepoRoot.PathOf("web/src/modules/admin/pages/OrdersPage.tsx")).ShouldContain("COPY.subline(toNumber(data.allOrders)");
+    }
+
+    [Fact]
+    public void ARestoreIsFollowedByAnAccountCheck()
+    {
+        var undo = Section(MarkdownDoc.Read(RunbookPath), UndoHeading);
+
+        ShouldHoldInOrder(undo, "After the restore, by either route", "email", "role", "added since the backup");
     }
 
     [Fact]
@@ -319,7 +351,7 @@ public sealed partial class LegacyCutoverRunbookTests
         }
     }
 
-    // Paragraphs and list items that say to delete a database without 17 D-18, the owner's yes and the drill before them.
+    // Paragraphs and list items that say to delete a database without 17 D-18, the owner's yes and the drill earlier in the same '## ' part.
     private static List<string> UnguardedDeletions(string page)
     {
         var blocks = new List<(int Line, string Text)>();
@@ -343,10 +375,16 @@ public sealed partial class LegacyCutoverRunbookTests
             }
         }
 
-        var proof = Array.FindIndex(lines, static line => line.Contains(DrillScript, StringComparison.Ordinal));
+        bool ProvenBefore(int at)
+        {
+            var part = Math.Max(0, Array.FindLastIndex(lines, at, static line => line.StartsWith("## ", StringComparison.Ordinal)));
+            return lines[part..(at + 1)].Any(static line =>
+                line.Contains(DrillScript, StringComparison.Ordinal) || line.Contains("the drill has proven", StringComparison.Ordinal));
+        }
+
         return blocks
             .Where(block => DeleteWords().IsMatch(block.Text) && DatabaseWord().IsMatch(block.Text))
-            .Where(block => proof < 0 || block.Line < proof || !block.Text.Contains("17 D-18", StringComparison.Ordinal) || !YesWord().IsMatch(block.Text))
+            .Where(block => !ProvenBefore(block.Line) || !block.Text.Contains("17 D-18", StringComparison.Ordinal) || !YesWord().IsMatch(block.Text))
             .Select(static block => block.Text)
             .ToList();
     }
