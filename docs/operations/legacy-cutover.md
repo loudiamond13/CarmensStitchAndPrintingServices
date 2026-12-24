@@ -1,6 +1,6 @@
 # Runbook: bring the legacy data into the live site
 
-*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-24T03:59:54-06:00*
+*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-24T04:05:37-06:00*
 
 This is the Phase 17 plan for putting the shop's old orders, payments and expenses into the live site. You do every step on the host, on GitHub and on your PC. Claude checks each result before the next step starts.
 
@@ -406,7 +406,11 @@ The first run shows `Orders: 91 would be imported, 0 skipped.` and `Company expe
 A line that starts `Warning:` means: do not import yet.
 
 - If it is about the server certificate, run the dry run again with a connection string that does not hold `TrustServerCertificate=True`.
-- If it is about the legacy restore, run `Restore-LegacyReceipt.ps1 -MakeReadOnly`, then the dry run again.
+- If it is about the legacy restore, run this, then the dry run again:
+
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-LegacyReceipt.ps1 -MakeReadOnly
+  ```
 
 **Paste back:** the two count lines and the exit code. Never the target lines.
 
@@ -440,7 +444,7 @@ A pass shows `Orders: 91 imported, 0 skipped.` and `Company expenses: 189 import
 
 **Claude checks:** the numbers and the exit code, and writes them into the row `Live import`. When the first import ends with exit code 2 or 64, Claude writes "refused, nothing written" into that row, and "started" again before you run the command again. The line `This database already holds the full legacy import.` is the exception: it counts as started. In a resume the row is never set back.
 
-**Stop if:** the screen shows anything else. Find the line in "What the screen says, and what to do" and do only what its row says. Before the one resume, Claude confirms the two things of item 1 again. If one of them is not so, nobody imports, and "If the day cannot go on" says what follows: it is not the same before and after the import has started.
+**Stop if:** the run does not end with those two lines and exit code 0. Find the line in "What the screen says, and what to do" and do only what its row says. Before the one resume, Claude confirms the two things of item 1 again. If one of them is not so, nobody imports, and "If the day cannot go on" says what follows: it is not the same before and after the import has started.
 
 ## Step 11. The reconcile (17 D-19)
 
@@ -581,6 +585,118 @@ Find the line on your screen and do what its row says. The command you typed dec
 ### After an undo on the day
 
 Use this when the restore is done and the counts are right. The route that passed the practice is the one that is used. Claude moves that try's lines out of the table "The cutover" to a section "Undone attempt" and keeps them there. The next try is another day and starts again at step 6.
+
+## After the day
+
+Steps 16 to 18 come after your yes in step 15.
+
+## Step 16. A new backup with the data in it
+
+**Who:** You.
+
+**What to do:**
+
+1. Start only after the yes of step 15.
+2. Wait a few minutes after the last email the site sent, then read the three counts (step 4, item 3). The orders are the 91 imported ones plus any order saved since, Deleted Orders included.
+3. Back up the database in the panel straight away. Download the file into `_local` and prove it with the drill (14 D-131).
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-BackupDrill.ps1 -BakPath _local\<file>.bak -ExpectedOrders <n> -ExpectedUsers <n> -ExpectedQuoteRequests <n>
+   ```
+
+4. If only the quote request count is off because a request came in late, do what step 5, item 6 says. Then drop the drill copy.
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-BackupDrill.ps1 -Drop
+   ```
+
+5. Then, with your yes, delete the backup files of this phase from the host's `db` folder. The copies on your PC stay.
+
+**Paste back:** "All checks passed", the order count, and "deleted" or "kept" for the files on the host.
+
+**Claude checks:** the order count is 91 plus the orders saved since, and writes it into the log.
+
+**Stop if:** the drill does not say "Overall: All checks passed". Delete nothing, and tell Claude.
+
+## Step 17. Staff accounts and the first real order (17 D-04)
+
+**Who:** You. Claude makes no account.
+
+**What to do:**
+
+1. Only after the sign-off of step 12 and your yes of step 15: add each staff member on the Users page, in the normal way. If you want no other staff yet, that is fine.
+2. No old account is imported, so no password email goes out to anyone from the old system (15 D-09).
+3. When staff save the first real order, open it and check that its total, paid and balance are right.
+
+**Paste back:** how many accounts you made, how many people have signed in, and the date of the first real order.
+
+**Claude checks:** writes the counts and dates into the log.
+
+**Stop if:** an account or an order does not look right. Tell Claude, with no names or amounts.
+
+## Step 18. Keep the old backup and files for 1 year (17 D-13)
+
+**Who:** You keep them. Claude asks you later.
+
+**What to do:**
+
+1. Keep the old system's backup and the old site's files for 1 year after the point of no return.
+2. On that date Claude asks you what to do with them. Nothing is deleted without your yes.
+
+**Paste back:** "kept".
+
+**Claude checks:** writes that date, 1 year after the point of no return, into the log.
+
+**Stop if:** something would delete one of them earlier. Keep it, and tell Claude.
+
+## The watch
+
+You watch the live site for 2 weeks (17 D-08, D-09). The day of the import is day 0. You check the live site on days 1, 2 and 3 (daily), then days 5, 8, 11 and 14. Each check takes about 5 minutes. Claude writes each one into `17-WATCH-LOG.md`.
+
+**Each check:**
+
+1. Make a new folder, `_local\live-logs\day-<n>`. In the site's `logs` folder on the host (by FTP or the panel's file manager), download into it every `csps-<date>.json` file from the day of your last check up to today. For day 1, start at day 0.
+2. Count the error lines. In the project folder, change the day in the first line, then run both lines. They print one number.
+
+   ```powershell
+   $folder = '_local\live-logs\day-1'
+   & { $files = @(Get-ChildItem -Path $folder -Filter csps-*.json -ErrorAction SilentlyContinue); if ($files.Count -eq 0) { 'no log' } else { @($files | Select-String -Pattern '"@l":"(Error|Fatal)"').Count } }
+   ```
+
+3. Sign in, with the emailed code.
+4. Open one order and one payment, and see that the totals look right. Look only.
+5. On GitHub (Actions, Maintenance), see that the last run is green.
+
+**Before the first check,** try the command once on a file that is known to hold an error line. These two lines make one with a made-up line:
+
+```powershell
+New-Item -ItemType Directory -Force _local\live-logs\test | Out-Null
+'{"@t":"2026-01-01T00:00:00Z","@l":"Error"}' | Set-Content _local\live-logs\test\csps-test.json
+```
+
+Then run the count with `$folder = '_local\live-logs\test'`. It must print 1.
+
+Paste numbers and yes or no only: the number of log files, what the command printed, sign-in yes or no, totals right yes or no, and Maintenance green or red. Never a log line, a name, an amount or an order number.
+
+If there was no file to download, write `no log` under Log files and under Errors, never 0. If you did download files and the command prints `no log`, the folder name in its first line is wrong: correct it and run both lines again.
+
+**Rules:**
+
+- A missed check is done the next day and written with its real date.
+- Doing a check twice is harmless. The later row stands beside the first, and the rows stay in date order. An error from the day of your last check can be counted a second time.
+- Two people may use the site while you check it.
+- A number above 0, a "no" or a red run goes to Claude. Claude asks you for the event's type only, never the line.
+- The watch ends when the day 14 check is recorded and nothing it found is open. An error found on day 14 keeps it open. A failed phone or VoiceOver check does not (17 D-20).
+
+| Date | Day | Log files | Errors | Sign-in | Order and payment | Maintenance | Result |
+|---|---|---|---|---|---|---|---|
+| | Day 1 | | | | | | |
+| | Day 2 | | | | | | |
+| | Day 3 | | | | | | |
+| | Day 5 | | | | | | |
+| | Day 8 | | | | | | |
+| | Day 11 | | | | | | |
+| | Day 14 | | | | | | |
 
 ## What never goes into chat or git
 
