@@ -3,8 +3,8 @@ phase: 17-legacy-data-cutover
 plan: 02
 subsystem: docs
 tags: [doc-tests, requirements, roadmap, cutover, backups, shouldly, xunit]
-created: "2026-12-24T00:39:00-06:00"
-updated: "2026-12-24T00:39:00-06:00"
+created: "2026-12-24T00:37:48-06:00"
+updated: "2026-12-24T00:37:57-06:00"
 
 requires:
   - phase: 17-legacy-data-cutover
@@ -90,7 +90,7 @@ coverage:
     human_judgment: true
     rationale: "No test pins the meaning of these notes; the owner or verifier reads them."
 
-duration: about 17min
+duration: about 15min
 completed: 2026-12-24
 status: complete
 ---
@@ -101,9 +101,9 @@ status: complete
 
 ## Performance
 
-- **Duration:** about 17 minutes
+- **Duration:** about 15 minutes
 - **Started:** 2026-12-24T00:22:58-06:00 (first time recorded in the run)
-- **Completed:** 2026-12-24T00:39:00-06:00
+- **Completed:** 2026-12-24T00:37:48-06:00
 - **Tasks:** 2 of 2
 - **Files changed:** 9 (1 new test file, 8 docs)
 
