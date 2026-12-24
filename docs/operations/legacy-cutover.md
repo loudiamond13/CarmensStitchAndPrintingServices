@@ -1,6 +1,6 @@
 # Runbook: bring the legacy data into the live site
 
-*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-24T01:44:53-06:00*
+*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-24T03:27:18-06:00*
 
 This is the Phase 17 plan for putting the shop's old orders, payments and expenses into the live site. You do every step on the host, on GitHub and on your PC. Claude checks each result before the next step starts.
 
@@ -175,7 +175,7 @@ Steps 1 to 5 are done days before the import. They import nothing. No import hap
 
 1. Start only after Claude has said which route the panel offers.
 2. Wait a few minutes after the last email the site sent. A queued email inside the backup would be sent again after a restore.
-3. Read the three counts again (step 4, item 3), then go straight to item 4. A quote request that arrives in between makes the drill count one more. If that happens, tell Claude: it is explained by the new request.
+3. Read the three counts again (step 4, item 3), then go straight to item 4. A quote request can still arrive in between. Item 6 says what to do then.
 4. Put the holding page up and wait until the run is green. Then open the home page and the staff sign-in page: both show "Updating, back in a minute".
 
    ```powershell
@@ -183,7 +183,7 @@ Steps 1 to 5 are done days before the import. They import nothing. No import hap
    ```
 
 5. In the panel, back up the database. Download the file into `_local`, named like `csps-live-practice.bak`. The help pages say the file lands in the account's `db` folder, which you reach by FTP. If what you get is not a `.bak` file, stop and tell Claude.
-6. Tell Claude you are about to run the drill, so Claude can stop its own copy of the PC's database server first: the two can lock each other out. Run the shared-machine check, then prove the file with the drill, in the project folder. Replace `<file>` and each `<n>` with yours. If the drill copy already exists, add `-Replace`.
+6. Tell Claude you are about to run the drill, so Claude can stop its own copy of the PC's database server first: the two can lock each other out. Run the shared-machine check, then prove the file with the drill, in the project folder. Replace `<file>` and each `<n>` with yours. If the drill copy already exists, add `-Replace`. If only the quote request count is wrong, and it is higher by exactly the requests whose alert emails came in after you counted, run the drill again with the higher number and `-Replace`, and write that number down as the backup's count. Any other mismatch means the backup is not proven: stop.
 
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-BackupDrill.ps1 -BakPath _local\<file>.bak -ExpectedOrders <n> -ExpectedUsers <n> -ExpectedQuoteRequests <n>

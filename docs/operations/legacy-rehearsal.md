@@ -1,6 +1,6 @@
 # Runbook: the legacy rehearsal
 
-*Created: 2026-12-17T06:40:00-06:00 · Updated: 2026-12-24T02:27:05-06:00*
+*Created: 2026-12-17T06:40:00-06:00 · Updated: 2026-12-24T03:27:18-06:00*
 
 The rehearsal moves the whole legacy database into a throwaway CSPS database on this PC, then checks the result. It proves the migration on the real backup before the Phase 17 cutover, and it times each step so the cutover window can be chosen from real numbers (16 D-24 to D-28). One script runs it. You read the output and the reports.
 
@@ -209,7 +209,8 @@ Which file a run writes:
 
 - A run on a database on this PC, so every rehearsal, writes `.planning/phases/17-legacy-data-cutover/17-REHEARSAL-RECONCILIATION.md`.
 - A run on the live database writes `.planning/phases/17-legacy-data-cutover/17-RECONCILIATION-SUMMARY.md`.
-- A `--live` connection that points at this PC counts as a rehearsal.
+- A `--live` connection that names this PC's LocalDB counts as a rehearsal. Any other server name counts as live, also another name for this PC, such as `localhost`.
+- After you have signed off the live report, do not run `reconcile --live` again unless Claude has said the signed file is committed: a new run writes over it.
 
 No run writes `.planning/phases/16-legacy-data-import/16-RECONCILIATION-SUMMARY.md`. It is the signed record of Phase 16 and stays as it is.
 
