@@ -1,6 +1,7 @@
 using Csps.Legacy.Shared.Source;
 using Csps.LegacyMigration.Guards;
 using Csps.LegacyMigration.Importing;
+using Csps.LegacyMigration.Reconciliation;
 using Microsoft.Data.SqlClient;
 
 namespace Csps.LegacyMigration.Hosting;
@@ -40,8 +41,14 @@ internal sealed record MigrationSeams(string SourceConnection, string LocalTarge
     /// <summary>Gets the repository root that holds the <c>_local</c> folder the private report must be inside; null finds the folder that holds the solution file. Only tests set it.</summary>
     public string? RepositoryRoot { get; init; }
 
-    /// <summary>Gets the file the committed reconciliation summary goes to.</summary>
+    /// <summary>Gets the file the committed reconciliation summary of a rehearsal goes to.</summary>
     public string SummaryPath { get; init; } = string.Empty;
+
+    /// <summary>Gets the file the committed summary of a run on the live database goes to.</summary>
+    public string LiveSummaryPath { get; init; } = string.Empty;
+
+    /// <summary>Gets which kind of database the run is on.</summary>
+    public ReconcileDatabase Database { get; init; } = ReconcileDatabase.Rehearsal;
 
     /// <summary>Gets the people pairs the run treats as confirmed (16 D-46). Only tests change it.</summary>
     public ConfirmedPeople ConfirmedPeople { get; init; } = ConfirmedPeople.OwnerConfirmed;

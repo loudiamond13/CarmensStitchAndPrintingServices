@@ -3,6 +3,16 @@ using Microsoft.Data.SqlClient;
 
 namespace Csps.LegacyMigration.Reconciliation;
 
+/// <summary>The kind of database a run describes.</summary>
+internal enum ReconcileDatabase
+{
+    /// <summary>A database on this PC.</summary>
+    Rehearsal,
+
+    /// <summary>The live database on another server.</summary>
+    Live,
+}
+
 /// <summary>What the reconcile step needs.</summary>
 /// <param name="SourceConnection">The legacy restore.</param>
 /// <param name="TargetConnection">The migrated target.</param>
