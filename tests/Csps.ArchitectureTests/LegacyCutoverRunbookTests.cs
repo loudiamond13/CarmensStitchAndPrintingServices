@@ -76,6 +76,7 @@ public sealed partial class LegacyCutoverRunbookTests
         Fixed("The run failed with an unexpected error."),
         Fixed("The run was cancelled. Nothing partial was written"),
         Fixed("checking the backup and the restore"),
+        ("in the step \"starting\"", ["The run was in the step", "\"starting\""]),
         ("Saved so far: 0 orders, 0 company expenses.", ["Saved so far: ", " company expenses."]),
         Fixed("The run stopped on"),
         Fixed("Run it again after fixing the cause: what is already saved is skipped."),
@@ -699,6 +700,48 @@ public sealed partial class LegacyCutoverRunbookTests
         step.ShouldContain("1 year");
         step.ShouldContain("point of no return");
         step.ShouldContain("Nothing is deleted without your yes");
+    }
+
+    [Fact]
+    public void ARunWithoutLiveIsNoticed()
+    {
+        var runbook = MarkdownDoc.Read(RunbookPath);
+
+        ShouldHoldInOrder(
+            Between(runbook, ScreenHeading, "| What you see"),
+            "did not ask for the connection string", "`--live`", "practice database on this PC", "does not count as started", "does not use up the resume");
+        ShouldHoldInOrder(Step(runbook, 11), "did not ask for the connection string", "Database: live");
+        ShouldHoldInOrder(Step(runbook, 12), "Claude checks", "Database: live");
+    }
+
+    [Fact]
+    public void ACancelAtAPromptIsNotAStop()
+    {
+        var runbook = MarkdownDoc.Read(RunbookPath);
+        var row = StopRows(runbook).Where(static row => row.First.StartsWith("The import", StringComparison.Ordinal) && row.First.Contains("The run was cancelled.", StringComparison.Ordinal)).ShouldHaveSingleItem();
+
+        ShouldHoldInOrder(row.Action, "in the step \"starting\"", "type it again", "17 D-21", "Every other time", "The undo");
+        ShouldHoldInOrder(Between(runbook, CannotHeading, AfterUndoHeading), "When the import has started", "step \"starting\"", "Before the import has started");
+    }
+
+    [Fact]
+    public void TheSampleOrdersAreFoundUnderAllStatuses()
+    {
+        ShouldHoldInOrder(Step(MarkdownDoc.Read(RunbookPath), 14), "Status to All statuses", "search");
+    }
+
+    [Fact]
+    public void WrongCountsAfterARestorePauseTheSiteAgain()
+    {
+        var after = Section(MarkdownDoc.Read(RunbookPath), UndoHeading);
+
+        ShouldHoldInOrder(after, "After the restore, by either route", "They must equal the counts", "action `offline`", "tell Claude");
+    }
+
+    [Fact]
+    public void TheWatchMissesNoLogFile()
+    {
+        ShouldHoldInOrder(Section(MarkdownDoc.Read(RunbookPath), WatchHeading), "the day before your last check", "`_001`", "the day before the import");
     }
 
     [Fact]
