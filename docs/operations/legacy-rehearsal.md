@@ -1,6 +1,6 @@
 # Runbook: the legacy rehearsal
 
-*Created: 2026-12-17T06:40:00-06:00 · Updated: 2026-12-24T02:27:05-06:00*
+*Created: 2026-12-17T06:40:00-06:00 · Updated: 2026-12-24T03:32:11-06:00*
 
 The rehearsal moves the whole legacy database into a throwaway CSPS database on this PC, then checks the result. It proves the migration on the real backup before the Phase 17 cutover, and it times each step so the cutover window can be chosen from real numbers (16 D-24 to D-28). One script runs it. You read the output and the reports.
 
@@ -200,6 +200,7 @@ That check has its own count line, `People and times: {n} records compared, {n} 
 3. `Per order`. Every legacy order with its total, paid and balance side by side. Any row marked `DIFFERS` needs a look.
 4. `Transformed`, `Skipped` and `Rejected`. Skipped rows each name a 15 ruling. `Rejected` must say "Nothing was rejected or left unexplained."
 5. `Money on hand`. The change each matched staff member gets (16 D-15). Check it by eye.
+6. `Sample orders`. The 10 orders to look at in the staff pages after the import, with the total, paid and balance to expect. Look only, change nothing.
 
 A staff member renamed after the import shows as an order notes difference. That is accepted (16 D-81), which is why the rule above matters: the reconcile runs straight after the import, before staff use the site.
 
