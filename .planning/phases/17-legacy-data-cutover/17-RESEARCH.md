@@ -1,6 +1,6 @@
 # Phase 17: Legacy Data Cutover - Research
 
-*Created: 2026-12-23T18:12:16-06:00 · Updated: 2026-12-23T18:19:03-06:00*
+*Created: 2026-12-23T18:12:16-06:00 · Updated: 2026-12-23T22:22:53-06:00*
 
 **Researched:** 2026-12-23
 **Domain:** one-time live data import, reconciliation, shared-host backup and restore, go-live checks
@@ -268,8 +268,8 @@ Exit codes: 0 done, 1 failed or cancelled, 2 refused before writing, 64 wrong ar
 |---|---|---|
 | "Orders: 91 imported, 0 skipped." and "Company expenses: 189 imported, 0 skipped." | 0 | go to `reconcile --live` |
 | A refusal (one fixed sentence), or rejected rows with "Nothing was written." | 2 | nothing changed. Reopen the site, ask Claude, try another day |
-| "The run failed with an unexpected error. ..." plus the step, the last record and "Saved so far: n orders, n company expenses." | 1 | the one resume: dry run, then import |
-| "The run was cancelled. Nothing partial was written..." | 1 | the same resume |
+| "The run failed with an unexpected error. ..." plus the step, the last record and "Saved so far: n orders, n company expenses." | 1 | from the import: the one resume, dry run, then import. From a dry run: nothing was written, so it is not a stop; put right what the step names and run it again |
+| "The run was cancelled. Nothing partial was written..." | 1 | from the import: the same resume. From a dry run: run it again |
 | "The run stopped on {table} {id} ({code}). ..." | 1 | a data cause would stop it again, so this likely ends in the undo |
 | "The import stopped before its summary entry was saved. ... Ask for help before running it again." | 1 | D-16: paste the counts, Claude checks, then the one resume |
 | "This database already holds the full legacy import." | 2 | everything is in. Go to `reconcile --live` |

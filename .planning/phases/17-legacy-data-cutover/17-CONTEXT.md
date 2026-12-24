@@ -1,6 +1,6 @@
 # Phase 17: Legacy Data Cutover - Context
 
-*Created: 2026-12-23T18:02:03-06:00 · Updated: 2026-12-23T18:19:03-06:00*
+*Created: 2026-12-23T18:02:03-06:00 · Updated: 2026-12-23T19:42:52-06:00*
 
 **Gathered:** 2026-12-23
 **Status:** Ready for planning
@@ -59,6 +59,10 @@ The site switch itself already happened in Phase 3. The mapping and the import r
 - **D-15:** **The certificate fingerprint is set before the pre-import deploy.** The owner sets `WEBDEPLOY_CERT_SHA256`, and the deploy dry run proves it. This settles 14 D-39 and D-173. If the host renews its certificate, deploy, `offline` and `online` stop until the value is updated. (owner, 2026-12-23)
 - **D-16:** **"Ask for help before running it again" counts as the one resume.** The owner pastes the counts and Claude checks them first. If they make sense, use the resume from D-12. If not, undo. (owner, 2026-12-23)
 - **D-17:** **No import until a restore has worked once on the live site.** If the D-11 practice fails, the import waits, with host support's help if needed. "Rebuild from empty" is not accepted as the way back for the import. (owner, 2026-12-23)
+- **D-18:** **Either restore route counts for D-17.** Restoring over the live database counts, and so does restoring into a newly created one. Both routes are written down before the practice. The live database is deleted only after the downloaded backup is proven on the owner's PC and the owner says yes at that moment. Rebuilding from empty still does not count. (owner, 2026-12-23) — **Reversibility:** one-way — the host's help pages say a deleted database can be brought back for 7 days, not proven on this site.
+- **D-19:** **A reconcile that stops without finding a difference is run again.** It only reads, so it is not a "stop" under D-12. The site stays paused. If it still cannot finish, Claude looks at it with the owner before anything else. A real difference still means undo. (owner, 2026-12-23)
+- **D-20:** **A failed phone or VoiceOver check holds back only the signature.** The import records merge and the two-week watch closes on time. The failed check stays open and visible until it is fixed, and the phase stays open until the owner signs. (owner, 2026-12-23)
+- **D-21:** **A typing slip does not use up the one resume.** If the database name or the connection details are mistyped, the tool refuses and writes nothing. The owner types it again. Only a resume that really ran and stopped counts as the second stop in D-12. (owner, 2026-12-23)
 
 ### Claude's Discretion
 - The layout of the runbook, the watch checklist and the way the 10 sample orders are picked.

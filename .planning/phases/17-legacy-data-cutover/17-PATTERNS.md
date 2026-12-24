@@ -1,6 +1,6 @@
 # Phase 17: Legacy Data Cutover - Pattern Map
 
-*Created: 2026-12-23T18:26:00-06:00 · Updated: 2026-12-23T18:26:00-06:00*
+*Created: 2026-12-23T18:26:00-06:00 · Updated: 2026-12-23T19:45:29-06:00*
 
 **Mapped:** 2026-12-23
 **Files analyzed:** 43 (9 new, 2 tool-written, 32 modified)
@@ -251,7 +251,7 @@ How Phase 16 did it (`16-22-PLAN.md`, Tasks 1 to 3):
 2. The owner reads the private report and signs off in their own words. No agent message stands in for it.
 3. Claude writes the test first, then the log from the paste. It appends the sign-off to the phase CONTEXT as the next free number and keeps the tool-written summary as it is.
 
-Ruling form to copy (16 D-126, D-140): "The owner signed off the rehearsal reconciliation report of (date): 100%, zero unexplained differences. (owner, (date))". Phase 17's next free number is **D-18**.
+Ruling form to copy (16 D-126, D-140): "The owner signed off the rehearsal reconciliation report of (date): 100%, zero unexplained differences. (owner, (date))". Phase 17's next free number is **D-22**.
 
 - Log layout: `16-REHEARSAL-LOG.md`: date, commit, `Signed off: 16 D-NN`, one table per run (Step, Seconds, Exit code), then "Reconciliation: 100%, zero unexplained differences."
 - For the day itself, the table of `03-CUTOVER-LOG.md` fits: Step, Date, Evidence, Checked by Claude.

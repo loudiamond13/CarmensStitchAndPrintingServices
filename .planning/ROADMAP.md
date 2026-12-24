@@ -1,6 +1,6 @@
 # Roadmap: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-23T09:55:22-06:00*
+*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-23T19:15:58-06:00*
 
 ## Overview
 
@@ -1789,7 +1789,74 @@ Plans:
 
 **Research flag:** Needs research: how the ETL reaches the live database, since the host's one database has been CSPS's since Phase 3 and a `.bak` restore there would replace it (LOW confidence).
 
-**Plans**: TBD
+**Plans:** 24 plans
+
+Plans:
+**Wave 1**
+- [ ] 17-01-PLAN.md (wave 1): the reconcile catches a wrong creator on an order, from the database to both reports (D-07)
+- [ ] 17-02-PLAN.md (wave 1): requirements, guides and old notes follow the owner's rulings (D-03, D-05, D-08)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 17-19-PLAN.md (wave 2): the order's times and its status history are checked, and the report says how many records were compared (D-07, D-14)
+- [ ] 17-04-PLAN.md (wave 2): runbook part 1: before the day, the undo by either restore route, and the rebuild (D-10, D-11, D-15, D-17, D-18)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 17-03-PLAN.md (wave 3): the same check for items, payments, discounts, expenses and company expenses (D-07)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 17-20-PLAN.md (wave 4): the new check is proven against the real import, column by column
+- [ ] 17-05-PLAN.md (wave 4): a live reconcile writes its own summary, and each summary says rehearsal or live
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 17-06-PLAN.md (wave 5): the private report lists the 10 sample orders (D-06)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 17-07-PLAN.md (wave 6): runbook part 2: the day, the stop table, after the day and the watch (D-01, D-02, D-12, D-16, D-19)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 17-08-PLAN.md (wave 7): code review, then the owner rehearses the new check and signs it off
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 17-09-PLAN.md (wave 8): pull request and merge on the owner's word
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 17-10-PLAN.md (wave 9): certificate fingerprint, ZAP, dry run and deploy (D-03, D-15)
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [ ] 17-11-PLAN.md (wave 10): live audit and production facts (CUT-01)
+
+**Wave 11** *(blocked on Wave 10 completion)*
+- [ ] 17-12-PLAN.md (wave 11): ready for the practice: which restore route the host offers, written down first (D-11, D-18)
+
+**Wave 12** *(blocked on Wave 11 completion)*
+- [ ] 17-21-PLAN.md (wave 12): the undo is practised once on the live site; the import waits until it works (D-11, D-17, D-18)
+
+**Wave 13** *(blocked on Wave 12 completion)*
+- [ ] 17-13-PLAN.md (wave 13): the day starts: the signed tool and the live version are checked, page up, fresh backup (D-01, D-02, D-03, D-07)
+
+**Wave 14** *(blocked on Wave 13 completion)*
+- [ ] 17-22-PLAN.md (wave 14): import, reconcile, the owner's sign-off (D-12, D-16, D-19)
+
+**Wave 15** *(blocked on Wave 14 completion)*
+- [ ] 17-14-PLAN.md (wave 15): the site opens, 10 sample orders, the point of no return (D-06, D-10)
+
+**Wave 16** *(blocked on Wave 15 completion)*
+- [ ] 17-23-PLAN.md (wave 16): the undo on the day, only if it is needed (D-10, D-12, D-18)
+
+**Wave 17** *(blocked on Wave 16 completion)*
+- [ ] 17-15-PLAN.md (wave 17): backup and drill after the import, staff accounts, the old backup kept 1 year (D-04, D-13)
+
+**Wave 18** *(blocked on Wave 17 completion)*
+- [ ] 17-16-PLAN.md (wave 18): Gallery photo, phone photo checks and VoiceOver flows 3 to 8 (carried over)
+
+**Wave 19** *(blocked on Wave 18 completion)*
+- [ ] 17-17-PLAN.md (wave 19): the records of the cutover merge, with any failed check shown as open (D-20)
+
+**Wave 20** *(blocked on Wave 19 completion)*
+- [ ] 17-18-PLAN.md (wave 20): the two-week watch closes on time (D-08, D-09, D-20)
+
+**Wave 21** *(blocked on Wave 20 completion)*
+- [ ] 17-24-PLAN.md (wave 21): the owner signs the security checklist, and the signature merges (D-20)
 
 ## Decision Calendar
 
@@ -1864,7 +1931,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 17. Decimal insertion
 | 14. Hardening & Release Readiness | 43/43 | Complete    | 2026-12-09 |
 | 15. Legacy Discovery & Mapping | 19/19 | Complete    | 2026-12-11 |
 | 16. Legacy Data Import | 38/38 | Complete    | 2026-12-23 |
-| 17. Legacy Data Cutover | 0/TBD | Not started | - |
+| 17. Legacy Data Cutover | 0/24 | Not started | - |
 
 ## Backlog
 
