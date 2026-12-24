@@ -93,7 +93,7 @@ internal static class ReconcileCommand
         ReportWriteResult? summary = null;
         if (request.SummaryPath is { } summaryPath)
         {
-            summary = CommittedSummary.Save(summaryPath, result, rows, ReadValues(legacy, csps, request), now);
+            summary = CommittedSummary.Save(summaryPath, result, rows, ReadValues(legacy, csps, request), now, request.Database);
         }
 
         var outcome = new ReconcileOutcome(Passed, result, summary, privateReport);
