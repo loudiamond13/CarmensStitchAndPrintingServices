@@ -1,4 +1,5 @@
 using Csps.Domain.Identity;
+using Csps.Domain.Orders;
 using Csps.Infrastructure.Identity;
 using Csps.Legacy.Shared.Source;
 using Csps.LegacyMigration.Reconciliation;
@@ -169,6 +170,10 @@ public sealed class ReconcileAttributionTests
 
         Lines(sides).ShouldBe([new UnexplainedLine(Area, FirstOrder, "order: last changed by, last changed time differ")]);
         sides.Csps[0] = sides.Csps[0] with { UpdatedById = Account, UpdatedAtUtc = sides.Csps[0].StatusChangedAtUtc };
+        // The same person made the status history line.
+        Lines(sides).ShouldBe([new UnexplainedLine(Area, FirstOrder, "status history: person differs")]);
+        var row = sides.Csps[0].StatusChanges.ShouldNotBeNull().ShouldHaveSingleItem();
+        sides.Csps[0] = sides.Csps[0] with { StatusChanges = [row with { ChangedById = Account }] };
         Lines(sides).ShouldBeEmpty();
     }
 
@@ -186,7 +191,11 @@ public sealed class ReconcileAttributionTests
         var later = new DateTime(2025, 6, 1, 8, 0, 0, DateTimeKind.Unspecified);
         SetDate(sides, part, later);
 
-        Lines(sides).ShouldBe([new UnexplainedLine(Area, FirstOrder, "order: status-changed time differs")]);
+        Lines(sides).ShouldBe(
+        [
+            new UnexplainedLine(Area, FirstOrder, "order: status-changed time differs"),
+            new UnexplainedLine(Area, FirstOrder, "status history: time differs"),
+        ]);
         sides.Stamp(0, sides.Csps[0].CreatedAtUtc, new DateTimeOffset(later, TimeSpan.Zero));
         Lines(sides).ShouldBeEmpty();
     }
@@ -212,6 +221,73 @@ public sealed class ReconcileAttributionTests
         sides.Csps.RemoveAt(1);
 
         Lines(sides).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("person", "person")]
+    [InlineData("time", "time")]
+    [InlineData("from status", "from status")]
+    [InlineData("to status", "to status")]
+    [InlineData("no row", "row count")]
+    [InlineData("two rows", "row count")]
+    [InlineData("not read", "row count")]
+    public void AStatusHistoryThatDiffersNamesThePart(string change, string part)
+    {
+        var sides = ReconcileTestSides.Clean();
+        var row = sides.Csps[0].StatusChanges.ShouldNotBeNull().ShouldHaveSingleItem();
+
+        sides.Csps[0] = sides.Csps[0] with
+        {
+            StatusChanges = change switch
+            {
+                "person" => [row with { ChangedById = ReconcileTestSides.Staff }],
+                "time" => [row with { ChangedAtUtc = row.ChangedAtUtc + TimeSpan.FromMilliseconds(1) }],
+                "from status" => [row with { FromStatus = OrderStatus.Pending }],
+                "to status" => [row with { ToStatus = OrderStatus.Pending }],
+                "no row" => [],
+                "two rows" => [row, row],
+                _ => null,
+            },
+        };
+
+        Lines(sides).ShouldBe([new UnexplainedLine(Area, FirstOrder, $"status history: {part} differs")]);
+    }
+
+    [Fact]
+    public void AWrongOrderStatusIsReportedOnceByTheRowCheck()
+    {
+        var sides = ReconcileTestSides.Clean();
+        sides.Csps[0] = sides.Csps[0] with { Status = OrderStatus.Pending };
+
+        sides.Compare().Unexplained.ShouldBe([new UnexplainedLine("Order rows", FirstOrder, "order status differs")]);
+    }
+
+    [Fact]
+    public async Task AMovedStatusHistoryRowOfAnImportedOrderMakesTheReconcileExitTwo()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            var token = TestContext.Current.CancellationToken;
+            (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
+            var other = await AddAccountAsync(harness);
+            var request = new ReconcileRequest(harness.Restore.ConnectionString, harness.Target.ConnectionString, null, null);
+            (await ReconcileCommand.RunAsync(request, token)).ExitCode.ShouldBe(ReconcileCommand.Passed);
+
+            var context = harness.Target.CreateContext();
+            await using (context.ConfigureAwait(false))
+            {
+                var history = context.Set<OrderStatusChange>().Where(static change => change.Order.Number == FirstOrder);
+                var row = await history.AsNoTracking().SingleAsync(token);
+
+                (await history.ExecuteUpdateAsync(set => set.SetProperty(static change => change.ChangedById, other), token)).ShouldBe(1);
+                await ShouldExitTwoAsync(request, "status history: person differs");
+
+                var later = row.ChangedAtUtc + TimeSpan.FromMilliseconds(1);
+                await history.ExecuteUpdateAsync(set => set.SetProperty(static change => change.ChangedById, row.ChangedById).SetProperty(static change => change.ChangedAtUtc, later), token);
+                await ShouldExitTwoAsync(request, "status history: time differs");
+            }
+        }
     }
 
     [Fact]
@@ -272,6 +348,14 @@ public sealed class ReconcileAttributionTests
             AreaCells(ReportTempFolder.Section(summary, "Rejected by area")).ShouldBe([Area]);
             summary.Split('\n').ShouldContain("People and times: 3 records compared, 1 differences.");
         }
+    }
+
+    private static async Task ShouldExitTwoAsync(ReconcileRequest request, string reason)
+    {
+        var outcome = await ReconcileCommand.RunAsync(request, TestContext.Current.CancellationToken);
+
+        outcome.ExitCode.ShouldBe(ReconcileCommand.Unexplained);
+        outcome.Result.Unexplained.ShouldBe([new UnexplainedLine(Area, FirstOrder, reason)]);
     }
 
     // Gives one dated part of the first order the given date. The deleted payment and the company expense are no part of the imported order.
