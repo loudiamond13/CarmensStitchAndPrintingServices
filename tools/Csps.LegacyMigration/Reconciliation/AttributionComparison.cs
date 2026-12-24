@@ -1,3 +1,4 @@
+using System.Globalization;
 using Csps.Domain.Identity;
 using Csps.Legacy.Shared.Source;
 
@@ -19,12 +20,12 @@ internal static class AttributionComparison
     private static readonly string[] PaymentFields = [.. StampFields, "received by"];
     private static readonly string[] ExpenseFields = [.. StampFields, "paid by"];
 
-    /// <summary>Compares the people and times of every legacy order that is in the target, and of the rows inside it.</summary>
+    /// <summary>Compares the people and times of every legacy order that is in the target, of the rows inside it, and of every company expense.</summary>
     /// <param name="legacy">The legacy rows.</param>
     /// <param name="csps">The target.</param>
     /// <returns>
-    /// The number of records compared and, per order, one line for its own fields, one for its status history and one for each kind of row.
-    /// A reason names the fields, never a value.
+    /// The number of records compared and, per order, one line for its own fields, one for its status history and one for each kind of row,
+    /// then one per company expense. A reason names the fields, never a value.
     /// </returns>
     public static AttributionCheck Compare(LegacySide legacy, CspsSide csps)
     {
@@ -124,6 +125,7 @@ internal static class AttributionComparison
                 ExpenseFields);
         }
 
+        compared += CompareCompanyExpenses(lines, people, legacy, csps);
         return new AttributionCheck(compared, lines);
     }
 
@@ -148,6 +150,29 @@ internal static class AttributionComparison
         }
 
         return expected.Count;
+    }
+
+    // Company expenses carry their legacy id, so they are compared field by field. An id on one side only is left to the company expense check.
+    private static int CompareCompanyExpenses(List<UnexplainedLine> lines, LegacyPersonLookup people, LegacySide legacy, CspsSide csps)
+    {
+        var stored = csps.CompanyExpenses.ToLookup(static expense => expense.LegacyId);
+        var compared = 0;
+        foreach (var row in legacy.Expenses.Where(static row => row.IsCompanyExpenses).OrderBy(static row => row.ExpenseId))
+        {
+            var expected = ExpenseStamps(people, row);
+            foreach (var target in stored[row.ExpenseId])
+            {
+                compared++;
+                object?[] found = [target.CreatedById, target.CreatedAtUtc, target.UpdatedById, target.UpdatedAtUtc, target.PaidByUserId];
+                Report(
+                    lines,
+                    string.Create(CultureInfo.InvariantCulture, $"Company expense {row.ExpenseId}"),
+                    "company expense",
+                    [.. ExpenseFields.Select((field, index) => (Equals(expected[index], found[index]), field))]);
+            }
+        }
+
+        return compared;
     }
 
     // True when the two sides agree on the values but not on the values together with the people and times.

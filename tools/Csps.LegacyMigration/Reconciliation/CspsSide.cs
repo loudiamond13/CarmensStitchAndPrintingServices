@@ -174,7 +174,7 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
         var expenses = await target.CompanyExpenses
             .Where(static expense => expense.LegacyId != null)
             .OrderBy(static expense => expense.LegacyId)
-            .Select(static expense => new CspsCompanyExpense(expense.LegacyId.GetValueOrDefault(), expense.Amount, expense.PaidByUserId, expense.CreatedById, expense.ExpenseDate, expense.CategoryId, expense.Description))
+            .Select(static expense => new CspsCompanyExpense(expense.LegacyId.GetValueOrDefault(), expense.Amount, expense.PaidByUserId, expense.CreatedById, expense.ExpenseDate, expense.CategoryId, expense.Description, expense.CreatedAtUtc, expense.UpdatedById, expense.UpdatedAtUtc))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
