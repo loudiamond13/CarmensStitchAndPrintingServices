@@ -304,6 +304,21 @@ public sealed class ReconcileAttributionTests
         sides.Compare().Unexplained.ShouldBe([new UnexplainedLine(Area, FirstOrder, "payment rows differ: values are on other rows")]);
     }
 
+    [Fact]
+    public void ASwapIsStillReportedWhenATextAlsoChanged()
+    {
+        var sides = ReconcileTestSides.Clean();
+        var order = sides.Csps[0];
+        var item = order.Items[0];
+        var other = order.Items[1];
+
+        // The two items trade their last-changed person while one description also moves, which the text area reports.
+        sides.Items[0].UpdatedBy = "nobody";
+        sides.Csps[0] = order with { Items = [item with { Description = "Other" }, other with { UpdatedById = LegacyHolder.Id, UpdatedAtUtc = other.CreatedAtUtc }] };
+
+        Lines(sides).ShouldBe([new UnexplainedLine(Area, FirstOrder, "item rows differ: values are on other rows")]);
+    }
+
     [Theory]
     [InlineData("item", "created by")]
     [InlineData("item", "created time")]
