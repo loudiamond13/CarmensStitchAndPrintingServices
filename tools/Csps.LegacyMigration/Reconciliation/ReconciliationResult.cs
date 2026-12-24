@@ -168,6 +168,9 @@ internal sealed record ReconciliationResult(
     /// <summary>Gets a value indicating whether nothing is unexplained.</summary>
     public bool Passed => Unexplained.Count == 0;
 
+    /// <summary>Gets how many records the people and times check compared.</summary>
+    public int PeopleAndTimesCompared { get; init; }
+
     /// <summary>Gets the explained classes that apply, each with its count.</summary>
     public IReadOnlyList<ExplainedLine> Explained =>
         [.. Entities.Where(static line => line.ExplainedClass is not null).Select(static line => new ExplainedLine(line.ExplainedClass!, line.ExplainedCount, line.Measured))];

@@ -1,4 +1,6 @@
+using Csps.Domain.Identity;
 using Csps.Infrastructure.Identity;
+using Csps.Legacy.Shared.Source;
 using Csps.LegacyMigration.Reconciliation;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,7 +15,9 @@ public sealed class ReconcileAttributionTests
     private const string Area = "People and times";
     private const string FirstOrder = "ORD-2025-L0001";
     private const string WrongCreator = "order: created by differs";
+    private const string Email = "ada@example.invalid";
 
+    private static readonly Guid Account = new("33333333-3333-3333-3333-333333333333");
     private static readonly DateTimeOffset Now = new(2026, 12, 16, 17, 0, 0, TimeSpan.Zero);
 
     [Fact]
@@ -26,6 +30,60 @@ public sealed class ReconcileAttributionTests
 
         result.Unexplained.ShouldBe([new UnexplainedLine(Area, FirstOrder, WrongCreator)]);
         result.Passed.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("nobody")]
+    public void ABlankCreatorBelongsToTheHolder(string? createdBy)
+    {
+        var sides = WithAMatchedUser(createdBy);
+
+        Lines(sides).ShouldBeEmpty();
+        sides.Csps[0] = sides.Csps[0] with { CreatedById = Account };
+        Lines(sides).ShouldBe([new UnexplainedLine(Area, FirstOrder, WrongCreator)]);
+    }
+
+    [Theory]
+    [InlineData("ada.user")]
+    [InlineData("  ADA.USER ")]
+    [InlineData("Ada Alpha")]
+    [InlineData("ada   alpha")]
+    public void AMatchedCreatorIsTheStaffAccount(string createdBy) => ShouldExpectTheAccount(WithAMatchedUser(createdBy));
+
+    [Fact]
+    public void AStaffAccountWithABlankNameIsStillTheCreator()
+    {
+        var sides = WithAMatchedUser("ada.user");
+        sides.StaffAccounts[0] = sides.StaffAccounts[0] with { FirstName = string.Empty, LastName = string.Empty };
+
+        ShouldExpectTheAccount(sides);
+    }
+
+    [Fact]
+    public void ADisplayNameTwoUsersHoldBelongsToTheHolder()
+    {
+        var sides = WithAMatchedUser("Ada Alpha");
+        // Another surname on the account, so only the email pairs it and the second user claims nothing.
+        sides.StaffAccounts[0] = sides.StaffAccounts[0] with { LastName = "Other" };
+        sides.Users.Add(new FullAspNetUsersRow { Id = "U2", UserName = "second.user", FirstName = "Ada", LastName = "Alpha" });
+
+        Lines(sides).ShouldBeEmpty();
+        sides.Orders[0].CreatedBy = "ada.user";
+        ShouldExpectTheAccount(sides);
+    }
+
+    [Fact]
+    public void TheCheckCountsTheOrdersItCompared()
+    {
+        var sides = ReconcileTestSides.Clean();
+
+        sides.Compare().PeopleAndTimesCompared.ShouldBe(2);
+        Reconciler.Compare(LegacySide.Empty, CspsSide.Empty).PeopleAndTimesCompared.ShouldBe(0);
+        sides.Csps.RemoveAt(1);
+        sides.Compare().PeopleAndTimesCompared.ShouldBe(1);
     }
 
     [Fact]
@@ -59,6 +117,28 @@ public sealed class ReconcileAttributionTests
             AreaCells(ReportTempFolder.Section(summary, "Rejected by area")).ShouldBe([Area]);
         }
     }
+
+    // The clean pair with one legacy user paired to a staff account, and the first order's creator text set.
+    private static ReconcileTestSides WithAMatchedUser(string? createdBy)
+    {
+        var sides = ReconcileTestSides.Clean();
+        sides.Users.Add(new FullAspNetUsersRow { Id = "U1", UserName = "ada.user", Email = Email, FirstName = "Ada", LastName = "Alpha" });
+        sides.StaffAccounts.Add(new StaffAccount(Account, Email, "Ada", "Alpha", true, false));
+        sides.Orders[0].CreatedBy = createdBy;
+        return sides;
+    }
+
+    // The holder is wrong for the first order, and the matched account is right.
+    private static void ShouldExpectTheAccount(ReconcileTestSides sides)
+    {
+        sides.Csps[0] = sides.Csps[0] with { CreatedById = LegacyHolder.Id };
+        Lines(sides).ShouldBe([new UnexplainedLine(Area, FirstOrder, WrongCreator)]);
+        sides.Csps[0] = sides.Csps[0] with { CreatedById = Account };
+        Lines(sides).ShouldBeEmpty();
+    }
+
+    private static List<UnexplainedLine> Lines(ReconcileTestSides sides) =>
+        [.. sides.Compare().Unexplained.Where(static line => line.Area == Area)];
 
     // The first cell of every table row under the header row.
     private static List<string> AreaCells(string section) =>
