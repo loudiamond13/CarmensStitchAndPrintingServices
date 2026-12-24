@@ -1,10 +1,10 @@
 ---
 phase: 17-legacy-data-cutover
 created: 2026-12-24T01:43:16-06:00
-updated: 2026-12-24T02:50:24-06:00
+updated: 2026-12-24T03:26:34-06:00
 reviewed: 2026-12-24T01:43:16-06:00
 depth: standard
-files_reviewed: 15
+files_reviewed: 27
 files_reviewed_list:
   - tools/Csps.LegacyMigration/Reconciliation/AttributionComparison.cs
   - tools/Csps.LegacyMigration/Reconciliation/LegacyPersonLookup.cs
@@ -21,11 +21,23 @@ files_reviewed_list:
   - tests/Csps.LegacyMigration.Tests/ReconcileCompanyExpenseTests.cs
   - tests/Csps.ArchitectureTests/LegacyCutoverRunbookTests.cs
   - docs/operations/legacy-cutover.md
+  - tools/Csps.LegacyMigration/Reconciliation/RowMultiset.cs
+  - tools/Csps.LegacyMigration/Reconciliation/ReconcileCommand.cs
+  - tools/Csps.LegacyMigration/Hosting/MigrationSeams.cs
+  - tools/Csps.LegacyMigration/Program.cs
+  - tests/Csps.LegacyMigration.Tests/EndToEndTests.cs
+  - tests/Csps.LegacyMigration.Tests/ReconcileAgreementTests.cs
+  - tests/Csps.LegacyMigration.Tests/ReconcileStaffMatchTests.cs
+  - tests/Csps.LegacyMigration.Tests/ReconcilerIndependenceTests.cs
+  - tests/Csps.LegacyMigration.Tests/ReportTests.cs
+  - tests/Csps.LegacyMigration.Tests/TargetGuardTests.cs
+  - tests/Csps.LegacyMigration.Tests/ToolHarness.cs
+  - docs/operations/legacy-rehearsal.md
 findings:
   critical: 0
-  warning: 3
-  info: 4
-  total: 7
+  warning: 4
+  info: 5
+  total: 9
   necessity: 0
 status: issues_found
 ---
@@ -119,3 +131,54 @@ No build or test was run (read-only review).
 _Reviewed: 2026-12-24T01:43:16-06:00_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
+
+## Waves 3 and 4
+
+**Reviewed:** 2026-12-24T03:26:34-06:00
+**Depth:** standard
+**Range:** `2e4f4d9e..8d410954`
+**Status:** issues_found
+
+**Files:**
+
+- `tools/Csps.LegacyMigration/Reconciliation/`: `AttributionComparison.cs`, `RowMultiset.cs`, `OrderRowComparison.cs`, `CspsSide.cs`, `ReconcileCommand.cs`
+- `tools/Csps.LegacyMigration/`: `Hosting/MigrationSeams.cs`, `Program.cs`, `Reports/CommittedSummary.cs`
+- `tests/Csps.LegacyMigration.Tests/`: `EndToEndTests.cs`, `ReconcileAgreementTests.cs`, `ReconcileAttributionTests.cs`, `ReconcileStaffMatchTests.cs`, `ReconcileTestSides.cs`, `ReconcilerIndependenceTests.cs`, `ReportTests.cs`, `TargetGuardTests.cs`, `ToolHarness.cs`
+- `tests/Csps.ArchitectureTests/LegacyCutoverRunbookTests.cs`
+- `docs/operations/`: `legacy-rehearsal.md`, `legacy-cutover.md` (the changes in this range)
+
+### Summary
+
+No blocker was found. There is one warning and one note, both about words in the guides and about an unusual setup. No fault was found in the people and times check itself.
+
+Checked and found sound:
+
+- **Wrong or swapped person or time that would still pass:** none found. Missing or extra rows fail on the count check. Rows inside an order are compared with and without their text, and the order row and text checks cover the other values. Company expenses are paired by a legacy id that the database keeps unique.
+- **Correct import that would fail:** none found. The expected values agree with the table in 17-RESEARCH section 1 and with the import's rules, the tie step included.
+- **Null dates and duplicate legacy ids:** a missing date gives a difference or leaves the order to the other checks. It does not stop the run.
+- **Summary files:** no run writes the signed Phase 16 file. The resolved target picks the rehearsal or the live file. One narrow case is IN-05.
+- **Privacy:** the new lines hold counts and field names only. The two new database words do not hide a clash, because the summary prints them anyway and only a value that is exactly one of them is skipped.
+- **Shared code with the import:** none added. The check reads raw legacy rows and domain constants.
+- **Tests:** no changed test was found that cannot fail.
+
+No build or test was run (read-only review).
+
+### Warnings
+
+#### WR-04: A quote request during the practice leaves no way to a passing drill
+
+**File:** `docs/operations/legacy-cutover.md:178`, also `:212`, `:227` and `:268`
+**Issue:** Step 5 item 3 now says that a quote request arriving between the count and the pause makes the drill count one more, and that this is "explained". The drill compares the count exactly and then says "Needs attention" (`tools/scripts/Restore-BackupDrill.ps1:456`). The guide gives no way on from there. The "Stop if" line says to open the site, and "The undo" item 3 and Route B item (a) need "Overall: All checks passed" for this very file.
+**Failure case:** One quote request arrives in the gap. The drill fails on the quote count. The backup is never proven under the guide's own rule, so the practice stops. If the written count is kept, the count after the restore (`:268`) is also one higher than written.
+**Fix:** In item 3 say: "If only the quote count differs, by exactly the new requests, run the drill again with that number and `-Replace`. Write the new number down as the count of this backup." Keep the stop for any other mismatch.
+**Outcome:** open
+
+### Info
+
+#### IN-05: "Database: live" means "another server name", not "the live database"
+
+**File:** `tools/Csps.LegacyMigration/Program.cs:185-190`; `tools/Csps.LegacyMigration/Guards/TargetGuard.cs:227-228`; `docs/operations/legacy-rehearsal.md:212`
+**Issue:** A target counts as this PC only when its server text is exactly the LocalDB instance name (letter case ignored). The guide says a `--live` connection that points at this PC counts as a rehearsal. The test covers only that one spelling (`TargetGuardTests.ALiveStringThatPointsAtThisPcStaysARehearsal`). `reconcile` also asks for no typed database name.
+**Failure case:** A `--live` string that names a server on this PC another way (`localhost`, a named pipe) with encryption on, or any other remote database such as a newly made or restored copy on the host, writes `17-RECONCILIATION-SUMMARY.md` with `Database: live`. It can replace the live record that was signed off. The change would show in git before a commit.
+**Fix:** Say in the guide that only the LocalDB instance name counts as this PC, and that after the sign-off `reconcile --live` is not run again without saving the signed file. Changing what the guard treats as this PC is the owner's call.
+**Outcome:** open
