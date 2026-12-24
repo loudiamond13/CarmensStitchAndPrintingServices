@@ -1,6 +1,6 @@
 # Runbook: make a backup and prove it can be restored
 
-*Created: 2026-11-27T21:09:00-06:00 · Updated: 2026-12-11T07:15:00-06:00*
+*Created: 2026-11-27T21:09:00-06:00 · Updated: 2026-12-24T00:30:35-06:00*
 
 A backup you have never restored is only a hope. This page takes the owner from a fresh backup of the live database to a checked copy on this PC, and then drops the copy (SEC-05, 14 D-07, D-40). Nothing here changes the live site or runs anything on the live database.
 
@@ -23,7 +23,7 @@ Rules for the whole drill:
    dotnet ef migrations list --project src/Csps.Infrastructure --startup-project src/Csps.Server --no-connect
    ```
 
-Backups are manual today: a control-panel backup downloaded by the owner, at least once a month and before every deploy. Whether that becomes a scheduled job is the open decision D-51, which is settled before the Phase 17 cutover.
+Backups are made by hand, by the owner, in the host's control panel, at least once every month and before every deploy. No scheduled job is built: 09 D-51 is closed by 17 D-05. At worst, about a month of entered work could be lost.
 
 ## Restore it on this PC
 

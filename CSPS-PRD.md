@@ -1,5 +1,5 @@
 # CSPS — Carmen's Stitch & Printing Services
-*Created: 2026-10-07T17:17:38-05:00 · Updated: 2026-11-21T10:18:55-06:00*
+*Created: 2026-10-07T17:17:38-05:00 · Updated: 2026-12-24T00:30:35-06:00*
 
 ## Product Requirements & Engineering Contract (for GSD Core)
 
@@ -619,6 +619,7 @@ Sign-in success/failure, 2FA issued/verified/failed, lockouts, password reset/ch
    - Preserves legacy primary keys in `LegacyId` columns and legacy order numbers.
    - Legacy images (if any) uploaded to Cloudinary with mapping recorded.
    - Legacy user accounts (if any): profiles migrated; passwords are **not** carried over unless the hash format is verifiably compatible — users get a "set your password" email at go-live.
+   - **Note (owner, 2026-12-23):** no legacy account is imported (15 D-09), so no such email is sent.
 4. **Reconciliation report** (automated, must be 100% before cutover): row counts per entity; Σ item totals, Σ payments, Σ discounts, Σ order expenses, Σ company expenses; per-order Total/Paid/Balance compared legacy vs new; list of every transformed or rejected row with reason. Any unexplained difference blocks cutover.
 5. **Dress rehearsal** on the staging site with a fresh `.bak`, timed.
 6. **Cutover runbook** (§19.4).
@@ -672,6 +673,7 @@ Sign-in success/failure, 2FA issued/verified/failed, lockouts, password reset/ch
 - **Do not auto-migrate on startup in production.** Generate an idempotent script (`dotnet ef migrations script --idempotent`), review it, take a backup, then apply.
 - Least-privilege SQL login for the app (no `db_owner` at runtime if the host allows separate logins).
 - Scheduled database backups enabled in the control panel; restore procedure tested once before go-live.
+- **Note (owner, 2026-12-23):** no backup job is scheduled. Backups are made by hand every month (17 D-05).
 
 ### 19.3 Shared-hosting constraints
 - App pools recycle/idle: no reliance on long-running in-memory state; Data Protection keys and rate-limit-sensitive state handled accordingly; background cleanup (Cloudinary deletions, analytics aggregation, token purge) runs as short, idempotent jobs triggered on schedule (host scheduler if available, otherwise a GitHub Actions cron calling a secret-protected maintenance endpoint).
@@ -684,6 +686,8 @@ Sign-in success/failure, 2FA issued/verified/failed, lockouts, password reset/ch
 4. Deploy app; smoke test; owner verifies sample orders and totals.
 5. Switch domain/site; monitor logs.
 6. Rollback plan: re-point to legacy site and backup if any blocker appears. Keep the legacy backup for an agreed retention period.
+
+**Note (owner, 2026-12-23):** the new version is deployed a few days before the import, and the site switch already happened in Phase 3 (17 D-03).
 
 ---
 
