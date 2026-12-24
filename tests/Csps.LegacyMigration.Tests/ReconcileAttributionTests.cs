@@ -276,12 +276,28 @@ public sealed class ReconcileAttributionTests
     }
 
     [Fact]
-    public void AWrongOrderStatusIsReportedOnceByTheRowCheck()
+    public void AnOrderStatusThatDiffersByItselfIsReportedByTheRowCheckOnly()
     {
         var sides = ReconcileTestSides.Clean();
         sides.Csps[0] = sides.Csps[0] with { Status = OrderStatus.Pending };
 
         sides.Compare().Unexplained.ShouldBe([new UnexplainedLine("Order rows", FirstOrder, "order status differs")]);
+    }
+
+    // The import writes the order and its history row from one status, so a wrong mapping changes both.
+    [Fact]
+    public void AStatusThatIsWrongOnTheOrderAndItsHistoryRowGivesOneLineInEachArea()
+    {
+        var sides = ReconcileTestSides.Clean();
+        var order = sides.Csps[0];
+        var row = order.StatusChanges.ShouldNotBeNull().ShouldHaveSingleItem();
+        sides.Csps[0] = order with { Status = OrderStatus.Pending, StatusChanges = [row with { ToStatus = OrderStatus.Pending }] };
+
+        sides.Compare().Unexplained.ShouldBe(
+        [
+            new UnexplainedLine("Order rows", FirstOrder, "order status differs"),
+            new UnexplainedLine(Area, FirstOrder, "status history: to status differs"),
+        ]);
     }
 
     [Theory]

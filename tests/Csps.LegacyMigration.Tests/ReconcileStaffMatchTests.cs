@@ -3,6 +3,7 @@ using Csps.Legacy.Shared.Mapping;
 using Csps.Legacy.Shared.People;
 using Csps.Legacy.Shared.Source;
 using Csps.LegacyMigration.Reconciliation;
+using CheckPeople = Csps.LegacyMigration.Reconciliation.LegacyPersonLookup;
 
 namespace Csps.LegacyMigration.Tests;
 
@@ -202,6 +203,75 @@ public sealed class ReconcileStaffMatchTests
             own.For(text).ShouldBe(expected, $"text: '{text}'");
         }
     }
+
+    [Fact]
+    public void TheImportAndTheCheckGiveTheSameAccountForEveryKindOfPersonText()
+    {
+        var inactive = new Guid("aaaaaaaa-0000-0000-0000-000000000004");
+        var twin = new Guid("aaaaaaaa-0000-0000-0000-000000000005");
+        var shared = new Guid("aaaaaaaa-0000-0000-0000-000000000006");
+        var users = new[]
+        {
+            User("U01", "ada.user", "a@example.invalid", "Ada", "Alpha"),
+            User("U02", "b@example.invalid", null, "Bea", "Beta"),
+            User("U03", "cleo.user", null, "Cleo", "Gamma"),
+            User("U04", "dana.user", null, "Dana", "Delta"),
+            User("U05", "eve.user", "e@example.invalid", "Eve", "Epsilon"),
+            User("U06", "eva.user", "E@example.invalid", "Eva", "Epsilon"),
+            User("U07", "gus.user", "g@example.invalid", "Gus", "Eta"),
+            User("U08", "ina.user", "i@example.invalid", "Ina", "Iota"),
+            User("U09", "nil.user", null, "Nil", "Known"),
+            User("U10", "twin.one", "t@example.invalid", "Twin", "Name"),
+            User("U11", "twin.two", null, "Twin", "Name"),
+            User("U12", "Zoe Shared", "s@example.invalid", "Sam", "Sigma"),
+            User("U13", "zoe.user", null, "Zoe", "Shared"),
+            User("U14", "dup.user", null, "One", "Dup"),
+            User("U15", "DUP.user", null, "Two", "Dup"),
+        };
+        var staff = new[]
+        {
+            new StaffAccount(AccountA, "a@example.invalid", "A", "A", true, false),
+            new StaffAccount(AccountB, "b@example.invalid", "B", "B", true, false),
+            new StaffAccount(AccountC, null, "Cleo", "Gamma", true, false),
+            new StaffAccount(Guid.NewGuid(), null, "Dana", "Delta", true, false),
+            new StaffAccount(Guid.NewGuid(), null, "Dana", "Delta", true, false),
+            new StaffAccount(Guid.NewGuid(), "e@example.invalid", "E", "E", true, false),
+            new StaffAccount(Guid.NewGuid(), "g@example.invalid", "G", "G", true, true),
+            new StaffAccount(inactive, "i@example.invalid", "I", "I", false, false),
+            new StaffAccount(twin, "t@example.invalid", "T", "T", true, false),
+            new StaffAccount(shared, "s@example.invalid", "S", "S", true, false),
+        };
+        var holder = LegacyHolder.Id;
+        (string? Text, Guid Expected)[] texts =
+        [
+            (null, holder), (string.Empty, holder), ("   ", holder), ("nobody", holder), ("5", holder), ("a@example.invalid", holder),
+            ("ada.user", AccountA), ("  ADA.USER ", AccountA), ("Ada Alpha", AccountA), ("ada   alpha", AccountA),
+            ("b@example.invalid", AccountB), ("Bea Beta", AccountB),
+            ("cleo.user", AccountC), ("Cleo Gamma", AccountC),
+            ("dana.user", holder), ("Dana Delta", holder),
+            ("eve.user", holder), ("eva.user", holder),
+            ("gus.user", holder), ("Gus Eta", holder),
+            ("ina.user", inactive), ("Ina Iota", inactive),
+            ("nil.user", holder),
+            ("twin.one", twin), ("twin.two", holder), ("Twin Name", holder),
+            ("Zoe Shared", shared),
+            ("dup.user", holder),
+        ];
+
+        var people = LegacyPeople.Build(users, [], [], [.. staff.Select(static account => new LiveStaff(account.Id, account.Email, account.FirstName, account.LastName, "Admin", account.IsActive, account.IsDeleted))]);
+        var check = new CheckPeople(users, staff);
+
+        foreach (var (text, expected) in texts)
+        {
+            people.Resolve(text).UserId.ShouldBe(expected, $"the import, text: '{text}'");
+            check.IdFor(text).ShouldBe(expected, $"the check, text: '{text}'");
+        }
+
+        texts.Select(row => people.Resolve(row.Text).ReasonKey).Distinct().ShouldBe(LegacyPeople.ReasonKeys, ignoreOrder: true);
+    }
+
+    private static FullAspNetUsersRow User(string id, string userName, string? email, string first, string last) =>
+        new() { Id = id, UserName = userName, Email = email, FirstName = first, LastName = last };
 
     private static StaffAccount Account(Guid id, string? email, string first, string last, bool deleted = false) => new(id, email, first, last, true, deleted);
 }
