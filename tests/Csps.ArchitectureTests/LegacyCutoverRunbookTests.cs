@@ -7,7 +7,9 @@ namespace Csps.ArchitectureTests;
 /// Doc facts for the Phase 17 cutover wording (threat T-17-04): the requirements, the roadmap and the guides say what the
 /// owner decided (17 D-03, D-05, D-08 and 15 D-09), so an old promise cannot come back. The cutover runbook keeps its step
 /// form, stays safe to publish, names only commands that exist and holds the undo and the rebuild in a safe order
-/// (17 D-10, D-11, D-17, D-18).
+/// (17 D-10, D-11, D-17, D-18). The day runs in a safe order, each message leads to one action and every tool sentence is the
+/// tool's own (17 D-12, D-16, D-19, D-21). After the day, the staff accounts, the old backup and the watch follow the owner's
+/// rulings (17 D-04, D-08, D-09, D-13).
 /// </summary>
 public sealed partial class LegacyCutoverRunbookTests
 {
@@ -31,6 +33,69 @@ public sealed partial class LegacyCutoverRunbookTests
     private const string RehearsalGuidePath = "docs/operations/legacy-rehearsal.md";
     private const string PhaseFolder = ".planning/phases/17-legacy-data-cutover/";
     private const string SignedSummary = "16-RECONCILIATION-SUMMARY.md";
+    private const string ToolFolder = "tools/Csps.LegacyMigration";
+    private const string DayHeading = "## The day";
+    private const string ScreenHeading = "## What the screen says, and what to do";
+    private const string CannotHeading = "### If the day cannot go on";
+    private const string AfterUndoHeading = "### After an undo on the day";
+    private const string WatchHeading = "## The watch";
+    private const string ErrorLine = "\"@l\":\"(Error|Fatal)\"";
+
+    private static readonly string[] WatchDays = ["Day 1", "Day 2", "Day 3", "Day 5", "Day 8", "Day 11", "Day 14"];
+
+    // What the tool says about the typed text before it opens any connection (17 D-21).
+    private static readonly string[] SlipSentences =
+    [
+        "No connection string was entered.",
+        "Refusing: the connection string could not be read.",
+        "Refusing: the connection string must name the database.",
+        "Refusing: AttachDBFilename is not allowed.",
+        "Refusing: Failover Partner is not allowed.",
+        "Refusing: the live connection must be encrypted (Encrypt=True or Strict).",
+        "Refusing: this database is not the rehearsal database.",
+        "Refusing: the typed name is not the database name.",
+    ];
+
+    // Each tool line as the runbook quotes it, with the pieces the tool's source holds. A line with a number is checked as its fixed pieces.
+    private static readonly (string Quote, string[] Source)[] ToolQuotes =
+    [
+        .. SlipSentences.Select(static sentence => (sentence, new[] { sentence })),
+        Fixed("Usage: dotnet run --project tools/Csps.LegacyMigration -- <"),
+        Fixed("Connection string (hidden):"),
+        Fixed("Type the database name to continue:"),
+        ("Orders: 91 would be imported, 0 skipped.", ["\"Orders\"", "would be imported", " skipped."]),
+        ("Company expenses: 189 would be imported, 0 skipped.", ["\"Company expenses\"", "would be imported", " skipped."]),
+        ("Orders: 91 imported, 0 skipped.", ["\"Orders\"", "\"imported\"", " skipped."]),
+        ("Company expenses: 189 imported, 0 skipped.", ["\"Company expenses\"", "\"imported\"", " skipped."]),
+        Fixed("Warning:"),
+        Fixed("Transformed:"),
+        Fixed("Listed:"),
+        Fixed("Skipped:"),
+        Fixed("Run a dry run first: no recent passing dry run matches this backup and target."),
+        Fixed("Fix the problem named by the step and run the dry run again."),
+        Fixed("The run failed with an unexpected error."),
+        Fixed("The run was cancelled. Nothing partial was written"),
+        Fixed("checking the backup and the restore"),
+        ("Saved so far: 0 orders, 0 company expenses.", ["Saved so far: ", " company expenses."]),
+        Fixed("The run stopped on"),
+        Fixed("Run it again after fixing the cause: what is already saved is skipped."),
+        Fixed("The import stopped before its summary entry was saved."),
+        Fixed("Ask for help before running it again."),
+        Fixed("This database already holds the full legacy import."),
+        Fixed("Rejected rows:"),
+        Fixed("Nothing was written."),
+        Fixed("Refusing:"),
+        ("Reconciliation: passed. Every difference is explained.", ["Reconciliation: passed. Every difference is explained."]),
+        Fixed("Every difference is explained."),
+        Fixed("unexplained differences"),
+        Fixed("Cutover is blocked."),
+        ("Order rows: 91 orders compared, 0 differ.", ["Order rows: ", " orders compared, ", " differ."]),
+        ("People and times: 952 records compared, 0 differences.", ["People and times: ", " records compared, ", " differences."]),
+        ("Written: the private report.", ["Written: the ", "\"private report\""]),
+        ("Written: the committed summary.", ["Written: the ", "\"committed summary\""]),
+        Fixed("Not written:"),
+        Fixed("The reconcile failed with an unexpected error."),
+    ];
 
     [Fact]
     public void TheCutoverRequirementsFollowTheOwnersRulings()
@@ -149,7 +214,7 @@ public sealed partial class LegacyCutoverRunbookTests
     {
         var numbers = StepNumbers(MarkdownDoc.Read(RunbookPath));
 
-        string.Join(",", numbers).ShouldBe("1,2,3,4,5", "The runbook needs '## Step 1.' onwards, once each, in order.");
+        string.Join(",", numbers).ShouldBe(string.Join(",", Enumerable.Range(1, 18)), "The runbook needs '## Step 1.' onwards, once each, in order.");
     }
 
     [Fact]
@@ -376,6 +441,314 @@ public sealed partial class LegacyCutoverRunbookTests
         Section(MarkdownDoc.Read(RunbookPath), UndoHeading).ShouldContain(SnapshotStatement);
     }
 
+    [Fact]
+    public void TheDayRunsInTheSafeOrder()
+    {
+        var runbook = MarkdownDoc.Read(RunbookPath);
+        var day = Between(runbook, DayHeading, ScreenHeading);
+
+        ShouldHoldInOrder(
+            day,
+            "Rehearsal signed off", "Rehearsal commit", "Deployed", "-Status", "action=offline", DrillScript, "dry-run --live", "import --live",
+            "reconcile --live", "signed off", "action=online", "/health", "10 sample orders", "point of no return");
+        day.ShouldContain("17 D-01");
+        day.ShouldContain("no fixed time", Case.Insensitive);
+        Step(runbook, 7).ShouldContain("-f action=offline");
+        Step(runbook, 8).ShouldContain(DrillScript);
+        Step(runbook, 9).ShouldContain("-- dry-run --live");
+        Step(runbook, 10).ShouldContain("-- import --live");
+        Step(runbook, 11).ShouldContain("-- reconcile --live");
+        Step(runbook, 13).ShouldContain("-f action=online");
+    }
+
+    [Fact]
+    public void EveryTryStartsWithTheSignedTool()
+    {
+        var step = Step(MarkdownDoc.Read(RunbookPath), 6);
+
+        step.ShouldContain("Do this step again before every try, also after an undo");
+        ShouldHoldInOrder(step, "Rehearsal signed off", "nothing the tool is built from has changed", "Deployed");
+        ShouldHoldInOrder(step, "rehearse again", "sign again");
+        step.ShouldContain("csps-migrations.sql");
+        step.ShouldContain("17 D-04");
+    }
+
+    [Fact]
+    public void TheCountsAreReadAfterTheLastEmailAndBeforeThePause()
+    {
+        var runbook = MarkdownDoc.Read(RunbookPath);
+
+        ShouldHoldInOrder(Step(runbook, 7), "a few minutes after the last email", "step 4, item 3", "-f action=offline");
+        Step(runbook, 8).ShouldContain("step 5, item 6");
+    }
+
+    [Fact]
+    public void TheImportIsLoggedBeforeItStarts()
+    {
+        var step = Step(MarkdownDoc.Read(RunbookPath), 10);
+
+        ShouldHoldInOrder(step, "60 minutes", "signed", "only the logged pause", "started", "Live import", "-- import --live", "Type the database name to continue:");
+    }
+
+    [Fact]
+    public void TheSignedReportIsNotWrittenOver()
+    {
+        var step = Step(MarkdownDoc.Read(RunbookPath), 12);
+
+        ShouldHoldInOrder(step, "Live report signed off", "reconcile --live", "committed", "writes over");
+    }
+
+    [Fact]
+    public void TheSampleChecksAreLookOnly()
+    {
+        var runbook = MarkdownDoc.Read(RunbookPath);
+
+        ShouldHoldInOrder(Step(runbook, 14), "17 D-06", "Sample orders", "Look only", "Save", "dashboard", "money on hand");
+        ShouldHoldInOrder(Step(runbook, 15), "17 D-10", "yes", "point of no return", "The undo");
+    }
+
+    [Fact]
+    public void OnlyARealDifferenceLeadsToTheUndo()
+    {
+        var rows = StopRows(MarkdownDoc.Read(RunbookPath)).Where(static row => row.First.StartsWith("The reconcile", StringComparison.Ordinal)).ToList();
+        rows.Count.ShouldBeGreaterThanOrEqualTo(5);
+
+        var difference = rows.Where(static row => row.First.Contains("unexplained differences", StringComparison.Ordinal)).ShouldHaveSingleItem();
+        SaysUndo(difference.Action).ShouldBeTrue("A real difference means the undo.");
+        rows.Where(row => row != difference && SaysUndo(row.Text)).ShouldBeEmpty("Only a real difference leads to the undo.");
+        foreach (var row in rows.Where(row => row != difference && row.Exit != "0"))
+        {
+            row.Action.ShouldContain("17 D-19");
+            row.Action.ShouldContain("the page stays up", Case.Insensitive);
+            row.Action.ShouldContain("run the reconcile again", Case.Insensitive);
+        }
+    }
+
+    [Fact]
+    public void AStartedImportIsNeverBackedUpAgain()
+    {
+        var runbook = MarkdownDoc.Read(RunbookPath);
+        var paragraphs = Blocks(MarkdownDoc.Lines(Between(runbook, CannotHeading, AfterUndoHeading))).Select(static block => block.Text).ToList();
+        string Paragraph(string name) => paragraphs.Where(text => text.StartsWith($"**{name}.**", StringComparison.Ordinal)).ShouldHaveSingleItem();
+
+        var start = Paragraph("When the import has started");
+        foreach (var phrase in new[] { "as soon as you press Enter", "exit code 2", "64", "counts as started too" })
+        {
+            start.ShouldContain(phrase);
+        }
+
+        var before = Paragraph("Before the import has started");
+        foreach (var phrase in new[] { "Nothing was imported", "step 6", "a new backup" })
+        {
+            before.ShouldContain(phrase, Case.Insensitive);
+        }
+
+        var after = Paragraph("After the import has started");
+        foreach (var phrase in new[]
+        {
+            "Do not make a new backup", "do not start again at step 6", "do not write \"nothing was imported\"", "The undo", "the backup of step 8",
+            "typed again", "17 D-21", "A dry run that fails is run again", "60 minutes", "Claude reads the sentence with you first",
+            "copy the quote requests", "17 D-10",
+        })
+        {
+            after.ShouldContain(phrase, Case.Insensitive);
+        }
+
+        UnsplitDayWords("| A refusal | 2 | Open the site again, another day. |").Count.ShouldBe(1);
+        UnsplitDayWords("| A refusal | 2 | Before the import has started: open the site again, another day. |").ShouldBeEmpty();
+        UnsplitDayWords(Between(runbook, "## Step 10. ", AfterUndoHeading))
+            .ShouldBeEmpty("Each of these says whether it is before or after the start of the import.");
+        Between(runbook, AfterUndoHeading, "## ").ShouldContain("restore is done");
+    }
+
+    [Fact]
+    public void ATypingSlipIsTypedAgain()
+    {
+        var rows = StopRows(MarkdownDoc.Read(RunbookPath));
+        var slip = rows.Where(row => SlipSentences.All(sentence => row.First.Contains(sentence, StringComparison.Ordinal))).ShouldHaveSingleItem();
+
+        slip.Text.ShouldContain("exit code 64");
+        slip.First.ShouldContain("Usage: dotnet run --project tools/Csps.LegacyMigration -- <");
+        slip.Action.ShouldContain("type it again", Case.Insensitive);
+        slip.Action.ShouldContain("17 D-21");
+        var guard = File.ReadAllText(RepoRoot.PathOf($"{ToolFolder}/Guards/TargetGuard.cs"));
+        foreach (var sentence in SlipSentences)
+        {
+            guard.ShouldContain(sentence);
+        }
+
+        SlipProblems(rows).ShouldBeEmpty("A typing slip never leads to the undo or to another day.");
+        SlipProblems(StopRows(PlantedTable($"| {SlipSentences[7]} | 2 | Do The undo. |"))).Count.ShouldBe(1);
+
+        var resume = rows.Where(static row => row.First.StartsWith("Any other refusal of the resume", StringComparison.Ordinal)).ShouldHaveSingleItem();
+        resume.Action.ShouldContain("the page stays up", Case.Insensitive);
+        resume.Action.ShouldContain("no new backup", Case.Insensitive);
+        resume.Action.ShouldContain("Claude reads the sentence with you first");
+    }
+
+    [Fact]
+    public void AFailedDryRunIsRunAgain()
+    {
+        const string advice = "Fix the problem named by the step and run the dry run again.";
+        var rows = StopRows(MarkdownDoc.Read(RunbookPath));
+        var failed = rows.Where(static row => row.Exit == "1" && row.First.StartsWith("The dry run", StringComparison.Ordinal)).ToList();
+        failed.Count.ShouldBe(2);
+
+        failed[0].First.ShouldContain(advice);
+        File.ReadAllText(RepoRoot.PathOf($"{ToolFolder}/Program.cs")).ShouldContain(advice);
+        foreach (var phrase in new[] { "run the dry run again", "not a stop", "17 D-12", "17 D-21" })
+        {
+            failed[0].Action.ShouldContain(phrase, Case.Insensitive);
+        }
+
+        SaysUndo(failed[0].Text).ShouldBeFalse();
+        failed[0].Text.ShouldNotContain("another day", Case.Insensitive);
+        foreach (var phrase in new[]
+        {
+            "fails the same way again", "Claude looks at it with you", "before the import has started", "another day", "after the import has started",
+            "the page stays up", "no new backup", "only if the resume cannot run at all",
+        })
+        {
+            failed[1].Text.ShouldContain(phrase, Case.Insensitive);
+        }
+
+        WrongExitOneRows(rows).ShouldBeEmpty("A row with exit code 1 says which command it is for.");
+        WrongExitOneRows(StopRows(PlantedTable("| The run failed with an unexpected error | 1 | Use the one resume. |"))).Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void TheRunbookQuotesTheToolExactly()
+    {
+        var runbook = MarkdownDoc.Read(RunbookPath);
+        var day = Between(runbook, DayHeading, "## What never goes into chat or git");
+        var source = ToolSource();
+
+        foreach (var (quote, pieces) in ToolQuotes)
+        {
+            day.ShouldContain(quote, Case.Sensitive, $"The runbook must quote '{quote}'.");
+            foreach (var piece in pieces)
+            {
+                source.ShouldContain(piece, Case.Sensitive, $"The tool does not say '{piece}'.");
+            }
+        }
+
+        // In the stop table a code span is a line of the tool or a Deploy action, so a new or changed quote must be listed above.
+        var quoted = ToolQuotes.Select(static entry => entry.Quote).Append("online").ToHashSet(StringComparer.Ordinal);
+        StopRows(runbook)
+            .SelectMany(static row => MarkdownDoc.BackTicked().Matches(row.Text).Select(static match => match.Groups["name"].Value))
+            .Where(span => !quoted.Contains(span))
+            .ShouldBeEmpty("Every quoted tool line in the stop table is checked against the tool.");
+    }
+
+    [Fact]
+    public void TheStopTableCoversEveryOutcome()
+    {
+        var rows = StopRows(MarkdownDoc.Read(RunbookPath));
+        var outcomes = new (string Command, string Phrase)[]
+        {
+            ("The import", "imported, 0 skipped."),
+            (string.Empty, "typing slip"),
+            ("The import", "Run a dry run first"),
+            ("The dry run", "Fix the problem named by the step"),
+            ("The dry run", "fails the same way again"),
+            ("Any other refusal", "before the import has started"),
+            ("Any other refusal of the resume", "after the import has started"),
+            ("The import", "The run failed with an unexpected error."),
+            ("The import", "The run was cancelled."),
+            ("The import", "The run stopped on"),
+            ("The import", "before its summary entry was saved"),
+            ("The import", "already holds the full legacy import"),
+            ("The reconcile", "unexplained differences"),
+            ("The reconcile", "The reconcile failed with an unexpected error."),
+            ("The reconcile", "Refusing:"),
+            ("The reconcile", "Not written:"),
+        };
+
+        foreach (var (command, phrase) in outcomes)
+        {
+            rows.Where(row => row.First.StartsWith(command, StringComparison.Ordinal) && row.First.Contains(phrase, StringComparison.OrdinalIgnoreCase))
+                .ShouldHaveSingleItem($"The stop table needs one row for '{command} ... {phrase}'.");
+        }
+
+        rows.Where(static row => row.Exit == "0" && row.First.StartsWith("The reconcile", StringComparison.Ordinal)).ShouldHaveSingleItem();
+        rows.ShouldContain(static row => row.First.Contains("Rejected rows:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheNewBackupIsProvenBeforeAHostCopyGoes()
+    {
+        var step = Step(MarkdownDoc.Read(RunbookPath), 16);
+
+        ShouldHoldInOrder(step, "step 15", "91", "Deleted Orders", "14 D-131", DrillScript, "your yes", "`db` folder", "copies on your PC stay");
+    }
+
+    [Fact]
+    public void TheStaffAccountsWaitForTheSignOff()
+    {
+        var step = Step(MarkdownDoc.Read(RunbookPath), 17);
+
+        ShouldHoldInOrder(step, "17 D-04", "after the sign-off", "Users page", "15 D-09", "first real order");
+    }
+
+    [Fact]
+    public void TheOldBackupIsKeptOneYear()
+    {
+        var step = Step(MarkdownDoc.Read(RunbookPath), 18);
+
+        step.ShouldContain("17 D-13");
+        step.ShouldContain("1 year");
+        step.ShouldContain("point of no return");
+        step.ShouldContain("Nothing is deleted without your yes");
+    }
+
+    [Fact]
+    public void TheWatchHasItsDates()
+    {
+        var watch = Section(MarkdownDoc.Read(RunbookPath), WatchHeading);
+
+        watch.ShouldContain("17 D-08");
+        watch.ShouldContain("days 1, 2 and 3 (daily), then days 5, 8, 11 and 14");
+        var table = MarkdownDoc.Lines(watch).Where(static line => line.StartsWith('|')).ToList();
+        table[0].ShouldBe("| Date | Day | Log files | Errors | Sign-in | Order and payment | Maintenance | Result |");
+        table.Skip(2).Select(static line => line.Split('|')[2].Trim())
+            .ShouldBe(WatchDays);
+    }
+
+    [Fact]
+    public void TheWatchAsksForCountsOnly()
+    {
+        var watch = Section(MarkdownDoc.Read(RunbookPath), WatchHeading);
+
+        watch.ShouldContain("Paste numbers and yes or no only");
+        watch.ShouldContain("write `no log`");
+        watch.ShouldContain("never 0");
+    }
+
+    [Fact]
+    public void TheWatchCountsTheServersOwnErrorLines()
+    {
+        var watch = Section(MarkdownDoc.Read(RunbookPath), WatchHeading);
+
+        File.ReadAllText(RepoRoot.PathOf("src/Csps.Server/Composition/LoggingRegistration.cs")).ShouldContain("new CompactJsonFormatter()");
+        File.ReadAllText(RepoRoot.PathOf("src/Csps.Server/Logging/LogFileSettings.cs")).ShouldContain("\"csps-.json\"");
+        ShouldHoldInOrder(watch, "Get-ChildItem", "csps-*.json", "'no log'", ErrorLine, ".Count");
+        watch.ShouldContain("\"@l\":\"Error\"", Case.Sensitive, "The runbook gives a made-up line to try the command on.");
+    }
+
+    [Fact]
+    public void TheWatchRulesAreWritten()
+    {
+        var watch = Section(MarkdownDoc.Read(RunbookPath), WatchHeading);
+
+        foreach (var phrase in new[]
+        {
+            "the next day", "real date", "harmless", "Two people", "above 0", "type only", "day 14 check is recorded", "keeps it open", "17 D-20",
+        })
+        {
+            watch.ShouldContain(phrase, Case.Insensitive);
+        }
+    }
+
     private static string Section(string runbook, string heading) => string.Join('\n', MarkdownDoc.SectionAfter(runbook, heading));
 
     private static void ShouldHoldInOrder(string text, params string[] parts)
@@ -392,8 +765,26 @@ public sealed partial class LegacyCutoverRunbookTests
     // Paragraphs and list items that say to delete a database without 17 D-18, the owner's yes and the drill earlier in the same '## ' part.
     private static List<string> UnguardedDeletions(string page)
     {
-        var blocks = new List<(int Line, string Text)>();
         var lines = MarkdownDoc.Lines(page);
+
+        bool ProvenBefore(int at)
+        {
+            var part = Math.Max(0, Array.FindLastIndex(lines, at, static line => line.StartsWith("## ", StringComparison.Ordinal)));
+            return lines[part..(at + 1)].Any(static line =>
+                line.Contains(DrillScript, StringComparison.Ordinal) || line.Contains("the drill has proven", StringComparison.Ordinal));
+        }
+
+        return Blocks(lines)
+            .Where(block => DeleteWords().IsMatch(block.Text) && DatabaseWord().IsMatch(block.Text))
+            .Where(block => !ProvenBefore(block.Line) || !block.Text.Contains("17 D-18", StringComparison.Ordinal) || !YesWord().IsMatch(block.Text))
+            .Select(static block => block.Text)
+            .ToList();
+    }
+
+    // Paragraphs, list items, headings and table rows, each with the line it starts on.
+    private static List<(int Line, string Text)> Blocks(string[] lines)
+    {
+        var blocks = new List<(int Line, string Text)>();
         var open = false;
         for (var index = 0; index < lines.Length; index++)
         {
@@ -413,19 +804,59 @@ public sealed partial class LegacyCutoverRunbookTests
             }
         }
 
-        bool ProvenBefore(int at)
-        {
-            var part = Math.Max(0, Array.FindLastIndex(lines, at, static line => line.StartsWith("## ", StringComparison.Ordinal)));
-            return lines[part..(at + 1)].Any(static line =>
-                line.Contains(DrillScript, StringComparison.Ordinal) || line.Contains("the drill has proven", StringComparison.Ordinal));
-        }
-
-        return blocks
-            .Where(block => DeleteWords().IsMatch(block.Text) && DatabaseWord().IsMatch(block.Text))
-            .Where(block => !ProvenBefore(block.Line) || !block.Text.Contains("17 D-18", StringComparison.Ordinal) || !YesWord().IsMatch(block.Text))
-            .Select(static block => block.Text)
-            .ToList();
+        return blocks;
     }
+
+    // From the line that starts with the first text up to the next line that starts with the second one.
+    private static string Between(string runbook, string from, string to)
+    {
+        var lines = MarkdownDoc.Lines(runbook);
+        var start = Array.FindIndex(lines, line => line.StartsWith(from, StringComparison.Ordinal));
+        start.ShouldBeGreaterThanOrEqualTo(0, $"The runbook has no '{from}' line.");
+        var end = Array.FindIndex(lines, start + 1, line => line.StartsWith(to, StringComparison.Ordinal));
+        end.ShouldBeGreaterThan(start, $"The runbook has no '{to}' line after '{from}'.");
+        return string.Join('\n', lines[start..end]);
+    }
+
+    private sealed record StopRow(string First, string Exit, string Action, string Text);
+
+    private static List<StopRow> StopRows(string runbook) =>
+        MarkdownDoc.SectionAfter(runbook, ScreenHeading)
+            .Where(static line => line.StartsWith('|'))
+            .Skip(2)
+            .Select(static line =>
+            {
+                var cells = line.Trim().Trim('|').Split('|');
+                cells.Length.ShouldBe(3, line);
+                return new StopRow(cells[0].Trim(), cells[1].Trim(), cells[2].Trim(), line);
+            })
+            .ToList();
+
+    private static string PlantedTable(string row) => $"{ScreenHeading}\n\n| What you see | Exit code | What to do |\n|---|---|---|\n{row}\n";
+
+    private static List<string> SlipProblems(List<StopRow> rows) =>
+        rows.Where(static row => SlipSentences.Any(row.Text.Contains) && (SaysUndo(row.Text) || row.Text.Contains("another day", StringComparison.OrdinalIgnoreCase)))
+            .Select(static row => row.Text)
+            .ToList();
+
+    private static List<string> WrongExitOneRows(List<StopRow> rows) =>
+        rows.Where(static row => row.Exit == "1" && !CommandRow().IsMatch(row.First)).Select(static row => row.Text).ToList();
+
+    // Blocks that send the reader back to an earlier point without saying on which side of the start of the import they are.
+    private static List<string> UnsplitDayWords(string text) =>
+        Blocks(MarkdownDoc.Lines(text))
+            .Select(static block => block.Text)
+            .Where(static block => BackToTheStart().IsMatch(block) && !SideOfTheStart().IsMatch(block))
+            .ToList();
+
+    private static bool SaysUndo(string text) => UndoWord().IsMatch(text);
+
+    private static (string Quote, string[] Source) Fixed(string sentence) => (sentence, [sentence]);
+
+    private static string ToolSource() =>
+        string.Join('\n', Directory.EnumerateFiles(RepoRoot.PathOf(ToolFolder), "*.cs", SearchOption.AllDirectories)
+            .Where(static file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .Select(File.ReadAllText));
 
     private static List<int> StepNumbers(string runbook) =>
         StepHeading().Matches(runbook).Select(static match => int.Parse(match.Groups["number"].Value, System.Globalization.CultureInfo.InvariantCulture)).ToList();
@@ -482,7 +913,7 @@ public sealed partial class LegacyCutoverRunbookTests
     [GeneratedRegex(@"(?<=\s)-(?<name>[A-Z]\w+)", RegexOptions.CultureInvariant)]
     private static partial Regex ScriptParameter();
 
-    [GeneratedRegex(@"^\s*([-*#]|\d+\.|```)", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^\s*([-*#|]|\d+\.|```)", RegexOptions.CultureInvariant)]
     private static partial Regex BlockStart();
 
     [GeneratedRegex(@"\b(delete|deletes|deleting)\b|\b(be|is|are|gets) deleted\b|\bdeleted first\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
@@ -493,6 +924,18 @@ public sealed partial class LegacyCutoverRunbookTests
 
     [GeneratedRegex(@"\byes\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex YesWord();
+
+    [GeneratedRegex(@"\bundo\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex UndoWord();
+
+    [GeneratedRegex(@"^The (dry run|import|reconcile)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex CommandRow();
+
+    [GeneratedRegex(@"\banother day\b|\bnew backup\b|\bstep 6\b|\bnothing was imported\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex BackToTheStart();
+
+    [GeneratedRegex(@"\b(before|after) the import has started\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex SideOfTheStart();
 
     private static string RequirementLine(string requirements, string id) =>
         MarkdownDoc.Lines(requirements).Single(line => line.StartsWith("- [", StringComparison.Ordinal) && line.Contains($"**{id}**:", StringComparison.Ordinal));

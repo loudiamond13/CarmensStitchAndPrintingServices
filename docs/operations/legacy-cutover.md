@@ -1,6 +1,6 @@
 # Runbook: bring the legacy data into the live site
 
-*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-24T03:27:18-06:00*
+*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-24T04:05:37-06:00*
 
 This is the Phase 17 plan for putting the shop's old orders, payments and expenses into the live site. You do every step on the host, on GitHub and on your PC. Claude checks each result before the next step starts.
 
@@ -14,7 +14,7 @@ Every step has the same five lines:
 
 Go one step at a time. Do not start step N+1 until Claude has said step N is verified. Claude records each result in `.planning/phases/17-legacy-data-cutover/17-CUTOVER-LOG.md`.
 
-Words used here: "the panel" is the SmarterASP.NET control panel. "The holding page" is the "Updating, back in a minute" page. "The drill" is the script that proves a backup by restoring it on your PC.
+Words used here: "the panel" is the SmarterASP.NET control panel. "The holding page" is the "Updating, back in a minute" page. "The drill" is the script that proves a backup by restoring it on your PC. "The log" is `17-CUTOVER-LOG.md`, the file Claude writes each result into.
 
 ## Rules for every step
 
@@ -291,6 +291,412 @@ The plan allows one database. If an item here needs a database deleted first, th
 10. Only for an empty database: Type in again what step 4 wrote down (Business Info, opening hours, closures, product line prices, testimonials, the Gallery, the quote alerts address). Answer the customers in your copied quote requests from your copies.
 
 A rebuild from empty brings the site back, but it is never the way back for the import. The import waits until a restore has worked once on the live site (17 D-17).
+
+## The day
+
+Steps 6 to 15 bring the data in. There is no fixed time for the day (17 D-01): you name it when everything under "Before the day" is done. The holding page goes up before the backup and stays up until you have signed off the report (17 D-02).
+
+## Step 6. Get ready (17 D-01, D-03, D-07)
+
+Do this step again before every try, also after an undo.
+
+**Who:** You name the day. Claude checks the tool and the site. Then you get your PC ready.
+
+**What to do:**
+
+1. Say that today is the day.
+2. Claude confirms by name that everything under "Before the day" is done, including the live restore of step 5 and the route it took (17 D-17, D-18).
+3. Claude checks the tool and the site, and tells you each result (17 D-03, D-07):
+   - The log has the line "Rehearsal signed off", and Claude reads the newest "Rehearsal commit" in it.
+   - Since that commit, nothing the tool is built from has changed: the tool, its shared code, the domain, application and infrastructure projects, and the files that set the package and SDK versions.
+   - The newest release is the one in the log's "Deployed" row, and the shared code in it is the same as in this checkout.
+   - This checkout equals merged `main`, and it has no uncommitted change.
+   - The last CI run on `main` is green, and the certificate of step 1 does not end within three weeks.
+   - The table "The cutover" in the log holds no row of an undone try.
+4. If the tool or the shared code has changed, the day waits: you rehearse again and sign again ([legacy-rehearsal.md](legacy-rehearsal.md)). When the change is in `src`, you also deploy again (step 2), and you save that version's `csps-migrations.sql` again (step 2, item 6).
+5. Plug in the laptop, turn sleep off, and use a wired network if you can.
+6. Run the shared-machine check in [backup-restore.md](backup-restore.md), "Restore it on this PC", step 1.
+7. Tell Claude you are about to use the PC's database server, so Claude can stop its own copy of it. Close any other session in the Claude app that uses it. The app's copy and your terminal's copy can lock each other out.
+8. Check the restore of the old system's data:
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-LegacyReceipt.ps1 -Status
+   ```
+
+9. On GitHub, open the Actions page and check that no Deploy run is in progress.
+10. Make no new staff account before the sign-off (17 D-04). A new account can change the people pairs and stop the tool.
+
+**Paste back:** the status line, "no deploy running" and "plugged in, sleep off".
+
+**Claude checks:** the status line reads `CSPS_Legacy_Restore: present (read-only: yes)`, and each check of item 3 passes.
+
+**Stop if:** a check fails. Nothing has changed yet. Claude says which check failed, and the day waits until it passes.
+
+## Step 7. Count, then put the holding page up (17 D-02)
+
+**Who:** You.
+
+**What to do:**
+
+1. Wait a few minutes after the last email the site sent. A queued email inside the backup would be sent again after a restore. The holding page stops the site from sending, so wait before you put it up.
+2. Read the three counts (step 4, item 3) and write them down. Then go straight to item 3.
+3. Put the holding page up and wait until the run is green.
+
+   ```powershell
+   gh workflow run deploy.yml --ref main -f action=offline
+   ```
+
+4. Open the home page and the staff sign-in page. Both show "Updating, back in a minute".
+5. From here until step 13, run no Deploy (17 D-02).
+
+**Paste back:** the three counts and "both pages paused".
+
+**Claude checks:** the pause run is green, and writes it into the log.
+
+**Stop if:** the run is red, or a page still shows the site. Nothing is imported: open the site with action `online` and tell Claude.
+
+## Step 8. Make and prove the fresh backup
+
+This backup is the only way back from the import.
+
+**Who:** You.
+
+**What to do:**
+
+1. In the panel, back up the database. Download the file into `_local`, named like `csps-live-before-import.bak`. If what you get is not a `.bak` file, stop and tell Claude.
+2. Prove it with the drill, as in step 5, item 6, with the counts of step 7.
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-BackupDrill.ps1 -BakPath _local\<file>.bak -ExpectedOrders <n> -ExpectedUsers <n> -ExpectedQuoteRequests <n>
+   ```
+
+3. If only the quote request count is off because a request came in late, do what step 5, item 6 says.
+4. Drop the drill copy.
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-BackupDrill.ps1 -Drop
+   ```
+
+**Paste back:** "All checks passed" from the drill.
+
+**Claude checks:** the drill passed with those counts, and the pause of step 7 is still the last Deploy run. Claude writes the backup into the log.
+
+**Stop if:** the drill does not say "Overall: All checks passed". Nothing is imported: open the site with action `online` and tell Claude.
+
+## Step 9. The dry run
+
+It reads and writes nothing.
+
+**Who:** You, in your own terminal window.
+
+**What to do:**
+
+1. In the project folder, run:
+
+   ```powershell
+   dotnet run --project tools/Csps.LegacyMigration -- dry-run --live
+   ```
+
+2. Paste or type the app login's connection string only at the hidden prompt, `Connection string (hidden):`. [legacy-live-dry-run.md](legacy-live-dry-run.md), "Before you start", item 4, says where it is. Nothing shows while you type.
+3. Look at the two target lines on your screen. They must name the live server and database.
+4. Show the exit code with `$LASTEXITCODE`.
+
+The first run shows `Orders: 91 would be imported, 0 skipped.` and `Company expenses: 189 would be imported, 0 skipped.`, with exit code 0. In a resume, what is saved already shows as skipped, so the two numbers on each line add up to 91 and to 189. Lines that start `Transformed:`, `Listed:` or `Skipped:` are normal.
+
+A line that starts `Warning:` means: do not import yet.
+
+- If it is about the server certificate, run the dry run again with a connection string that does not hold `TrustServerCertificate=True`.
+- If it is about the legacy restore, run this, then the dry run again:
+
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-LegacyReceipt.ps1 -MakeReadOnly
+  ```
+
+**Paste back:** the two count lines and the exit code. Never the target lines.
+
+**Claude checks:** the numbers, and that the exit code is 0.
+
+**Stop if:** the run ends with exit code 0 but the numbers are not these: do not import, and follow "If the day cannot go on". For every other end, find the line in "What the screen says, and what to do".
+
+## Step 10. The import
+
+Start within 60 minutes of the dry run.
+
+**Who:** Claude checks first. Then you run the command.
+
+**What to do:**
+
+1. Claude confirms two things: the tool is still the signed one, and only the logged pause has run since step 7. If one of them is not so, nobody imports, and "If the day cannot go on" says what follows.
+2. Claude writes "started" into the log's row `Live import`, and only then says go.
+3. Run:
+
+   ```powershell
+   dotnet run --project tools/Csps.LegacyMigration -- import --live
+   ```
+
+4. Paste or type the connection string at the hidden prompt, as in step 9.
+5. At `Type the database name to continue:`, type the database name exactly as the line above shows it, then press Enter.
+6. Show the exit code with `$LASTEXITCODE`.
+
+A pass shows `Orders: 91 imported, 0 skipped.` and `Company expenses: 189 imported, 0 skipped.`, with exit code 0.
+
+**Paste back:** the two count lines and the exit code.
+
+**Claude checks:** the numbers and the exit code, and writes them into the row `Live import`. When the first import ends with exit code 2 or 64, Claude writes "refused, nothing written" into that row, and "started" again before you run the command again. The line `This database already holds the full legacy import.` is the exception: it counts as started. In a resume the row is never set back.
+
+**Stop if:** the run does not end with those two lines and exit code 0. Find the line in "What the screen says, and what to do" and do only what its row says. Before the one resume, Claude confirms the two things of item 1 again. If one of them is not so, nobody imports, and "If the day cannot go on" says what follows: it is not the same before and after the import has started.
+
+## Step 11. The reconcile (17 D-19)
+
+Do it straight after the import, while the holding page is still up. It reads both databases and compares them. It changes no data.
+
+**Who:** You.
+
+**What to do:**
+
+1. Run:
+
+   ```powershell
+   dotnet run --project tools/Csps.LegacyMigration -- reconcile --live
+   ```
+
+2. Paste or type the same connection string at the hidden prompt.
+3. Show the exit code with `$LASTEXITCODE`.
+
+A pass shows `Reconciliation: passed. Every difference is explained.` with exit code 0, and ends with `Written: the private report.` and `Written: the committed summary.` Expect 91 orders, 202 items, 152 payments (3 more became notes), 52 discounts, 266 order expenses and 189 company expenses. Expect `Order rows: 91 orders compared, 0 differ.` and `People and times: 952 records compared, 0 differences.`
+
+If the reconcile stops, is refused or cannot write a report, the page stays up and you run it again. It only reads, so this is not a stop (17 D-19). If it still cannot finish, Claude looks at it with you before anything else.
+
+**Paste back:** the exit code, the result line, the count lines and the "People and times" line. They hold no names or amounts. Never the target lines.
+
+**Claude checks:** each number against the expected one, 952 included.
+
+**Stop if:** a number is not the expected one: do not sign, and let Claude look at it with you. For anything but a pass, find the line in "What the screen says, and what to do".
+
+## Step 12. Read the report and sign it off
+
+**Who:** You.
+
+**What to do:**
+
+1. Open the newest `reconciliation-....md` in `_local\legacy-migration`. It is private: it holds names and amounts.
+2. Check that it says "Result: pass", every sum reads "match", no order row reads DIFFERS, 952 records were compared with 0 differences, and nothing is rejected.
+3. Check "Money on hand": the change for the matched person is what you expect.
+4. Reply in your own words "Live report signed off", with the date. The page stays up until then (17 D-02).
+5. Do not run `reconcile --live` again until Claude says the signed summary file is committed: a new run writes over it.
+
+**Paste back:** "Live report signed off" with the date, or what looks wrong, without names or amounts.
+
+**Claude checks:** that the words are yours, records them as a dated ruling, and commits `17-RECONCILIATION-SUMMARY.md`.
+
+**Stop if:** something looks wrong. Do not sign. A report you do not trust means "The undo" with the backup of step 8. Nothing is fixed on the spot (17 D-12).
+
+## Step 13. Open the site
+
+**Who:** You.
+
+**What to do:**
+
+1. Open the site and wait until the run is green.
+
+   ```powershell
+   gh workflow run deploy.yml --ref main -f action=online
+   ```
+
+2. Open `/health`, which must say Healthy. Then open the home page and sign in with the emailed code.
+3. If the daily Maintenance run went red while the page was up, open it on GitHub (Actions, Maintenance) and press Run now.
+
+**Paste back:** "open, Healthy, signed in".
+
+**Claude checks:** the run is green, and writes it into the log.
+
+**Stop if:** the run is red, `/health` is not Healthy or you cannot sign in: tell Claude, and do not go on to step 14. If the workflow refuses because of the certificate, step 1, item 5 says how to take the page down.
+
+## Step 14. Check 10 sample orders (17 D-06)
+
+The site is open now, so a visitor can send a quote request. Until your yes in step 15, the backup of step 8 is still the way back.
+
+**Who:** You.
+
+**What to do:**
+
+1. Open the report of step 12 and go to its last section, "Sample orders". It lists 10 sample orders with the total, paid and balance to expect.
+2. Look only: never press Save, and change nothing. Open each of the 10 sample orders in the staff pages. Compare total, paid and balance, and look at the discount, the note about a deleted payment and the expenses.
+3. Open the dashboard and your money on hand. Both have changed, because the old payments and expenses now count. The report shows the change in money on hand, under "Money on hand".
+
+**Paste back:** only "10 of 10 match" or how many do not, then "dashboard OK" or not, and "money on hand OK" or not. No order numbers, names or amounts.
+
+**Claude checks:** your answers, and writes them into the log.
+
+**Stop if:** something does not look right. Change nothing and tell Claude. Do not say yes in step 15.
+
+## Step 15. The point of no return (17 D-10)
+
+**Who:** You.
+
+**What to do:**
+
+1. Decide whether the import stays, and say yes or no in your own words.
+2. Your yes is the point of no return. It ends the way back: the backup of step 8 is no longer used to undo, and a later problem is fixed on the live site.
+3. If you say no, do "The undo" with the backup of step 8. Its first item copies the quote requests of the open time.
+
+**Paste back:** your yes or no.
+
+**Claude checks:** that the answer is yours, and records it with the time in the log.
+
+**Stop if:** you are not sure. Do not say yes yet. Look again, and remember that the longer the site is open, the more an undo would lose.
+
+## What the screen says, and what to do
+
+Find the line on your screen and do what its row says. The command you typed decides which rows are yours: dry run, import or reconcile. The exit code alone does not decide: a refused reconcile also ends with 2, but it compared nothing. `$LASTEXITCODE` shows the exit code.
+
+**The one resume** is a fresh dry run (step 9) and then the import again (step 10), from the same checkout, with nothing changed in between (17 D-12). You get it once. Before it, Claude confirms the two things of step 10, item 1. A second stop of the import, or a real difference, means "The undo" with the backup of step 8. Nothing is fixed on the spot.
+
+| What you see | Exit code | What to do |
+|---|---|---|
+| The import ends with `Orders: 91 imported, 0 skipped.` and `Company expenses: 189 imported, 0 skipped.` In a resume, more show as skipped | 0 | Go on to step 11. If the two numbers on a line do not add up to 91 and 189, tell Claude. The reconcile still decides. |
+| A typing slip or a mistyped command, in the dry run or the import, also in the resume: `No connection string was entered.`, `Refusing: the connection string could not be read.`, `Refusing: the connection string must name the database.`, `Refusing: AttachDBFilename is not allowed.`, `Refusing: Failover Partner is not allowed.`, `Refusing: the live connection must be encrypted (Encrypt=True or Strict).`, `Refusing: this database is not the rehearsal database.`, `Refusing: the typed name is not the database name.`, or the line that starts `Usage: dotnet run --project tools/Csps.LegacyMigration -- <` | 2, or exit code 64 for the usage line | Nothing was written. Type it again, in your own terminal window. This does not use up the resume (17 D-21). |
+| The import: `Run a dry run first: no recent passing dry run matches this backup and target.` | 2 | The dry run is older than 60 minutes or no longer fits. Run the dry run again, then the import. This does not use up the resume. If the sentence comes back right after a new dry run, treat it as any other refusal. |
+| The dry run ends with exit code 1, whatever it says, for example `Fix the problem named by the step and run the dry run again.` | 1 | Nothing was written: this is not a stop (17 D-12) and does not use up the resume (17 D-21). Put right what the step names (the network, LocalDB or a typed detail; never code, data or a setting) and run the dry run again. |
+| The dry run fails the same way again, after you did what the row above says | 1 | Claude looks at it with you. Before the import has started: open the site again and take another day. After the import has started: the page stays up, no new backup is made, and "The undo" follows only if the resume cannot run at all. |
+| Any other refusal, or rejected rows (`Rejected rows:` and `Nothing was written.`), before the import has started | 2 | Paste the sentence or the rejected lines to Claude. Open the site again with action `online` and take another day. One cause of a rejected money transfer is a staff account made too early (15 D-36, 17 D-04). |
+| Any other refusal of the resume, or rejected rows in it, after the import has started | 2 | The page stays up, and no new backup is made. Claude reads the sentence with you first. If nothing has to change, the resume goes on with a new dry run. If code, data or a setting would have to change, the resume cannot run: do "The undo" with the backup of step 8. |
+| The import: `The run failed with an unexpected error.` | 1 | First look at the step it names. With `checking the backup and the restore` and `Saved so far: 0 orders, 0 company expenses.`, check the typed details: a wrong server name, user name or password is not refused, and a lost connection looks the same. A slip found there is typed again (17 D-21). Every other time it is a stop: use the one resume. If you have used it already, do "The undo". |
+| The import: `The run was cancelled. Nothing partial was written` | 1 | Use the one resume. If you have used it already, do "The undo". |
+| The import: `The run stopped on`, with a record and a code, then `Run it again after fixing the cause: what is already saved is skipped.` | 1 | Fix nothing today (17 D-12), whatever the line says. Use the one resume. A cause in the data stops it again. If you have used the resume already, do "The undo". |
+| The import: `The import stopped before its summary entry was saved.` with `Ask for help before running it again.` | 1 | Paste the count lines. Claude checks them. If they make sense, use the one resume. If they do not, or you have used it already, do "The undo" (17 D-16). |
+| The import: the window closed, or no last line shows | none | It counts as a stop: use the one resume. If you have used it already, do "The undo". |
+| The import: `This database already holds the full legacy import.` | 2 | Everything is in. Go on to step 11. |
+| The reconcile: `Reconciliation: passed. Every difference is explained.`, with `Written: the private report.` and `Written: the committed summary.` | 0 | Go on to step 12. |
+| The reconcile: `unexplained differences` and `Cutover is blocked.`, whatever else it shows | 2 | Do "The undo" with the backup of step 8. Nothing is fixed on the spot (17 D-12). |
+| The reconcile: `The reconcile failed with an unexpected error.` | 1 | The page stays up. Run the reconcile again; it only reads (17 D-19). If it still cannot finish, Claude looks at it with you before anything else. |
+| The reconcile is refused: `No connection string was entered.`, a line that starts `Refusing:`, or the usage line | 2, or exit code 64 | Nothing was compared. The page stays up. Type it right and run the reconcile again (17 D-19). If it still cannot finish, Claude looks at it with you before anything else. |
+| The reconcile: `The run was cancelled. Nothing partial was written`, or its window closed | 1 | The page stays up. Run the reconcile again (17 D-19). If it still cannot finish, Claude looks at it with you before anything else. |
+| The reconcile: `Not written:`, with `Every difference is explained.` | 1 | The page stays up. Run the reconcile again (17 D-19). If it still cannot write the report, Claude looks at it with you before anything else. |
+
+### If the day cannot go on
+
+**When the import has started.** The import has started as soon as you press Enter on the `import --live` command of step 10. Only when that first run ends with exit code 2, or with 64 for a mistyped command, was nothing written, and the import has not started. Any other end counts as started, also a closed window or a lost connection. The sentence "This database already holds the full legacy import." counts as started too.
+
+**Before the import has started.** Nothing was imported. Open the site again if it is not open. Claude moves the lines of this try aside with the words "nothing was imported". The next try starts again at step 6, with a new backup.
+
+**After the import has started.** The backup of step 8 is the only way back, so it stays as it is, and the page stays up. Do not make a new backup, do not start again at step 6, and do not write "nothing was imported". A typing slip in the resume is typed again and does not use up the resume (17 D-21). A dry run that fails is run again, and does not use it up either. If the dry run is older than 60 minutes by then, run it again first. If the tool refuses the resume for another reason, Claude reads the sentence with you first. If the resume cannot run at all, or really ran and stopped, do "The undo" with the backup of step 8 (17 D-12). If the site was open or a Deploy ran in between, do not resume: copy the quote requests of that time by hand first, then do "The undo" (17 D-10).
+
+### After an undo on the day
+
+Use this when the restore is done and the counts are right. The route that passed the practice is the one that is used. Claude moves that try's lines out of the table "The cutover" to a section "Undone attempt" and keeps them there. The next try is another day and starts again at step 6.
+
+## After the day
+
+Steps 16 to 18 come after your yes in step 15.
+
+## Step 16. A new backup with the data in it
+
+**Who:** You.
+
+**What to do:**
+
+1. Start only after the yes of step 15.
+2. Wait a few minutes after the last email the site sent, then read the three counts (step 4, item 3). The orders are the 91 imported ones plus any order saved since, Deleted Orders included.
+3. Back up the database in the panel straight away. Download the file into `_local` and prove it with the drill (14 D-131).
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-BackupDrill.ps1 -BakPath _local\<file>.bak -ExpectedOrders <n> -ExpectedUsers <n> -ExpectedQuoteRequests <n>
+   ```
+
+4. If only the quote request count is off because a request came in late, do what step 5, item 6 says. Then drop the drill copy.
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-BackupDrill.ps1 -Drop
+   ```
+
+5. Then, with your yes, delete the backup files of this phase from the host's `db` folder. The copies on your PC stay.
+
+**Paste back:** "All checks passed", the order count, and "deleted" or "kept" for the files on the host.
+
+**Claude checks:** the order count is 91 plus the orders saved since, and writes it into the log.
+
+**Stop if:** the drill does not say "Overall: All checks passed". Delete nothing, and tell Claude.
+
+## Step 17. Staff accounts and the first real order (17 D-04)
+
+**Who:** You. Claude makes no account.
+
+**What to do:**
+
+1. Only after the sign-off of step 12 and your yes of step 15: add each staff member on the Users page, in the normal way. If you want no other staff yet, that is fine.
+2. No old account is imported, so no password email goes out to anyone from the old system (15 D-09).
+3. When staff save the first real order, open it and check that its total, paid and balance are right.
+
+**Paste back:** how many accounts you made, how many people have signed in, and the date of the first real order.
+
+**Claude checks:** writes the counts and dates into the log.
+
+**Stop if:** an account or an order does not look right. Tell Claude, with no names or amounts.
+
+## Step 18. Keep the old backup and files for 1 year (17 D-13)
+
+**Who:** You keep them. Claude asks you later.
+
+**What to do:**
+
+1. Keep the old system's backup and the old site's files for 1 year after the point of no return.
+2. On that date Claude asks you what to do with them. Nothing is deleted without your yes.
+
+**Paste back:** "kept".
+
+**Claude checks:** writes that date, 1 year after the point of no return, into the log.
+
+**Stop if:** something would delete one of them earlier. Keep it, and tell Claude.
+
+## The watch
+
+You watch the live site for 2 weeks (17 D-08, D-09). The day of the import is day 0. You check the live site on days 1, 2 and 3 (daily), then days 5, 8, 11 and 14. Each check takes about 5 minutes. Claude writes each one into `17-WATCH-LOG.md`.
+
+**Each check:**
+
+1. Make a new folder, `_local\live-logs\day-<n>`. In the site's `logs` folder on the host (by FTP or the panel's file manager), download into it every `csps-<date>.json` file from the day of your last check up to today. For day 1, start at day 0.
+2. Count the error lines. In the project folder, change the day in the first line, then run both lines. They print one number.
+
+   ```powershell
+   $folder = '_local\live-logs\day-1'
+   & { $files = @(Get-ChildItem -Path $folder -Filter csps-*.json -ErrorAction SilentlyContinue); if ($files.Count -eq 0) { 'no log' } else { @($files | Select-String -Pattern '"@l":"(Error|Fatal)"').Count } }
+   ```
+
+3. Sign in, with the emailed code.
+4. Open one order and one payment, and see that the totals look right. Look only.
+5. On GitHub (Actions, Maintenance), see that the last run is green.
+
+**Before the first check,** try the command once on a file that is known to hold an error line. These two lines make one with a made-up line:
+
+```powershell
+New-Item -ItemType Directory -Force _local\live-logs\test | Out-Null
+'{"@t":"2026-01-01T00:00:00Z","@l":"Error"}' | Set-Content _local\live-logs\test\csps-test.json
+```
+
+Then run the count with `$folder = '_local\live-logs\test'`. It must print 1.
+
+Paste numbers and yes or no only: the number of log files, what the command printed, sign-in yes or no, totals right yes or no, and Maintenance green or red. Never a log line, a name, an amount or an order number.
+
+If there was no file to download, write `no log` under Log files and under Errors, never 0. If you did download files and the command prints `no log`, the folder name in its first line is wrong: correct it and run both lines again.
+
+**Rules:**
+
+- A missed check is done the next day and written with its real date.
+- Doing a check twice is harmless. The later row stands beside the first, and the rows stay in date order. An error from the day of your last check can be counted a second time.
+- Two people may use the site while you check it.
+- A number above 0, a "no" or a red run goes to Claude. Claude asks you for the event's type only, never the line.
+- The watch ends when the day 14 check is recorded and nothing it found is open. An error found on day 14 keeps it open. A failed phone or VoiceOver check does not (17 D-20).
+
+| Date | Day | Log files | Errors | Sign-in | Order and payment | Maintenance | Result |
+|---|---|---|---|---|---|---|---|
+| | Day 1 | | | | | | |
+| | Day 2 | | | | | | |
+| | Day 3 | | | | | | |
+| | Day 5 | | | | | | |
+| | Day 8 | | | | | | |
+| | Day 11 | | | | | | |
+| | Day 14 | | | | | | |
 
 ## What never goes into chat or git
 
