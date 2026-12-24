@@ -144,7 +144,7 @@ internal sealed class ReportTempFolder : IDisposable
 
     public string PrivateFolder => Path.Combine(Root, "_local", "legacy-migration");
 
-    public string SummaryPath => Path.Combine(Root, "committed", "16-RECONCILIATION-SUMMARY.md");
+    public string SummaryPath => Path.Combine(Root, "committed", "17-REHEARSAL-RECONCILIATION.md");
 
     // A clock that reads the given instant and shows it at -06:00, so the report timestamps are fixed.
     public static FakeTimeProvider Clock(DateTimeOffset now)

@@ -5,6 +5,7 @@ using Csps.LegacyMigration.Guards;
 using Csps.LegacyMigration.Hosting;
 using Csps.LegacyMigration.Reconciliation;
 using Csps.Testing;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Csps.LegacyMigration.Tests;
@@ -134,6 +135,26 @@ public sealed class TargetGuardTests
             run.Output.ShouldNotContain(harness.RestoreDatabaseName);
             run.Output.ShouldNotContain(harness.TargetDatabaseName);
             run.Output.ShouldNotContain("SENTINEL");
+        }
+    }
+
+    [Fact]
+    public async Task ALiveReconcileWritesTheLiveSummaryAndNoRehearsalOne()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
+
+            // A database on this PC that the guard is told is on another server, so the live route runs without leaving the PC.
+            var target = new SqlConnectionStringBuilder(harness.Target.ConnectionString) { Encrypt = SqlConnectionEncryptOption.Mandatory, TrustServerCertificate = true }.ConnectionString;
+            var seams = harness.Seams with { LocalDataSource = "not-this-pc", PromptForConnection = () => target };
+
+            var run = await ToolHarness.RunWithSeamsAsync(seams, "reconcile", "--live");
+
+            run.ExitCode.ShouldBe(Program.Succeeded, run.Error + run.Output);
+            File.Exists(harness.LiveSummaryPath).ShouldBeTrue();
+            File.Exists(harness.SummaryPath).ShouldBeFalse();
         }
     }
 
