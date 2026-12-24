@@ -326,6 +326,14 @@ public sealed partial class LegacyCutoverRunbookTests
     }
 
     [Fact]
+    public void ALateQuoteRequestHasAWayToAPassingDrill()
+    {
+        var step = Step(MarkdownDoc.Read(RunbookPath), 5);
+
+        ShouldHoldInOrder(step, "only the quote request count", "run the drill again", "-Replace", "write that number down", "Any other mismatch");
+    }
+
+    [Fact]
     public void ARestoreIsFollowedByAnAccountCheck()
     {
         var undo = Section(MarkdownDoc.Read(RunbookPath), UndoHeading);
