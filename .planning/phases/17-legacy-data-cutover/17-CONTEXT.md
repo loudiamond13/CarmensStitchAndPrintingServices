@@ -1,6 +1,6 @@
 # Phase 17: Legacy Data Cutover - Context
 
-*Created: 2026-12-23T18:02:03-06:00 · Updated: 2026-12-24T07:57:35-06:00*
+*Created: 2026-12-23T18:02:03-06:00 · Updated: 2026-12-24T08:02:30-06:00*
 
 **Gathered:** 2026-12-23
 **Status:** Ready for planning
@@ -66,6 +66,9 @@ The site switch itself already happened in Phase 3. The mapping and the import r
 
 ### Rulings during the execution (owner)
 - **D-22:** **The rehearsal report with the complete check is signed off (D-07, D-14).** The owner ran the full rehearsal on 2026-12-24 on commit 909edbdc, was asked to read the private report, and answered "signed off". Runbook step 6 checks before every try that nothing the tool is built from has changed since that commit. (owner, 2026-12-24)
+- **D-23:** **Push the phase branch and open the pull request to main.** The merge is asked separately. (owner, 2026-12-24) **Reversibility:** one-way: pushed files are public for good.
+- **D-24:** **A second copy of the backup and the upload to the host come before the live database is deleted.** In Route B and in the rebuild, the proven file is copied off the PC, put into the host's `db` folder and its size compared, before Claude asks for the yes of D-18. Closes 17-REVIEW.md WR-01. (owner, 2026-12-24)
+- **D-25:** **Two more slips count as typing slips (D-21).** A command typed without `--live`, and a cancel at a prompt before anything was read, do not use up the one resume of D-12. (owner, 2026-12-24)
 
 ### Claude's Discretion
 - The layout of the runbook, the watch checklist and the way the 10 sample orders are picked.

@@ -1,6 +1,6 @@
 # Runbook: bring the legacy data into the live site
 
-*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-24T04:17:32-06:00*
+*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-24T08:02:30-06:00*
 
 This is the Phase 17 plan for putting the shop's old orders, payments and expenses into the live site. You do every step on the host, on GitHub and on your PC. Claude checks each result before the next step starts.
 
@@ -240,11 +240,11 @@ Use this when the panel can restore a backup over the database that is there.
 
 Use this when the panel restores only into a newly created database. The plan allows one database, so the live one is deleted first, and only with the proven backup and your yes at that moment (17 D-18). The site stays paused until the new database works.
 
-- **(a)** The backup is proven (item 3 above), and Claude has said so.
+- **(a)** The backup is proven (item 3 above). Copy the file to a second place off this PC, such as a USB drive you keep safe (17 D-24). Then put the file into the account's `db` folder on the host, by FTP, and check that it has the same size there, in bytes, as on your PC. Tell Claude "second copy made, same size on the host". Go on when Claude has said so.
 - **(b)** Claude asks you right then whether the live database may be deleted. Do nothing until you have answered. Only your yes to that question counts (17 D-18). An earlier yes does not. If you say no, open the site again with action `online`.
 - **(c)** Delete the live database in the panel, only after that yes (17 D-18).
 - **(d)** Create a new SQL Server 2025 database. If the panel shows a price, stop and tell Claude: only free options are allowed.
-- **(e)** Put the downloaded file where the panel wants it (the help pages name the account's `db` folder). Then use "Restore Database" beside the new database and pick the CSPS backup you proved. If the page looks different, stop and tell Claude.
+- **(e)** Check that the file of (a) is still in the `db` folder, with the same size. Nobody has seen whether deleting a database also clears that folder: if the file is gone, put it there again. If the panel wants it in another place, put it there. Then use "Restore Database" beside the new database and pick the CSPS backup you proved. If the page looks different, stop and tell Claude.
 - **(f)** Make the app user work again. The user inside the backup is cut off from the new database's login, even with the same name. If the panel shows that extra user, remove it. Make it again on "Create SQL User / Extra DB User", for the new database, with only `db_datareader` and `db_datawriter`. If the panel refuses the old name, use a new name. A name has at most 32 characters. A password has 8 to 20 letters and digits. Keep both in your password manager.
 - **(g)** Put the new connection details into the host setting `ConnectionStrings__Csps`, built as in [cutover-runbook.md](cutover-runbook.md) Step 4. Never put them into chat. Keep them where you kept the old ones, because the import asks for them too. Restart the app pool.
 
@@ -272,7 +272,7 @@ Use this when the panel restores only into a newly created database. The plan al
 
 Use this only if a restore fails and the site stays down. Go one item at a time with Claude, and keep the proven backup on your PC.
 
-The plan allows one database. If an item here needs a database deleted first, that is done only after the drill has proven the downloaded backup and you say yes right before it (17 D-18), as in Route B.
+The plan allows one database. If an item here needs a database deleted first, that is done only after the drill has proven the downloaded backup, the second copy and the upload of Route B (a) are done (17 D-24), and you say yes right before it (17 D-18).
 
 1. Keep the holding page up.
 2. If the database was deleted, look for an "Undelete" button. The help pages say it works for 7 days. Nobody has seen it on this account. If the database comes back, check the app user's roles (step 3, item 4) and go to item 6.

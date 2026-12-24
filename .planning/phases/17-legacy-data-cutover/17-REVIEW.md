@@ -1,7 +1,7 @@
 ---
 phase: 17-legacy-data-cutover
 created: 2026-12-24T01:43:16-06:00
-updated: 2026-12-24T04:18:05-06:00
+updated: 2026-12-24T08:02:30-06:00
 reviewed: 2026-12-24T01:43:16-06:00
 depth: standard
 files_reviewed: 30
@@ -77,7 +77,7 @@ No build or test was run (read-only review).
 **Issue:** Route B deletes the live database at item (c) and uploads the backup file afterwards, at item (e). The only copy the runbook asks for is the one in `_local` on one PC. Nothing asks for a second copy, or for the file to be on the host, before the deletion.
 **Failure case:** The database is deleted. The upload then fails or arrives cut short, or the PC or its disk fails. The only way back is the panel's "Undelete", which nobody has seen on this account. The earlier cutover runbook asked for two copies off the host before it deleted a database (`docs/operations/cutover-runbook.md`, Step 3, item 1).
 **Fix:** This adds steps, so the owner decides. Before item (b): (1) copy the proven `.bak` to a second place off this PC; (2) put the file in the host's `db` folder and check that its size equals the local file. Only then may Claude ask for the yes. Use the same rule in "The rebuild".
-**Outcome:** parked for the owner (2026-12-24, away mode) in the STATE.md Phase 17 backlog; it adds steps, so it is the owner's choice
+**Outcome:** fixed: the owner chose a second copy and the upload before the deletion (17 D-24, 2026-12-24)
 
 ### WR-02: Step 4 can give a wrong order count, so a good backup reads as failed
 
