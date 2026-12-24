@@ -105,6 +105,8 @@ internal static partial class CommittedSummary
         Line(text, $"| Rejected | {Count(result.Unexplained.Count)} |");
         Line(text);
         Line(text, result.OrderRowsLine);
+        Line(text);
+        Line(text, result.PeopleAndTimesLine);
 
         Line(text);
         Line(text, "## Transformed by reason");

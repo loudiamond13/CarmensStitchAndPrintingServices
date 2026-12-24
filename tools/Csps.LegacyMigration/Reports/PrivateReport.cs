@@ -71,6 +71,7 @@ internal static class PrivateReport
         Line(text, result.Passed ? "Result: pass" : "Result: fail");
         Line(text);
         Line(text, $"- Orders compared: {Count(result.Orders.Count)}. Matching: {Count(result.Orders.Count(static row => row.Matches))}. Differing: {Count(result.Orders.Count(static row => !row.Matches))}.");
+        Line(text, $"- {result.PeopleAndTimesLine}");
         Line(text, $"- Differences with no explained class: {Count(result.Unexplained.Count)}. Each one blocks cutover.");
         Line(text, $"- Rows transformed: {Count(rows.Transformed.Count)}. Rows left out on purpose: {Count(result.Explained.Sum(static line => line.Count))}, each explained by a 15 ruling.");
         Line(text, $"- Legacy users whose only staff match is a deleted account: {Count(rows.DeletedAccountUsers)}.");

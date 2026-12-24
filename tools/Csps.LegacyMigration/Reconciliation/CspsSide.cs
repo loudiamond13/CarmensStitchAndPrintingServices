@@ -37,6 +37,13 @@ internal sealed record CspsDiscount(bool IsFixed, decimal Value, Guid? CreatedBy
 /// <param name="CategoryId">The stored category; the empty id stands for a value that was not read.</param>
 internal sealed record CspsOrderExpense(decimal Amount, Guid PaidByUserId, Guid? CreatedById, string? Description = "", DateOnly ExpenseDate = default, Guid CategoryId = default);
 
+/// <summary>One row of an order's status history in the target.</summary>
+/// <param name="FromStatus">The status the order left, or null for the first row.</param>
+/// <param name="ToStatus">The status the order entered.</param>
+/// <param name="ChangedById">Who moved it, or null.</param>
+/// <param name="ChangedAtUtc">When it moved.</param>
+internal sealed record CspsStatusChange(OrderStatus? FromStatus, OrderStatus ToStatus, Guid? ChangedById, DateTimeOffset ChangedAtUtc);
+
 /// <summary>One order of the target whose number is in the legacy form, with its stored figures and child rows.</summary>
 /// <param name="Number">The order number.</param>
 /// <param name="LegacyId">The legacy order id read back out of the number.</param>
@@ -56,6 +63,11 @@ internal sealed record CspsOrderExpense(decimal Amount, Guid PaidByUserId, Guid?
 /// <param name="Notes">The stored order notes, or null when there are none.</param>
 /// <param name="OrderDate">The stored order date; the default date stands for a value that was not read.</param>
 /// <param name="Status">The stored status, or null when it was not read.</param>
+/// <param name="CreatedAtUtc">When it was created; the default time stands for a value that was not read, and never equals a real one.</param>
+/// <param name="UpdatedById">Who last changed it, or null when nobody did.</param>
+/// <param name="UpdatedAtUtc">When it was last changed, or null when it never was.</param>
+/// <param name="StatusChangedAtUtc">When its status last changed; the default time stands for a value that was not read, and never equals a real one.</param>
+/// <param name="StatusChanges">Its status history, or null when it was not read.</param>
 internal sealed record CspsOrder(
     string Number,
     int LegacyId,
@@ -74,7 +86,12 @@ internal sealed record CspsOrder(
     string CustomerName = "",
     string? Notes = null,
     DateOnly OrderDate = default,
-    OrderStatus? Status = null);
+    OrderStatus? Status = null,
+    DateTimeOffset CreatedAtUtc = default,
+    Guid? UpdatedById = null,
+    DateTimeOffset? UpdatedAtUtc = null,
+    DateTimeOffset StatusChangedAtUtc = default,
+    IReadOnlyList<CspsStatusChange>? StatusChanges = null);
 
 /// <summary>One company expense of the target that carries a legacy id.</summary>
 /// <param name="LegacyId">The legacy expense id.</param>
@@ -118,6 +135,7 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
             .Include(static order => order.Payments)
             .Include(static order => order.Discounts)
             .Include(static order => order.Expenses)
+            .Include(static order => order.StatusChanges)
             .Include(static order => order.Images)
             .AsSplitQuery()
             .OrderBy(static order => order.Number)
@@ -187,5 +205,10 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
             row.CustomerName,
             row.Notes,
             row.OrderDate,
-            row.Status);
+            row.Status,
+            row.CreatedAtUtc,
+            row.UpdatedById,
+            row.UpdatedAtUtc,
+            row.StatusChangedAtUtc,
+            [.. row.StatusChanges.Select(static change => new CspsStatusChange(change.FromStatus, change.ToStatus, change.ChangedById, change.ChangedAtUtc))]);
 }
