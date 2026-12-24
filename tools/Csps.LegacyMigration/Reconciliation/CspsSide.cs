@@ -113,7 +113,10 @@ internal sealed record CspsOrder(
 /// <param name="ExpenseDate">The stored expense date; the default date stands for a value that was not read, and never equals a real one.</param>
 /// <param name="CategoryId">The stored category; the empty id stands for a value that was not read, and never equals a real one.</param>
 /// <param name="Description">The stored description.</param>
-internal sealed record CspsCompanyExpense(int LegacyId, decimal Amount, Guid PaidByUserId, Guid? CreatedById, DateOnly ExpenseDate = default, Guid CategoryId = default, string Description = "");
+/// <param name="CreatedAtUtc">When it was created; the default time stands for a value that was not read, and never equals a real one.</param>
+/// <param name="UpdatedById">Who last changed it, or null when nobody did.</param>
+/// <param name="UpdatedAtUtc">When it was last changed, or null when it never was.</param>
+internal sealed record CspsCompanyExpense(int LegacyId, decimal Amount, Guid PaidByUserId, Guid? CreatedById, DateOnly ExpenseDate = default, Guid CategoryId = default, string Description = "", DateTimeOffset CreatedAtUtc = default, Guid? UpdatedById = null, DateTimeOffset? UpdatedAtUtc = null);
 
 /// <summary>The target as the reconciler sees it: what the import is expected to have written, read fresh.</summary>
 /// <param name="Orders">The orders whose number is in the legacy form, soft-deleted ones included.</param>

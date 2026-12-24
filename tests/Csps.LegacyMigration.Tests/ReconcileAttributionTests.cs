@@ -2,6 +2,7 @@ using Csps.Domain.Identity;
 using Csps.Domain.Orders;
 using Csps.Infrastructure.Identity;
 using Csps.Legacy.Shared.Source;
+using Csps.Legacy.Testing;
 using Csps.LegacyMigration.Reconciliation;
 using Csps.LegacyMigration.Reports;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +18,7 @@ public sealed class ReconcileAttributionTests
     private const string Area = "People and times";
     private const string FirstOrder = "ORD-2025-L0001";
     private const string SecondOrder = "ORD-2025-L0002";
+    private const string CompanyExpense = "Company expense 1";
     private const string WrongCreator = "order: created by differs";
     private const string Email = "ada@example.invalid";
 
@@ -84,11 +86,11 @@ public sealed class ReconcileAttributionTests
     {
         var sides = ReconcileTestSides.Clean();
 
-        // 2 orders, 3 items, 2 kept payments, 2 discounts and 2 order expenses.
-        sides.Compare().PeopleAndTimesCompared.ShouldBe(11);
+        // 2 orders, 3 items, 2 kept payments, 2 discounts, 2 order expenses and 1 company expense.
+        sides.Compare().PeopleAndTimesCompared.ShouldBe(12);
         Reconciler.Compare(LegacySide.Empty, CspsSide.Empty).PeopleAndTimesCompared.ShouldBe(0);
         sides.Csps.RemoveAt(1);
-        sides.Compare().PeopleAndTimesCompared.ShouldBe(6);
+        sides.Compare().PeopleAndTimesCompared.ShouldBe(7);
     }
 
     [Fact]
@@ -96,10 +98,10 @@ public sealed class ReconcileAttributionTests
     {
         var sides = ReconcileTestSides.Clean();
 
-        ShouldSay(sides.Compare(), sides.Rows(), "People and times: 11 records compared, 0 differences.");
+        ShouldSay(sides.Compare(), sides.Rows(), "People and times: 12 records compared, 0 differences.");
         ShouldSay(Reconciler.Compare(LegacySide.Empty, CspsSide.Empty), RowComparisonResult.Empty, "People and times: 0 records compared, 0 differences.");
         sides.Csps[0] = sides.Csps[0] with { CreatedById = ReconcileTestSides.Staff };
-        ShouldSay(sides.Compare(), sides.Rows(), "People and times: 11 records compared, 1 differences.");
+        ShouldSay(sides.Compare(), sides.Rows(), "People and times: 12 records compared, 1 differences.");
     }
 
     [Theory]
@@ -217,11 +219,16 @@ public sealed class ReconcileAttributionTests
         var sides = ReconcileTestSides.Clean();
         var later = new DateTime(2025, 6, 1, 8, 0, 0, DateTimeKind.Unspecified);
         SetDate(sides, part, later);
-        // A discount is created at its own date; that is its own stamp, not the order's.
+        // A discount or a company expense is created at its own date; that is its own stamp, not the order's.
+        var time = new DateTimeOffset(later, TimeSpan.Zero);
         if (part == "discount date")
         {
             var order = sides.Csps[0];
-            sides.Csps[0] = order with { Discounts = [order.Discounts[0] with { CreatedAtUtc = new DateTimeOffset(later, TimeSpan.Zero) }] };
+            sides.Csps[0] = order with { Discounts = [order.Discounts[0] with { CreatedAtUtc = time }] };
+        }
+        else if (part == "company expense")
+        {
+            sides.Company[0] = sides.Company[0] with { CreatedAtUtc = time };
         }
 
         Lines(sides).ShouldBeEmpty();
@@ -498,6 +505,127 @@ public sealed class ReconcileAttributionTests
         sides.Compare().PeopleAndTimesCompared.ShouldBe(compared - skipped);
     }
 
+    [Theory]
+    [InlineData("created by")]
+    [InlineData("created time")]
+    [InlineData("last changed by")]
+    [InlineData("last changed time")]
+    [InlineData("paid by")]
+    public void AWrongPersonOrTimeOnACompanyExpenseIsNamed(string field)
+    {
+        var sides = ReconcileTestSides.Clean();
+        var expense = sides.Company[0];
+        var staff = ReconcileTestSides.Staff;
+
+        sides.Company[0] = field switch
+        {
+            "created by" => expense with { CreatedById = staff },
+            "created time" => expense with { CreatedAtUtc = expense.CreatedAtUtc + TimeSpan.FromMilliseconds(1) },
+            "last changed by" => expense with { UpdatedById = staff },
+            "last changed time" => expense with { UpdatedAtUtc = expense.CreatedAtUtc },
+            "paid by" => expense with { PaidByUserId = staff },
+            _ => throw new ArgumentOutOfRangeException(nameof(field), field, "Not a checked field."),
+        };
+
+        var result = sides.Compare();
+
+        Lines(sides).ShouldBe([new UnexplainedLine(Area, CompanyExpense, $"company expense: {field} differs")]);
+        result.Passed.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void TwoWrongFieldsOfACompanyExpenseShareOneLine()
+    {
+        var sides = ReconcileTestSides.Clean();
+        sides.Company[0] = sides.Company[0] with { CreatedById = ReconcileTestSides.Staff, PaidByUserId = ReconcileTestSides.Staff };
+
+        Lines(sides).ShouldBe([new UnexplainedLine(Area, CompanyExpense, "company expense: created by, paid by differ")]);
+    }
+
+    [Fact]
+    public void ACompanyExpenseWithNoSpentDateDiffersAndDoesNotStopTheCheck()
+    {
+        var sides = ReconcileTestSides.Clean();
+        sides.Expenses[0].SpentDate = null;
+
+        Lines(sides).ShouldBe([new UnexplainedLine(Area, CompanyExpense, "company expense: created time differs")]);
+    }
+
+    [Fact]
+    public void AnotherCompanyExpenseValueOrIdGivesNoLineHere()
+    {
+        var sides = ReconcileTestSides.Clean();
+        var expense = sides.Company[0];
+
+        sides.Company[0] = expense with { Amount = 1m, ExpenseDate = expense.ExpenseDate.AddDays(1), Description = "Other" };
+        Lines(sides).ShouldBeEmpty();
+
+        // The count and row checks report an id that has no twin on the other side.
+        sides.Company[0] = expense with { LegacyId = 77, CreatedById = ReconcileTestSides.Staff };
+        Lines(sides).ShouldBeEmpty();
+        sides.Compare().PeopleAndTimesCompared.ShouldBe(11);
+    }
+
+    [Fact]
+    public async Task AnImportedCompanyExpensesPeopleAndTimesAreReadFromTheTarget()
+    {
+        const int legacyId = 100;
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            var token = TestContext.Current.CancellationToken;
+            await harness.Restore.AddRowAsync(
+                new FullExpensesRow
+                {
+                    ExpenseId = legacyId,
+                    IsCompanyExpenses = true,
+                    Description = "Sample rent",
+                    Amount = 10m,
+                    SpentDate = new DateTime(2025, 6, 1, 4, 0, 0, DateTimeKind.Unspecified),
+                    PaidBy = FakeLegacyRestore.AdminUserName,
+                    UpdatedBy = FakeLegacyRestore.CompanyUserName,
+                    UpdatedDate = new DateTime(2025, 6, 2, 4, 0, 0, DateTimeKind.Unspecified),
+                },
+                token);
+            (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
+            var other = await AddAccountAsync(harness);
+            var request = new ReconcileRequest(harness.Restore.ConnectionString, harness.Target.ConnectionString, null, null);
+            var clean = await ReconcileCommand.RunAsync(request, token);
+            clean.ExitCode.ShouldBe(ReconcileCommand.Passed, string.Join(Environment.NewLine, clean.Result.Unexplained));
+
+            var context = harness.Target.CreateContext();
+            await using (context.ConfigureAwait(false))
+            {
+                var rows = context.CompanyExpenses.Where(static expense => expense.LegacyId == legacyId);
+                var stored = await rows.AsNoTracking().SingleAsync(token);
+                var target = await TargetReadContext.OpenAsync(harness.Target.ConnectionString, token);
+                await using (target.ConfigureAwait(false))
+                {
+                    var read = (await CspsSide.ReadAsync(target, token)).CompanyExpenses.Single(static expense => expense.LegacyId == legacyId);
+
+                    stored.UpdatedById.ShouldNotBeNull();
+                    stored.UpdatedAtUtc.ShouldNotBeNull();
+                    (read.CreatedById, read.CreatedAtUtc, read.UpdatedById, read.UpdatedAtUtc)
+                        .ShouldBe((stored.CreatedById, stored.CreatedAtUtc, stored.UpdatedById, stored.UpdatedAtUtc));
+                }
+
+                await rows.ExecuteUpdateAsync(
+                    set => set.SetProperty(static expense => expense.CreatedById, other).SetProperty(static expense => expense.CreatedAtUtc, Now)
+                        .SetProperty(static expense => expense.UpdatedById, other).SetProperty(static expense => expense.UpdatedAtUtc, Now)
+                        .SetProperty(static expense => expense.PaidByUserId, other),
+                    token);
+            }
+
+            var outcome = await ReconcileCommand.RunAsync(request, token);
+
+            outcome.ExitCode.ShouldBe(ReconcileCommand.Unexplained);
+            outcome.Result.Unexplained.ShouldBe(
+            [
+                new UnexplainedLine(Area, "Company expense 100", "company expense: created by, created time, last changed by, last changed time, paid by differ"),
+            ]);
+        }
+    }
+
     [Fact]
     public async Task AMovedPersonOrTimeOnEachRowOfAnImportedOrderMakesTheReconcileExitTwo()
     {
@@ -615,7 +743,7 @@ public sealed class ReconcileAttributionTests
             var request = folder.RequestFor(harness.Restore.ConnectionString, harness.Target.ConnectionString, Now);
             var clean = await ReconcileCommand.RunAsync(request with { PrivateReportFolder = null }, token);
             clean.ExitCode.ShouldBe(ReconcileCommand.Passed, string.Join(Environment.NewLine, clean.Result.Unexplained));
-            (await File.ReadAllTextAsync(folder.SummaryPath, token)).Split('\n').ShouldContain("People and times: 13 records compared, 0 differences.");
+            (await File.ReadAllTextAsync(folder.SummaryPath, token)).Split('\n').ShouldContain("People and times: 14 records compared, 0 differences.");
 
             var context = harness.Target.CreateContext();
             await using (context.ConfigureAwait(false))
@@ -632,7 +760,7 @@ public sealed class ReconcileAttributionTests
             AreaCells(ReportTempFolder.Section(await folder.ReadPrivateAsync(), "Rejected")).ShouldBe([Area]);
             var summary = await File.ReadAllTextAsync(folder.SummaryPath, token);
             AreaCells(ReportTempFolder.Section(summary, "Rejected by area")).ShouldBe([Area]);
-            summary.Split('\n').ShouldContain("People and times: 13 records compared, 1 differences.");
+            summary.Split('\n').ShouldContain("People and times: 14 records compared, 1 differences.");
         }
     }
 

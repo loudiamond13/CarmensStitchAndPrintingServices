@@ -110,7 +110,7 @@ internal sealed class ReconcileTestSides
                 CreatedAtUtc: new DateTimeOffset(2025, 3, 4, 2, 30, 0, 1, TimeSpan.Zero),
                 StatusChangedAtUtc: new DateTimeOffset(2025, 3, 8, 2, 30, 0, TimeSpan.Zero),
                 StatusChanges: [new CspsStatusChange(null, OrderStatus.InProduction, LegacyHolder.Id, new DateTimeOffset(2025, 3, 8, 2, 30, 0, TimeSpan.Zero))]));
-        sides.Company.Add(new CspsCompanyExpense(1, 120m, LegacyHolder.Id, LegacyHolder.Id, new DateOnly(2025, 3, 4), ExpenseCategory.OthersId, "Rent"));
+        sides.Company.Add(new CspsCompanyExpense(1, 120m, LegacyHolder.Id, LegacyHolder.Id, new DateOnly(2025, 3, 4), ExpenseCategory.OthersId, "Rent", first));
         return sides;
     }
 
