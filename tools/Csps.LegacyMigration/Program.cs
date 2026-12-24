@@ -182,7 +182,13 @@ internal static class Program
                 }
             }
 
-            var run = seams with { LocalTargetConnection = target.Connection! };
+            // The resolved target picks the summary file, not the option: --live can point at this PC.
+            var run = seams with
+            {
+                LocalTargetConnection = target.Connection!,
+                Database = target.Remote ? ReconcileDatabase.Live : ReconcileDatabase.Rehearsal,
+                SummaryPath = target.Remote ? seams.LiveSummaryPath : seams.SummaryPath,
+            };
             if (found.StopAfterOrders is { } limit)
             {
                 run = run with { StopAfterOrders = limit };
@@ -209,7 +215,7 @@ internal static class Program
     private static async Task<int> ReconcileAsync(MigrationSeams seams, TextWriter output, TextWriter error, RunProgress progress, CancellationToken cancellationToken)
     {
         progress.Enter(RunStep.Reconciling);
-        var outcome = await ReconcileCommand.RunAsync(new ReconcileRequest(seams.SourceConnection, seams.LocalTargetConnection, seams.PrivateReportFolder, seams.SummaryPath, seams.Time, seams.RepositoryRoot), cancellationToken).ConfigureAwait(false);
+        var outcome = await ReconcileCommand.RunAsync(new ReconcileRequest(seams.SourceConnection, seams.LocalTargetConnection, seams.PrivateReportFolder, seams.SummaryPath, seams.Time, seams.RepositoryRoot, seams.Database), cancellationToken).ConfigureAwait(false);
         await new RunLog(output, error, dryRun: false).ReconciledAsync(outcome).ConfigureAwait(false);
         return outcome.ExitCode;
     }

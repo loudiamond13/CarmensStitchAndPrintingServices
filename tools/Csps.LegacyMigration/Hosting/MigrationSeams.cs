@@ -70,12 +70,14 @@ internal sealed record MigrationSeams(string SourceConnection, string LocalTarge
     public static MigrationSeams ForOwnerPc()
     {
         var root = RunFiles.RepositoryRoot();
+        var phase = Path.Combine(root, ".planning", "phases", "17-legacy-data-cutover");
         return new MigrationSeams(OnLocalDb(LegacySource.DatabaseName), OnLocalDb(RehearsalDatabaseName), TimeProvider.System, RunFiles.OnOwnerPc(VerifiedHashPrefix))
         {
             PromptForConnection = static () => HiddenPrompt.ReadFromConsole(CancellationToken.None),
             ReadConfirmation = static () => HiddenPrompt.ReadTypedLine(CancellationToken.None),
             PrivateReportFolder = Path.Combine(root, RunFiles.LocalFolder, RunFiles.DryRunFolder),
-            SummaryPath = Path.Combine(root, ".planning", "phases", "16-legacy-data-import", "16-RECONCILIATION-SUMMARY.md"),
+            SummaryPath = Path.Combine(phase, "17-REHEARSAL-RECONCILIATION.md"),
+            LiveSummaryPath = Path.Combine(phase, "17-RECONCILIATION-SUMMARY.md"),
         };
     }
 

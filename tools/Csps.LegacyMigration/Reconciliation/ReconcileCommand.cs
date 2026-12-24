@@ -20,7 +20,8 @@ internal enum ReconcileDatabase
 /// <param name="SummaryPath">Where the committed summary goes, or null to write none.</param>
 /// <param name="Clock">The clock the report timestamps come from; the system clock when null.</param>
 /// <param name="RepositoryRoot">The repository root that holds <c>_local</c>; null finds the folder that holds the solution file.</param>
-internal sealed record ReconcileRequest(string SourceConnection, string TargetConnection, string? PrivateReportFolder, string? SummaryPath, TimeProvider? Clock = null, string? RepositoryRoot = null);
+/// <param name="Database">The kind of database the target is.</param>
+internal sealed record ReconcileRequest(string SourceConnection, string TargetConnection, string? PrivateReportFolder, string? SummaryPath, TimeProvider? Clock = null, string? RepositoryRoot = null, ReconcileDatabase Database = ReconcileDatabase.Rehearsal);
 
 /// <summary>What the reconcile step found.</summary>
 /// <param name="ExitCode">2 when anything is unexplained (even if a report was refused too), else 1 when a report was refused, else 0.</param>
