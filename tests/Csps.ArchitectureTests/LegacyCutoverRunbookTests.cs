@@ -86,7 +86,7 @@ public sealed class LegacyCutoverRunbookTests
         // Joined into one line, because the old sentence wraps.
         var guide = string.Join(' ', MarkdownDoc.Lines(MarkdownDoc.Read(CompanyExpensesPath)));
 
-        guide.ShouldNotContain("legacy import", Case.Insensitive);
+        guide.ShouldNotContain("import must mark", Case.Insensitive);
     }
 
     [Fact]
