@@ -107,7 +107,10 @@ internal static class RowComparison
             [.. transformed.Distinct().OrderBy(static row => row.Entity, StringComparer.Ordinal).ThenBy(static row => row.LegacyId).ThenBy(static row => row.ReasonKey, StringComparer.Ordinal)],
             Skipped(legacy, numbers),
             [.. legacy.Images.OrderBy(static image => image.ImageId).Select(image => new ImageRow(image.ImageId, image.OrderId, numbers.GetValueOrDefault(image.OrderId)))],
-            Users(legacy, csps));
+            Users(legacy, csps))
+        {
+            SampleOrders = SampleOrders.Pick(legacy, result.Orders),
+        };
     }
 
     // 16 D-47 item 1: a value is listed alone only when rounding to two decimals changed it. The rest are counted in the result.
