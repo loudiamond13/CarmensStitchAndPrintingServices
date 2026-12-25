@@ -1,6 +1,6 @@
 # Runbook: bring the legacy data into the live site
 
-*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-24T21:53:57-06:00*
+*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-24T23:49:56-06:00*
 
 This is the Phase 17 plan for putting the shop's old orders, payments and expenses into the live site. You do every step on the host, on GitHub and on your PC. Claude checks each result before the next step starts.
 
@@ -49,7 +49,8 @@ Steps 1 to 5 are done days before the import. They import nothing. No import hap
        $ssl.AuthenticateAsClient($webDeploy)
        $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($ssl.RemoteCertificate)
        $hash = [System.Security.Cryptography.SHA256]::Create().ComputeHash($cert.RawData)
-       ($hash | ForEach-Object { $_.ToString('x2') }) -join '' | gh secret set WEBDEPLOY_CERT_SHA256
+       ($hash | ForEach-Object { $_.ToString('x2') }) -join '' | gh secret set WEBDEPLOY_CERT_SHA256 -R loudiamond13/CarmensStitchAndPrintingServices
+       if ($LASTEXITCODE -ne 0) { throw 'The secret was not saved.' }
        "Certificate ends: $($cert.NotAfter.ToString('yyyy-MM-dd'))"
        $ssl.Dispose(); $client.Dispose()
    }
@@ -61,7 +62,7 @@ Steps 1 to 5 are done days before the import. They import nothing. No import hap
 
 **Paste back:** "set", and the certificate's end date. Never paste the fingerprint or the server's name.
 
-**Claude checks:** `gh secret list` shows `WEBDEPLOY_CERT_SHA256` with today's date. It shows names and dates only, never values.
+**Claude checks:** `gh secret list -R loudiamond13/CarmensStitchAndPrintingServices` shows `WEBDEPLOY_CERT_SHA256` with today's date. It shows names and dates only, never values.
 
 **Stop if:** the block shows an error (nothing is proven, so tell Claude), `gh` is not signed in, or the certificate ends before the day you expect to import, or within three weeks.
 
