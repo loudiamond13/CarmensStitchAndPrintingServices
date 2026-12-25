@@ -41,32 +41,10 @@ internal static class OrderRowComparison
             {
                 ManilaDate(order.OrderDate) == target.OrderDate ? null : "order date differs",
                 ExpectedStatus(order, statuses) is { } status && status == target.Status ? null : "order status differs",
-                Differs(
-                    "item",
-                    items[order.OrderId].Select(static row => new object?[] { row.Quantity, Money(row.Price), Text(row.Description) }),
-                    target.Items.Select(static row => new object?[] { row.Quantity, row.UnitPrice, row.Description }),
-                    "quantity",
-                    "price"),
-                Differs(
-                    "payment",
-                    payments[order.OrderId].Select(static row => new object?[] { ManilaDate(row.PaymentDate), Money(row.Amount), CashId, null, Text(row.PaidBy) }),
-                    target.Payments.Select(static row => new object?[] { row.PaymentDate, row.Amount, row.MethodId, row.Reference, row.Note ?? string.Empty }),
-                    "date",
-                    "amount",
-                    "method",
-                    "reference"),
-                Differs(
-                    "discount",
-                    discounts[order.OrderId].Select(static row => new object?[] { Money(row.Amount), Text(row.Description) }),
-                    target.Discounts.Select(static row => new object?[] { row.Value, row.Reason }),
-                    "amount"),
-                Differs(
-                    "order expense",
-                    expenses[order.OrderId].Select(static row => new object?[] { ManilaDate(row.SpentDate), Money(row.Amount), OrderExpenseCategory.OthersId, Text(row.Description) }),
-                    target.Expenses.Select(static row => new object?[] { row.ExpenseDate, row.Amount, row.CategoryId, row.Description ?? string.Empty }),
-                    "date",
-                    "amount",
-                    "category"),
+                Differs("item", items[order.OrderId].Select(Values), target.Items.Select(Values), "quantity", "price"),
+                Differs("payment", payments[order.OrderId].Select(Values), target.Payments.Select(Values), "date", "amount", "method", "reference"),
+                Differs("discount", discounts[order.OrderId].Select(Values), target.Discounts.Select(Values), "amount"),
+                Differs("order expense", expenses[order.OrderId].Select(Values), target.Expenses.Select(Values), "date", "amount", "category"),
             };
             lines.AddRange(reasons.OfType<string>().Select(reason => new UnexplainedLine(ReconcileArea.OrderRows, number, reason)));
         }
@@ -74,18 +52,35 @@ internal static class OrderRowComparison
         return lines;
     }
 
+    // The compared values of each kind of row, as the legacy row calls for them and as the target stores them. The last value is the text.
+    internal static object?[] Values(FullOrderItemsRow row) => [row.Quantity, Money(row.Price), Text(row.Description)];
+
+    internal static object?[] Values(CspsItem row) => [row.Quantity, row.UnitPrice, row.Description];
+
+    internal static object?[] Values(FullPaymentsRow row) => [ManilaDate(row.PaymentDate), Money(row.Amount), CashId, null, Text(row.PaidBy)];
+
+    internal static object?[] Values(CspsPayment row) => [row.PaymentDate, row.Amount, row.MethodId, row.Reference, row.Note ?? string.Empty];
+
+    internal static object?[] Values(FullDiscountsRow row) => [Money(row.Amount), Text(row.Description)];
+
+    internal static object?[] Values(CspsDiscount row) => [row.Value, row.Reason];
+
+    internal static object?[] Values(FullExpensesRow row) => [ManilaDate(row.SpentDate), Money(row.Amount), OrderExpenseCategory.OthersId, Text(row.Description)];
+
+    internal static object?[] Values(CspsOrderExpense row) => [row.ExpenseDate, row.Amount, row.CategoryId, row.Description ?? string.Empty];
+
     // Null when both sides hold the same rows. The last value of each row is its text; a difference in text alone is reported by the text area.
     private static string? Differs(string kind, IEnumerable<object?[]> expected, IEnumerable<object?[]> stored, params string[] fields)
     {
         var left = expected.ToList();
         var right = stored.ToList();
-        if (SameRows(left, right, static row => new RowKey(row)))
+        if (RowMultiset.Same(left, right, static row => new RowKey(row)))
         {
             return null;
         }
 
-        var names = fields.Append("text").Where((_, index) => !SameRows(left, right, row => new RowKey([row[index]]))).ToList();
-        if (names is ["text"] && SameRows(left, right, static row => new RowKey(row[..^1])))
+        var names = fields.Append("text").Where((_, index) => !RowMultiset.Same(left, right, row => new RowKey([row[index]]))).ToList();
+        if (names is ["text"] && RowMultiset.Same(left, right, static row => new RowKey(row[..^1])))
         {
             return null;
         }
@@ -95,14 +90,8 @@ internal static class OrderRowComparison
             : $"{kind} rows differ: {string.Join(", ", names)}";
     }
 
-    private static bool SameRows(List<object?[]> left, List<object?[]> right, Func<object?[], RowKey> keyOf)
-    {
-        var counts = left.CountBy(keyOf).ToDictionary();
-        return left.Count == right.Count && right.CountBy(keyOf).All(pair => counts.GetValueOrDefault(pair.Key) == pair.Value);
-    }
-
     // Open is Pending, In Progress is In Production and Completed is Completed; any other word has no CSPS status.
-    private static OrderStatus? ExpectedStatus(FullOrdersRow order, Dictionary<int, string?> names) =>
+    internal static OrderStatus? ExpectedStatus(FullOrdersRow order, Dictionary<int, string?> names) =>
         order.StatusId is { } id && names.TryGetValue(id, out var name)
             ? name?.Trim().ToUpperInvariant() switch
             {
@@ -118,25 +107,4 @@ internal static class OrderRowComparison
     private static decimal Money(decimal value) => decimal.Round(value, 2, MidpointRounding.AwayFromZero);
 
     private static string Text(string? value) => value?.Trim() ?? string.Empty;
-
-    // The values of a row, equal when every value is equal. Text is compared exactly.
-    private readonly struct RowKey(object?[] values) : IEquatable<RowKey>
-    {
-        private readonly object?[] _values = values;
-
-        public bool Equals(RowKey other) => _values.SequenceEqual(other._values);
-
-        public override bool Equals(object? obj) => obj is RowKey other && Equals(other);
-
-        public override int GetHashCode()
-        {
-            var hash = default(HashCode);
-            foreach (var value in _values)
-            {
-                hash.Add(value);
-            }
-
-            return hash.ToHashCode();
-        }
-    }
 }

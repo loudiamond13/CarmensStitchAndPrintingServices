@@ -100,8 +100,37 @@ public sealed partial class ReportTests
         }
     }
 
+    [Theory]
+    [InlineData(false, "Database: rehearsal")]
+    [InlineData(true, "Database: live")]
+    public void TheDatabaseLineFollowsTheResultLine(bool live, string expected)
+    {
+        var lines = CommittedSummary.Render(EmptyResult(), RowComparisonResult.Empty, "created", "updated", Kind(live)).Split('\n').ToList();
+
+        var result = lines.IndexOf("Result: pass");
+        result.ShouldBeGreaterThanOrEqualTo(0);
+        lines[result + 1].ShouldBe(expected);
+        lines.FindIndex(static line => line.StartsWith("## ", StringComparison.Ordinal)).ShouldBeGreaterThan(result + 1);
+    }
+
+    [Theory]
+    [InlineData(false, "live")]
+    [InlineData(false, "rehearsal")]
+    [InlineData(false, "Database")]
+    [InlineData(true, "live")]
+    [InlineData(true, "rehearsal")]
+    [InlineData(true, "Database")]
+    public void ALegacyTextThatIsAWordOfTheDatabaseLineDoesNotStopTheSummary(bool live, string word)
+    {
+        using var folder = new ReportTempFolder();
+
+        var outcome = CommittedSummary.Save(folder.SummaryPath, EmptyResult(), RowComparisonResult.Empty, [word], FirstRun, Kind(live));
+
+        outcome.Written.ShouldBeTrue();
+    }
+
     [Fact]
-    public async Task ThePrivateReportHasTheSevenSectionsInOrder()
+    public async Task ThePrivateReportHasTheEightSectionsInOrder()
     {
         var harness = await ToolHarness.CreateAsync();
         await using (harness)
@@ -116,10 +145,75 @@ public sealed partial class ReportTests
             var text = await ReadPrivateAsync(folder);
             text.ShouldStartWith("# Legacy reconciliation report (private)");
             var headings = Regex.Matches(text, @"^## (?<name>.+)$", RegexOptions.Multiline | RegexOptions.CultureInvariant).Select(static match => match.Groups["name"].Value).ToList();
-            headings.ShouldBe(["Summary", "Per entity", "Per order", "Transformed", "Skipped", "Rejected", "Money on hand"]);
+            headings.ShouldBe(["Summary", "Per entity", "Per order", "Transformed", "Skipped", "Rejected", "Money on hand", "Sample orders"]);
             text.ShouldContain("*Created: 2026-12-16T11:00:00-06:00 · Updated: 2026-12-16T11:00:00-06:00*");
             Section(text, "Summary").ShouldContain("Result: pass");
             Section(text, "Summary").ShouldContain("a row that was fixed after one run may show its next problem on the next run");
+        }
+    }
+
+    [Fact]
+    public async Task TheSampleOrdersSectionHasOneRowPerPickedOrderWithAnEmptyOkColumn()
+    {
+        using var folder = new ReportTempFolder();
+        var sides = ReconcileTestSides.Clean();
+
+        ReconcileCommand.Finish(folder.RequestFor("Data Source=a;Initial Catalog=b", "Data Source=c;Initial Catalog=d", FirstRun), sides.BuildLegacy(), sides.BuildCsps());
+
+        var section = Section(await ReadPrivateAsync(folder), "Sample orders");
+        section.Split('\n').Where(static line => line.StartsWith('|')).ShouldBe(
+            [
+                "| Order number | Why | Total | Paid | Balance | OK |",
+                "|---|---|---|---|---|---|",
+                $"| ORD-2025-L0001 | oldest, has a discount, has a deleted payment kept as a note, has expenses, has an unpaid balance | {Peso}1,600.00 | {Peso}800.00 | {Peso}800.00 |  |",
+                $"| ORD-2025-L0002 | newest | {Peso}550.00 | {Peso}100.00 | {Peso}450.00 |  |",
+            ]);
+        section.ShouldNotContain("No orders to check.");
+    }
+
+    [Fact]
+    public void WithNoPickedOrderTheSectionSaysSo()
+    {
+        var text = PrivateReport.Render(EmptyResult(), RowComparisonResult.Empty, new Dictionary<Guid, string>(), "stamp");
+
+        var section = Section(text, "Sample orders");
+        section.ShouldContain("No orders to check.");
+        section.ShouldNotContain("|");
+    }
+
+    // 17 D-06: the list stays in the private folder. A real reconcile of the fake data, with what it printed and what may be committed.
+    [Fact]
+    public async Task TheSampleOrdersStayPrivate()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
+
+            var run = await harness.ReconcileAsync();
+
+            run.ExitCode.ShouldBe(ReconcileCommand.Passed, run.Output + run.Error);
+            var file = Directory.GetFiles(harness.PrivateReportFolder, "reconciliation-*.md").ShouldHaveSingleItem();
+            var section = Section(await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken), "Sample orders");
+            var picked = Regex.Matches(section, @"^\| (?<number>ORD-\d{4}-L\d+) \| (?<why>[^|]+) \|", RegexOptions.Multiline | RegexOptions.CultureInvariant);
+            picked.Count.ShouldBe(3);
+
+            var summary = await File.ReadAllTextAsync(harness.SummaryPath, TestContext.Current.CancellationToken);
+            var screen = run.Output + run.Error;
+            screen.ShouldContain("Reconciliation: passed.");
+            foreach (var shown in new[] { summary, screen })
+            {
+                shown.ShouldNotContain("Sample orders", Case.Insensitive);
+                shown.ShouldNotContain(Peso);
+                foreach (Match order in picked)
+                {
+                    shown.ShouldNotContain(order.Groups["number"].Value);
+                    foreach (var reason in order.Groups["why"].Value.Split(", "))
+                    {
+                        shown.ShouldNotContain(reason);
+                    }
+                }
+            }
         }
     }
 
@@ -519,6 +613,8 @@ public sealed partial class ReportTests
         outcome.Result.Passed.ShouldBe(!unexplained);
         outcome.ReportsRefused.ShouldBe(refused);
     }
+
+    private static ReconcileDatabase Kind(bool live) => live ? ReconcileDatabase.Live : ReconcileDatabase.Rehearsal;
 
     private static ReconciliationResult EmptyResult() => Reconciler.Compare(LegacySide.Empty, CspsSide.Empty);
 

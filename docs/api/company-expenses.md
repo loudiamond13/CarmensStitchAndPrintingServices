@@ -1,6 +1,6 @@
 ---
 created: 2026-10-25T06:55:00-05:00
-updated: 2026-12-16T10:50:00-06:00
+updated: 2026-12-24T00:30:35-06:00
 ---
 
 # The company expenses API
@@ -128,8 +128,7 @@ A save that changes both name and tone writes both the renamed and the recolored
 A person is listed when they are an `Admin` or `Manager`, active, not locked by a Manager, not deleted, and have signed in at
 least once (they entered a sign-in code or accepted an invite). An invited person who has not set a password yet is never
 listed. A person a Manager adds with a temporary password appears after their first correct sign-in code. Staff whose password
-a Manager reset stay listed, because the first sign-in mark is never cleared. A later legacy import must mark the staff it brings
-over, or they cannot be chosen as Paid by.
+a Manager reset stay listed, because the first sign-in mark is never cleared.
 
 - **Names only:** the answer holds an id and a name (`First Last`, exactly as saved). It never holds an email address, a role or
   an account state. The full roster stays Manager-only (`GET /users`).

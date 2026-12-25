@@ -3,7 +3,9 @@ using Csps.Domain.Orders;
 using Csps.Infrastructure.Persistence;
 using Csps.LegacyMigration.Guards;
 using Csps.LegacyMigration.Hosting;
+using Csps.LegacyMigration.Reconciliation;
 using Csps.Testing;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Csps.LegacyMigration.Tests;
@@ -74,7 +76,9 @@ public sealed class TargetGuardTests
         seams.AllowedLocalTarget.ShouldBe("CSPS_Rehearsal");
         seams.LocalDataSource.ShouldBe(@"(localdb)\MSSQLLocalDB");
         TargetGuard.Resolve(TargetChoice.Local, seams, realImport: true).Connection.ShouldBe(seams.LocalTargetConnection);
-        Path.GetFileName(seams.SummaryPath).ShouldBe("16-RECONCILIATION-SUMMARY.md");
+        Path.GetFullPath(seams.SummaryPath).Replace('\\', '/').ShouldEndWith("/.planning/phases/17-legacy-data-cutover/17-REHEARSAL-RECONCILIATION.md");
+        Path.GetFullPath(seams.LiveSummaryPath).Replace('\\', '/').ShouldEndWith("/.planning/phases/17-legacy-data-cutover/17-RECONCILIATION-SUMMARY.md");
+        seams.Database.ShouldBe(ReconcileDatabase.Rehearsal);
         Path.GetFullPath(seams.PrivateReportFolder).Replace('\\', '/').ShouldEndWith("/_local/legacy-migration");
     }
 
@@ -126,11 +130,31 @@ public sealed class TargetGuardTests
             run.Output.ShouldContain("Written: the private report.");
             run.Output.ShouldContain("Written: the committed summary.");
             run.Error.ShouldBeEmpty();
-            File.Exists(harness.SummaryPath).ShouldBeTrue();
+            (await File.ReadAllTextAsync(harness.SummaryPath, TestContext.Current.CancellationToken)).Split('\n').ShouldContain("Database: rehearsal");
             Directory.EnumerateFiles(harness.PrivateReportFolder, "reconciliation-*.md").Count().ShouldBe(1);
             run.Output.ShouldNotContain(harness.RestoreDatabaseName);
             run.Output.ShouldNotContain(harness.TargetDatabaseName);
             run.Output.ShouldNotContain("SENTINEL");
+        }
+    }
+
+    [Fact]
+    public async Task ALiveReconcileWritesTheLiveSummaryAndNoRehearsalOne()
+    {
+        var harness = await ToolHarness.CreateAsync();
+        await using (harness)
+        {
+            (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
+
+            // A database on this PC that the guard is told is on another server, so the live route runs without leaving the PC.
+            var target = new SqlConnectionStringBuilder(harness.Target.ConnectionString) { Encrypt = SqlConnectionEncryptOption.Mandatory, TrustServerCertificate = true }.ConnectionString;
+            var seams = harness.Seams with { LocalDataSource = "not-this-pc", PromptForConnection = () => target };
+
+            var run = await ToolHarness.RunWithSeamsAsync(seams, "reconcile", "--live");
+
+            run.ExitCode.ShouldBe(Program.Succeeded, run.Error + run.Output);
+            File.Exists(harness.SummaryPath).ShouldBeFalse();
+            (await File.ReadAllTextAsync(harness.LiveSummaryPath, TestContext.Current.CancellationToken)).Split('\n').ShouldContain("Database: live");
         }
     }
 
@@ -343,6 +367,33 @@ public sealed class TargetGuardTests
         output.ToString().ShouldContain($"Target database: {LiveDatabase}");
         output.ToString().ShouldNotContain("Type the database name");
         output.ToString().ShouldNotContain("not-a-real-password");
+    }
+
+    [Fact]
+    public async Task ARemoteTargetUsesTheLiveSummary()
+    {
+        var run = await ProbeAsync(LiveSeams(LiveString("Encrypt=True")), "--live");
+
+        run.SummaryPath.ShouldBe("made-up-live.md");
+        run.Database.ShouldBe(ReconcileDatabase.Live);
+    }
+
+    [Fact]
+    public async Task ALiveStringThatPointsAtThisPcStaysARehearsal()
+    {
+        var run = await ProbeAsync(LiveSeams(@"Data Source=(localdb)\MSSQLLocalDB;Initial Catalog=CSPS_Rehearsal"), "--live");
+
+        run.SummaryPath.ShouldBe("made-up-rehearsal.md");
+        run.Database.ShouldBe(ReconcileDatabase.Rehearsal);
+    }
+
+    [Fact]
+    public async Task ALocalRunStaysARehearsal()
+    {
+        var run = await ProbeAsync(LiveSeams(null));
+
+        run.SummaryPath.ShouldBe("made-up-rehearsal.md");
+        run.Database.ShouldBe(ReconcileDatabase.Rehearsal);
     }
 
     [Fact]
@@ -702,6 +753,28 @@ public sealed class TargetGuardTests
             LocalDataSource = @"(localdb)\MSSQLLocalDB",
             PromptForConnection = () => typed,
         };
+
+    // Runs a verb that only keeps the seams it was given. It opens no connection.
+    private static async Task<MigrationSeams> ProbeAsync(MigrationSeams seams, params string[] options)
+    {
+        MigrationSeams? seen = null;
+        var verbs = new Dictionary<string, Program.Verb>(StringComparer.Ordinal)
+        {
+            ["probe"] = new([Program.LiveOption], (_, run, _, _, _, _) =>
+            {
+                seen = run;
+                return Task.FromResult(Program.Succeeded);
+            }, WritesWithoutDryRun: false),
+        };
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var named = seams with { SummaryPath = "made-up-rehearsal.md", LiveSummaryPath = "made-up-live.md" };
+        var exit = await Program.RunAsync(["probe", .. options], verbs, named, output, error, TestContext.Current.CancellationToken);
+
+        exit.ShouldBe(Program.Succeeded, error.ToString());
+        return seen.ShouldNotBeNull();
+    }
 
     // A key reader over a queue: the next key, or nothing when none is waiting.
     private static Func<ConsoleKeyInfo?> Next(Queue<ConsoleKeyInfo> keys) => () => keys.Count > 0 ? keys.Dequeue() : null;

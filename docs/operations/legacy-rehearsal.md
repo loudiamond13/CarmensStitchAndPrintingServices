@@ -1,6 +1,6 @@
 # Runbook: the legacy rehearsal
 
-*Created: 2026-12-17T06:40:00-06:00 · Updated: 2026-12-23T09:01:54-06:00*
+*Created: 2026-12-17T06:40:00-06:00 · Updated: 2026-12-24T03:32:11-06:00*
 
 The rehearsal moves the whole legacy database into a throwaway CSPS database on this PC, then checks the result. It proves the migration on the real backup before the Phase 17 cutover, and it times each step so the cutover window can be chosen from real numbers (16 D-24 to D-28). One script runs it. You read the output and the reports.
 
@@ -187,7 +187,9 @@ The tool reads both databases fresh and compares them (16 D-14). It never reuses
 
 It prints `Reconciliation: passed. Every difference is explained.` or `Reconciliation: n unexplained differences. Cutover is blocked.`, then one line per entity, per sum and per check, then `Written: the private report.` and `Written: the committed summary.` A line that starts `Not written:` says why a report was refused.
 
-It compares counts, sums and the figures of each order, and all imported text. It also compares each order's date and status, and every item, payment, discount and order expense row by row: quantity, price, date, amount, method, reference and category (16 D-132). Company expenses are compared by their old id.
+It compares counts, sums and the figures of each order, and all imported text. It also compares each order's date and status, and every item, payment, discount and order expense row by row: quantity, price, date, amount, method, reference and category (16 D-132). Company expenses are compared by their old id. It also checks who created, received, paid for and last changed each record, when, and who set each order's status (17 D-07, D-14).
+
+That check has its own count line, `People and times: {n} records compared, {n} differences.` It counts orders, the rows inside them and company expenses. A difference is listed under `People and times` and blocks the cutover. If the line says `0 records compared`, the check did not run on anything: stop and tell Claude.
 
 ## How to read the two reports
 
@@ -198,10 +200,20 @@ It compares counts, sums and the figures of each order, and all imported text. I
 3. `Per order`. Every legacy order with its total, paid and balance side by side. Any row marked `DIFFERS` needs a look.
 4. `Transformed`, `Skipped` and `Rejected`. Skipped rows each name a 15 ruling. `Rejected` must say "Nothing was rejected or left unexplained."
 5. `Money on hand`. The change each matched staff member gets (16 D-15). Check it by eye.
+6. `Sample orders`. The 10 orders to look at in the staff pages after the import, with the total, paid and balance to expect. Look only, change nothing.
 
 A staff member renamed after the import shows as an order notes difference. That is accepted (16 D-81), which is why the rule above matters: the reconcile runs straight after the import, before staff use the site.
 
-**The committed summary** is `.planning/phases/16-legacy-data-import/16-RECONCILIATION-SUMMARY.md`. It holds counts only. Its result line is `Result: pass` or `Result: fail`. Its sums read only `match` or `differ`.
+**The committed summary** holds counts only. Its result line is `Result: pass` or `Result: fail`. The line after it says which database the file describes: `Database: rehearsal` or `Database: live`. Its sums read only `match` or `differ`.
+
+Which file a run writes:
+
+- A run on a database on this PC, so every rehearsal, writes `.planning/phases/17-legacy-data-cutover/17-REHEARSAL-RECONCILIATION.md`.
+- A run on the live database writes `.planning/phases/17-legacy-data-cutover/17-RECONCILIATION-SUMMARY.md`.
+- A `--live` connection that names this PC's LocalDB counts as a rehearsal. Any other server name counts as live, also another name for this PC, such as `localhost`.
+- After you have signed off the live report, do not run `reconcile --live` again unless Claude has said the signed file is committed: a new run writes over it.
+
+No run writes `.planning/phases/16-legacy-data-import/16-RECONCILIATION-SUMMARY.md`. It is the signed record of Phase 16 and stays as it is.
 
 ## The pass bar
 

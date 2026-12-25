@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 current_phase: 17
 current_phase_name: Legacy Data Cutover
-status: planning
-stopped_at: Phase 16 complete, ready to discuss Phase 17
-last_updated: "2026-12-23T15:54:59.593Z"
-last_activity: 2026-12-23
-last_activity_desc: Phase 16 complete, Phase 17 is next
-state_head: 6ac20110031c1f17a78bca78364a7c5f1859095f
+status: executing
+stopped_at: Phase 17 wave 7 complete (17-08)
+last_updated: "2026-12-24T13:58:52.669Z"
+last_activity: 2026-12-24
+last_activity_desc: Phase 17 wave 7 complete
+state_head: 70bbefb3e56ec90cfb953e4924379d412c038ef0
 progress:
   total_phases: 19
   completed_phases: 15
-  total_plans: 517
-  completed_plans: 517
+  total_plans: 541
+  completed_plans: 527
   percent: 79
 created: "2026-10-07T00:08:54-05:00"
-updated: "2026-12-23T09:55:22-06:00"
+updated: "2026-12-24T07:58:52-06:00"
 ---
 
 # Project State
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 
 ## Current Position
 
-Phase: 17 — Legacy Data Cutover
-Plan: not planned yet
-Status: Phase 16 complete, Phase 17 not started
-Last activity: 2026-12-23 — Phase 16 complete, Phase 17 is next
+Phase: 17 (Legacy Data Cutover) — EXECUTING
+Plan: 11 of 24
+Status: Executing Phase 17
+Last activity: 2026-12-24 - Phase 17 wave 7 complete (17-08)
 Previous: 2026-12-22 - Completed quick task 261222-rg4: Fix the flaky LegalPages title test
 Previous: 2026-12-09 - Completed plan 14-28: NVDA 89 of 89 Pass, VoiceOver flows 1 and 2 Pass, D.4 and D.5 Pass, staff app install Pass; rulings D-168 to D-171
 Previous: 2026-12-09 - Completed plan 14-27: ZAP on main, deploy, live audit and the live log check all passed; D-39 pin and the maintenance key stay Pending for the owner
@@ -774,7 +774,7 @@ Decisions are logged in the PROJECT.md Key Decisions table. Recent decisions tha
 - [Phase 06]: 06-19: npm run review reads the copy modules through a short-lived Vite server when plain Node cannot resolve the app's @/ paths (06-15 had stopped the script)
 - [Phase 06]: 06-19: the review pack's Phase 6 pages are narrowed by this run's tag; the month cards count the whole CSPS_E2E database and the pack says so
 - [Phase 06]: 06-20: D-49 built as A-06-01 option 1: Paid by needs a password and the first sign-in mark (EmailConfirmed) in the staff lookup, the create and edit check, the detail paidByActive flag and the dev seed; staff after a Manager password reset stay choosable; no schema change
-- [Phase 06]: 06-20: Phase 17 legacy import must set the first sign-in mark on imported staff, or they cannot be chosen as Paid by
+- [Phase 06]: 06-20: Phase 17 legacy import must set the first sign-in mark on imported staff, or they cannot be chosen as Paid by. Closed 2026-12-23: no staff are imported (15 D-09).
 - [Phase 06]: 06-21: D-50 built. The three locks are rows of the new DatabaseLocks table taken with ExecuteUpdate inside the caller's transaction; a rollback to a savepoint frees a lock taken after it
 - [Ship 06]: D-63 (owner, 2026-10-26): the npm audit fixes for PR #11 are approved at exact versions (zod 4.6.7, vitest and @vitest/coverage-v8 5.0.4, ip-address 10.7.4, undici 8.12.2 and 6.29.1, fast-uri 3.1.9, chromium-bidi's zod forced to 4.6.7); undici and fast-uri skip the 14-day cool-down as security fixes (quick 261026-au5).
 - [Ship 06]: D-64 (owner, 2026-10-26): the package fix goes on the PR #11 branch. D-67 (owner, 2026-10-26): the nine non-conventional UI-fix commit subjects were then reworded to `type(06): ...` and the branch force-pushed, trees unchanged; old commit ids in the planning docs were remapped (backup ref `backup/phase-06-before-reword`, local only).
@@ -1023,6 +1023,12 @@ Decisions are logged in the PROJECT.md Key Decisions table. Recent decisions tha
 
 - [ ] **Owner, before 2026-12-14:** three npm audit exceptions expire on 2026-12-14 (GHSA-qxr8-q827-836c, GHSA-c859-jr93-m5j4, GHSA-c6wh-w8c3-cv3g in docs/audit-exceptions.json). After that date CI fails the audit gate unless each is renewed with a ruling or fixed by an update. Found by the Phase 14 verifier re-run (2026-12-09).
 
+Phase 17 owner backlog (away mode, parked 2026-12-24; nothing here was auto-approved):
+
+- [x] **Ruled 17 D-24 (owner, 2026-12-24): choice 1, built.** **Decide before the undo practice (17-10 to 17-12 can go first): a second copy of the backup before the live database is deleted (17-REVIEW.md WR-01).** In the runbook's Route B you delete the live database and only then upload the backup file. If the upload fails, or your PC fails, the only way back is an "Undelete" button nobody has seen on this account. The older cutover runbook asked for two copies first. Choices: (1) **recommended:** before Claude asks for your yes, copy the proven file to a second place off this PC, and put it in the host's `db` folder and check that its size is the same; about 5 more minutes, and no single failure can lose the data; (2) only the upload and size check; (3) leave it as it is. File: `docs/operations/legacy-cutover.md`, Route B and "The rebuild".
+- [x] **Done 2026-12-24, signed off as 17 D-22.** **Plan 17-08, the full rehearsal on this PC and your sign-off (17 D-07).** Waves 1 to 6 (9 plans) are done, merged into the phase branch and green. Start with `/gsd-execute-phase 17`: Claude finishes the review check, stops its own copy of the PC's database server, and names the commit to rehearse. You then run `tools/scripts/Invoke-LegacyRehearsal.ps1` in your own terminal, read the private report and reply "Rehearsal report signed off" with the date. Expected: all exit codes 0 and `People and times: 952 records compared, 0 differences.` Nothing is pushed yet.
+- [x] **Ruled 17 D-25 (owner, 2026-12-24): choice 1, keep.** **Confirm one reading of 17 D-21 (17-REVIEW.md WR-05, WR-07).** The runbook now treats two more slips like a typing slip, so they do not use up the one resume: a command typed without `--live` (it ran on the practice database on this PC), and a cancel at a prompt before anything was read. Choices: (1) **recommended:** keep it, because nothing reached the live site; (2) count them as the one resume.
+
 PR #39 owner backlog (away mode, parked 2026-12-09; nothing here was auto-approved):
 
 - [x] **Ruled (owner, 2026-12-09, "Hold nuqs at 2.10.1"): nuqs stays at 2.10.1; the other 17 updates go in with PR #39.** The visitor-stats Back and Forward e2e test failed in desktop Chrome in 2 of 3 CI runs with nuqs 2.10.3 and never before; locally 2.10.3 failed 1 of 40 and 2.10.1 passed 30 of 30. 2.10.3 changed how nuqs syncs its state with the URL. Recheck the Back and Forward test before taking any later nuqs.
@@ -1061,7 +1067,7 @@ Owner backlog (away mode, parked 2026-10-25 during Phase 6 planning and executio
 - [x] **Ruled 14 D-65 (R-17, owner, 2026-11-28): built in plan 14-31.** **Quick task: log a cancelled request as cancelled, not as a server error (D-59, 2026-10-26):** a request the browser cancels (`TaskCanceledException`, for example `GET /api/v1/staff` in `StaffDirectory.ListActiveStaffAsync`) is logged as an Error with status 500 though no client saw a 500. Detail in `.planning/phases/06-company-expenses/deferred-items.md`. Run as `/gsd-quick` when convenient.
 - [ ] **Excluded from the 14 D-26 review pack: later work owns it (14-REVIEW-PACK.md, Excluded).** **Phase 6 release day (owner reminder, 2026-10-26):** do not run any SQL on production before release. On release day, after Phase 6 is merged: take `csps-migrations.sql` from that release's deploy package, apply it to the production database (it adds expense categories, company expenses and the database lock table; additive only), then press Run on the deploy (`docs/operations/deploy.md`).
 - [x] **Ruled 14 D-78 (R-30, owner, 2026-11-28): built in plan 14-34.** **Phase 6 UI fixes, your visual check (quick 261026-89i, not blocking):** on your dev server at 390, 820 and 1440 px: the expense toolbar labels line up; From and To show "Sep 26, 2026" beside the box, one filter per row on phones, no sideways scroll at 320 px; the expense form Date shows the friendly date; Settings row icons line up with space at the card edge at 820 px; Category and Paid by show the required *; counts show commas ("Showing 1,687 expenses"). Tell me anything that looks off.
-- [ ] **Excluded from the 14 D-26 review pack: later work owns it (14-REVIEW-PACK.md, Excluded).** **Phase 17 legacy import carry-forward (plan 06-20, D-49):** imported staff must get the first sign-in mark (`EmailConfirmed`) set, or they cannot be chosen as Paid by. Recorded in `docs/api/company-expenses.md`; add it to the Phase 17 plan.
+- [x] **Excluded from the 14 D-26 review pack: later work owns it (14-REVIEW-PACK.md, Excluded).** **Phase 17 legacy import carry-forward (plan 06-20, D-49):** imported staff must get the first sign-in mark (`EmailConfirmed`) set, or they cannot be chosen as Paid by. Recorded in `docs/api/company-expenses.md`; add it to the Phase 17 plan. Closed 2026-12-23: no staff are imported (15 D-09).
 - [x] **Ruled D-76 (owner, 2026-10-27): option 1, keep 300 ms and re-run alone first; one CI flake recorded.** **Phase 6 speed check in CI (A-06-03, PERF-04, D-28):** the five-year speed test passes on this machine with room (worst case 197.8 ms against the 300 ms limit). It cannot be confirmed here that it also passes on the CI runner with the SQL container. After the first CI run of this branch, check the printed numbers. If the margin is thin or the test flakes, pick one. (1) Recommended: keep 300 ms and re-run alone first, as the runbook says. (2) Allow a CI-only margin; this is your call and nothing has been changed. Where it changes: `ExpenseListTimingTests.cs` (one constant). See `docs/operations/list-performance.md`.
 - [x] **Closed by 14 D-64 (R-16, owner, 2026-11-28): kept as built.** **Phase 6 duplicate-request guard after a crash (06-21, D-50):** the rebuilt guard marks a request key as 'in progress' in the database while it runs. If the app stops in the middle of a request (for example the host restarts it), a retry with the same key answers 'This request is already being processed' for up to 2 minutes, then works again. The old lock was freed at once. Nothing is saved twice or lost either way. Pick one. (1) Recommended: keep 2 minutes (built). (2) A shorter time, for example 30 seconds: a retry works sooner, but a request slower than that could start twice. Where the app stores the answer (for example adding an expense), the database still lets only one of them save and the other one shows an error. For the profile actions that keep a change without storing an answer (a wrong password that counts toward the lock, or a spent email-change link), both may apply. Where it changes: `IdempotencyGate.ClaimLease` (one constant).
 - [x] **Closed already (14 D-26 review pack, 14-REVIEW-PACK.md).** **Open: refunds on a soft-deleted order and money on hand (owner, 2026-10-28, 07-04, D-39):** no ruling says whether a refund on a soft-deleted order still counts toward the payer's money on hand (MONEY-01). The owner left it open, so MONEY-01 says nothing about it. Rule it when the money-on-hand reports are planned (Phase 10), before that report is built.
@@ -1125,7 +1131,7 @@ Phase 9 execution backlog (away mode, parked 2026-11-03; nothing here was auto-a
 - [ ] **Ruled 14 D-70 (R-22, owner, 2026-11-28): built in plan 14-18; Excluded from the 14 D-26 review pack: later work owns it (14-REVIEW-PACK.md, Excluded).** **09-30 full e2e not green:** one full `npm run e2e` at ed4b83b6: 1562 passed, 52 skipped, 85 failed (1.8 h); 59 passed when re-run alone. The rest were WebKit and iPhone showcase specs (h1 not found in 5 s); after the fixes about 10 to 15 of ~190 still fail under four WebKit workers, and 4 failed alone but passed with the Order photos section off. Choices: (a) re-run the full suite from the main checkout first, and if those still fail, move the Order photos showcase cases to their own dev route (recommended; changes the plan's file list); (b) accept as flaky. Other flakes seen (re-run alone before recording): dialog-fit, auth-must-change (firefox), orders-two-staff, audit-log, auth-overflow, orders-list, orders-view. **Update 2026-11-04 (you away):** full `npm run e2e` from the main checkout after the merge: 1628 passed, 53 skipped, 23 failed (1.7 h). One was real and is fixed (test only): `orders-list.spec.ts:137` failed on firefox, webkit, pixel and iphone because an order due in 5 days fell off the first 100 rows of the shared database; it now opens the list searched by its number (the 09-30 fix), and passed 5 of 5. The other 22 (17 tests, mostly iphone and webkit: a11y-rulings, showcase, shell, expenses-sweep, audit-log, motion, target-size) all passed when re-run one at a time on their browser (58 of 58). So they are load flakes under parallel workers, not code faults; the showcase WebKit failures did not reproduce alone, so choice (a) above is not needed yet. Recommended: accept as flaky for now and revisit the worker count for webkit and iphone if it grows.
 - [x] **Closed by 14 D-61 (R-13, owner, 2026-11-28): kept as built.** **09-30 edited earlier specs (test only):** the arrange, delete and list photo specs (09-18, 09-27, 09-29) now find the order by its number on the Orders list, because they failed in any run with many orders. Recommended: accept.
 - [x] **09-30 PNG uploads from a browser refused (ruled 2026-11-05):** the owner's real check found that a PNG picked in Chrome or Edge was refused as "isn't a photo we can use". The browser redraws a PNG into about 4 KB IDAT chunks (1,100 to 2,500 for a phone-sized photo), and the shared chunk reader stopped after 512 chunks, so the metadata step gave up. Ruling (owner, 2026-11-05): PNG IDAT chunks no longer count toward the 512 cap; every other chunk still does, and the 10 MB upload limit bounds the walk. Fixed with a test. Also fixed the same day: the Cloudinary setup check read the real account's "format" name for f_ (it expected "fetch_format"), so it now reports 13 exist.
-- [ ] **Excluded from the 14 D-26 review pack: later work owns it (14-REVIEW-PACK.md, Excluded).** **Database backups are manual (D-51, owner 2026-11-05):** no automated backup exists. Make a backup in the SmarterASP.NET control panel and download it by FTP to your PC, at least monthly and before every deploy. Before the Phase 17 cutover (CUT-01) choose an automated way: a hand-built export of every table uploaded by FTP (FluentFTP, MIT; needs a named SQL exception for IDENTITY_INSERT in the restore tool) or DacFx under a license exception.
+- [x] **Closed by 17 D-05 (owner, 2026-12-23): no automatic backup, the owner makes a host backup by hand every month.** **Excluded from the 14 D-26 review pack: later work owns it (14-REVIEW-PACK.md, Excluded).** **Database backups are manual (D-51, owner 2026-11-05):** no automated backup exists. Make a backup in the SmarterASP.NET control panel and download it by FTP to your PC, at least monthly and before every deploy. Before the Phase 17 cutover (CUT-01) choose an automated way: a hand-built export of every table uploaded by FTP (FluentFTP, MIT; needs a named SQL exception for IDENTITY_INSERT in the restore tool) or DacFx under a license exception.
 
 Phase 12 execution backlog (away mode, parked 2026-11-16; nothing here was auto-approved):
 
@@ -1307,9 +1313,9 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-12T20:19:58.943Z
-Stopped at: Phase 16 complete, ready to discuss Phase 17
-Resume file: .planning/phases/16-legacy-data-import/16-CONTEXT.md
+Last session: 2026-12-24T13:58:43.542Z
+Stopped at: Phase 17 wave 7 complete (17-08)
+Resume file: None
 
 Handoff for the next `/gsd-execute-phase 9` run (2026-11-04):
 

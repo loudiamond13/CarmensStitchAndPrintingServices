@@ -3,6 +3,16 @@ using Microsoft.Data.SqlClient;
 
 namespace Csps.LegacyMigration.Reconciliation;
 
+/// <summary>The kind of database a run describes.</summary>
+internal enum ReconcileDatabase
+{
+    /// <summary>A database on this PC.</summary>
+    Rehearsal,
+
+    /// <summary>The live database on another server.</summary>
+    Live,
+}
+
 /// <summary>What the reconcile step needs.</summary>
 /// <param name="SourceConnection">The legacy restore.</param>
 /// <param name="TargetConnection">The migrated target.</param>
@@ -10,7 +20,8 @@ namespace Csps.LegacyMigration.Reconciliation;
 /// <param name="SummaryPath">Where the committed summary goes, or null to write none.</param>
 /// <param name="Clock">The clock the report timestamps come from; the system clock when null.</param>
 /// <param name="RepositoryRoot">The repository root that holds <c>_local</c>; null finds the folder that holds the solution file.</param>
-internal sealed record ReconcileRequest(string SourceConnection, string TargetConnection, string? PrivateReportFolder, string? SummaryPath, TimeProvider? Clock = null, string? RepositoryRoot = null);
+/// <param name="Database">The kind of database the target is.</param>
+internal sealed record ReconcileRequest(string SourceConnection, string TargetConnection, string? PrivateReportFolder, string? SummaryPath, TimeProvider? Clock = null, string? RepositoryRoot = null, ReconcileDatabase Database = ReconcileDatabase.Rehearsal);
 
 /// <summary>What the reconcile step found.</summary>
 /// <param name="ExitCode">2 when anything is unexplained (even if a report was refused too), else 1 when a report was refused, else 0.</param>
@@ -82,7 +93,7 @@ internal static class ReconcileCommand
         ReportWriteResult? summary = null;
         if (request.SummaryPath is { } summaryPath)
         {
-            summary = CommittedSummary.Save(summaryPath, result, rows, ReadValues(legacy, csps, request), now);
+            summary = CommittedSummary.Save(summaryPath, result, rows, ReadValues(legacy, csps, request), now, request.Database);
         }
 
         var outcome = new ReconcileOutcome(Passed, result, summary, privateReport);

@@ -31,9 +31,10 @@ internal static class ReconcileArea
     public const string Text = "Text";
     public const string OrderTypes = "Order types";
     public const string OrderRows = "Order rows";
+    public const string PeopleAndTimes = "People and times";
 
     /// <summary>Gets every area name.</summary>
-    public static IReadOnlyList<string> All { get; } = [Counts, Sums, OrderFigures, ExtraOrders, Attribution, CompanyExpenses, Text, OrderTypes, OrderRows];
+    public static IReadOnlyList<string> All { get; } = [Counts, Sums, OrderFigures, ExtraOrders, Attribution, CompanyExpenses, Text, OrderTypes, OrderRows, PeopleAndTimes];
 }
 
 /// <summary>The fixed names of the sums the reconciler compares.</summary>
@@ -167,6 +168,9 @@ internal sealed record ReconciliationResult(
     /// <summary>Gets a value indicating whether nothing is unexplained.</summary>
     public bool Passed => Unexplained.Count == 0;
 
+    /// <summary>Gets how many records the people and times check compared.</summary>
+    public int PeopleAndTimesCompared { get; init; }
+
     /// <summary>Gets the explained classes that apply, each with its count.</summary>
     public IReadOnlyList<ExplainedLine> Explained =>
         [.. Entities.Where(static line => line.ExplainedClass is not null).Select(static line => new ExplainedLine(line.ExplainedClass!, line.ExplainedCount, line.Measured))];
@@ -174,6 +178,10 @@ internal sealed record ReconciliationResult(
     /// <summary>Gets the line that says the row check ran: how many orders it found in the target, and how many of them differ.</summary>
     public string OrderRowsLine =>
         Text($"Order rows: {Orders.Count(static row => row.CspsTotal is not null)} orders compared, {Unexplained.Where(static line => line.Area == ReconcileArea.OrderRows).DistinctBy(static line => line.Subject).Count()} differ.");
+
+    /// <summary>Gets the line that says the people and times check ran: how many records it compared, and how many differences it found.</summary>
+    public string PeopleAndTimesLine =>
+        Text($"People and times: {PeopleAndTimesCompared} records compared, {Unexplained.Count(static line => line.Area == ReconcileArea.PeopleAndTimes)} differences.");
 
     /// <summary>Writes the committed summary: counts and pass or fail only, never a peso figure, name or legacy id (16 D-11).</summary>
     /// <returns>The summary lines.</returns>
@@ -200,6 +208,7 @@ internal sealed record ReconciliationResult(
 
         lines.Add(Text($"Order figures: {Orders.Count} orders compared, {Orders.Count(static row => !row.Matches)} differ."));
         lines.Add(OrderRowsLine);
+        lines.Add(PeopleAndTimesLine);
         lines.Add(Text($"Orders in the target that match no legacy order: {ExtraTargetOrders.Count}."));
         lines.Add(Text($"Orders with no stored legacy total: {MissingStoredTotals.Count}."));
         lines.Add(Text($"Records with no receiver, payer or creator: {AttributionGaps.Count}."));

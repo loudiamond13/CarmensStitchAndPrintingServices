@@ -77,11 +77,28 @@ public sealed class ReconcilerIndependenceTests
     [InlineData("var text = LegacyValues.Text(raw, 10);", true)]
     [InlineData("using Csps.Legacy.Shared.People;", true)]
     [InlineData("var people = LegacyPeople.Build(a, b, c, d);", true)]
+    [InlineData("var time = LegacyAttribution.StatusChangedAt(createdAt, parts);", true)]
+    [InlineData("var created = TieOffsets.Assign(orders);", true)]
+    [InlineData("// works like LegacyPersonResolver.Find", true)]
+    [InlineData("var line = NoteLines.DiscountGiver(reason, name);", true)]
     [InlineData("using Csps.Legacy.Shared.Source;", false)]
     [InlineData("using Csps.LegacyMigration.Reconciliation;", false)]
     [InlineData("var order = new CspsOrder();", false)]
     public void TheScannerFlagsTheImportNamesAnywhereInTheText(string text, bool flagged) =>
         Offences(text, ImportNames).Count.ShouldBe(flagged ? 1 : 0);
+
+    // The files of the people and times check are in the scanned folder, and an import name added to any of them is caught.
+    [Theory]
+    [InlineData("AttributionComparison.cs")]
+    [InlineData("LegacyPersonLookup.cs")]
+    [InlineData("RowMultiset.cs")]
+    public void TheScanCatchesAnImportNamePlantedInAFileOfThePeopleAndTimesCheck(string name)
+    {
+        var text = File.ReadAllText(ReconcilerFiles().Single(file => Path.GetFileName(file) == name));
+
+        Offences(text, ImportNames).ShouldBeEmpty();
+        Offences(text + "\nvar stamps = LegacyAttribution.ForOrder(order);", ImportNames).ShouldBe(["LegacyAttribution"]);
+    }
 
     [Fact]
     public void NoReconcilerMemberSignatureUsesATypeOfTheImport()

@@ -1,16 +1,22 @@
+using System.Linq.Expressions;
 using Csps.Application.Expenses;
 using Csps.Application.Orders;
 using Csps.Application.Ports;
+using Csps.Application.Security;
 using Csps.Domain.Auditing;
 using Csps.Domain.Expenses;
 using Csps.Domain.Identity;
 using Csps.Domain.OrderLists;
 using Csps.Domain.Orders;
+using Csps.Infrastructure.Identity;
 using Csps.Infrastructure.Persistence;
+using Csps.Legacy.Shared.People;
 using Csps.Legacy.Shared.Source;
 using Csps.Legacy.Testing;
 using Csps.LegacyMigration.Hosting;
 using Csps.LegacyMigration.Importing;
+using Csps.LegacyMigration.Reconciliation;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -23,6 +29,45 @@ public sealed class EndToEndTests
     private static readonly DateTimeOffset TiedCreatedAt = new(FakeLegacyRestore.TiedOrderDate, TimeSpan.Zero);
 
     private static readonly DateTimeOffset ItemCreatedAt = new(2025, 3, 5, 1, 0, 0, TimeSpan.Zero);
+
+    private const int MatchedCompanyExpenseId = 100;
+
+    // Every column the people and times check reads, for one row of each kind (D-07, D-14). The second order has one of each row.
+    private static readonly CheckedColumn[] CheckedColumns =
+    [
+        Column("order", SecondOrder, static row => row.CreatedById, OtherPerson),
+        Column("order", SecondOrder, static row => row.CreatedAtUtc, OtherTime),
+        Column("order", SecondOrder, static row => row.UpdatedById, OtherPerson),
+        Column("order", SecondOrder, static row => row.UpdatedAtUtc, OtherTime),
+        Column("order", SecondOrder, static row => row.StatusChangedAtUtc, OtherTime),
+        Column("status history", SecondHistory, static row => row.ChangedById, OtherPerson),
+        Column("status history", SecondHistory, static row => row.ChangedAtUtc, OtherTime),
+        Column("status history", SecondHistory, static row => row.FromStatus, static (_, _) => OrderStatus.Pending),
+        Column("status history", SecondHistory, static row => row.ToStatus, static (_, _) => OrderStatus.Completed),
+        Column("item", SecondOrderItem, static row => row.CreatedById, OtherPerson),
+        Column("item", SecondOrderItem, static row => row.CreatedAtUtc, OtherTime),
+        Column("item", SecondOrderItem, static row => row.UpdatedById, OtherPerson),
+        Column("item", SecondOrderItem, static row => row.UpdatedAtUtc, OtherTime),
+        Column("payment", SecondOrderPayment, static row => row.CreatedById, OtherPerson),
+        Column("payment", SecondOrderPayment, static row => row.CreatedAtUtc, OtherTime),
+        Column("payment", SecondOrderPayment, static row => row.UpdatedById, OtherPerson),
+        Column("payment", SecondOrderPayment, static row => row.UpdatedAtUtc, OtherTime),
+        Column("payment", SecondOrderPayment, static row => row.ReceivedByUserId, OtherPerson),
+        Column("discount", SecondOrderDiscount, static row => row.CreatedById, OtherPerson),
+        Column("discount", SecondOrderDiscount, static row => row.CreatedAtUtc, OtherTime),
+        Column("discount", SecondOrderDiscount, static row => row.UpdatedById, OtherPerson),
+        Column("discount", SecondOrderDiscount, static row => row.UpdatedAtUtc, OtherTime),
+        Column("order expense", SecondOrderExpense, static row => row.CreatedById, OtherPerson),
+        Column("order expense", SecondOrderExpense, static row => row.CreatedAtUtc, OtherTime),
+        Column("order expense", SecondOrderExpense, static row => row.UpdatedById, OtherPerson),
+        Column("order expense", SecondOrderExpense, static row => row.UpdatedAtUtc, OtherTime),
+        Column("order expense", SecondOrderExpense, static row => row.PaidByUserId, OtherPerson),
+        Column("company expense", MatchedCompanyExpense, static row => row.CreatedById, OtherPerson),
+        Column("company expense", MatchedCompanyExpense, static row => row.CreatedAtUtc, OtherTime),
+        Column("company expense", MatchedCompanyExpense, static row => row.UpdatedById, OtherPerson),
+        Column("company expense", MatchedCompanyExpense, static row => row.UpdatedAtUtc, OtherTime),
+        Column("company expense", MatchedCompanyExpense, static row => row.PaidByUserId, OtherPerson),
+    ];
 
     [Fact]
     public async Task ADryRunWritesNothing()
@@ -391,6 +436,150 @@ public sealed class EndToEndTests
         }
     }
 
+    [Fact]
+    public async Task MovingAnyOneCheckedColumnFailsARealReconcileAndPuttingItBackPasses()
+    {
+        // The third fake user has a staff account. They received a payment, paid an order expense and paid the added company expense.
+        // The other two users make the money transfers, which only skip while neither has an account (15 D-36).
+        var harness = await ToolHarness.CreateAsync(new ConfirmedPeople(
+            [
+                new ConfirmedPair("Legacy staff 1", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false),
+                new ConfirmedPair("Legacy staff 2", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false),
+                new ConfirmedPair("Legacy staff 3", true, PeopleMatchedBy.UserName, PeopleRoleCheck.Passes, false),
+            ],
+            new PeopleCounts(0, 1, 0, 2, 0, 0, 0)));
+        await using (harness)
+        {
+            var token = TestContext.Current.CancellationToken;
+            var staff = await AddStaffAsync(harness, FakeLegacyRestore.EmployeeUserName, Roles.Admin);
+            await harness.Restore.AddRowAsync(
+                new FullExpensesRow
+                {
+                    ExpenseId = MatchedCompanyExpenseId,
+                    IsCompanyExpenses = true,
+                    Description = "Sample rent",
+                    Amount = 10m,
+                    SpentDate = new DateTime(2025, 6, 1, 4, 0, 0, DateTimeKind.Unspecified),
+                    PaidBy = FakeLegacyRestore.EmployeeUserName,
+                    UpdatedBy = FakeLegacyRestore.CompanyUserName,
+                    UpdatedDate = new DateTime(2025, 6, 2, 4, 0, 0, DateTimeKind.Unspecified),
+                },
+                token);
+            var import = await harness.ImportAsync();
+            import.ExitCode.ShouldBe(Program.Succeeded, import.Error);
+
+            var kept = await CountsAsync(harness);
+            var records = kept.Orders + kept.Items + kept.Payments + kept.Discounts + kept.OrderExpenses + kept.CompanyExpenses;
+            records.ShouldBe(15);
+            var clean = await harness.ReconcileAsync();
+            clean.ExitCode.ShouldBe(ReconcileCommand.Passed, clean.Output + clean.Error);
+            clean.Output.ShouldContain($"People and times: {records} records compared, 0 differences.");
+
+            var context = harness.Target.CreateContext();
+            await using (context.ConfigureAwait(false))
+            {
+                (await SecondOrderPayment(context).Select(static row => row.ReceivedByUserId).SingleAsync(token)).ShouldBe(staff);
+                (await SecondOrderExpense(context).Select(static row => row.PaidByUserId).SingleAsync(token)).ShouldBe(staff);
+                (await MatchedCompanyExpense(context).Select(static row => row.PaidByUserId).SingleAsync(token)).ShouldBe(staff);
+
+                foreach (var column in CheckedColumns)
+                {
+                    var putBack = await column.MoveAsync(context, staff, token);
+                    File.Delete(harness.SummaryPath);
+                    var moved = await harness.ReconcileAsync();
+
+                    moved.ExitCode.ShouldBe(ReconcileCommand.Unexplained, column.Name);
+                    moved.Output.ShouldContain("Reconciliation: 1 unexplained differences.", customMessage: column.Name);
+                    moved.Output.ShouldContain($"People and times: {records} records compared, 1 differences.", customMessage: column.Name);
+                    var summary = await File.ReadAllTextAsync(harness.SummaryPath, token);
+                    ReportTempFolder.Section(summary, "Rejected by area").Split('\n').Where(static line => line.StartsWith("| ", StringComparison.Ordinal))
+                        .ShouldBe(["| Area | Rows |", "| People and times | 1 |"], column.Name);
+
+                    await putBack();
+                    var restored = await harness.ReconcileAsync();
+
+                    restored.ExitCode.ShouldBe(ReconcileCommand.Passed, column.Name);
+                    TestContext.Current.TestOutputHelper?.WriteLine($"{column.Name}: moved, exit {moved.ExitCode}; put back, exit {restored.ExitCode}.");
+                }
+            }
+        }
+    }
+
+    private static IQueryable<Order> SecondOrder(CspsDbContext context) => context.Orders.Where(static order => order.Number == "ORD-2025-L0002");
+
+    private static IQueryable<OrderStatusChange> SecondHistory(CspsDbContext context) =>
+        context.Set<OrderStatusChange>().Where(static row => row.Order.Number == "ORD-2025-L0002");
+
+    private static IQueryable<OrderItem> SecondOrderItem(CspsDbContext context) =>
+        context.Set<OrderItem>().Where(row => SecondOrder(context).Any(order => order.Id == row.OrderId));
+
+    private static IQueryable<OrderPayment> SecondOrderPayment(CspsDbContext context) =>
+        context.Set<OrderPayment>().Where(row => SecondOrder(context).Any(order => order.Id == row.OrderId));
+
+    private static IQueryable<OrderDiscount> SecondOrderDiscount(CspsDbContext context) =>
+        context.Set<OrderDiscount>().Where(row => SecondOrder(context).Any(order => order.Id == row.OrderId));
+
+    private static IQueryable<OrderExpense> SecondOrderExpense(CspsDbContext context) =>
+        context.Set<OrderExpense>().Where(row => SecondOrder(context).Any(order => order.Id == row.OrderId));
+
+    private static IQueryable<CompanyExpense> MatchedCompanyExpense(CspsDbContext context) =>
+        context.CompanyExpenses.Where(static row => row.LegacyId == MatchedCompanyExpenseId);
+
+    // Another person: the holder for a real account, else the given account, so lost and invented credit are both tried.
+    private static Guid OtherPerson(Guid stored, Guid account) => stored == LegacyHolder.Id ? account : LegacyHolder.Id;
+
+    private static Guid? OtherPerson(Guid? stored, Guid account) => stored == LegacyHolder.Id ? account : LegacyHolder.Id;
+
+    private static DateTimeOffset OtherTime(DateTimeOffset stored, Guid account) => stored.AddMilliseconds(1);
+
+    // A record that was never changed gets a change time.
+    private static DateTimeOffset? OtherTime(DateTimeOffset? stored, Guid account) => stored?.AddMilliseconds(1) ?? ItemCreatedAt;
+
+    // One column of the one row the query gives. Moving it returns the step that puts the stored value back.
+    private static CheckedColumn Column<TRow, TValue>(
+        string kind,
+        Func<CspsDbContext, IQueryable<TRow>> rows,
+        Expression<Func<TRow, TValue>> column,
+        Func<TValue, Guid, TValue> move)
+        where TRow : class =>
+        new($"{kind} {((MemberExpression)column.Body).Member.Name}", async (context, account, token) =>
+        {
+            var query = rows(context);
+            var stored = await query.AsNoTracking().Select(column).SingleAsync(token);
+            var moved = move(stored, account);
+            moved.ShouldNotBe(stored);
+            (await query.ExecuteUpdateAsync(set => set.SetProperty(column, moved), token)).ShouldBe(1);
+            return async () => (await query.ExecuteUpdateAsync(set => set.SetProperty(column, stored), token)).ShouldBe(1);
+        });
+
+    // A staff account a fake legacy user is matched to by email.
+    private static async Task<Guid> AddStaffAsync(ToolHarness harness, string email, string roleName)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var context = harness.Target.CreateContext();
+        await using (context.ConfigureAwait(false))
+        {
+            var roleId = await context.Roles.Where(role => role.Name == roleName).Select(static role => role.Id).SingleAsync(token);
+            var id = Guid.NewGuid();
+            context.Users.Add(new ApplicationUser
+            {
+                Id = id,
+                FirstName = "Zed",
+                LastName = roleName,
+                UserName = email,
+                NormalizedUserName = email.ToUpperInvariant(),
+                Email = email,
+                NormalizedEmail = email.ToUpperInvariant(),
+                SecurityStamp = Guid.NewGuid().ToString("N"),
+                IsActive = true,
+                CreatedAtUtc = TimeProvider.System.GetUtcNow(),
+            });
+            context.UserRoles.Add(new IdentityUserRole<Guid> { UserId = id, RoleId = roleId });
+            await context.SaveChangesAsync(token);
+            return id;
+        }
+    }
+
     // No name, amount, note text, database name or connection text of the fake restore may appear in what the tool printed.
     private static void NoSecretsIn(ToolHarness harness, string text)
     {
@@ -478,6 +667,8 @@ public sealed class EndToEndTests
         int ProductTypes,
         int OrderNumberCounters,
         int AuditEntries);
+
+    private sealed record CheckedColumn(string Name, Func<CspsDbContext, Guid, CancellationToken, Task<Func<Task>>> MoveAsync);
 
     private sealed class CountingClock : TimeProvider
     {
