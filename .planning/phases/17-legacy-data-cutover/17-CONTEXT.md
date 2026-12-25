@@ -1,6 +1,6 @@
 # Phase 17: Legacy Data Cutover - Context
 
-*Created: 2026-12-23T18:02:03-06:00 · Updated: 2026-12-24T08:02:30-06:00*
+*Created: 2026-12-23T18:02:03-06:00 · Updated: 2026-12-24T21:53:57-06:00*
 
 **Gathered:** 2026-12-23
 **Status:** Ready for planning
@@ -69,6 +69,8 @@ The site switch itself already happened in Phase 3. The mapping and the import r
 - **D-23:** **Push the phase branch and open the pull request to main.** The merge is asked separately. (owner, 2026-12-24) **Reversibility:** one-way: pushed files are public for good.
 - **D-24:** **A second copy of the backup and the upload to the host come before the live database is deleted.** In Route B and in the rebuild, the proven file is copied off the PC, put into the host's `db` folder and its size compared, before Claude asks for the yes of D-18. Closes 17-REVIEW.md WR-01. (owner, 2026-12-24)
 - **D-25:** **Two more slips count as typing slips (D-21).** A command typed without `--live`, and a cancel at a prompt before anything was read, do not use up the one resume of D-12. (owner, 2026-12-24)
+- **D-26:** **Wait 10 minutes after the last site email before every live backup.** A failing email is tried again for up to 10 minutes, and one still waiting inside a backup would be sent again after a restore. This replaces "a few minutes". (owner, 2026-12-24)
+- **D-27:** **Merge pull request 52 when every check is green, and defer the rest of the audit.** The security audit of the finished plans ran first, as the owner asked. The threats of the later plans, `/gsd-verify-work 17` and the final audit run after the import. If a check fails, nothing is merged and Claude asks again. The records branch is `docs/17-cutover-records`. (owner, 2026-12-24)
 
 ### Claude's Discretion
 - The layout of the runbook, the watch checklist and the way the 10 sample orders are picked.

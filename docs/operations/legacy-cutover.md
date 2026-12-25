@@ -1,6 +1,6 @@
 # Runbook: bring the legacy data into the live site
 
-*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-24T08:02:30-06:00*
+*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-24T21:53:57-06:00*
 
 This is the Phase 17 plan for putting the shop's old orders, payments and expenses into the live site. You do every step on the host, on GitHub and on your PC. Claude checks each result before the next step starts.
 
@@ -174,7 +174,7 @@ Steps 1 to 5 are done days before the import. They import nothing. No import hap
 **What to do:**
 
 1. Start only after Claude has said which route the panel offers.
-2. Wait a few minutes after the last email the site sent. A queued email inside the backup would be sent again after a restore.
+2. Wait 10 minutes after the last email the site sent: a failing email is tried again for up to 10 minutes. A queued email inside the backup would be sent again after a restore.
 3. Read the three counts again (step 4, item 3), then go straight to item 4. A quote request can still arrive in between. Item 6 says what to do then.
 4. Put the holding page up and wait until the run is green. Then open the home page and the staff sign-in page: both show "Updating, back in a minute".
 
@@ -338,7 +338,7 @@ Do this step again before every try, also after an undo.
 
 **What to do:**
 
-1. Wait a few minutes after the last email the site sent. A queued email inside the backup would be sent again after a restore. The holding page stops the site from sending, so wait before you put it up.
+1. Wait 10 minutes after the last email the site sent. A queued email inside the backup would be sent again after a restore. The holding page stops the site from sending, so wait before you put it up.
 2. Read the three counts (step 4, item 3) and write them down. Then go straight to item 3.
 3. Put the holding page up and wait until the run is green.
 
@@ -599,7 +599,7 @@ Steps 16 to 18 come after your yes in step 15.
 **What to do:**
 
 1. Start only after the yes of step 15.
-2. Wait a few minutes after the last email the site sent, then read the three counts (step 4, item 3). The orders are the 91 imported ones plus any order saved since, Deleted Orders included.
+2. Wait 10 minutes after the last email the site sent, then read the three counts (step 4, item 3). The orders are the 91 imported ones plus any order saved since, Deleted Orders included.
 3. Back up the database in the panel straight away. Download the file into `_local` and prove it with the drill (14 D-131).
 
    ```powershell

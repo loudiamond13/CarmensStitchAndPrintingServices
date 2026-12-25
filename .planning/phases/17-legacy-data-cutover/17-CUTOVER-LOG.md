@@ -1,6 +1,6 @@
 # Phase 17 cutover log
 
-*Created: 2026-12-24T07:57:35-06:00 · Updated: 2026-12-24T07:57:35-06:00*
+*Created: 2026-12-24T07:57:35-06:00 · Updated: 2026-12-24T21:53:57-06:00*
 
 Dates, exit codes, run numbers and counts only. No names, amounts, emails, order numbers or connection details. The full report of each run stays private in the owner's local folder.
 
@@ -24,6 +24,15 @@ Run on 2026-12-24 by the owner, on this PC, with the working tree clean. The ste
 | Total | 61.0 | |
 
 The owner's paste ends: "The rehearsal finished and the reconciliation passed." The count lines were not in the paste. Claude read them in the counts-only summary the tool wrote in the same run, [17-REHEARSAL-RECONCILIATION.md](17-REHEARSAL-RECONCILIATION.md): result pass, 91 orders compared and 0 differ, 952 people and times records compared and 0 differences, 0 rejected.
+
+## Before the practice
+
+Host support answered the ticket of runbook step 4 on 2026-12-24. The answer reads like an automated one, so the panel's own buttons still have to be seen.
+
+- The panel can restore a backup over an existing database. It replaces what is there. This points to Route A.
+- With one database allowed, a restore into a second database beside the live one is not possible.
+- What happens to the extra database user is not answered. The practice checks it.
+- A deleted database can be brought back with Undelete for 7 days, from an available backup point. That can be older than the owner's own backup.
 
 ## The cutover
 
