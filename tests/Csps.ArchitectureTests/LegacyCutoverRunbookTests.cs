@@ -492,8 +492,19 @@ public sealed partial class LegacyCutoverRunbookTests
     {
         var runbook = MarkdownDoc.Read(RunbookPath);
 
-        ShouldHoldInOrder(Step(runbook, 7), "a few minutes after the last email", "step 4, item 3", "-f action=offline");
+        ShouldHoldInOrder(Step(runbook, 7), "10 minutes after the last email", "step 4, item 3", "-f action=offline");
         Step(runbook, 8).ShouldContain("step 5, item 6");
+    }
+
+    [Theory]
+    [InlineData(5)]
+    [InlineData(7)]
+    [InlineData(16)]
+    public void EveryLiveBackupWaitsOutTheEmailRetries(int number)
+    {
+        ShouldHoldInOrder(Step(MarkdownDoc.Read(RunbookPath), number), "Wait 10 minutes after the last email", "three counts");
+        File.ReadAllText(RepoRoot.PathOf("src/Csps.Infrastructure/Email/EmailDispatcher.cs"))
+            .ShouldContain("[TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(4), TimeSpan.FromSeconds(150)]", Case.Sensitive, "The wait covers the retries, 10 minutes in all.");
     }
 
     [Fact]
