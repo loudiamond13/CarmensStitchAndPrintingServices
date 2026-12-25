@@ -1,6 +1,6 @@
 # Phase 17 cutover log
 
-*Created: 2026-12-24T07:57:35-06:00 · Updated: 2026-12-24T21:53:57-06:00*
+*Created: 2026-12-24T07:57:35-06:00 · Updated: 2026-12-24T23:27:57-06:00*
 
 Dates, exit codes, run numbers and counts only. No names, amounts, emails, order numbers or connection details. The full report of each run stays private in the owner's local folder.
 
@@ -38,3 +38,4 @@ Host support answered the ticket of runbook step 4 on 2026-12-24. The answer rea
 
 | Step | Date | Evidence | Checked by Claude |
 |---|---|---|---|
+| Merged | 2026-12-24 | PR 52, merge commit `26d850cad5062b73d28f857bdffe4ba3394f8212`, on the owner's word (17 D-27) | Yes |
