@@ -816,6 +816,22 @@ public sealed partial class LegacyCutoverRunbookTests
         }
     }
 
+    // This project folder has two remotes, and there gh refuses a secret command that does not name the repository.
+    [Theory]
+    [InlineData(RunbookPath)]
+    [InlineData("docs/operations/cutover-runbook.md")]
+    public void EverySecretCommandNamesTheRepository(string path)
+    {
+        var commands = SecretCommand().Matches(MarkdownDoc.Read(path)).Select(static match => match.Value).ToList();
+
+        commands.ShouldNotBeEmpty();
+        commands.Where(static command => !command.Contains(" -R loudiamond13/CarmensStitchAndPrintingServices", StringComparison.Ordinal)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void TheFingerprintBlockStopsWhenTheSecretWasNotSaved() =>
+        ShouldHoldInOrder(Step(MarkdownDoc.Read(RunbookPath), 1), "gh secret set WEBDEPLOY_CERT_SHA256", "if ($LASTEXITCODE -ne 0) { throw", "Certificate ends:");
+
     private static string Section(string runbook, string heading) => string.Join('\n', MarkdownDoc.SectionAfter(runbook, heading));
 
     private static void ShouldHoldInOrder(string text, params string[] parts)
@@ -1003,6 +1019,9 @@ public sealed partial class LegacyCutoverRunbookTests
 
     [GeneratedRegex(@"\b(before|after) the import has started\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex SideOfTheStart();
+
+    [GeneratedRegex(@"gh (secret|variable) (set|list|delete)[^`\r\n]*", RegexOptions.CultureInvariant)]
+    private static partial Regex SecretCommand();
 
     private static string RequirementLine(string requirements, string id) =>
         MarkdownDoc.Lines(requirements).Single(line => line.StartsWith("- [", StringComparison.Ordinal) && line.Contains($"**{id}**:", StringComparison.Ordinal));
