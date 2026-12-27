@@ -1,6 +1,6 @@
 # Phase 17: Legacy Data Cutover - Context
 
-*Created: 2026-12-23T18:02:03-06:00 · Updated: 2026-12-26T20:50:40-06:00*
+*Created: 2026-12-23T18:02:03-06:00 · Updated: 2026-12-27T09:13:43-06:00*
 
 **Gathered:** 2026-12-23
 **Status:** Ready for planning
@@ -83,6 +83,7 @@ The site switch itself already happened in Phase 3. The mapping and the import r
 - **D-37:** The three Admin accounts are made by email invitation on the import day, so each person sets their own password. No temporary password is used. (owner, 2026-12-26)
 - **D-38:** If the tool finds only some of the old money transfers in the target, it stops, adds nothing and says so. It never adds only the missing ones by itself. (owner, 2026-12-26)
 - **D-39:** After an undo of the next import, the three Admin accounts are made inactive until the next try, so nobody enters anything on the live site in between. (owner, 2026-12-26)
+- **D-40:** If the import day stops before the import has started, the three Admin accounts are made inactive too, until the next try. This is the same rule as after an undo (D-39). (owner, 2026-12-27)
 
 ### Claude's Discretion
 - The layout of the runbook, the watch checklist and the way the 10 sample orders are picked.

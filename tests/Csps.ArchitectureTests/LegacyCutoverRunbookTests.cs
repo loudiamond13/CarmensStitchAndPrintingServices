@@ -538,7 +538,7 @@ public sealed partial class LegacyCutoverRunbookTests
         ShouldHoldInOrder(
             Between(runbook, AfterUndoHeading, "## "),
             "three Admin accounts", "there again and active", "as soon as the site is open", "If it says Active", "starts with **Deactivate**", "**Deactivate User**", "If it says Inactive already", "until the next try", "17 D-39");
-        ShouldHoldInOrder(Between(runbook, CannotHeading, AfterUndoHeading), "**Before the import has started.**", "Claude asks you", "three Admin accounts inactive", "**After the import has started.**");
+        ShouldHoldInOrder(Between(runbook, CannotHeading, AfterUndoHeading), "**Before the import has started.**", "make the three Admin accounts inactive", "until the next try", "17 D-40", "**After the import has started.**");
     }
 
     // After an earlier try the accounts can be Inactive or still Active, and the button of a row holds the person's name.

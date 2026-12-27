@@ -1,6 +1,6 @@
 # Runbook: bring the legacy data into the live site
 
-*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-27T01:24:45-06:00*
+*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-27T09:13:43-06:00*
 
 This is the Phase 17 plan for putting the shop's old orders, payments and expenses into the live site. You do every step on the host, on GitHub and on your PC. Claude checks each result before the next step starts.
 
@@ -641,7 +641,7 @@ Find the line on your screen and do what its row says. The command you typed dec
 
 **When the import has started.** The import has started as soon as you press Enter on the `import --live` command of step 10. Only when that first run ends with exit code 2, or with 64 for a mistyped command, was nothing written, and the import has not started. The same holds when you cancelled it at a prompt and the next line says the step "starting". Any other end counts as started, also a closed window or a lost connection. The sentence "This database already holds the full legacy import." counts as started too.
 
-**Before the import has started.** Nothing was imported. Open the site again if it is not open. Nothing is restored, so the accounts of step 7 stay as they are. Claude asks you whether to make the three Admin accounts inactive until the next try, as after an undo. Claude moves the lines of this try aside with the words "nothing was imported". The next try starts again at step 6, with a new backup.
+**Before the import has started.** Nothing was imported. Open the site again if it is not open. Nothing is restored, so the accounts of step 7 are still there. As soon as the site is open and you are signed in, make the three Admin accounts inactive on the Users page, the same way as after an undo (next part). They stay inactive until the next try (17 D-40). Tell the three. Step 7 makes them active again. Claude moves the lines of this try aside with the words "nothing was imported". The next try starts again at step 6, with a new backup.
 
 **After the import has started.** The backup of step 8 is the only way back, so it stays as it is, and the page stays up. Do not make a new backup, do not start again at step 6, and do not write "nothing was imported". A typing slip in the resume is typed again and does not use up the resume (17 D-21). A dry run that fails is run again, and does not use it up either. If the dry run is older than 60 minutes by then, run it again first. If the tool refuses the resume for another reason, Claude reads the sentence with you first. If the resume cannot run at all, or really ran and stopped, do "The undo" with the backup of step 8 (17 D-12). If the site was open or a Deploy ran in between, do not resume: copy the quote requests of that time by hand first, then do "The undo" (17 D-10).
 
