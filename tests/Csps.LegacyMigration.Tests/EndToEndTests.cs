@@ -440,7 +440,7 @@ public sealed class EndToEndTests
     public async Task MovingAnyOneCheckedColumnFailsARealReconcileAndPuttingItBackPasses()
     {
         // The third fake user has a staff account. They received a payment, paid an order expense and paid the added company expense.
-        // The other two users make the money transfers, which only skip while neither has an account (15 D-36).
+        // The other two users have no account, so the harness leaves their money transfers out.
         var harness = await ToolHarness.CreateAsync(new ConfirmedPeople(
             [
                 new ConfirmedPair("Legacy staff 1", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false),

@@ -27,6 +27,9 @@ internal enum RunStep
     /// <summary>Saving the company expenses.</summary>
     SavingCompanyExpenses,
 
+    /// <summary>Saving the money transfers.</summary>
+    SavingTransfers,
+
     /// <summary>The run is done.</summary>
     Finished,
 
@@ -55,6 +58,9 @@ internal sealed class RunProgress
     /// <summary>Gets how many company expenses the run saved so far.</summary>
     public int CompanyExpensesSaved { get; private set; }
 
+    /// <summary>Gets how many money transfers the run saved so far.</summary>
+    public int TransfersSaved { get; private set; }
+
     /// <summary>Gets the fixed plain-English name of a step.</summary>
     /// <param name="step">The step.</param>
     /// <returns>The name used in the run log.</returns>
@@ -68,6 +74,7 @@ internal sealed class RunProgress
         RunStep.PreparingGarments => "preparing the Garments product type",
         RunStep.SavingOrders => "saving orders",
         RunStep.SavingCompanyExpenses => "saving company expenses",
+        RunStep.SavingTransfers => "saving money transfers",
         RunStep.Reconciling => "reconciling the two databases",
         _ => "finished",
     };
@@ -92,4 +99,8 @@ internal sealed class RunProgress
     /// <summary>Adds company expenses that were saved.</summary>
     /// <param name="count">How many.</param>
     public void CompanyExpensesWereSaved(int count) => CompanyExpensesSaved += count;
+
+    /// <summary>Adds money transfers that were saved.</summary>
+    /// <param name="count">How many.</param>
+    public void TransfersWereSaved(int count) => TransfersSaved += count;
 }

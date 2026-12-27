@@ -27,6 +27,11 @@ internal sealed partial class RunLog(TextWriter output, TextWriter error, bool d
     /// <returns>A task that completes when the line is written.</returns>
     public Task CompanyExpensesAsync(ImportCounts counts) => Counts("Company expenses", counts);
 
+    /// <summary>Says how many money transfers were saved (or would be) and how many were already there.</summary>
+    /// <param name="counts">The counts of the money transfers.</param>
+    /// <returns>A task that completes when the line is written.</returns>
+    public Task TransfersAsync(ImportCounts counts) => Counts("Money transfers", counts);
+
     /// <summary>
     /// Says which record the run stopped on, by table, legacy id, error code and field paths, then the approved messages the application gave for
     /// the rows (expenses only). A code or path that is not plain is printed as "(field hidden)".

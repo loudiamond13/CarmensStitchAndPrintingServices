@@ -17,8 +17,8 @@ namespace Csps.LegacyMigration.Importing;
 /// if the people pairs are not the confirmed ones (16 D-46). Both then build the <see cref="ImportPlan"/> over every row (16 D-01) and run the
 /// read-only reference lookups (16 D-53); a rejected row stops the run. A real run is also refused when the target already holds every legacy
 /// order and company expense (16 D-34). The dry run then counts. The import lists the staff orders in the target (16 D-08) and writes: Garments
-/// first, then each order in its own transaction in legacy id order, then the company expenses in batches. Before anything is read, the backup
-/// file, the restore and its read-only flag are checked (16 D-07, P10). A real run also needs a passing dry run from the last hour on the same
+/// first, then each order in its own transaction in legacy id order, then the company expenses in batches, then all money transfers at once
+/// (17 D-36). Before anything is read, the backup file, the restore and its read-only flag are checked (16 D-07, P10). A real run also needs a passing dry run from the last hour on the same
 /// backup, target and rows (16 D-06); a passing dry run saves that receipt. Right before the first write a real run reads everything again,
 /// compares that read with the receipt and writes the rows of that read (16 D-71). A real run that saves at least one record writes one summary
 /// audit entry of counts only (16 D-29), saved in the transaction of its last order or batch (16 D-72).
@@ -94,7 +94,7 @@ internal static class ImportCommand
         return new Prepared(reading, null);
     }
 
-    // The writes of a real run, or the counts of a dry run: orders in legacy id order, then the company expenses. A real run reads everything again
+    // The writes of a real run, or the counts of a dry run: orders in legacy id order, the company expenses, then the money transfers. A real run reads everything again
     // first and writes the plan of that read.
     private static async Task<int> WriteAsync(RunContext run, Reading reading, CancellationToken cancellationToken)
     {
@@ -165,6 +165,10 @@ internal static class ImportCommand
             await run.Log.StoppedAsync(expenseFailure).ConfigureAwait(false);
             return Program.Failed;
         }
+
+        run.Progress.Enter(RunStep.SavingTransfers);
+        var transfers = await TransferImporter.RunAsync(run.Provider, plan.Transfers, run.DryRun, run.Progress, cancellationToken).ConfigureAwait(false);
+        await run.Log.TransfersAsync(transfers).ConfigureAwait(false);
 
         if (run.DryRun && await run.Guard.AfterDryRunAsync(reading.Hashes, cancellationToken).ConfigureAwait(false) is { } notSaved)
         {

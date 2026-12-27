@@ -128,6 +128,27 @@ internal static class LegacyImportMapping
         return new MappedCompanyExpense(id, import, notes.Transformed, notes.Rejected);
     }
 
+    /// <summary>Maps one legacy money transfer (17 D-36): the two matched people, the Manila date and who recorded it.</summary>
+    /// <param name="transfer">The legacy transfer row.</param>
+    /// <param name="context">The people of this run.</param>
+    /// <returns>The mapped transfer; the import is null when the row is rejected.</returns>
+    public static MappedMoneyTransfer MapTransfer(FullMoneyTransfersRow transfer, LegacyMappingContext context)
+    {
+        ArgumentNullException.ThrowIfNull(transfer);
+        ArgumentNullException.ThrowIfNull(context);
+
+        var notes = new RowNotes();
+        var id = transfer.MoneyTransfersId;
+        var from = context.People.Resolve(transfer.TransferFrom).UserId;
+        var to = context.People.Resolve(transfer.TransferTo).UserId;
+        var amount = notes.Money(LegacyReasons.Transfers, id, transfer.TransferAmount);
+        var stamp = LegacyAttribution.ForTransfer(transfer, context.People);
+        var import = notes.Rejected.Count > 0
+            ? null
+            : new MoneyTransferImport(id, from, to, amount, LegacyDates.ToManilaDate(transfer.TransferDate), stamp);
+        return new MappedMoneyTransfer(id, import, notes.Transformed, notes.Rejected);
+    }
+
     /// <summary>
     /// Finds the child rows that have no order to go to (16 D-01): an item, payment or discount whose order is not in the set, and an
     /// order expense with no order or an order that is not in the set. Company expenses are not looked at.

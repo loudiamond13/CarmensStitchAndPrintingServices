@@ -30,9 +30,6 @@ internal sealed record SkippedRow(string Entity, string Key, string ReasonKey, s
 /// <summary>The reason keys and table names the plan adds to the ones of the shared map.</summary>
 internal static class PlanReasons
 {
-    /// <summary>The legacy MoneyTransfers table.</summary>
-    public const string Transfers = "MoneyTransfers";
-
     /// <summary>The legacy OrderImages table.</summary>
     public const string Images = "OrderImages";
 
@@ -51,17 +48,14 @@ internal static class PlanReasons
     /// <summary>A legacy order that stores no total, so the total cannot be compared (15 D-44).</summary>
     public const string TotalsNotStored = "totals.not-stored";
 
-    /// <summary>A transfer whose two sides both go to the Legacy holder; skipped (15 D-36).</summary>
-    public const string TransferBothHolder = "transfer.both-holder";
-
-    /// <summary>A transfer outside the skip class; a rejected row.</summary>
-    public const string TransferOutsideSkipClass = "transfer.outside-skip-class";
-
     /// <summary>An order the domain rules refuse; the detail names the code and fields.</summary>
     public const string OrderRulesRefused = "order.rules-refused";
 
     /// <summary>A company expense the domain rules refuse; the detail names the code and fields.</summary>
     public const string ExpenseRulesRefused = "expense.rules-refused";
+
+    /// <summary>A money transfer the domain rules refuse; the detail names the code and fields.</summary>
+    public const string TransferRulesRefused = "transfer.rules-refused";
 
     /// <summary>A product-list entry the import needs that the target does not hold.</summary>
     public const string ListEntryMissing = "reference.list-entry-missing";

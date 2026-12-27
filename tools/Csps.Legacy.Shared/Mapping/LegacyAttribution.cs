@@ -61,6 +61,15 @@ internal static class LegacyAttribution
         return Stamp(LegacyHolder.Id, AsUtc(spent), expense.UpdatedBy, expense.UpdatedDate, people);
     }
 
+    /// <summary>A money transfer: the person who recorded it, else the holder, at its transfer date (15 D-33, 17 D-36).</summary>
+    public static ImportedAttribution ForTransfer(FullMoneyTransfersRow transfer, LegacyPeople people)
+    {
+        ArgumentNullException.ThrowIfNull(transfer);
+        ArgumentNullException.ThrowIfNull(people);
+
+        return Stamp(people.Resolve(transfer.TransferBy).UserId, AsUtc(transfer.TransferDate), transfer.UpdatedBy, transfer.UpdatedDate, people);
+    }
+
     /// <summary>
     /// The status-changed time of an order (15 D-32): the latest date on its own parts (items, kept payments, discounts, order expenses),
     /// never earlier than the order's created time. A deleted payment is not a part of the imported order and does not count.

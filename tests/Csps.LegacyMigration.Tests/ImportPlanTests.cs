@@ -189,29 +189,6 @@ public sealed partial class ImportPlanTests
     }
 
     [Fact]
-    public void ABothHolderTransferIsSkippedWithItsRulingAndAMatchedSideIsRejected()
-    {
-        var holderOnly = new FullMoneyTransfersRow { MoneyTransfersId = 1, TransferFrom = "nobody-a", TransferTo = "nobody-b", TransferDate = OrderDate, TransferAmount = 10m };
-        var matched = new FullMoneyTransfersRow { MoneyTransfersId = 2, TransferFrom = "ada", TransferTo = "nobody-b", TransferDate = OrderDate, TransferAmount = 10m };
-
-        var plan = Plan(Set(transfers: [holderOnly, matched]));
-
-        plan.Skipped.ShouldContain(new SkippedRow(PlanReasons.Transfers, "1", PlanReasons.TransferBothHolder, "15 D-36"));
-        plan.Skipped.ShouldNotContain(static row => row.Entity == PlanReasons.Transfers && row.Key == "2");
-        plan.Rejected.ShouldBe([new PlanNote(PlanReasons.Transfers, 2, PlanReasons.TransferOutsideSkipClass)]);
-    }
-
-    [Fact]
-    public void TheTransferClassIsTheSameWhicheverSideIsMatched()
-    {
-        var people = People();
-
-        TransferClasses.Classify(new FullMoneyTransfersRow { TransferFrom = "nobody-a", TransferTo = "ada" }, people).Skipped.ShouldBeFalse();
-        TransferClasses.Classify(new FullMoneyTransfersRow { TransferFrom = "ada", TransferTo = "bea" }, people).Skipped.ShouldBeFalse();
-        TransferClasses.Classify(new FullMoneyTransfersRow { TransferFrom = "nobody-a", TransferTo = "nobody-b" }, people).Skipped.ShouldBeTrue();
-    }
-
-    [Fact]
     public void TrimmedTextAndTwoDecimalMoneyAreListedAsTransformedWithTheirReasons()
     {
         var order = Order(1, name: "  Team  ");
