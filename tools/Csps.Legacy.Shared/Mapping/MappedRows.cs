@@ -142,6 +142,9 @@ internal static class LegacyReasons
     /// <summary>A legacy company expense that also names an order.</summary>
     public const string ExpenseCompanyHasOrder = "expense.company-has-order";
 
+    /// <summary>A legacy money transfer whose two sides are not two different matched people (17 D-36).</summary>
+    public const string TransferNotTwoPeople = "transfer.not-two-people";
+
     /// <summary>An item's done flag is dropped; the item still imports (15 D-40).</summary>
     public const string ItemDoneFlagDropped = "item.done-flag-dropped";
 
@@ -190,6 +193,7 @@ internal static class LegacyReasons
         ExpenseNoOrder,
         ExpenseNoDate,
         ExpenseCompanyHasOrder,
+        TransferNotTwoPeople,
         ItemDoneFlagDropped,
         PaymentDeletedKeptAsNote,
         TextTrimmed,

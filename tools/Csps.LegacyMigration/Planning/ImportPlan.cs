@@ -134,7 +134,7 @@ internal sealed class ImportPlan
             orders,
             expenses,
             transfers,
-            [.. orders.SelectMany(static order => order.Transformed).Concat(expenses.SelectMany(static expense => expense.Transformed)).Select(PlanNote.From)],
+            [.. orders.SelectMany(static order => order.Transformed).Concat(expenses.SelectMany(static expense => expense.Transformed)).Concat(transfers.SelectMany(static transfer => transfer.Transformed)).Select(PlanNote.From)],
             [.. orders.SelectMany(static order => order.Explained).Select(PlanNote.From)],
             Sort(listed),
             [.. LeftOut(set, people, orders, typeIds, usedType)],

@@ -55,11 +55,12 @@ internal static class ReferenceChecks
             var categories = scope.ServiceProvider.GetRequiredService<IExpenseCategories>();
             var snapshots = orders.Where(static order => order.Snapshot is not null).ToList();
             var imports = companyExpenses.Where(static expense => expense.Import is not null).ToList();
+            var placed = transfers.Where(static transfer => transfer.Import is not null).ToList();
 
             var missingMethods = await MissingAsync(lists, OrderListKind.PaymentMethod, snapshots.SelectMany(static order => order.Snapshot!.Payments.Select(static payment => payment.PaymentMethodId)), cancellationToken).ConfigureAwait(false);
             var missingCategories = await MissingAsync(lists, OrderListKind.OrderExpenseCategory, snapshots.SelectMany(static order => order.Snapshot!.Expenses.Select(static expense => expense.OrderExpenseCategoryId)), cancellationToken).ConfigureAwait(false);
             var missingTypes = await MissingAsync(lists, OrderListKind.ProductType, snapshots.SelectMany(static order => order.Snapshot!.Items.Select(static item => item.ProductTypeId)).Where(static id => id != GarmentsProductType.PendingId), cancellationToken).ConfigureAwait(false);
-            var missingPeople = await MissingPeopleAsync(staff, snapshots.SelectMany(static order => PeopleOf(order)).Concat(imports.SelectMany(static expense => PeopleOf(expense))), cancellationToken).ConfigureAwait(false);
+            var missingPeople = await MissingPeopleAsync(staff, snapshots.SelectMany(static order => PeopleOf(order)).Concat(imports.SelectMany(static expense => PeopleOf(expense))).Concat(placed.SelectMany(static transfer => PeopleOf(transfer))), cancellationToken).ConfigureAwait(false);
             var missingCompanyCategories = new HashSet<Guid>();
             foreach (var id in imports.Select(static expense => expense.Import!.CategoryId).Distinct())
             {
@@ -83,6 +84,11 @@ internal static class ReferenceChecks
             {
                 Add(missing, LegacyReasons.Expenses, expense.LegacyId, PlanReasons.ListEntryMissing, CompanyExpenseCategory, missingCompanyCategories.Contains(expense.Import!.CategoryId));
                 Add(missing, LegacyReasons.Expenses, expense.LegacyId, PlanReasons.PersonMissing, null, PeopleOf(expense).Any(missingPeople.Contains));
+            }
+
+            foreach (var transfer in placed)
+            {
+                Add(missing, LegacyReasons.Transfers, transfer.LegacyId, PlanReasons.PersonMissing, null, PeopleOf(transfer).Any(missingPeople.Contains));
             }
 
             return missing;
@@ -143,6 +149,12 @@ internal static class ReferenceChecks
     {
         var import = expense.Import!;
         return Stamp(import.Attribution).Append(import.PaidByUserId);
+    }
+
+    private static IEnumerable<Guid> PeopleOf(MappedMoneyTransfer transfer)
+    {
+        var import = transfer.Import!;
+        return Stamp(import.Attribution).Append(import.FromUserId).Append(import.ToUserId);
     }
 
     private static IEnumerable<Guid> Stamp(Csps.Domain.Common.ImportedAttribution stamp) =>
