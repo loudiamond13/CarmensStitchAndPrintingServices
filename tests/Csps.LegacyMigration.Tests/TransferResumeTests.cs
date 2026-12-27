@@ -251,8 +251,171 @@ public sealed class TransferResumeTests
         }
     }
 
+    [Fact]
+    public async Task ADryRunCountsTheTransfersThatAreThereAsSkipped()
+    {
+        var harness = await CreateAsync();
+        await using (harness)
+        {
+            (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
+
+            var dry = await harness.DryRunAsync();
+
+            dry.ExitCode.ShouldBe(Program.Succeeded, dry.Error);
+            dry.Output.ShouldContain("Money transfers: 0 would be imported, 2 skipped.");
+        }
+    }
+
+    [Fact]
+    public async Task ARunThatStopsAfterOneOrderSavesNoTransferAndTheNextRunSavesEachOnce()
+    {
+        var harness = await CreateAsync();
+        await using (harness)
+        {
+            (await harness.ImportAsync("--stop-after-orders", "1")).ExitCode.ShouldBe(Program.Succeeded);
+
+            (await TargetAsync(harness)).ShouldBe(new Target(1, 0, 0));
+            (await EntriesAsync(harness)).ShouldHaveSingleItem()["transfers"].ShouldBe(0);
+
+            var finished = await harness.ImportAsync();
+
+            finished.ExitCode.ShouldBe(Program.Succeeded, finished.Error);
+            (await TargetAsync(harness)).ShouldBe(new Target(3, 1, 2));
+            var entries = await EntriesAsync(harness);
+            entries.Count.ShouldBe(2);
+            Saved(entries[1]).ShouldBe(new Target(2, 1, 2));
+        }
+    }
+
+    [Fact]
+    public async Task ARunWithOnlyTheTransfersLeftSavesThemWithOneEntry()
+    {
+        var harness = await CreateAsync();
+        await using (harness)
+        {
+            (await harness.DryRunAsync()).ExitCode.ShouldBe(Program.Succeeded);
+            (await harness.RunWithSeamsOnReadOnlyRestoreAsync(FailingAuditSave(harness), "import")).ExitCode.ShouldBe(Program.Failed);
+
+            var finished = await harness.ImportAsync();
+
+            finished.ExitCode.ShouldBe(Program.Succeeded, finished.Error);
+            finished.Output.ShouldContain("Money transfers: 2 imported, 0 skipped.");
+            Saved((await EntriesAsync(harness)).ShouldHaveSingleItem()).ShouldBe(new Target(0, 0, 2));
+            (await TargetAsync(harness)).ShouldBe(new Target(3, 1, 2));
+        }
+    }
+
+    [Fact]
+    public async Task ARunWithOnlyAnExpenseLeftClosesWithNoTransfer()
+    {
+        var harness = await CreateAsync();
+        await using (harness)
+        {
+            (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
+            await DeleteTheCompanyExpenseAsync(harness);
+
+            var run = await harness.ImportAsync();
+
+            run.ExitCode.ShouldBe(Program.Succeeded, run.Error);
+            run.Output.ShouldContain("Money transfers: 0 imported, 2 skipped.");
+            (await TargetAsync(harness)).ShouldBe(new Target(3, 1, 2));
+            var entries = await EntriesAsync(harness);
+            entries.Count.ShouldBe(2);
+            Saved(entries[1]).ShouldBe(new Target(0, 1, 0));
+        }
+    }
+
+    [Fact]
+    public async Task ARunWithOnlyAnOrderLeftClosesWithNoTransfer()
+    {
+        var harness = await CreateAsync();
+        await using (harness)
+        {
+            (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
+            await DeleteTheLastOrderAsync(harness);
+
+            var run = await harness.ImportAsync();
+
+            run.ExitCode.ShouldBe(Program.Succeeded, run.Error);
+            run.Output.ShouldContain("Money transfers: 0 imported, 2 skipped.");
+            (await TargetAsync(harness)).ShouldBe(new Target(3, 1, 2));
+            var entries = await EntriesAsync(harness);
+            entries.Count.ShouldBe(2);
+            Saved(entries[1]).ShouldBe(new Target(1, 0, 0));
+        }
+    }
+
+    /// <summary>Stops a run at each point, then runs it twice more: the transfers are there once after the second run and after the third.</summary>
+    /// <param name="point">Where the first run stops.</param>
+    /// <param name="orders">The orders it leaves.</param>
+    /// <param name="expenses">The company expenses it leaves.</param>
+    /// <param name="transfers">The transfers it leaves.</param>
+    /// <param name="entries">The closing entries it leaves.</param>
+    /// <returns>A task that completes when the runs are checked.</returns>
+    [Theory]
+    [InlineData("before the first order", 0, 0, 0, 0)]
+    [InlineData("at the stop limit", 2, 0, 0, 1)]
+    [InlineData("cancelled between the company expenses and the transfers", 3, 1, 0, 0)]
+    [InlineData("cancelled while saving the transfers", 3, 1, 0, 0)]
+    [InlineData("after the end", 3, 1, 2, 1)]
+    public async Task WhereverARunStopsTheNextRunsLeaveEachTransferOnce(string point, int orders, int expenses, int transfers, int entries)
+    {
+        var harness = await CreateAsync();
+        await using (harness)
+        {
+            var stopped = await StopAtAsync(harness, point);
+
+            stopped.ShouldBe(entries == 1 ? Program.Succeeded : Program.Failed);
+            (await TargetAsync(harness)).ShouldBe(new Target(orders, expenses, transfers));
+            (await EntriesAsync(harness)).Count.ShouldBe(entries);
+
+            var second = await harness.ImportAsync();
+
+            second.ExitCode.ShouldBe(transfers == 0 ? Program.Succeeded : Program.Refused, second.Error);
+            (await TargetAsync(harness)).ShouldBe(new Target(3, 1, 2));
+
+            var third = await harness.ImportAsync();
+
+            third.ExitCode.ShouldBe(Program.Refused);
+            third.Error.Trim().ShouldBe(Full);
+            (await TargetAsync(harness)).ShouldBe(new Target(3, 1, 2));
+            (await EntriesAsync(harness)).Sum(static entry => entry["transfers"]).ShouldBe(2);
+        }
+    }
+
+    // Runs an import that stops at the point and gives its exit code.
+    private static async Task<int> StopAtAsync(ToolHarness harness, string point)
+    {
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        await harness.PrepareRealRunAsync();
+        var seams = point switch
+        {
+            "before the first order" => harness.Seams with { BeforeFirstSave = static () => throw new InvalidOperationException("The test stopped the run.") },
+            "at the stop limit" => harness.Seams with { StopAfterOrders = 2 },
+            "cancelled while saving the transfers" => harness.Seams with { BeforeAuditSave = cancel.CancelAsync },
+            _ => harness.Seams,
+        };
+        var cancelAfter = point == "cancelled between the company expenses and the transfers" ? "Company expenses:" : null;
+        using var output = new CancellingWriter(cancelAfter, cancel);
+        using var error = new StringWriter();
+        return await Program.RunAsync(["import"], seams, output, error, cancel.Token);
+    }
+
+    // Cancels the run right after it printed a line.
+    private sealed class CancellingWriter(string? after, CancellationTokenSource cancel) : StringWriter(CultureInfo.InvariantCulture)
+    {
+        public override async Task WriteLineAsync(string? value)
+        {
+            await base.WriteLineAsync(value);
+            if (after is not null && value is not null && value.StartsWith(after, StringComparison.Ordinal))
+            {
+                await cancel.CancelAsync();
+            }
+        }
+    }
+
     // A harness with the two fake transfers and an account for each of their people.
-    private static async Task<ToolHarness> CreateAsync()
+    internal static async Task<ToolHarness> CreateAsync()
     {
         var harness = await TransferPeople.CreateHarnessAsync();
         await TransferPeople.AddStaffAsync(harness, FakeLegacyRestore.AdminUserName, Roles.Admin);
@@ -276,7 +439,7 @@ public sealed class TransferResumeTests
     }
 
     // Puts the first of the old transfers into the target, as an import would.
-    private static async Task PlantAsync(ToolHarness harness, int count)
+    internal static async Task PlantAsync(ToolHarness harness, int count)
     {
         var rows = await OldTransfersAsync(harness);
         await InAppAsync(harness, async (services, token) =>
@@ -341,6 +504,17 @@ public sealed class TransferResumeTests
         }
     }
 
+    private static async Task DeleteTheLastOrderAsync(ToolHarness harness)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var context = harness.Target.CreateContext();
+        await using (context.ConfigureAwait(false))
+        {
+            var last = await context.Orders.IgnoreQueryFilters().MaxAsync(static order => order.Number, token);
+            (await context.Orders.IgnoreQueryFilters().Where(order => order.Number == last).ExecuteDeleteAsync(token)).ShouldBe(1);
+        }
+    }
+
     private static async Task RenameAccountAsync(ToolHarness harness, string email, string newEmail)
     {
         var token = TestContext.Current.CancellationToken;
@@ -399,6 +573,8 @@ public sealed class TransferResumeTests
             ];
         }
     }
+
+    private static Target Saved(Dictionary<string, int> entry) => new(entry["orders"], entry["company-expenses"], entry["transfers"]);
 
     private sealed record Target(int Orders, int CompanyExpenses, int Transfers);
 }
