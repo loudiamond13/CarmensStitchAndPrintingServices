@@ -1,6 +1,6 @@
 # Legacy data mapping
 
-*Created: 2026-12-11T12:24:00-06:00 · Updated: 2026-12-11T18:10:00-06:00*
+*Created: 2026-12-11T12:24:00-06:00 · Updated: 2026-12-26T22:42:03-06:00*
 
 This page maps the old production database to the CSPS model (MIG-02, success criterion 3). It names tables, columns, rules and the owner rulings behind them. It holds no value, person's name, amount, address or credential. People appear only as "Legacy staff N". The repo is public.
 
@@ -86,7 +86,7 @@ This page maps the old production database to the CSPS model (MIG-02, success cr
 
 ## AspNetUsers
 
-`AspNetUsers` has 5 rows. D-09: the import creates no CSPS user, carries over no password and sends no email. The legacy users are read only, to match the person columns of other tables to people who already have CSPS accounts (D-07). The real pairs stay in a private list in `_local/`. In committed text they are "Legacy staff N". The matching rules are written under People.
+`AspNetUsers` has 5 rows. D-09: the import creates no CSPS user, carries over no password and sends no email. The legacy users are read only, to match the person columns of other tables to people who already have CSPS accounts (D-07). The owner makes those accounts by hand before the import (17 D-35). The real pairs stay in a private list in `_local/`. In committed text they are "Legacy staff N". The matching rules are written under People.
 
 | Legacy column | CSPS target | Rule |
 |---|---|---|
@@ -360,14 +360,15 @@ The five legacy users, numbered by legacy id order and named only by pseudonym (
 
 | Pseudonym | Legacy role | Matched | CSPS role | Matched by | Credited to |
 |---|---|---|---|---|---|
-| Legacy staff 1 | Admin | No | none | none | Legacy holder |
-| Legacy staff 2 | Admin | No | none | none | Legacy holder |
+| Legacy staff 1 | Admin | Yes | Admin | email | The matched CSPS Admin |
+| Legacy staff 2 | Admin | Yes | Admin | email | The matched CSPS Admin |
 | Legacy staff 3 | Company | No | none | none | Legacy holder |
-| Legacy staff 4 | Admin | No | none | none | Legacy holder |
+| Legacy staff 4 | Admin | Yes | Admin | email | The matched CSPS Admin |
 | Legacy staff 5 | Admin | Yes | Manager | email | The matched CSPS Manager |
 
-- **Result.** 1 matched by email, 0 by user name, 0 by display name, 4 unmatched, 0 ambiguous, 0 role-rule flags and 0 overrides.
-- **The owner's confirmation (D-30, D-07).** The owner confirmed the pairs with no overrides and no overrides file. Legacy staff 1, 2, 3 and 4 go to the Legacy holder. Legacy staff 5 is matched by email. The ruling is D-30.
+- **Result.** 4 matched by email, 0 by user name, 0 by display name, 1 unmatched, 0 ambiguous, 0 role-rule flags and 0 overrides.
+- **The owner's confirmation (17 D-35, D-07).** Legacy staff 1, 2, 4 and 5 are matched by email, with no overrides and no overrides file. Legacy staff 3 goes to the Legacy holder. This replaces D-30, where only Legacy staff 5 was matched.
+- **The accounts (17 D-35).** The owner makes the three Admin accounts by hand on the Users page, with the same email as in the old system. Legacy staff 3 gets no account. It has no payment, expense or transfer, so no money on hand is touched.
 - **Display names (D-08).** Records name people by user name. The 17 staff columns hold 0 display names. Only `Payments.PaidBy` differs: 1 of 155 values matches a display name and 154 match nothing, so it is kept as payment note text and never read as a staff link.
 - **Rules the preview used.** The balance preview matched money rows by user name first, then by display name. A value that equals only a legacy email goes to the Legacy holder. A user name held by two legacy users is unresolved and goes to the Legacy holder. The matching also lists inactive or deleted CSPS accounts. Questions Q15 and Q17 ask the owner to confirm these details.
 
