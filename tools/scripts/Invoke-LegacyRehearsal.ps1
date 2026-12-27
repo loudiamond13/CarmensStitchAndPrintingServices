@@ -1,13 +1,14 @@
 <#
 .SYNOPSIS
     Runs the timed legacy rehearsal: restore the real backup, build the rehearsal database like the live one, add the
-    Manager, then dry run, import and reconcile, and print how long each step took (16 D-24 to D-27).
+    Manager and the three Admins, then dry run, import and reconcile, and print how long each step took (16 D-24 to D-27).
 
 .DESCRIPTION
     The rehearsal proves the whole legacy migration on this PC before the Phase 17 cutover. The owner runs it. The
     steps, in order:
 
-      1. Preflight, then wait for you to press Enter, then start LocalDB.
+      1. Preflight, then wait for you to press Enter, then start LocalDB and build the tools. The import tool checks the
+         Admins file _local\legacy-migration\rehearsal-admins.txt before anything is dropped.
       2. Restore and fingerprint: Restore-LegacyReceipt.ps1 restores the verified .bak into the legacy restore
          database, marks it read-only and writes its own receipt, so the Phase 3 receipt is never overwritten.
       3. Schema script: the reviewed idempotent migration script is generated into _local\legacy-migration. It is
@@ -17,7 +18,8 @@
          runs only that generated script file into it (16 D-37).
       5. Manager: the one Manager is created by the bootstrap command from _local\legacy-migration\rehearsal-manager.txt
          (keys: email, first-name, last-name). The values are never printed.
-      6. Dry run, import and reconciliation with the import tool. With -StopAfterOrders the import stops after that
+      6. Admins: the import tool adds the three Admins from the Admins file (rehearsal-admins, 17 D-35).
+      7. Dry run, import and reconciliation with the import tool. With -StopAfterOrders the import stops after that
          many orders, then a new dry run and a second import finish it, then it reconciles (16 D-27).
 
     The first line of the time table, which is also printed before the steps, names the commit and says whether the
@@ -29,6 +31,7 @@
       - sqlcmd is called once, on the generated script file, and never with any other SQL.
       - The Manager file is read here. Its three values go only into the start info of the bootstrap child process,
         never onto a command line, and are never printed. The connection string is set only on that one child process.
+      - The Admins file is never read here. The script only looks if it is there. The import tool reads it.
       - The script writes only into _local\legacy-migration, which is git-ignored.
       - The script reads one prompt, the Enter after the preflight. It reads no other input.
       - git is read only: rev-parse HEAD and status --porcelain, for the commit line. The status call uses
@@ -65,6 +68,7 @@ $bakPath = Join-Path $localRoot 'legacy-20261006.bak'
 $restoreReceiptPath = Join-Path $workFolder 'rehearsal-restore-receipt.md'
 $schemaPath = Join-Path $workFolder 'rehearsal-schema.sql'
 $managerFilePath = Join-Path $workFolder 'rehearsal-manager.txt'
+$adminsFilePath = Join-Path $workFolder 'rehearsal-admins.txt'
 $preflightPath = 'C:\Work\dev-tools\preflight.ps1'
 
 # The only databases this script ever names, and the one connection string it hands to a child process.
@@ -280,6 +284,9 @@ if ($null -eq (Get-Command sqlcmd -ErrorAction SilentlyContinue)) {
     Stop-Script 'sqlcmd was not found. Install the SQL Server command-line tools, then run this again.'
 }
 $managerValues = Read-ManagerFile
+if (-not (Test-Path -LiteralPath $adminsFilePath -PathType Leaf)) {
+    Stop-Script 'The Admins file was not found: _local\legacy-migration\rehearsal-admins.txt. Create it as the rehearsal guide says.'
+}
 
 Set-Location $repoRoot
 
@@ -312,6 +319,13 @@ if ($toolsExit -ne 0) {
     Stop-Script "The local tools could not be restored (exit code $toolsExit). Nothing was changed."
 }
 
+Write-Host ''
+Write-Host '== Check the Admins file (not timed)'
+$adminsCheckExit = Invoke-Tool @('rehearsal-admins', '--dry-run')
+if ($adminsCheckExit -ne 0) {
+    Stop-Script "The Admins file was refused (exit code $adminsCheckExit). Nothing was dropped."
+}
+
 Invoke-Step 'restore and fingerprint' {
     return (Invoke-Native 'powershell' @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'Restore-LegacyReceipt.ps1'), '-BakPath', $bakPath, '-Replace', '-ReceiptPath', $restoreReceiptPath, '-MakeReadOnly'))
 }
@@ -330,6 +344,10 @@ Invoke-Step 'schema' {
 
 Invoke-Step 'manager' {
     return (Invoke-BootstrapManager $managerValues)
+}
+
+Invoke-Step 'admins' {
+    return (Invoke-Tool @('rehearsal-admins'))
 }
 
 if ($PSBoundParameters.ContainsKey('StopAfterOrders')) {
