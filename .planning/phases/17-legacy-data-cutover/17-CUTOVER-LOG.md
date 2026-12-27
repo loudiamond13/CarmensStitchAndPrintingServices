@@ -1,6 +1,6 @@
 # Phase 17 cutover log
 
-*Created: 2026-12-24T07:57:35-06:00 · Updated: 2026-12-26T19:29:12-06:00*
+*Created: 2026-12-24T07:57:35-06:00 · Updated: 2026-12-26T19:31:26-06:00*
 
 Dates, exit codes, run numbers and counts only. No names, amounts, emails, order numbers or connection details. The full report of each run stays private in the owner's local folder.
 
@@ -53,5 +53,6 @@ Host support answered the ticket of runbook step 4 on 2026-12-24. The answer rea
 | Practice backup proven | 2026-12-26 | Pause run 52036871109. The owner ran the drill on the downloaded file: DBCC CHECKDB passed, orders, users and the last migration match, 56 tables, 402 rows. Quote requests: Mismatch, so the drill said "Needs attention". The owner accepted that for this practice (17 D-31) | Yes, from the owner's paste |
 | Deletion of the live database | 2026-12-26 | Pause run 52036871109. not needed, Route A | Yes |
 | Undo practice passed | 2026-12-26 | Route A, with the Restore icon beside the live database. The panel said success. After it: level 170, snapshot 1, the app login has only its two roles and its name is unchanged. Opening run 52037989213 is green, /health was Healthy, and the owner signed in. Orders 0 and users 1, the same as before. Not compared: the quote requests, all tests (17 D-31). Not told yet: whether the page warned that it overwrites, and whether an Undelete button shows | Yes |
+| Ready for the day | 2026-12-26 | The owner named today (17 D-32). Rehearsal commit 909edbdc22c68dd1398f2dc78abffcbe00618e2c with no change since in the tool or what it is built from. Release deploy-20261227005316-26d850c is live. The code equals main, and CI on main is green. Way back: Route A, over the live database. No lines of an earlier try. No Deploy run in progress. The host's Web Deploy certificate ends 2027-05-15 | Yes |
 
 The CI package of this commit is kept until 2027-01-07 (local time). The owner saved its database script on 2026-12-26. The audit exceptions in docs/audit-exceptions.json run out on 2027-01-27: after that date CI fails until the owner renews them.
