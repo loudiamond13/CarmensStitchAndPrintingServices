@@ -1,6 +1,6 @@
 # Runbook: bring the legacy data into the live site
 
-*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-24T23:49:56-06:00*
+*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-26T19:08:14-06:00*
 
 This is the Phase 17 plan for putting the shop's old orders, payments and expenses into the live site. You do every step on the host, on GitHub and on your PC. Claude checks each result before the next step starts.
 
@@ -160,7 +160,7 @@ Steps 1 to 5 are done days before the import. They import nothing. No import hap
    - Orders: on the Orders page, the first number in the line under the page title (it counts every order, also the finished ones the list hides), plus the Deleted Orders list (Manager only), added together.
    - Users: the Users page with Status set to All statuses.
    - Quote requests: the Quote Requests page with each Status filter in turn (Open, Converted, Closed and Spam), added together.
-4. In the panel, read the names of the buttons beside the database. Look only and press nothing. The host's help pages show "Backup Database" and "Restore Database". Nobody has seen on this account whether a restore button shows beside a database that is in use.
+4. In the panel, read the names of the buttons beside the database. Look only and press nothing. On 2026-12-26 you saw **Backup** and **Restore** as icons beside the live database. The name shows when the mouse is over the icon. Nobody has pressed Restore yet.
 
 **Paste back:** support's answers in your own words (no ticket number or account name), "written down: yes", the three counts and the button names.
 
@@ -183,7 +183,7 @@ Steps 1 to 5 are done days before the import. They import nothing. No import hap
    gh workflow run deploy.yml --ref main -f action=offline
    ```
 
-5. In the panel, back up the database. Download the file into `_local`, named like `csps-live-practice.bak`. The help pages say the file lands in the account's `db` folder, which you reach by FTP. If what you get is not a `.bak` file, stop and tell Claude.
+5. In the panel, back up the database with the **Backup** icon beside it. Download the file into `_local`, named like `csps-live-practice.bak`. The help pages say the file lands in the account's `db` folder, which you reach by FTP. If what you get is not a `.bak` file, stop and tell Claude.
 6. Tell Claude you are about to run the drill, so Claude can stop its own copy of the PC's database server first: the two can lock each other out. Run the shared-machine check, then prove the file with the drill, in the project folder. Replace `<file>` and each `<n>` with yours. If the drill copy already exists, add `-Replace`. If only the quote request count is wrong, and it is higher by exactly the requests whose alert emails came in after you counted, run the drill again with the higher number and `-Replace`, and write that number down as the backup's count. Any other mismatch means the backup is not proven: stop.
 
    ```powershell
@@ -232,7 +232,7 @@ The undo puts the live database back as it was in the backup. Everything entered
 
 Use this when the panel can restore a backup over the database that is there.
 
-1. On the panel's database page, find the button that restores a backup beside the live database. The help pages call it "Restore Database". If the page looks different, stop and tell Claude.
+1. On the panel's database page, find the **Restore** icon beside the live database, next to **Backup**. The help pages call it "Restore Database". If the page looks different, stop and tell Claude.
 2. Give it the downloaded file. If the panel wants the file in a folder first, the help pages name the account's `db` folder, reached by FTP.
 3. Pick the CSPS backup you proved, by its name and date. Never the old system's backup.
 4. Read what the page says before you confirm: it must be the live database. Then restore. If it asks for an empty or a new database instead, stop and tell Claude. That is Route B, which needs your yes.
