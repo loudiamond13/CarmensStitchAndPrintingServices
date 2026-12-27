@@ -196,8 +196,12 @@ public sealed class ReconcilerIndependenceTests
                 await harness.Restore.CountAsync<FullOrdersRow>(token),
                 await harness.Restore.CountAsync<FullPaymentsRow>(token),
                 await harness.Restore.CountAsync<FullExpensesRow>(token),
+                await harness.Restore.CountAsync<FullMoneyTransfersRow>(token),
+                await harness.Restore.CountAsync<FullAspNetUsersRow>(token),
                 await context.Orders.IgnoreQueryFilters().CountAsync(token),
                 await context.CompanyExpenses.IgnoreQueryFilters().CountAsync(token),
+                await context.MoneyTransfers.IgnoreQueryFilters().CountAsync(token),
+                await context.Users.IgnoreQueryFilters().CountAsync(token),
                 await context.AuditLog.CountAsync(token),
                 await context.ProductTypes.CountAsync(token),
             ];
