@@ -1,69 +1,94 @@
 using Csps.Application.Ports;
+using Csps.Domain.Common;
 using Csps.Domain.Money;
 using Csps.Infrastructure.Persistence;
 using Csps.Legacy.Shared.Mapping;
+using Csps.LegacyMigration.Planning;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Csps.LegacyMigration.Importing;
 
 /// <summary>
-/// Imports the mapped money transfers (17 D-36), all in one transaction, in legacy id order. The staff money lock is taken first, as the app does,
-/// so no balance changes while they are written. A dry run only counts.
+/// Imports the mapped money transfers (17 D-36), all in one transaction with the closing audit entry, in legacy id order. The staff money lock is
+/// taken first, as the app does. The target is read again after the lock, and the transfers are added only when none of them is there. A dry run
+/// only counts.
 /// </summary>
 internal static class TransferImporter
 {
+    private static readonly Error AlreadyThere = Error.Conflict("transfers.already-there", "The money transfers are already there.");
+
     /// <summary>Imports the money transfers, or counts them in a dry run.</summary>
     /// <param name="provider">The tool's service provider.</param>
     /// <param name="transfers">The mapped money transfers; each must carry an import.</param>
     /// <param name="dryRun">True to write nothing.</param>
     /// <param name="progress">Where the run notes the transfer it reached.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
+    /// <param name="closing">The closing entry of the run. The transfers are written only when they are its closing unit; otherwise they were already there.</param>
     /// <returns>The counts.</returns>
     public static async Task<ImportCounts> RunAsync(
         IServiceProvider provider,
         IEnumerable<MappedMoneyTransfer> transfers,
         bool dryRun,
         RunProgress progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        ClosingEntry? closing = null)
     {
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(transfers);
         ArgumentNullException.ThrowIfNull(progress);
 
+        cancellationToken.ThrowIfCancellationRequested();
         var rows = transfers
             .OrderBy(static transfer => transfer.LegacyId)
             .Select(static transfer => transfer.Import ?? throw new InvalidOperationException("A rejected money transfer reached the import."))
             .ToList();
-        if (dryRun || rows.Count == 0)
+        if (dryRun)
         {
             return new ImportCounts(rows.Count, 0);
+        }
+
+        if (closing is not { ClosesTransfers: true })
+        {
+            return new ImportCounts(0, rows.Count);
         }
 
         var scope = provider.CreateAsyncScope();
         await using (scope.ConfigureAwait(false))
         {
-            var services = scope.ServiceProvider;
-            var context = services.GetRequiredService<CspsDbContext>();
-            var unitOfWork = services.GetRequiredService<IUnitOfWork>();
-            var moneyLock = services.GetRequiredService<IStaffMoneyLock>();
-            var now = services.GetRequiredService<TimeProvider>().GetUtcNow();
-            await unitOfWork.InTransactionAsync(
-                async token =>
-                {
-                    await moneyLock.LockAsync(token).ConfigureAwait(false);
-                    foreach (var row in rows)
-                    {
-                        progress.Reach(LegacyReasons.Transfers, row.LegacyId);
-                        context.MoneyTransfers.Add(Build(row, now));
-                    }
-
-                    return await unitOfWork.SaveChangesAsync(token).ConfigureAwait(false);
-                },
+            var result = await closing.SaveWithEntryAsync(
+                scope.ServiceProvider,
+                token => AddAllAsync(scope.ServiceProvider, rows, progress, token),
+                saved => (null, progress.CompanyExpensesSaved, saved),
                 cancellationToken).ConfigureAwait(false);
+            if (result.IsFailure)
+            {
+                return new ImportCounts(0, rows.Count);
+            }
         }
 
         progress.TransfersWereSaved(rows.Count);
         return new ImportCounts(rows.Count, 0);
+    }
+
+    // Another run can have saved them since this run read the target. The lock keeps that out from here to the commit.
+    private static async Task<Result<int>> AddAllAsync(IServiceProvider services, List<MoneyTransferImport> rows, RunProgress progress, CancellationToken cancellationToken)
+    {
+        var context = services.GetRequiredService<CspsDbContext>();
+        await services.GetRequiredService<IStaffMoneyLock>().LockAsync(cancellationToken).ConfigureAwait(false);
+        if (TransferPresence.Of(rows, await TransferPresence.ReadAsync(context, cancellationToken).ConfigureAwait(false)) != TransferState.None)
+        {
+            return Result.Failure<int>(AlreadyThere);
+        }
+
+        var now = services.GetRequiredService<TimeProvider>().GetUtcNow();
+        foreach (var row in rows)
+        {
+            progress.Reach(LegacyReasons.Transfers, row.LegacyId);
+            context.MoneyTransfers.Add(Build(row, now));
+        }
+
+        await services.GetRequiredService<IUnitOfWork>().SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return Result.Success(rows.Count);
     }
 
     // The plan made the same call before any write, so a refusal here is a fault of the tool.
