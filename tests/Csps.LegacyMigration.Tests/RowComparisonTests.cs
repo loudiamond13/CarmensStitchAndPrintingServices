@@ -119,7 +119,7 @@ public sealed class RowComparisonTests
     }
 
     [Fact]
-    public void SkippedRowsNameTheTransfersTheDeletedPaymentsTheDoneFlagsAndTheUnusedTypes()
+    public void SkippedRowsNameTheDeletedPaymentsTheDoneFlagsAndTheUnusedTypesAndNoTransfer()
     {
         var side = new Sides();
         side.Legacy.TransferIds.AddRange([5, 2]);
@@ -131,8 +131,6 @@ public sealed class RowComparisonTests
 
         skipped.Select(static row => (row.Class.Key, row.LegacyId)).ShouldBe(
             [
-                (ExplainedClasses.Transfers.Key, 2),
-                (ExplainedClasses.Transfers.Key, 5),
                 (ExplainedClasses.DeletedPayments.Key, 1),
                 (ExplainedClasses.DoneFlags.Key, 1),
                 (ExplainedClasses.UnusedOrderType.Key, 9),
