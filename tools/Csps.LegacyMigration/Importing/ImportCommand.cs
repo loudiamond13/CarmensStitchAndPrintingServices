@@ -167,7 +167,7 @@ internal static class ImportCommand
         }
 
         run.Progress.Enter(RunStep.SavingTransfers);
-        var transfers = await TransferImporter.RunAsync(run.Provider, plan.Transfers, run.DryRun, run.Progress, cancellationToken, closing).ConfigureAwait(false);
+        var transfers = await TransferImporter.RunAsync(run.Provider, plan.Transfers, run.DryRun, run.Progress, cancellationToken, closing, existing.TransferStateOf(plan)).ConfigureAwait(false);
         if (transfers.Failure is not null)
         {
             // The only refusal of this step: some of the transfers came into the target during the run.

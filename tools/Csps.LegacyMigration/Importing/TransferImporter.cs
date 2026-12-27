@@ -25,6 +25,7 @@ internal static class TransferImporter
     /// <param name="progress">Where the run notes the transfer it reached.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <param name="closing">The closing entry of the run. The transfers are written only when they are its closing unit; otherwise they were already there.</param>
+    /// <param name="existing">What the target held when it was read; a dry run counts from it.</param>
     /// <returns>The counts, and a failure when only some of the transfers are there (17 D-38).</returns>
     public static async Task<ImportCounts> RunAsync(
         IServiceProvider provider,
@@ -32,7 +33,8 @@ internal static class TransferImporter
         bool dryRun,
         RunProgress progress,
         CancellationToken cancellationToken,
-        ClosingEntry? closing = null)
+        ClosingEntry? closing = null,
+        TransferState existing = TransferState.None)
     {
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(transfers);
@@ -43,12 +45,12 @@ internal static class TransferImporter
             .OrderBy(static transfer => transfer.LegacyId)
             .Select(static transfer => transfer.Import ?? throw new InvalidOperationException("A rejected money transfer reached the import."))
             .ToList();
-        if (dryRun)
+        if (dryRun && existing == TransferState.None)
         {
             return new ImportCounts(rows.Count, 0);
         }
 
-        if (closing is not { ClosesTransfers: true })
+        if (dryRun || closing is not { ClosesTransfers: true })
         {
             return new ImportCounts(0, rows.Count);
         }
