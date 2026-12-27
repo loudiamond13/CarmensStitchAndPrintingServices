@@ -9,7 +9,7 @@ namespace Csps.ArchitectureTests;
 /// form, stays safe to publish, names only commands that exist and holds the undo and the rebuild in a safe order
 /// (17 D-10, D-11, D-17, D-18). The day runs in a safe order, each message leads to one action and every tool sentence is the
 /// tool's own (17 D-12, D-16, D-19, D-21). After the day, the staff accounts, the old backup and the watch follow the owner's
-/// rulings (17 D-04, D-08, D-09, D-13).
+/// rulings (17 D-04, D-08, D-09, D-13). The three Admin accounts come before the counts and the backup, so an undo keeps them (17 D-33, 17 D-35).
 /// </summary>
 public sealed partial class LegacyCutoverRunbookTests
 {
@@ -484,7 +484,62 @@ public sealed partial class LegacyCutoverRunbookTests
         ShouldHoldInOrder(step, "Rehearsal signed off", "nothing the tool is built from has changed", "Deployed");
         ShouldHoldInOrder(step, "rehearse again", "sign again");
         step.ShouldContain("csps-migrations.sql");
-        step.ShouldContain("17 D-04");
+        step.ShouldNotContain("Make no new staff account");
+        ShouldHoldInOrder(step, "Admins file", "All statuses", "which accounts exist");
+    }
+
+    [Fact]
+    public void TheAdminAccountsComeBeforeTheCount()
+    {
+        const string accounts = "Press **Add User**. 3 Admins and 1 Manager.\n";
+        const string count = "Wait 10 minutes after the last email. Read the three counts.\n-f action=offline\n";
+        const string backup = "Back up the database.\nRun Restore-BackupDrill.ps1.\n";
+        AccountOrderProblems(PlantedDay(accounts + count, backup)).ShouldBeEmpty();
+        AccountOrderProblems(PlantedDay(count, backup + accounts)).ShouldNotBeEmpty("Accounts made after the backup are lost by an undo.");
+        AccountOrderProblems(PlantedDay(accounts + count + accounts, backup)).ShouldNotBeEmpty("The page says once when the accounts are made.");
+
+        var runbook = MarkdownDoc.Read(RunbookPath);
+        AccountOrderProblems(runbook).ShouldBeEmpty();
+        var step = Step(runbook, 7);
+        ShouldHoldInOrder(
+            step,
+            "17 D-35", "No tool makes them", "Admins file", "Email an invitation", "17 D-37", "earlier try", "**Activate", "make no new one", "3 Admins and 1 Manager",
+            "enter nothing", "Wait 10 minutes after the last email", "the invitations included", "17 D-26", "three counts", "Users must be 4", "-f action=offline");
+        step.ShouldContain("Legacy staff 3");
+    }
+
+    [Fact]
+    public void AfterAnUndoTheThreeAccountsAreInactive()
+    {
+        var runbook = MarkdownDoc.Read(RunbookPath);
+
+        ShouldHoldInOrder(Between(runbook, AfterUndoHeading, "## "), "three Admin accounts", "active", "as soon as the site is open", "**Deactivate", "until the next try", "17 D-39");
+        ShouldHoldInOrder(Between(runbook, CannotHeading, AfterUndoHeading), "**Before the import has started.**", "Claude asks you", "three Admin accounts inactive", "**After the import has started.**");
+    }
+
+    [Fact]
+    public void TheSiteCertificateIsLookedAtBeforeTheDayIsNamed()
+    {
+        var step = Step(MarkdownDoc.Read(RunbookPath), 6);
+
+        ShouldHoldInOrder(step, "end date of its certificate", "2027-01-06", "wait or to go on", "17 D-30", "Say that today is the day");
+    }
+
+    [Fact]
+    public void TheBackupIsComparedWithOlderOnes()
+    {
+        var step = Step(MarkdownDoc.Read(RunbookPath), 8);
+
+        ShouldHoldInOrder(step, "back up the database", "Read-Host", "Get-FileHash", "SHA256", "Same as an older file: 0", "is an old file", DrillScript, "-ExpectedUsers 4");
+        ShouldHoldInOrder(step, "**Claude checks:**", "SHA-256", "earlier backup");
+    }
+
+    [Fact]
+    public void TheOldDataIsMadeReadOnlyRightBeforeTheDryRun()
+    {
+        var step = Step(MarkdownDoc.Read(RunbookPath), 9);
+
+        ShouldHoldInOrder(step, "every time", "Restore-LegacyReceipt.ps1 -MakeReadOnly", "without `TrustServerCertificate=True`", "-- dry-run --live");
     }
 
     [Fact]
@@ -832,6 +887,50 @@ public sealed partial class LegacyCutoverRunbookTests
     public void TheFingerprintBlockStopsWhenTheSecretWasNotSaved() =>
         ShouldHoldInOrder(Step(MarkdownDoc.Read(RunbookPath), 1), "gh secret set WEBDEPLOY_CERT_SHA256", "if ($LASTEXITCODE -ne 0) { throw", "Certificate ends:");
 
+    // On 2026-12-26 the block was pasted with the masked name still in it, so it asks for the name and checks its form.
+    [Fact]
+    public void TheFingerprintBlockAsksForTheServerName()
+    {
+        var step = Step(MarkdownDoc.Read(RunbookPath), 1);
+
+        ShouldHoldInOrder(step, "Read-Host", "-notmatch", "throw", "New-Object System.Net.Sockets.TcpClient($webDeploy, 8172)");
+        step.ShouldNotContain("in the third line");
+        step.ShouldNotContain("$webDeploy = 'win");
+        var form = NameForm().Match(step);
+        form.Success.ShouldBeTrue("The block checks the form of the name.");
+        Regex.IsMatch("win####." + SqlHostSuffix, form.Groups["form"].Value).ShouldBeFalse("The masked name is refused.");
+        Regex.IsMatch("win0000." + SqlHostSuffix, form.Groups["form"].Value).ShouldBeTrue();
+        Regex.IsMatch("win0000." + SqlHostSuffix + ":8172", form.Groups["form"].Value).ShouldBeFalse();
+    }
+
+    // The accounts are made in one place, before the wait, the counts, the page and the backup.
+    private static List<string> AccountOrderProblems(string runbook)
+    {
+        var day = Between(runbook, DayHeading, ScreenHeading);
+        var problems = new List<string>();
+        var from = 0;
+        foreach (var part in new[] { "**Add User**", "3 Admins and 1 Manager", "10 minutes after the last email", "three counts", "-f action=offline", "back up the database", DrillScript })
+        {
+            var at = day.IndexOf(part, from, StringComparison.OrdinalIgnoreCase);
+            if (at < 0)
+            {
+                problems.Add($"'{part}' is missing or out of order.");
+                continue;
+            }
+
+            from = at + part.Length;
+        }
+
+        if (Regex.Count(runbook, Regex.Escape("**Add User**")) != 1)
+        {
+            problems.Add("The runbook must say once when the accounts are made.");
+        }
+
+        return problems;
+    }
+
+    private static string PlantedDay(string step7, string step8) => $"{DayHeading}\n\n## Step 7. A\n\n{step7}\n## Step 8. B\n\n{step8}\n{ScreenHeading}\n";
+
     private static string Section(string runbook, string heading) => string.Join('\n', MarkdownDoc.SectionAfter(runbook, heading));
 
     private static void ShouldHoldInOrder(string text, params string[] parts)
@@ -968,6 +1067,9 @@ public sealed partial class LegacyCutoverRunbookTests
         git.ExitCode.ShouldBe(0, "git ls-files failed.");
         return output.Split('\0', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
     }
+
+    [GeneratedRegex(@"-notmatch '(?<form>[^'\n]+)'", RegexOptions.CultureInvariant)]
+    private static partial Regex NameForm();
 
     [GeneratedRegex(@"^## Step (?<number>\d+)\. \S", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
     private static partial Regex StepHeading();
