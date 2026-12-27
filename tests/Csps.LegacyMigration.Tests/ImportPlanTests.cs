@@ -8,7 +8,7 @@ using Csps.LegacyMigration.Reading;
 namespace Csps.LegacyMigration.Tests;
 
 /// <summary>
-/// 16 D-01, D-02, D-38, D-47, D-52, D-53, 15 D-06, D-36, D-41 and D-44: the plan checks every legacy row before any write, over in-memory rows
+/// 16 D-01, D-02, D-38, D-47, D-52, D-53, 15 D-06, D-41, D-44 and 17 D-36: the plan checks every legacy row before any write, over in-memory rows
 /// and no database. Made-up rows only.
 /// </summary>
 public sealed partial class ImportPlanTests
@@ -17,6 +17,7 @@ public sealed partial class ImportPlanTests
     private static readonly DateOnly Today = new(2026, 12, 15);
     private static readonly Guid Garments = Guid.Parse("33333333-3333-3333-3333-333333333333");
     private static readonly Guid StaffAda = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    private static readonly Guid StaffBea = Guid.Parse("22222222-2222-2222-2222-222222222222");
     private static readonly DateTime OrderDate = new(2025, 3, 4, 2, 30, 0, DateTimeKind.Unspecified);
 
     private static readonly IReadOnlyDictionary<int, string?> Statuses = new Dictionary<int, string?> { [1] = "Open", [2] = "In Progress", [3] = "Completed" };
@@ -186,6 +187,53 @@ public sealed partial class ImportPlanTests
         var plan = Plan(Set(orders: [Order(1)], items: [Item(1, 1)], orderTypes: []));
 
         plan.Rejected.ShouldBe([new PlanNote(LegacyReasons.Orders, 1, LegacyReasons.OrderTypeNotGarments)]);
+    }
+
+    [Fact]
+    public void GoodTransfersAreInThePlanInLegacyIdOrderWithTheirAmountsAtTwoDecimals()
+    {
+        var plan = TransferPlan(Transfer(9, "bea", "ada", 20.5000m), Transfer(4, "ada", "bea", 10m));
+
+        plan.Rejected.ShouldBeEmpty();
+        plan.Skipped.ShouldNotContain(static row => row.Entity == LegacyReasons.Transfers);
+        plan.Transfers.Select(static transfer => transfer.LegacyId).ShouldBe([4, 9]);
+        plan.Transfers.Select(static transfer => transfer.Import.ShouldNotBeNull().Amount).ShouldBe([10m, 20.5m]);
+        plan.Transformed.ShouldBe([new PlanNote(LegacyReasons.Transfers, 9, LegacyReasons.MoneyTwoDecimals)]);
+    }
+
+    [Fact]
+    public void ATransferWithoutTwoMatchedPeopleIsRejectedAndNeverLeftOut()
+    {
+        var plan = TransferPlan(Transfer(1, "nobody-a", "nobody-b", 10m), Transfer(2, "ada", "nobody-b", 10m), Transfer(3, "ada", "ada", 10m), Transfer(4, "ada", "bea", 10m));
+
+        plan.Skipped.ShouldNotContain(static row => row.Entity == LegacyReasons.Transfers);
+        plan.Rejected.ShouldBe(
+        [
+            new PlanNote(LegacyReasons.Transfers, 1, "transfer.not-two-people"),
+            new PlanNote(LegacyReasons.Transfers, 2, "transfer.not-two-people"),
+            new PlanNote(LegacyReasons.Transfers, 3, "transfer.not-two-people"),
+        ]);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    public void ATransferTheDomainRefusesIsRejectedWithItsCodeAndFieldAndNoAmount(int amount)
+    {
+        var note = TransferPlan(Transfer(1, "ada", "bea", amount)).Rejected.ShouldHaveSingleItem();
+
+        (note.Entity, note.LegacyId, note.ReasonKey).ShouldBe((LegacyReasons.Transfers, 1, PlanReasons.TransferRulesRefused));
+        note.Detail.ShouldNotBeNull().ShouldEndWith(": amount");
+        PrintableDetail().IsMatch(note.Detail).ShouldBeTrue(note.Detail);
+    }
+
+    [Fact]
+    public void ATransferDatedAfterTheRunIsRejected()
+    {
+        var late = Transfer(1, "ada", "bea", 10m);
+        late.TransferDate = Now.UtcDateTime.AddSeconds(1);
+
+        TransferPlan(late).Rejected.ShouldBe([new PlanNote(LegacyReasons.Transfers, 1, LegacyReasons.TimeAfterRunStart)]);
     }
 
     [Fact]
@@ -361,6 +409,25 @@ public sealed partial class ImportPlanTests
     }
 
     private static ImportPlan Plan(LegacyImportSet set) => ImportPlan.Build(set, People(), new Dictionary<Guid, string>(), Garments, Now, Today);
+
+    private static ImportPlan TransferPlan(params FullMoneyTransfersRow[] transfers)
+    {
+        var people = LegacyPeople.Build(
+            [
+                new FullAspNetUsersRow { Id = "a", UserName = "ada", Email = "ada@example.invalid", FirstName = "Ada", LastName = "Example" },
+                new FullAspNetUsersRow { Id = "b", UserName = "bea", Email = "bea@example.invalid", FirstName = "Bea", LastName = "Example" },
+            ],
+            [],
+            [],
+            [
+                new LiveStaff(StaffAda, "ada@example.invalid", "Zed", "Zero", "Manager", true, false),
+                new LiveStaff(StaffBea, "bea@example.invalid", "Yan", "One", "Admin", true, false),
+            ]);
+        return ImportPlan.Build(Set(transfers: transfers), people, new Dictionary<Guid, string>(), Garments, Now, Today);
+    }
+
+    private static FullMoneyTransfersRow Transfer(int id, string from, string to, decimal amount) =>
+        new() { MoneyTransfersId = id, TransferFrom = from, TransferTo = to, TransferDate = OrderDate, TransferAmount = amount };
 
     private static LegacyPeople People() => LegacyPeople.Build(
         [

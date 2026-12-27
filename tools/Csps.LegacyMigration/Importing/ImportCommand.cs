@@ -229,7 +229,7 @@ internal static class ImportCommand
         var names = StaffDisplayNames.Build(staff);
         var garments = await GarmentsProductType.FindAsync(run.Provider, cancellationToken).ConfigureAwait(false) ?? GarmentsProductType.PendingId;
         var plan = ImportPlan.Build(set, people, names, garments, run.Clock.UtcNow, run.Clock.Today);
-        plan = plan.WithRejected(await ReferenceChecks.FindMissingAsync(run.Provider, plan.Orders, plan.CompanyExpenses, cancellationToken).ConfigureAwait(false));
+        plan = plan.WithRejected(await ReferenceChecks.FindMissingAsync(run.Provider, plan.Orders, plan.CompanyExpenses, plan.Transfers, cancellationToken).ConfigureAwait(false));
         var facts = await ReadFactsAsync(run.Provider, cancellationToken).ConfigureAwait(false);
         return new Reading(set, people, names, plan, facts, new RunFacts(RunFingerprints.PlanHash(plan, facts), RunFingerprints.StaffFingerprint(people)), []);
     }

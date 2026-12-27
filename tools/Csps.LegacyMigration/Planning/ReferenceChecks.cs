@@ -32,17 +32,20 @@ internal static class ReferenceChecks
     /// <param name="provider">The tool's service provider over the target.</param>
     /// <param name="orders">The mapped orders; a rejected one has no snapshot and is not asked.</param>
     /// <param name="companyExpenses">The mapped company expenses; a rejected one has no import and is not asked.</param>
+    /// <param name="transfers">The mapped money transfers; a rejected one has no import and is not asked.</param>
     /// <param name="cancellationToken">Cancels the lookups.</param>
     /// <returns>One rejected note for each row that names something the target does not hold.</returns>
     public static async Task<IReadOnlyList<PlanNote>> FindMissingAsync(
         IServiceProvider provider,
         IReadOnlyList<MappedOrder> orders,
         IReadOnlyList<MappedCompanyExpense> companyExpenses,
+        IReadOnlyList<MappedMoneyTransfer> transfers,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(orders);
         ArgumentNullException.ThrowIfNull(companyExpenses);
+        ArgumentNullException.ThrowIfNull(transfers);
 
         var scope = provider.CreateAsyncScope();
         await using (scope.ConfigureAwait(false))

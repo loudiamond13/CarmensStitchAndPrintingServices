@@ -1,12 +1,16 @@
 using Csps.Application.Ports;
 using Csps.Application.Security;
+using Csps.Domain.Common;
 using Csps.Domain.Identity;
 using Csps.Domain.Money;
 using Csps.Infrastructure.Identity;
+using Csps.Legacy.Shared.Mapping;
 using Csps.Legacy.Shared.People;
 using Csps.Legacy.Testing;
 using Csps.LegacyMigration.Hosting;
 using Csps.LegacyMigration.Importing;
+using Csps.LegacyMigration.Planning;
+using Csps.Testing;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -69,6 +73,55 @@ public sealed class TransferImportTests
             run.Output.ShouldContain("Money transfers: 2 would be imported, 0 skipped.");
             (await TransfersAsync(harness)).ShouldBeEmpty();
             (await harness.OrderCountAsync()).ShouldBe(0);
+        }
+    }
+
+    [Fact]
+    public async Task OneTransferWithASideThatHasNoAccountStopsTheRunBeforeAnythingIsWritten()
+    {
+        var harness = await TransferPeople.CreateHarnessAsync();
+        await using (harness)
+        {
+            await TransferPeople.AddStaffAsync(harness, FakeLegacyRestore.AdminUserName, Roles.Admin);
+            await TransferPeople.AddStaffAsync(harness, FakeLegacyRestore.CompanyUserName, Roles.Admin);
+            await harness.Restore.ExecuteTestSqlAsync($"UPDATE [MoneyTransfers] SET [TransferTo] = '{FakeLegacyRestore.EmployeeUserName}' WHERE [MoneyTransfersId] = 2", TestContext.Current.CancellationToken);
+
+            foreach (var run in new[] { await harness.DryRunAsync(), await harness.ImportAsync() })
+            {
+                run.ExitCode.ShouldBe(Program.Refused);
+                run.Output.ShouldBeEmpty();
+                run.Error.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).ShouldBe(
+                [
+                    "Rejected: MoneyTransfers 2 (transfer.not-two-people).",
+                    "Rejected rows: 1. Nothing was written.",
+                ]);
+            }
+
+            (await TransfersAsync(harness)).ShouldBeEmpty();
+            (await harness.OrderCountAsync()).ShouldBe(0);
+        }
+    }
+
+    [Theory]
+    [InlineData("from")]
+    [InlineData("to")]
+    [InlineData("creator")]
+    [InlineData("updater")]
+    public async Task APersonOfATransferWhoIsNoLongerInTheTargetIsAMissingReference(string side)
+    {
+        await using var target = await CspsDatabase.CreateAsync();
+        var provider = MigrationHost.Build(target.ConnectionString, TimeProvider.System, "test", dryRun: true);
+        await using (provider.ConfigureAwait(false))
+        {
+            var gone = Guid.NewGuid();
+            var at = new DateTimeOffset(2025, 5, 1, 10, 0, 0, TimeSpan.Zero);
+            Guid Of(string name) => name == side ? gone : LegacyHolder.Id;
+            var import = new MoneyTransferImport(7, Of("from"), Of("to"), 10m, new DateOnly(2025, 5, 1), new ImportedAttribution(Of("creator"), at, Of("updater"), at));
+            var rejected = new MappedMoneyTransfer(8, null, [], []);
+
+            var missing = await ReferenceChecks.FindMissingAsync(provider, [], [], [new MappedMoneyTransfer(7, import, [], []), rejected], TestContext.Current.CancellationToken);
+
+            missing.ShouldBe([new PlanNote(LegacyReasons.Transfers, 7, PlanReasons.PersonMissing)]);
         }
     }
 
