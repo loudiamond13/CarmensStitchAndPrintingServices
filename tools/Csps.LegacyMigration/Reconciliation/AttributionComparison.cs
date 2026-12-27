@@ -225,12 +225,15 @@ internal static class AttributionComparison
     internal static DateTimeOffset AsUtc(DateTime stored) => new(DateTime.SpecifyKind(stored, DateTimeKind.Utc));
 
     // One line that names every field of the record that does not match; none when all match.
-    private static void Report(List<UnexplainedLine> lines, string subject, string record, params (bool Matches, string Field)[] checks)
+    private static void Report(List<UnexplainedLine> lines, string subject, string record, params (bool Matches, string Field)[] checks) =>
+        Report(lines, ReconcileArea.PeopleAndTimes, subject, record, checks);
+
+    internal static void Report(List<UnexplainedLine> lines, string area, string subject, string record, (bool Matches, string Field)[] checks)
     {
         var fields = checks.Where(static check => !check.Matches).Select(static check => check.Field).ToList();
         if (fields.Count > 0)
         {
-            lines.Add(new UnexplainedLine(ReconcileArea.PeopleAndTimes, subject, $"{record}: {string.Join(", ", fields)} {(fields.Count == 1 ? "differs" : "differ")}"));
+            lines.Add(new UnexplainedLine(area, subject, $"{record}: {string.Join(", ", fields)} {(fields.Count == 1 ? "differs" : "differ")}"));
         }
     }
 

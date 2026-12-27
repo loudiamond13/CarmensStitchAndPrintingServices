@@ -114,7 +114,7 @@ internal sealed record OrderFigureRow(
 
 /// <summary>A migrated record with no receiver, payer or creator (SC6, SC7).</summary>
 /// <param name="Kind">Which attribution is missing, for example "Payment received by".</param>
-/// <param name="Record">The order number, or the legacy id of a company expense.</param>
+/// <param name="Record">The order number, or the legacy id of a company expense or a transfer.</param>
 internal sealed record AttributionGap(string Kind, string Record);
 
 /// <summary>One staff member's money-on-hand change from the imported records (16 D-15). No name, only the account id.</summary>

@@ -25,7 +25,8 @@ internal static class Reconciler
         var entities = EntityLines(legacy, csps);
         var sums = Sums(legacy, csps);
         var (rows, extras) = OrderRows(legacy, csps);
-        var gaps = AttributionGaps(csps);
+        var transfers = TransferComparison.Compare(legacy, csps);
+        List<AttributionGap> gaps = [.. AttributionGaps(csps), .. transfers.Gaps];
         var attribution = AttributionComparison.Compare(legacy, csps);
         var missingStored = legacy.Orders.Where(static order => order.TotalAmount is null).Select(static order => order.OrderId).ToList();
 
@@ -36,7 +37,7 @@ internal static class Reconciler
         unexplained.AddRange(extras.Select(static number => new UnexplainedLine(ReconcileArea.ExtraOrders, number, "no legacy order has this number")));
         unexplained.AddRange(OrderRowComparison.Compare(legacy, csps));
         unexplained.AddRange(CompanyExpenseRows.Compare(legacy, csps));
-        unexplained.AddRange(TransferComparison.Compare(legacy, csps));
+        unexplained.AddRange(transfers.Lines);
         unexplained.AddRange(TextComparison.Compare(legacy, csps).Unexplained);
         unexplained.AddRange(attribution.Lines);
         unexplained.AddRange(OrderTypeLines(legacy));
@@ -44,7 +45,7 @@ internal static class Reconciler
 
         return new ReconciliationResult(entities, sums, rows, extras, missingStored, gaps, PersonMoneyOf(csps), Rounding(legacy), unexplained)
         {
-            PeopleAndTimesCompared = attribution.Compared,
+            PeopleAndTimesCompared = attribution.Compared + transfers.Compared,
         };
     }
 
