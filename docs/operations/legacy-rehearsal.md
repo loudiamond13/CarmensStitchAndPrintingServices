@@ -1,6 +1,6 @@
 # Runbook: the legacy rehearsal
 
-*Created: 2026-12-17T06:40:00-06:00 · Updated: 2026-12-26T22:55:21-06:00*
+*Created: 2026-12-17T06:40:00-06:00 · Updated: 2026-12-26T23:41:25-06:00*
 
 The rehearsal moves the whole legacy database into a throwaway CSPS database on this PC, then checks the result. It proves the migration on the real backup before the Phase 17 cutover, and it times each step so the cutover window can be chosen from real numbers (16 D-24 to D-28). One script runs it. You read the output and the reports.
 
@@ -13,11 +13,12 @@ Never run the import against a database staff have started using.
 | Step | What happens |
 |---|---|
 | Preflight | The shared-machine check lists busy ports and other projects. Read it. If another project is busy, press Ctrl+C and wait. Nothing has been changed yet. The script then waits for you to press Enter, and nothing else starts until you do. |
-| LocalDB and build | LocalDB is started and the two tools are built. These are not timed. |
+| LocalDB and build | LocalDB is started and the two tools are built. Then the tool checks your Admins file and prints `Admins file: 3 people, ready.` These are not timed. Nothing has been dropped yet. |
 | `restore and fingerprint` | The verified `.bak` is restored into the legacy restore database, which is then marked read-only. The script writes its own receipt, so the Phase 3 receipt is never touched. |
 | `schema script` | The reviewed idempotent migration script is generated into `_local/legacy-migration`, with the same command CI uses, from the files in this checkout. |
 | `schema` | The tool drops and creates the empty rehearsal database. Then `sqlcmd` runs only that generated script into it. |
 | `manager` | The one Manager is created from your private file. The script prints only `Manager seeded`. |
+| `admins` | The three Admins are added from your second private file. The tool prints only `Admins added: 3.` |
 | `dry run` | The tool checks every row and writes nothing. |
 | `import` | The tool writes the orders and company expenses. |
 | `reconciliation` | The tool reads both databases again and compares them. |
@@ -161,9 +162,11 @@ The script itself stops, before or between the steps, with one of these sentence
 | The Manager file has extra punctuation at the end of the key: {key}. Nothing was dropped. | Fix that line, then run the script again. |
 | Read the preflight lines above. If another project is busy, press Ctrl+C now and wait. Nothing has been changed yet. | Read the preflight. If another project is busy, stop and wait. |
 | Press Enter to start the rehearsal, or Ctrl+C to stop | Press Enter to start. Ctrl+C stops with nothing changed. |
+| The Admins file was not found: _local\legacy-migration\rehearsal-admins.txt. Create it as the rehearsal guide says. | Create the file as in "Before you start". Nothing was changed. |
 | LocalDB could not be started. | Ask for help. Nothing was changed. |
 | The build of {project} failed (exit code {n}). Nothing was changed. | Fix the build error printed above the sentence, then run the script again. |
 | The local tools could not be restored (exit code {n}). Nothing was changed. | Ask for help. |
+| The Admins file was refused (exit code {n}). Nothing was dropped. | The tool's own sentence is above it and says what is wrong. Look it up under "Refusals of the Admins file", fix the file and run the script again. |
 | The step stopped with an error. No details are printed. | The step failed in a way the script could not read. The stopped-step sentence follows. Ask for help. |
 | The rehearsal stopped at the step '{name}' (exit code {n}). Nothing after it was run. | Read the time table above it and the section for that step here. |
 | The bootstrap command did not seed the Manager (exit codes: 2 refused, 64 a problem with the arguments or settings, 1 failed). | See the step `manager`. |
