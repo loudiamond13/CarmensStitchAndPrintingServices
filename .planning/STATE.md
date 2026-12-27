@@ -3,19 +3,19 @@ gsd_state_version: "1.0"
 current_phase: 17
 current_phase_name: Legacy Data Cutover
 status: executing
-stopped_at: Phase 17 wave 15 complete (17-30 17-31)
-last_updated: "2026-12-27T06:22:28.469Z"
-last_activity: 2026-12-26
-last_activity_desc: Phase 17 wave 15 complete
-state_head: 714b97c87b7fbe0fe1f19e20885e932293f91983
+stopped_at: Phase 17 wave 17 complete (17-32 17-33 17-34)
+last_updated: "2026-12-27T10:29:41.783Z"
+last_activity: 2026-12-27
+last_activity_desc: Phase 17 wave 17 complete
+state_head: cf2802254b6f9f576ebe52c6721440d23fbdb0ee
 progress:
   total_phases: 19
   completed_phases: 15
   total_plans: 553
-  completed_plans: 539
+  completed_plans: 542
   percent: 79
 created: "2026-10-07T00:08:54-05:00"
-updated: "2026-12-27T00:22:28-06:00"
+updated: "2026-12-27T04:29:41-06:00"
 ---
 
 # Project State
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 ## Current Position
 
 Phase: 17 (Legacy Data Cutover) — EXECUTING
-Plan: 23 of 36
+Plan: 27 of 36
 Status: Executing Phase 17
-Last activity: 2026-12-27 - Phase 17 wave 15 complete (17-30 17-31)
+Last activity: 2026-12-27 - Phase 17 wave 17 complete (17-32 17-33 17-34)
 Previous: 2026-12-22 - Completed quick task 261222-rg4: Fix the flaky LegalPages title test
 Previous: 2026-12-09 - Completed plan 14-28: NVDA 89 of 89 Pass, VoiceOver flows 1 and 2 Pass, D.4 and D.5 Pass, staff app install Pass; rulings D-168 to D-171
 Previous: 2026-12-09 - Completed plan 14-27: ZAP on main, deploy, live audit and the live log check all passed; D-39 pin and the maintenance key stay Pending for the owner
@@ -1315,8 +1315,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-27T06:22:19.754Z
-Stopped at: Phase 17 wave 15 complete (17-30 17-31)
+Last session: 2026-12-27T10:29:33.028Z
+Stopped at: Phase 17 wave 17 complete (17-32 17-33 17-34)
 Resume file: None
 
 Handoff for the next `/gsd-execute-phase 9` run (2026-11-04):
