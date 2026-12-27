@@ -9,7 +9,7 @@ namespace Csps.ArchitectureTests;
 /// form, stays safe to publish, names only commands that exist and holds the undo and the rebuild in a safe order
 /// (17 D-10, D-11, D-17, D-18). The day runs in a safe order, each message leads to one action and every tool sentence is the
 /// tool's own (17 D-12, D-16, D-19, D-21). After the day, the staff accounts, the old backup and the watch follow the owner's
-/// rulings (17 D-04, D-08, D-09, D-13).
+/// rulings (17 D-04, D-08, D-09, D-13). The three Admin accounts come before the counts and the backup, so an undo keeps them (17 D-33, 17 D-35).
 /// </summary>
 public sealed partial class LegacyCutoverRunbookTests
 {
@@ -40,6 +40,8 @@ public sealed partial class LegacyCutoverRunbookTests
     private const string AfterUndoHeading = "### After an undo on the day";
     private const string WatchHeading = "## The watch";
     private const string ErrorLine = "\"@l\":\"(Error|Fatal)\"";
+    private const string RehearsalSummaryPath = PhaseFolder + "17-REHEARSAL-RECONCILIATION.md";
+    private const string TransfersPartlyThere = "Some of the old money transfers are in this database, but not all of them as they were imported. No transfer was added. Ask for help before running it again.";
 
     private static readonly string[] WatchDays = ["Day 1", "Day 2", "Day 3", "Day 5", "Day 8", "Day 11", "Day 14"];
 
@@ -65,8 +67,13 @@ public sealed partial class LegacyCutoverRunbookTests
         Fixed("Type the database name to continue:"),
         ("Orders: 91 would be imported, 0 skipped.", ["\"Orders\"", "would be imported", " skipped."]),
         ("Company expenses: 189 would be imported, 0 skipped.", ["\"Company expenses\"", "would be imported", " skipped."]),
+        ("Money transfers: 6 would be imported, 0 skipped.", ["\"Money transfers\"", "would be imported", " skipped."]),
         ("Orders: 91 imported, 0 skipped.", ["\"Orders\"", "\"imported\"", " skipped."]),
         ("Company expenses: 189 imported, 0 skipped.", ["\"Company expenses\"", "\"imported\"", " skipped."]),
+        ("Money transfers: 6 imported, 0 skipped.", ["\"Money transfers\"", "\"imported\"", " skipped."]),
+        Fixed("The people pairs are not the ones the owner confirmed (17 D-35). Nothing was written."),
+        Fixed("Ask the owner to confirm the new pairs, then run again."),
+        Fixed(TransfersPartlyThere),
         Fixed("Warning:"),
         Fixed("Transformed:"),
         Fixed("Listed:"),
@@ -77,7 +84,7 @@ public sealed partial class LegacyCutoverRunbookTests
         Fixed("The run was cancelled. Nothing partial was written"),
         Fixed("checking the backup and the restore"),
         ("in the step \"starting\"", ["The run was in the step", "\"starting\""]),
-        ("Saved so far: 0 orders, 0 company expenses.", ["Saved so far: ", " company expenses."]),
+        ("Saved so far: 0 orders, 0 company expenses, 0 money transfers.", ["Saved so far: ", " orders, ", " company expenses, ", " money transfers."]),
         Fixed("The run stopped on"),
         Fixed("Run it again after fixing the cause: what is already saved is skipped."),
         Fixed("The import stopped before its summary entry was saved."),
@@ -92,6 +99,7 @@ public sealed partial class LegacyCutoverRunbookTests
         Fixed("Cutover is blocked."),
         ("Order rows: 91 orders compared, 0 differ.", ["Order rows: ", " orders compared, ", " differ."]),
         ("People and times: 952 records compared, 0 differences.", ["People and times: ", " records compared, ", " differences."]),
+        ("Money on hand: 4 people compared, 0 differences.", ["Money on hand: ", " people compared, ", " differences."]),
         ("Written: the private report.", ["Written: the ", "\"private report\""]),
         ("Written: the committed summary.", ["Written: the ", "\"committed summary\""]),
         Fixed("Not written:"),
@@ -484,7 +492,62 @@ public sealed partial class LegacyCutoverRunbookTests
         ShouldHoldInOrder(step, "Rehearsal signed off", "nothing the tool is built from has changed", "Deployed");
         ShouldHoldInOrder(step, "rehearse again", "sign again");
         step.ShouldContain("csps-migrations.sql");
-        step.ShouldContain("17 D-04");
+        step.ShouldNotContain("Make no new staff account");
+        ShouldHoldInOrder(step, "Admins file", "All statuses", "which accounts exist");
+    }
+
+    [Fact]
+    public void TheAdminAccountsComeBeforeTheCount()
+    {
+        const string accounts = "Press **Add User**. 3 Admins and 1 Manager.\n";
+        const string count = "Wait 10 minutes after the last email. Read the three counts.\n-f action=offline\n";
+        const string backup = "Back up the database.\nRun Restore-BackupDrill.ps1.\n";
+        AccountOrderProblems(PlantedDay(accounts + count, backup)).ShouldBeEmpty();
+        AccountOrderProblems(PlantedDay(count, backup + accounts)).ShouldNotBeEmpty("Accounts made after the backup are lost by an undo.");
+        AccountOrderProblems(PlantedDay(accounts + count + accounts, backup)).ShouldNotBeEmpty("The page says once when the accounts are made.");
+
+        var runbook = MarkdownDoc.Read(RunbookPath);
+        AccountOrderProblems(runbook).ShouldBeEmpty();
+        var step = Step(runbook, 7);
+        ShouldHoldInOrder(
+            step,
+            "17 D-35", "No tool makes them", "Admins file", "Email an invitation", "17 D-37", "earlier try", "**Activate", "make no new one", "3 Admins and 1 Manager",
+            "enter nothing", "Wait 10 minutes after the last email", "the invitations included", "17 D-26", "three counts", "Users must be 4", "-f action=offline");
+        step.ShouldContain("Legacy staff 3");
+    }
+
+    [Fact]
+    public void AfterAnUndoTheThreeAccountsAreInactive()
+    {
+        var runbook = MarkdownDoc.Read(RunbookPath);
+
+        ShouldHoldInOrder(Between(runbook, AfterUndoHeading, "## "), "three Admin accounts", "active", "as soon as the site is open", "**Deactivate", "until the next try", "17 D-39");
+        ShouldHoldInOrder(Between(runbook, CannotHeading, AfterUndoHeading), "**Before the import has started.**", "Claude asks you", "three Admin accounts inactive", "**After the import has started.**");
+    }
+
+    [Fact]
+    public void TheSiteCertificateIsLookedAtBeforeTheDayIsNamed()
+    {
+        var step = Step(MarkdownDoc.Read(RunbookPath), 6);
+
+        ShouldHoldInOrder(step, "end date of its certificate", "2027-01-06", "wait or to go on", "17 D-30", "Say that today is the day");
+    }
+
+    [Fact]
+    public void TheBackupIsComparedWithOlderOnes()
+    {
+        var step = Step(MarkdownDoc.Read(RunbookPath), 8);
+
+        ShouldHoldInOrder(step, "back up the database", "Read-Host", "Get-FileHash", "SHA256", "Same as an older file: 0", "is an old file", DrillScript, "-ExpectedUsers 4");
+        ShouldHoldInOrder(step, "**Claude checks:**", "SHA-256", "earlier backup");
+    }
+
+    [Fact]
+    public void TheOldDataIsMadeReadOnlyRightBeforeTheDryRun()
+    {
+        var step = Step(MarkdownDoc.Read(RunbookPath), 9);
+
+        ShouldHoldInOrder(step, "every time", "Restore-LegacyReceipt.ps1 -MakeReadOnly", "without `TrustServerCertificate=True`", "-- dry-run --live");
     }
 
     [Fact]
@@ -674,6 +737,8 @@ public sealed partial class LegacyCutoverRunbookTests
             ("The import", "imported, 0 skipped."),
             (string.Empty, "typing slip"),
             ("The import", "Run a dry run first"),
+            ("The dry run or the import", "The people pairs are not the ones the owner confirmed"),
+            ("The dry run or the import", "Some of the old money transfers are in this database"),
             ("The dry run", "Fix the problem named by the step"),
             ("The dry run", "fails the same way again"),
             ("Any other refusal", "before the import has started"),
@@ -712,7 +777,106 @@ public sealed partial class LegacyCutoverRunbookTests
     {
         var step = Step(MarkdownDoc.Read(RunbookPath), 17);
 
-        ShouldHoldInOrder(step, "17 D-04", "after the sign-off", "Users page", "15 D-09", "first real order");
+        ShouldHoldInOrder(
+            step,
+            "17 D-04", "17 D-35", "after the sign-off", "link in the invitation", "Users page", "7 days", "**Resend Invitation**", "17 D-37", "temporary password", "15 D-09",
+            "signed in", "first real order");
+        step.ShouldNotContain("add each staff member");
+        step.ShouldNotContain("how many accounts you made");
+    }
+
+    [Fact]
+    public void TheRunbookUsesTheWordsOfTheSite()
+    {
+        var runbook = MarkdownDoc.Read(RunbookPath);
+        var users = File.ReadAllText(RepoRoot.PathOf("web/src/modules/admin/usersCopy.ts"));
+        foreach (var words in new[] { "Add User", "Email an invitation", "Create User", "Deactivate User", "Resend Invitation", "Invite pending", "Invite expired" })
+        {
+            runbook.ShouldContain(words, Case.Sensitive);
+            users.ShouldContain($"'{words}'", Case.Sensitive, $"The Users page no longer says '{words}'.");
+        }
+
+        ShouldHoldInOrder(Step(runbook, 14), "**My Money**", "**Transfers**", "six old transfers", "Legacy import");
+        var money = File.ReadAllText(RepoRoot.PathOf("web/src/modules/admin/moneyCopy.ts"));
+        money.ShouldContain("title: 'My Money'");
+        money.ShouldContain("transfers: 'Transfers'");
+    }
+
+    [Fact]
+    public void EveryLineWithTheTwoCountsNamesTheTransfersToo()
+    {
+        LinesWithoutTheTransfers("91 orders and 189 company expenses").Count.ShouldBe(1);
+        LinesWithoutTheTransfers("91 orders, 189 company expenses and 6 transfers").ShouldBeEmpty();
+
+        LinesWithoutTheTransfers(MarkdownDoc.Read(RunbookPath)).ShouldBeEmpty("A reader who sees 91 and 189 also needs the 6 transfers.");
+    }
+
+    [Fact]
+    public void ALeftOutRowIsExplainedInOneLine() =>
+        MarkdownDoc.Lines(Step(MarkdownDoc.Read(RunbookPath), 9))
+            .Count(static line => line.Contains("`Skipped:`", StringComparison.Ordinal) && line.Contains("left out on purpose", StringComparison.Ordinal) && line.Contains("already", StringComparison.Ordinal))
+            .ShouldBe(1, "One line says what both kinds of skipped mean.");
+
+    [Fact]
+    public void WrongPeopleOrHalfTheTransfersAddNothing()
+    {
+        var rows = StopRows(MarkdownDoc.Read(RunbookPath));
+
+        var people = rows.Where(static row => row.First.Contains("The people pairs are not the ones", StringComparison.Ordinal)).ShouldHaveSingleItem();
+        people.Exit.ShouldBe("2");
+        ShouldHoldInOrder(people.Action, "missing", "another email or role", "no names", "Before the import has started", "step 7", "new backup", "After the import has started", "The page stays up", "no new backup");
+        SaysUndo(people.Text).ShouldBeFalse();
+
+        var transfers = rows.Where(static row => row.First.Contains(TransfersPartlyThere, StringComparison.Ordinal)).ShouldHaveSingleItem();
+        transfers.Exit.ShouldBe("2, or 1");
+        ShouldHoldInOrder(transfers.Action, "No transfer was added", "17 D-38", "Paste the sentence", "do nothing else", "by hand", "The page stays up");
+
+        rows.ShouldNotContain(static row => row.Text.Contains("made too early", StringComparison.Ordinal), "The accounts are made before the import now.");
+        var lostEntry = rows.Where(static row => row.First.Contains("before its summary entry was saved", StringComparison.Ordinal)).ShouldHaveSingleItem();
+        ShouldHoldInOrder(lostEntry.Action, "use the one resume", "This database already holds the full legacy import.", "step 11");
+    }
+
+    [Fact]
+    public void TheReconcileRunsBeforeAnyoneRecordsATransfer()
+    {
+        var step = Step(MarkdownDoc.Read(RunbookPath), 11);
+
+        ShouldHoldInOrder(step, "before anyone records a money transfer", "looks like a mistake", "6 money transfers", "Money on hand: 4 people compared, 0 differences.");
+        ShouldHoldInOrder(step, "**Paste back:**", "\"Money on hand\" line", "**Claude checks:**", "4 people");
+    }
+
+    [Fact]
+    public void TheMoneyOfTheFourPeopleIsComparedWithTheRehearsal()
+    {
+        var step = Step(MarkdownDoc.Read(RunbookPath), 12);
+
+        ShouldHoldInOrder(step, "Money on hand", "four people", "the rehearsal's report", "the same", "Live report signed off");
+        step.ShouldNotContain("the matched person");
+    }
+
+    [Fact]
+    public void AnEntryWithoutOrdersAfterAResumeIsRight()
+    {
+        var step = Step(MarkdownDoc.Read(RunbookPath), 14);
+
+        ShouldHoldInOrder(step, "If you used the resume", "Legacy data imported", "`orders=0`", "`company-expenses=0`", "That is right", "the reconcile of step 11 decides");
+        var entry = File.ReadAllText(RepoRoot.PathOf($"{ToolFolder}/Importing/RunAuditEntry.cs"));
+        entry.ShouldContain("orders={counts.Orders}");
+        entry.ShouldContain("company-expenses={counts.CompanyExpenses}");
+    }
+
+    [Fact]
+    public void TheRunbookHoldsTheSignedPeopleAndTimesLine()
+    {
+        var signed = MarkdownDoc.Lines(MarkdownDoc.Read(RehearsalSummaryPath)).Where(static line => line.StartsWith("People and times: ", StringComparison.Ordinal)).ShouldHaveSingleItem();
+        var number = Regex.Match(signed, @"^People and times: (?<n>\d+) records compared, 0 differences\.$").Groups["n"].Value;
+        number.ShouldNotBeEmpty("The signed rehearsal compared its records with 0 differences.");
+        var runbook = MarkdownDoc.Read(RunbookPath);
+
+        Step(runbook, 11).ShouldContain(signed);
+        PeopleAndTimesNumber().Matches(runbook).Select(static match => match.Groups["n"].Value).Distinct(StringComparer.Ordinal)
+            .ShouldBe([number], "Every place that names the number has the signed one.");
+        PeopleAndTimesNumber().Match("951 records were compared").Groups["n"].Value.ShouldBe("951");
     }
 
     [Fact]
@@ -831,6 +995,55 @@ public sealed partial class LegacyCutoverRunbookTests
     [Fact]
     public void TheFingerprintBlockStopsWhenTheSecretWasNotSaved() =>
         ShouldHoldInOrder(Step(MarkdownDoc.Read(RunbookPath), 1), "gh secret set WEBDEPLOY_CERT_SHA256", "if ($LASTEXITCODE -ne 0) { throw", "Certificate ends:");
+
+    // On 2026-12-26 the block was pasted with the masked name still in it, so it asks for the name and checks its form.
+    [Fact]
+    public void TheFingerprintBlockAsksForTheServerName()
+    {
+        var step = Step(MarkdownDoc.Read(RunbookPath), 1);
+
+        ShouldHoldInOrder(step, "Read-Host", "-notmatch", "throw", "New-Object System.Net.Sockets.TcpClient($webDeploy, 8172)");
+        step.ShouldNotContain("in the third line");
+        step.ShouldNotContain("$webDeploy = 'win");
+        var form = NameForm().Match(step);
+        form.Success.ShouldBeTrue("The block checks the form of the name.");
+        Regex.IsMatch("win####." + SqlHostSuffix, form.Groups["form"].Value).ShouldBeFalse("The masked name is refused.");
+        Regex.IsMatch("win0000." + SqlHostSuffix, form.Groups["form"].Value).ShouldBeTrue();
+        Regex.IsMatch("win0000." + SqlHostSuffix + ":8172", form.Groups["form"].Value).ShouldBeFalse();
+    }
+
+    private static List<string> LinesWithoutTheTransfers(string text) =>
+        MarkdownDoc.Lines(text)
+            .Where(static line => Regex.IsMatch(line, @"\b91\b") && Regex.IsMatch(line, @"\b189\b") && !(Regex.IsMatch(line, @"\b6\b") && line.Contains("transfers", StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+
+    // The accounts are made in one place, before the wait, the counts, the page and the backup.
+    private static List<string> AccountOrderProblems(string runbook)
+    {
+        var day = Between(runbook, DayHeading, ScreenHeading);
+        var problems = new List<string>();
+        var from = 0;
+        foreach (var part in new[] { "**Add User**", "3 Admins and 1 Manager", "10 minutes after the last email", "three counts", "-f action=offline", "back up the database", DrillScript })
+        {
+            var at = day.IndexOf(part, from, StringComparison.OrdinalIgnoreCase);
+            if (at < 0)
+            {
+                problems.Add($"'{part}' is missing or out of order.");
+                continue;
+            }
+
+            from = at + part.Length;
+        }
+
+        if (Regex.Count(runbook, Regex.Escape("**Add User**")) != 1)
+        {
+            problems.Add("The runbook must say once when the accounts are made.");
+        }
+
+        return problems;
+    }
+
+    private static string PlantedDay(string step7, string step8) => $"{DayHeading}\n\n## Step 7. A\n\n{step7}\n## Step 8. B\n\n{step8}\n{ScreenHeading}\n";
 
     private static string Section(string runbook, string heading) => string.Join('\n', MarkdownDoc.SectionAfter(runbook, heading));
 
@@ -968,6 +1181,12 @@ public sealed partial class LegacyCutoverRunbookTests
         git.ExitCode.ShouldBe(0, "git ls-files failed.");
         return output.Split('\0', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
     }
+
+    [GeneratedRegex(@"\b(?<n>\d+) (records (were )?compared|included\b)", RegexOptions.CultureInvariant)]
+    private static partial Regex PeopleAndTimesNumber();
+
+    [GeneratedRegex(@"-notmatch '(?<form>[^'\n]+)'", RegexOptions.CultureInvariant)]
+    private static partial Regex NameForm();
 
     [GeneratedRegex(@"^## Step (?<number>\d+)\. \S", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
     private static partial Regex StepHeading();

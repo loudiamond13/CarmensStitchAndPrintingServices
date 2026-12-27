@@ -26,6 +26,7 @@ public sealed class LegacyDocsTests
     private const string MaskedSqlHost = "sql####.site4now.net";
     private const string MaskedDatabase = "db_…_cspsdb";
     private const char PesoSign = '₱';
+    private const string TransfersPartlyThere = "Some of the old money transfers are in this database, but not all of them as they were imported. No transfer was added. Ask for help before running it again.";
 
     private static readonly string[] RequiredSections =
     [
@@ -588,12 +589,11 @@ public sealed class LegacyDocsTests
             entry.ShouldContain(phrase, Case.Sensitive, $"'The summary audit entry' must say '{phrase}'.");
         }
 
-        const string partly = "Some of the old money transfers are in this database, but not all of them as they were imported. No transfer was added. Ask for help before running it again.";
         var refusals = string.Join('\n', SubsectionLines(doc, "### Refusals"));
-        refusals.ShouldContain($"| {partly} |", Case.Sensitive);
+        refusals.ShouldContain($"| {TransfersPartlyThere} |", Case.Sensitive);
         refusals.ShouldContain("17 D-38", Case.Sensitive);
         refusals.ShouldContain("exit code 1", Case.Sensitive, "The same sentence found while saving ends with another exit code.");
-        ToolSource().ShouldContain(partly, Case.Sensitive);
+        ToolSource().ShouldContain(TransfersPartlyThere, Case.Sensitive);
 
         string.Join('\n', MarkdownDoc.SectionAfter(doc, "## Run an interrupted rehearsal")).ShouldContain("The money transfers are saved last", Case.Sensitive);
     }
@@ -879,6 +879,101 @@ public sealed class LegacyDocsTests
             tool.ShouldContain(after, Case.Sensitive, $"The tool no longer prints: {after}");
         }
     }
+
+    [Fact]
+    public void LiveDryRunStepsExpectTheTransfersAndTheFourPeople()
+    {
+        var doc = MarkdownDoc.Read(LiveDryRunPath);
+
+        var pass = string.Join('\n', MarkdownDoc.SectionAfter(doc, "## What a pass looks like"));
+        foreach (var line in new[] { "Orders: 91 would be imported, 0 skipped.", "Company expenses: 189 would be imported, 0 skipped.", "Money transfers: 6 would be imported, 0 skipped." })
+        {
+            pass.ShouldContain($"`{line}`", Case.Sensitive, $"The pass must show '{line}'.");
+        }
+
+        pass.ShouldContain("all three count lines", Case.Sensitive);
+        ToolSource().ShouldContain("\"Money transfers\"", Case.Sensitive);
+
+        var people = string.Join('\n', MarkdownDoc.SectionAfter(doc, "## The people check"));
+        people.ShouldContain("four matches by email and one unmatched user (17 D-35)", Case.Sensitive);
+        people.ShouldContain("before this dry run", Case.Sensitive, "The three accounts must be on the live site first.");
+        people.ShouldNotContain("15 D-30", Case.Sensitive);
+
+        var messages = string.Join('\n', MarkdownDoc.SectionAfter(doc, "## Messages that stop the run"));
+        messages.ShouldContain($"| {TransfersPartlyThere} |", Case.Sensitive);
+        messages.ShouldContain("17 D-38", Case.Sensitive);
+        messages.ShouldNotContain("Fix it before Phase 17", Case.Sensitive);
+
+        string.Join('\n', MarkdownDoc.SectionAfter(doc, "## What to paste back")).ShouldContain("the three `would be imported` lines", Case.Sensitive);
+    }
+
+    [Fact]
+    public void LiveDryRunStepsMakeTheOldDataReadOnlyFirstAndKeepTheCertificateCheck()
+    {
+        var doc = MarkdownDoc.Read(LiveDryRunPath);
+
+        var run = string.Join('\n', MarkdownDoc.SectionAfter(doc, "## Run the dry run"));
+        var readOnly = run.IndexOf("Restore-LegacyReceipt.ps1 -MakeReadOnly", StringComparison.Ordinal);
+        readOnly.ShouldBeGreaterThanOrEqualTo(0, "The read-only step comes first.");
+        run.IndexOf("every time", StringComparison.Ordinal).ShouldBeInRange(0, readOnly);
+        run.IndexOf("-- dry-run --live", StringComparison.Ordinal).ShouldBeGreaterThan(readOnly);
+
+        string.Join('\n', MarkdownDoc.SectionAfter(doc, "## Before you start")).ShouldContain("without `TrustServerCertificate=True`", Case.Sensitive);
+        string.Join('\n', MarkdownDoc.SectionAfter(doc, "## If it cannot connect")).ShouldContain("Never import with it", Case.Sensitive);
+    }
+
+    [Fact]
+    public void RehearsalStepsQuoteTheMoneyOnHandLineOfTheTool()
+    {
+        MarkdownDoc.Read(RehearsalPath).ShouldContain("`Money on hand: {n} people compared, {m} differences.`", Case.Sensitive);
+        CodeHoldsPartsInOrder(ToolSource(), ["Money on hand: ", " people compared, ", " differences."]).ShouldBeTrue("The tool no longer prints the money on hand line.");
+    }
+
+    [Fact]
+    public void LegacyMappingSaysTheTransfersAreImported()
+    {
+        var text = MarkdownDoc.Read(MappingPath);
+
+        var transfers = string.Join('\n', MarkdownDoc.SectionAfter(text, "## MoneyTransfers"));
+        foreach (var phrase in new[]
+        {
+            "17 D-36", "17 D-35", "The 6 are imported", "Manila date", "no note", "not a hand-over", "created time is the transfer date (D-33)", "Legacy import",
+            "one transaction with the closing audit entry", "No old id is kept", "Replaced by 17 D-36 (owner, 2026-12-26)",
+        })
+        {
+            transfers.ShouldContain(phrase, Case.Sensitive, $"'## MoneyTransfers' must say '{phrase}'.");
+        }
+
+        var money = string.Join('\n', SubsectionLines(text, "### Money on hand and transfers"));
+        money.ShouldContain("The 6 transfers count for the matched people (17 D-36)", Case.Sensitive);
+        money.ShouldContain("Replaced by 17 D-36 (owner, 2026-12-26)", Case.Sensitive);
+
+        var paid = string.Join('\n', MarkdownDoc.SectionAfter(text, "## Paid by and creator attribution (MIG-10)"));
+        paid.ShouldContain("the 6 are imported (17 D-36)", Case.Sensitive);
+        foreach (var heading in new[] { "## Proposals", "## Open questions for the owner", "## Rulings real data stresses" })
+        {
+            string.Join('\n', MarkdownDoc.SectionAfter(text, heading)).ShouldContain("Replaced by 17 D-36 (owner, 2026-12-26)", Case.Sensitive, $"'{heading}' must name the new ruling.");
+        }
+    }
+
+    [Fact]
+    public void LegacyMappingNamesTheNewRulingWhereverAnOldOneIsReplaced()
+    {
+        OldRulingLines("All 6 transfers are skipped (D-36).").Count.ShouldBe(1);
+        OldRulingLines("Of the 5 legacy users, only Legacy staff 5 matches (D-30).").Count.ShouldBe(1);
+        OldRulingLines("The 6 transfers were skipped (D-36). Replaced by 17 D-36.").ShouldBeEmpty();
+
+        OldRulingLines(MarkdownDoc.Read(MappingPath)).ShouldBeEmpty("A line with an old people or transfer ruling also names 17 D-35 or 17 D-36.");
+    }
+
+    // Lines that tell the old transfer or people rule without the ruling of 2026-12-26 beside it.
+    private static List<string> OldRulingLines(string text) =>
+        MarkdownDoc.Lines(text)
+            .Where(static line => !line.Contains("17 D-35", StringComparison.Ordinal) && !line.Contains("17 D-36", StringComparison.Ordinal))
+            .Where(static line =>
+                Regex.IsMatch(line, @"^(?=.*\btransfers?\b)(?=.*(\bskip(ped|ping)?\b|holder on both sides|both sides are the holder|cannot import))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+                || Regex.IsMatch(line, @"only Legacy staff 5|4 of 5 legacy users|Four of the five legacy users|4 of the 5 legacy users", RegexOptions.CultureInvariant))
+            .ToList();
 
     // Every source file of the import tool, as one text.
     private static string ToolSource() =>
