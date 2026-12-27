@@ -346,7 +346,7 @@ public sealed class PeopleGateTests
         {
             run.ExitCode.ShouldBe(Program.Refused);
             run.Output.ShouldBeEmpty();
-            run.Error.ShouldContain("not the ones the owner confirmed");
+            run.Error.ShouldStartWith("The people pairs are not the ones the owner confirmed (17 D-35). Nothing was written." + Environment.NewLine);
             run.Error.Split(Environment.NewLine).Where(static text => text.StartsWith("Legacy staff", StringComparison.Ordinal)).ShouldBe([line]);
             run.Error.ShouldNotContain("SENTINEL", Case.Insensitive);
             run.Error.ShouldNotContain("example.invalid");

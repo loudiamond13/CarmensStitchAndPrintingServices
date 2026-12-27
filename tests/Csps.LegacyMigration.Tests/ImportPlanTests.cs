@@ -260,7 +260,7 @@ public sealed partial class ImportPlanTests
         var plan = Plan(set);
 
         plan.Skipped.ShouldContain(new SkippedRow(PlanReasons.Images, "4", PlanReasons.ImageNotImported, "15 D-17"));
-        plan.Skipped.ShouldContain(new SkippedRow(PlanReasons.Users, "Legacy staff 1", PlanReasons.UserNotImported, "15 D-30"));
+        plan.Skipped.ShouldContain(new SkippedRow(PlanReasons.Users, "Legacy staff 1", PlanReasons.UserNotImported, "17 D-35"));
         plan.Skipped.ShouldContain(new SkippedRow(LegacyReasons.OrderItems, "1", LegacyReasons.ItemDoneFlagDropped, "15 D-40"));
         plan.Skipped.ShouldContain(new SkippedRow(PlanReasons.Statuses, "1", PlanReasons.StatusCategoryDropped, "15 D-18"));
         plan.Skipped.ShouldContain(new SkippedRow(PlanReasons.OrderTypes, "2", PlanReasons.OrderTypeUnused, "15 D-41"));
