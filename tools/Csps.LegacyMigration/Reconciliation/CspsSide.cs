@@ -103,7 +103,11 @@ internal sealed record CspsOrder(
     Guid? UpdatedById = null,
     DateTimeOffset? UpdatedAtUtc = null,
     DateTimeOffset StatusChangedAtUtc = default,
-    IReadOnlyList<CspsStatusChange>? StatusChanges = null);
+    IReadOnlyList<CspsStatusChange>? StatusChanges = null)
+{
+    /// <summary>Gets how many refunds it holds. The import makes none.</summary>
+    public int RefundCount { get; init; }
+}
 
 /// <summary>One company expense of the target that carries a legacy id.</summary>
 /// <param name="LegacyId">The legacy expense id.</param>
