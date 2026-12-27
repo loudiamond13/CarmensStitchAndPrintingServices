@@ -16,6 +16,7 @@ namespace Csps.LegacyMigration.Importing;
 internal static class TransferImporter
 {
     private static readonly Error AlreadyThere = Error.Conflict("transfers.already-there", "The money transfers are already there.");
+    private static readonly Error PartlyThere = Error.Conflict("transfers.partly-there", TargetFacts.TransfersPartlyThereSentence);
 
     /// <summary>Imports the money transfers, or counts them in a dry run.</summary>
     /// <param name="provider">The tool's service provider.</param>
@@ -24,7 +25,7 @@ internal static class TransferImporter
     /// <param name="progress">Where the run notes the transfer it reached.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <param name="closing">The closing entry of the run. The transfers are written only when they are its closing unit; otherwise they were already there.</param>
-    /// <returns>The counts.</returns>
+    /// <returns>The counts, and a failure when only some of the transfers are there (17 D-38).</returns>
     public static async Task<ImportCounts> RunAsync(
         IServiceProvider provider,
         IEnumerable<MappedMoneyTransfer> transfers,
@@ -62,7 +63,9 @@ internal static class TransferImporter
                 cancellationToken).ConfigureAwait(false);
             if (result.IsFailure)
             {
-                return new ImportCounts(0, rows.Count);
+                return result.Error == PartlyThere
+                    ? new ImportCounts(0, 0, new ImportFailure(LegacyReasons.Transfers, rows[0].LegacyId, PartlyThere.Code, []))
+                    : new ImportCounts(0, rows.Count);
             }
         }
 
@@ -75,9 +78,10 @@ internal static class TransferImporter
     {
         var context = services.GetRequiredService<CspsDbContext>();
         await services.GetRequiredService<IStaffMoneyLock>().LockAsync(cancellationToken).ConfigureAwait(false);
-        if (TransferPresence.Of(rows, await TransferPresence.ReadAsync(context, cancellationToken).ConfigureAwait(false)) != TransferState.None)
+        var state = TransferPresence.Of(rows, await TransferPresence.ReadAsync(context, cancellationToken).ConfigureAwait(false));
+        if (state != TransferState.None)
         {
-            return Result.Failure<int>(AlreadyThere);
+            return Result.Failure<int>(state == TransferState.All ? AlreadyThere : PartlyThere);
         }
 
         var now = services.GetRequiredService<TimeProvider>().GetUtcNow();

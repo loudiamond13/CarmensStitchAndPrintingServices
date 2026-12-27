@@ -22,6 +22,9 @@ internal sealed partial record TargetFacts(
     /// <summary>The sentence the tool prints when a second real import is refused (16 D-34).</summary>
     public const string AlreadyImportedSentence = "This database already holds the full legacy import.";
 
+    /// <summary>The sentence the tool prints when the target holds only some of the old money transfers, or changed ones (17 D-38).</summary>
+    public const string TransfersPartlyThereSentence = "Some of the old money transfers are in this database, but not all of them as they were imported. No transfer was added. Ask for help before running it again.";
+
     /// <summary>Reads the facts.</summary>
     /// <param name="context">The context over the target.</param>
     /// <param name="cancellationToken">Cancels the read.</param>

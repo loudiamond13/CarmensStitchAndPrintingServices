@@ -168,6 +168,13 @@ internal static class ImportCommand
 
         run.Progress.Enter(RunStep.SavingTransfers);
         var transfers = await TransferImporter.RunAsync(run.Provider, plan.Transfers, run.DryRun, run.Progress, cancellationToken, closing).ConfigureAwait(false);
+        if (transfers.Failure is not null)
+        {
+            // The only refusal of this step: some of the transfers came into the target during the run.
+            await run.Log.RefusedAsync(TargetFacts.TransfersPartlyThereSentence).ConfigureAwait(false);
+            return Program.Failed;
+        }
+
         await run.Log.TransfersAsync(transfers).ConfigureAwait(false);
 
         if (run.DryRun && await run.Guard.AfterDryRunAsync(reading.Hashes, cancellationToken).ConfigureAwait(false) is { } notSaved)
@@ -236,7 +243,7 @@ internal static class ImportCommand
         return new Reading(set, people, names, plan, facts, new RunFacts(RunFingerprints.PlanHash(plan, facts), RunFingerprints.StaffFingerprint(people)), []);
     }
 
-    // The refusals a read can lead to, in order: the people changed, a rejected row, and (real run only) a target that already holds everything.
+    // The refusals a read can lead to, in order: the people changed, a rejected row, only some of the old transfers in the target, and (real run only) a target that already holds everything.
     private static async Task<int?> RefuseAsync(RunContext run, Reading reading)
     {
         if (reading.PeopleDifferences.Count > 0)
@@ -248,6 +255,12 @@ internal static class ImportCommand
         if (reading.Plan.Rejected.Count > 0)
         {
             await run.Log.RejectedAsync(reading.Plan.Rejected).ConfigureAwait(false);
+            return Program.Refused;
+        }
+
+        if (reading.Existing.TransferStateOf(reading.Plan) == TransferState.Some)
+        {
+            await run.Log.RefusedAsync(TargetFacts.TransfersPartlyThereSentence).ConfigureAwait(false);
             return Program.Refused;
         }
 
