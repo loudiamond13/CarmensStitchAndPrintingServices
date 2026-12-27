@@ -100,6 +100,21 @@ public sealed class ReconcilerIndependenceTests
         Offences(text + "\nvar stamps = LegacyAttribution.ForOrder(order);", ImportNames).ShouldBe(["LegacyAttribution"]);
     }
 
+    // The same for the files that compare the money transfers and each person's money on hand, with every name of the transfer import.
+    [Theory]
+    [InlineData("TransferComparison.cs")]
+    [InlineData("MoneyOnHandComparison.cs")]
+    public void TheScanCatchesATransferImportNamePlantedInAFileOfTheTransferCheck(string name)
+    {
+        var text = File.ReadAllText(ReconcilerFiles().Single(file => Path.GetFileName(file) == name));
+
+        Offences(text, ImportNames).ShouldBeEmpty();
+        foreach (var planted in new[] { "TransferImporter", "TransferPresence", "TransferState", "StoredTransfer", "MappedMoneyTransfer", "MoneyTransferImport", "TargetFacts", "ConfirmedPeople", "StaffDisplayNames" })
+        {
+            Offences($"{text}\n// works like {planted}", ImportNames).ShouldBe([planted]);
+        }
+    }
+
     [Fact]
     public void NoReconcilerMemberSignatureUsesATypeOfTheImport()
     {

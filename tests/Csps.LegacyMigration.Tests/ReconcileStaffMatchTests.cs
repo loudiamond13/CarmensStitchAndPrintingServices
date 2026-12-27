@@ -1,7 +1,9 @@
+using Csps.Application.Security;
 using Csps.Domain.Identity;
 using Csps.Legacy.Shared.Mapping;
 using Csps.Legacy.Shared.People;
 using Csps.Legacy.Shared.Source;
+using Csps.LegacyMigration.Importing;
 using Csps.LegacyMigration.Reconciliation;
 using CheckPeople = Csps.LegacyMigration.Reconciliation.LegacyPersonLookup;
 
@@ -269,6 +271,75 @@ public sealed class ReconcileStaffMatchTests
 
         texts.Select(row => people.Resolve(row.Text).ReasonKey).Distinct().ShouldBe(LegacyPeople.ReasonKeys, ignoreOrder: true);
     }
+
+    [Fact]
+    public void TheFivePeopleTheOwnerConfirmedGetTheSameAccountsFromTheImportAndTheCheck()
+    {
+        var fourth = new Guid("aaaaaaaa-0000-0000-0000-000000000004");
+        var users = Enumerable.Range(1, 5).Select(static number => User($"U{number}", $"person-{number}@example.invalid", number == 3 ? string.Empty : $"Person-{number}@example.invalid", $"Old{number}", "Person")).ToList();
+        FullAspNetRolesRow[] roles = [new() { Id = "R1", Name = "Admin" }, new() { Id = "R2", Name = "Company" }];
+        var userRoles = users.ConvertAll(static user => new FullAspNetUserRolesRow { UserId = user.Id, RoleId = user.Id == "U3" ? "R2" : "R1" });
+        LiveStaff[] live =
+        [
+            new(fourth, "person-5@example.invalid", "New5", "Person", Roles.Manager, true, false),
+            new(AccountC, "person-4@example.invalid", "New4", "Person", Roles.Admin, true, false),
+            new(AccountB, "person-2@example.invalid", "New2", "Person", Roles.Admin, true, false),
+            new(AccountA, "person-1@example.invalid", "New1", "Person", Roles.Admin, true, false),
+        ];
+
+        var people = LegacyPeople.Build(users, roles, userRoles, live);
+        var own = UserMatcher.Match(users, [.. live.Select(static account => new StaffAccount(account.Id, account.Email, account.FirstName, account.LastName, account.IsActive, account.IsDeleted))]);
+
+        ConfirmedPeople.OwnerConfirmed.Differences(people).ShouldBeEmpty();
+        Guid?[] expected = [AccountA, AccountB, null, AccountC, fourth];
+        people.Pairs.Select(static pair => pair.MatchedStaffId).ShouldBe(expected);
+        own.Select(static match => match.StaffId).ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData("ana.one", 1)]
+    [InlineData(" ANA.ONE ", 1)]
+    [InlineData("ana.two", 2)]
+    [InlineData("Ana Reyes", 0)]
+    [InlineData("ANA   REYES", 0)]
+    [InlineData("ana\treyes", 0)]
+    [InlineData("ANA\u00a0REYES", 0)]
+    [InlineData("AnaReyes", 0)]
+    public void TwoPeopleWhoseNamesDifferOnlyInLetterCaseOrSpacesResolveTheSameOnBothSides(string text, int person)
+    {
+        FullAspNetUsersRow[] users =
+        [
+            User("U1", "ana.one", "ana-1@example.invalid", "Ana", "Reyes"),
+            User("U2", "ana.two", "ana-2@example.invalid", " ANA ", " reyes"),
+        ];
+        StaffAccount[] staff = [Account(AccountA, "ana-1@example.invalid", "Ana", "Reyes"), Account(AccountB, "ana-2@example.invalid", "ANA", "reyes ")];
+        var expected = person switch { 1 => AccountA, 2 => AccountB, _ => LegacyHolder.Id };
+
+        LegacyPeople.Build(users, [], [], Live(staff)).Resolve(text).UserId.ShouldBe(expected);
+        new CheckPeople(users, staff).IdFor(text).ShouldBe(expected);
+    }
+
+    // With no email the account is found by its name, so two accounts with one name stay unmatched and the inner spaces of a name count.
+    [Theory]
+    [InlineData("Mary Ann", "MARY ANN", true)]
+    [InlineData("Mary Ann", " mary ann ", true)]
+    [InlineData("Mary Ann", "Mary  Ann", false)]
+    [InlineData("Mary Ann", "MaryAnn", false)]
+    public void TwoAccountsWhoseNamesDifferOnlyInLetterCaseOrSpacesPairTheSameOnBothSides(string first, string second, bool same)
+    {
+        FullAspNetUsersRow[] users = [User("U1", "mary.user", null, "Mary Ann", "Cruz")];
+        StaffAccount[] staff = [Account(AccountA, null, first, "Cruz"), Account(AccountB, null, second, "cruz")];
+        Guid? expected = same ? null : AccountA;
+
+        var pair = LegacyPeople.Build(users, [], [], Live(staff)).Pairs.ShouldHaveSingleItem();
+        var match = UserMatcher.Match(users, staff).ShouldHaveSingleItem();
+
+        (pair.MatchedStaffId, pair.Ambiguous).ShouldBe((expected, same));
+        (match.StaffId, match.Ambiguous).ShouldBe((expected, same));
+    }
+
+    private static List<LiveStaff> Live(IEnumerable<StaffAccount> staff) =>
+        [.. staff.Select(static account => new LiveStaff(account.Id, account.Email, account.FirstName, account.LastName, "Admin", account.IsActive, account.IsDeleted))];
 
     private static FullAspNetUsersRow User(string id, string userName, string? email, string first, string last) =>
         new() { Id = id, UserName = userName, Email = email, FirstName = first, LastName = last };
