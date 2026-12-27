@@ -15,7 +15,8 @@ namespace Csps.LegacyMigration.Importing;
 /// <summary>
 /// The <c>dry-run</c> and <c>import</c> verbs. Both read the legacy restore and the people of the target, then stop before anything is written
 /// if the people pairs are not the confirmed ones (16 D-46). Both then build the <see cref="ImportPlan"/> over every row (16 D-01) and run the
-/// read-only reference lookups (16 D-53); a rejected row stops the run. A real run is also refused when the target already holds every legacy
+/// read-only reference lookups (16 D-53); a rejected row stops the run, and so does a record of an earlier import that names another account than this
+/// run would give it. A real run is also refused when the target already holds every legacy
 /// order, company expense and money transfer (16 D-34). The dry run then counts. The import lists the staff orders in the target (16 D-08) and writes: Garments
 /// first, then each order in its own transaction in legacy id order, then the company expenses in batches, then all money transfers at once
 /// (17 D-36). Before anything is read, the backup file, the restore and its read-only flag are checked (16 D-07, P10). A real run also needs a passing dry run from the last hour on the same
@@ -243,7 +244,7 @@ internal static class ImportCommand
         return new Reading(set, people, names, plan, facts, new RunFacts(RunFingerprints.PlanHash(plan, facts), RunFingerprints.StaffFingerprint(people)), []);
     }
 
-    // The refusals a read can lead to, in order: the people changed, a rejected row, only some of the old transfers in the target, and (real run only) a target that already holds everything.
+    // The refusals a read can lead to, in order: the people changed, a rejected row, only some of the old transfers in the target, records there on another account, and (real run only) a target that already holds everything.
     private static async Task<int?> RefuseAsync(RunContext run, Reading reading)
     {
         if (reading.PeopleDifferences.Count > 0)
@@ -261,6 +262,12 @@ internal static class ImportCommand
         if (reading.Existing.TransferStateOf(reading.Plan) == TransferState.Some)
         {
             await run.Log.RefusedAsync(TargetFacts.TransfersPartlyThereSentence).ConfigureAwait(false);
+            return Program.Refused;
+        }
+
+        if (ImportedPeople.Differ(reading.Plan, reading.Existing.People))
+        {
+            await run.Log.RefusedAsync(TargetFacts.OtherAccountSentence).ConfigureAwait(false);
             return Program.Refused;
         }
 

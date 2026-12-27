@@ -1,6 +1,7 @@
 using Csps.Application.Security;
 using Csps.Domain.Identity;
 using Csps.Legacy.Testing;
+using Csps.LegacyMigration.Planning;
 using Microsoft.EntityFrameworkCore;
 
 namespace Csps.LegacyMigration.Tests;
@@ -100,6 +101,18 @@ public sealed class ImportedPeopleTests
             finished.ExitCode.ShouldBe(Program.Succeeded, finished.Error);
             (await harness.OrderCountAsync()).ShouldBe(3);
         }
+    }
+
+    [Fact]
+    public void RecordsOfOneMomentAreCountedForEachAccountAndARecordOfAnotherMomentIsLeftOut()
+    {
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+        var at = new DateTimeOffset(2025, 3, 1, 8, 0, 0, TimeSpan.Zero);
+        RecordPeople Item(Guid person, int minutes = 0) => new(RecordKind.Item, "ORD-2025-L0001", person, at.AddMinutes(minutes));
+        RecordPeople[] planned = [Item(first), Item(first), Item(second)];
+
+        ImportedPeople.Differ(planned, [Item(second), Item(first), Item(first), Item(Guid.NewGuid(), 1)]).ShouldBeFalse();
+        ImportedPeople.Differ(planned, [Item(first), Item(second), Item(second)]).ShouldBeTrue();
     }
 
     private static async Task AssertRefusedAsync(ToolHarness harness)
