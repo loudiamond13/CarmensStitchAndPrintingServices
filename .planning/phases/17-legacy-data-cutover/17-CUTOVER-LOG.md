@@ -1,6 +1,6 @@
 # Phase 17 cutover log
 
-*Created: 2026-12-24T07:57:35-06:00 · Updated: 2026-12-26T19:40:19-06:00*
+*Created: 2026-12-24T07:57:35-06:00 · Updated: 2026-12-26T19:44:53-06:00*
 
 Dates, exit codes, run numbers and counts only. No names, amounts, emails, order numbers or connection details. The full report of each run stays private in the owner's local folder.
 
@@ -55,5 +55,6 @@ Host support answered the ticket of runbook step 4 on 2026-12-24. The answer rea
 | Undo practice passed | 2026-12-26 | Route A, with the Restore icon beside the live database. The panel said success. After it: level 170, snapshot 1, the app login has only its two roles and its name is unchanged. Opening run 52037989213 is green, /health was Healthy, and the owner signed in. Orders 0 and users 1, the same as before. Not compared: the quote requests, all tests (17 D-31). Not told yet: whether the page warned that it overwrites, and whether an Undelete button shows | Yes |
 | Ready for the day | 2026-12-26 | The owner named today (17 D-32). Rehearsal commit 909edbdc22c68dd1398f2dc78abffcbe00618e2c with no change since in the tool or what it is built from. Release deploy-20261227005316-26d850c is live. The code equals main, and CI on main is green. Way back: Route A, over the live database. No lines of an earlier try. No Deploy run in progress. The host's Web Deploy certificate ends 2027-05-15 | Yes |
 | Page up | 2026-12-26 | Counts read before it: 0 orders, 1 user, 1 quote request (a test). The old data on the owner's PC is present and read-only. The owner said to pause before the 10 minutes of 17 D-26 were over: the last email was the sign-in code, and it had arrived. Both pages answered 503 with "back in a minute". Run 52039290427, green | Yes |
+| Fresh backup | 2026-12-26 | Made while the page was up. File csps-live-before-import-new.bak, SHA-256 starts 1bd8e8e6. The drill said "All checks passed": 0 orders, 1 user, 1 quote request, the last migration, 56 tables, 409 rows. The first file given was the practice backup again (same SHA-256), so it was not used | Yes, from the owner's paste |
 
 The CI package of this commit is kept until 2027-01-07 (local time). The owner saved its database script on 2026-12-26. The audit exceptions in docs/audit-exceptions.json run out on 2027-01-27: after that date CI fails until the owner renews them.
