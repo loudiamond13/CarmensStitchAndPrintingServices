@@ -32,6 +32,9 @@ internal sealed partial class LegacyPersonLookup
         }
     }
 
+    /// <summary>Gets the id of every staff account paired with a legacy user.</summary>
+    public IReadOnlyCollection<Guid> Accounts => _staffIdByUser.Values;
+
     /// <summary>Gives the legacy user a person text names.</summary>
     /// <param name="personText">A person text of a legacy row.</param>
     /// <returns>The legacy user id, or null when the text names no user or more than one.</returns>

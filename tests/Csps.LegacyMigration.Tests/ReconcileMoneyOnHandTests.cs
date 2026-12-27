@@ -39,7 +39,7 @@ public sealed class ReconcileMoneyOnHandTests
         result.Unexplained.ShouldBeEmpty();
         // Ada received 800.00, paid the rent of 120.00, got 125.50 and sent 500.00 twice: 800 - 120 + 125.50 - 1000.
         // Bea received 100.00, paid the thread of 200.00, got 500.00 twice and sent 125.50: 100 - 200 + 1000 - 125.50.
-        Figures(result).ShouldBe([(Ada, 800m, 120m, -194.5m), (Bea, 100m, 200m, 774.5m)]);
+        Figures(result).ShouldBe([(Ada, 800m, 120m, 125.5m, 1000m, -194.5m), (Bea, 100m, 200m, 1000m, 125.5m, 774.5m)]);
         result.SummaryLines().ShouldContain("Money on hand: 2 people compared, 0 differences.");
     }
 
@@ -100,7 +100,7 @@ public sealed class ReconcileMoneyOnHandTests
 
         var result = sides.Compare();
 
-        Figures(result).ShouldBe([(Ada, 0m, 120m, -1120m), (Bea, 100m, 200m, 900m)]);
+        Figures(result).ShouldBe([(Ada, 0m, 120m, 0m, 1000m, -1120m), (Bea, 100m, 200m, 1000m, 0m, 900m)]);
         // The old system has no removed transfer, so the missing 125.50 is a difference for both.
         Lines(result).Select(static line => line.Reason).ShouldBe(["money on hand: transfers in differs", "money on hand: transfers out differs"], ignoreOrder: true);
     }
@@ -115,7 +115,7 @@ public sealed class ReconcileMoneyOnHandTests
         var result = sides.Compare();
 
         Lines(result).ShouldBeEmpty();
-        Figures(result).ShouldBe([(Ada, 0m, 120m, -994.5m), (Bea, 100m, 0m, 974.5m)]);
+        Figures(result).ShouldBe([(Ada, 0m, 120m, 125.5m, 1000m, -994.5m), (Bea, 100m, 0m, 1000m, 125.5m, 974.5m)]);
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public sealed class ReconcileMoneyOnHandTests
 
         var result = sides.Compare();
 
-        Figures(result).ShouldBe([(Ada, 0m, 0m, 0m), (Bea, 0m, 0m, 0m)]);
+        Figures(result).ShouldBe([(Ada, 0m, 0m, 0m, 0m, 0m), (Bea, 0m, 0m, 0m, 0m, 0m)]);
         result.SummaryLines().ShouldContain("Money on hand: 2 people compared, 0 differences.");
     }
 
@@ -151,7 +151,7 @@ public sealed class ReconcileMoneyOnHandTests
 
             result.Unexplained.ShouldBeEmpty();
             Figures(result).ShouldBe(await AppFiguresAsync(harness, first, second));
-            Figures(result).ShouldBe([(first, 0m, 120m, -494.5m), (second, 800m, 200m, 974.5m)], ignoreOrder: true);
+            Figures(result).ShouldBe([(first, 0m, 120m, 125.5m, 500m, -494.5m), (second, 800m, 200m, 500m, 125.5m, 974.5m)], ignoreOrder: true);
             result.SummaryLines().ShouldContain("Money on hand: 2 people compared, 0 differences.");
         }
     }
@@ -167,7 +167,7 @@ public sealed class ReconcileMoneyOnHandTests
             var result = await ReconcileAsync(harness);
 
             Figures(result).ShouldBe(await AppFiguresAsync(harness, first, second));
-            Figures(result).ShouldBe([(first, 0m, 0m, -500m), (second, 0m, 0m, 500m)], ignoreOrder: true);
+            Figures(result).ShouldBe([(first, 0m, 0m, 0m, 500m, -500m), (second, 0m, 0m, 500m, 0m, 500m)], ignoreOrder: true);
             Lines(result).Select(static line => line.Reason).ShouldBe(["money on hand: paid, transfers in differ", "money on hand: received, paid, transfers out differ"], ignoreOrder: true);
         }
     }
@@ -198,18 +198,18 @@ public sealed class ReconcileMoneyOnHandTests
 
     private static List<UnexplainedLine> Lines(ReconciliationResult result) => [.. result.Unexplained.Where(static line => line.Area == Area)];
 
-    private static List<(Guid UserId, decimal Received, decimal Paid, decimal Change)> Figures(ReconciliationResult result) =>
-        [.. result.PersonMoney.Select(static person => (person.UserId, person.Received, person.Paid, person.Change))];
+    private static List<(Guid UserId, decimal Received, decimal Paid, decimal In, decimal Out, decimal Change)> Figures(ReconciliationResult result) =>
+        [.. result.PersonMoney.Select(static person => (person.UserId, person.Received, person.Paid, person.TransfersIn, person.TransfersOut, person.Change))];
 
     // The app's own reader, in the order of the ids, as the check lists them.
-    private static async Task<List<(Guid UserId, decimal Received, decimal Paid, decimal Change)>> AppFiguresAsync(ToolHarness harness, params Guid[] people)
+    private static async Task<List<(Guid UserId, decimal Received, decimal Paid, decimal In, decimal Out, decimal Change)>> AppFiguresAsync(ToolHarness harness, params Guid[] people)
     {
         var provider = MigrationHost.Build(harness.Target.ConnectionString, TimeProvider.System, "test", dryRun: true);
         await using (provider.ConfigureAwait(false))
         {
             await using var scope = provider.CreateAsyncScope();
             var sums = await scope.ServiceProvider.GetRequiredService<IStaffMoneyReader>().GetSumsAsync(people, TestContext.Current.CancellationToken);
-            return [.. sums.OrderBy(static row => row.UserId).Select(static row => (row.UserId, row.Received, row.OrderExpensesPaid + row.CompanyExpensesPaid, row.Balance()))];
+            return [.. sums.OrderBy(static row => row.UserId).Select(static row => (row.UserId, row.Received, row.OrderExpensesPaid + row.CompanyExpensesPaid, row.TransfersIn, row.TransfersOut, row.Balance()))];
         }
     }
 

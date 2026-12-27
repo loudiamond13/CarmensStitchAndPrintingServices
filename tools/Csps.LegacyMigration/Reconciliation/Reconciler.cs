@@ -1,5 +1,4 @@
 using System.Globalization;
-using Csps.Domain.Identity;
 using Csps.Domain.Time;
 using Csps.Legacy.Shared.Source;
 
@@ -28,6 +27,7 @@ internal static class Reconciler
         var transfers = TransferComparison.Compare(legacy, csps);
         List<AttributionGap> gaps = [.. AttributionGaps(csps), .. transfers.Gaps];
         var attribution = AttributionComparison.Compare(legacy, csps);
+        var money = MoneyOnHandComparison.Compare(legacy, csps);
         var missingStored = legacy.Orders.Where(static order => order.TotalAmount is null).Select(static order => order.OrderId).ToList();
 
         var unexplained = new List<UnexplainedLine>();
@@ -40,10 +40,11 @@ internal static class Reconciler
         unexplained.AddRange(transfers.Lines);
         unexplained.AddRange(TextComparison.Compare(legacy, csps).Unexplained);
         unexplained.AddRange(attribution.Lines);
+        unexplained.AddRange(money.Lines);
         unexplained.AddRange(OrderTypeLines(legacy));
         unexplained.AddRange(gaps.Select(static gap => new UnexplainedLine(ReconcileArea.Attribution, gap.Record, gap.Kind)));
 
-        return new ReconciliationResult(entities, sums, rows, extras, missingStored, gaps, PersonMoneyOf(csps), Rounding(legacy), unexplained)
+        return new ReconciliationResult(entities, sums, rows, extras, missingStored, gaps, money.People, Rounding(legacy), unexplained)
         {
             PeopleAndTimesCompared = attribution.Compared + transfers.Compared,
         };
@@ -268,24 +269,6 @@ internal static class Reconciler
             gaps.Add(new AttributionGap(kind, record));
         }
     }
-
-    // 16 D-15: what each real staff account received less what it paid, from the imported records. The holder and an empty id are left out.
-    private static List<PersonMoney> PersonMoneyOf(CspsSide csps)
-    {
-        var received = csps.Orders.SelectMany(static order => order.Payments).Select(static payment => (payment.ReceivedByUserId, payment.Amount));
-        var paid = csps.Orders.SelectMany(static order => order.Expenses).Select(static expense => (expense.PaidByUserId, expense.Amount))
-            .Concat(csps.CompanyExpenses.Select(static expense => (expense.PaidByUserId, expense.Amount)));
-
-        var receivedBy = received.Where(IsStaff).GroupBy(static pair => pair.ReceivedByUserId).ToDictionary(static group => group.Key, static group => group.Sum(static pair => pair.Amount));
-        var paidBy = paid.Where(IsStaff).GroupBy(static pair => pair.PaidByUserId).ToDictionary(static group => group.Key, static group => group.Sum(static pair => pair.Amount));
-        return
-        [
-            .. receivedBy.Keys.Union(paidBy.Keys).Order()
-                .Select(id => new PersonMoney(id, receivedBy.GetValueOrDefault(id), paidBy.GetValueOrDefault(id))),
-        ];
-    }
-
-    private static bool IsStaff((Guid UserId, decimal Amount) pair) => pair.UserId != Guid.Empty && pair.UserId != LegacyHolder.Id;
 
     // 16 D-47 item 1: one count per entity, never a line per row. A value is listed alone only when rounding to two decimals changes it.
     private static List<RoundingLine> Rounding(LegacySide legacy) =>

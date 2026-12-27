@@ -116,7 +116,8 @@ internal sealed record CspsOrder(
 /// <param name="CreatedAtUtc">When it was created; the default time stands for a value that was not read, and never equals a real one.</param>
 /// <param name="UpdatedById">Who last changed it, or null when nobody did.</param>
 /// <param name="UpdatedAtUtc">When it was last changed, or null when it never was.</param>
-internal sealed record CspsCompanyExpense(int LegacyId, decimal Amount, Guid PaidByUserId, Guid? CreatedById, DateOnly ExpenseDate = default, Guid CategoryId = default, string Description = "", DateTimeOffset CreatedAtUtc = default, Guid? UpdatedById = null, DateTimeOffset? UpdatedAtUtc = null);
+/// <param name="Deleted">True when it is soft-deleted.</param>
+internal sealed record CspsCompanyExpense(int LegacyId, decimal Amount, Guid PaidByUserId, Guid? CreatedById, DateOnly ExpenseDate = default, Guid CategoryId = default, string Description = "", DateTimeOffset CreatedAtUtc = default, Guid? UpdatedById = null, DateTimeOffset? UpdatedAtUtc = null, bool Deleted = false);
 
 /// <summary>One money transfer of the target. It carries no legacy id.</summary>
 /// <param name="FromUserId">Who sent it.</param>
@@ -191,7 +192,7 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
         var expenses = await target.CompanyExpenses
             .Where(static expense => expense.LegacyId != null)
             .OrderBy(static expense => expense.LegacyId)
-            .Select(static expense => new CspsCompanyExpense(expense.LegacyId.GetValueOrDefault(), expense.Amount, expense.PaidByUserId, expense.CreatedById, expense.ExpenseDate, expense.CategoryId, expense.Description, expense.CreatedAtUtc, expense.UpdatedById, expense.UpdatedAtUtc))
+            .Select(static expense => new CspsCompanyExpense(expense.LegacyId.GetValueOrDefault(), expense.Amount, expense.PaidByUserId, expense.CreatedById, expense.ExpenseDate, expense.CategoryId, expense.Description, expense.CreatedAtUtc, expense.UpdatedById, expense.UpdatedAtUtc, expense.DeletedAtUtc != null))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
