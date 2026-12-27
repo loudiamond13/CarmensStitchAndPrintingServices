@@ -1,6 +1,6 @@
 # Runbook: bring the legacy data into the live site
 
-*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-26T19:10:42-06:00*
+*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-26T19:29:12-06:00*
 
 This is the Phase 17 plan for putting the shop's old orders, payments and expenses into the live site. You do every step on the host, on GitHub and on your PC. Claude checks each result before the next step starts.
 
@@ -160,7 +160,7 @@ Steps 1 to 5 are done days before the import. They import nothing. No import hap
    - Orders: on the Orders page, the first number in the line under the page title (it counts every order, also the finished ones the list hides), plus the Deleted Orders list (Manager only), added together.
    - Users: the Users page with Status set to All statuses.
    - Quote requests: the Quote Requests page with each Status filter in turn (Open, Converted, Closed and Spam), added together.
-4. In the panel, read the names of the buttons beside the database. Look only and press nothing. On 2026-12-26 you saw **Backup** and **Restore** as icons beside the live database. The name shows when the mouse is over the icon. Nobody has pressed Restore yet.
+4. In the panel, read the names of the buttons beside the database. Look only and press nothing. On 2026-12-26 you saw **Backup** and **Restore** as icons beside the live database. The name shows when the mouse is over the icon. Restore worked in the practice of that day.
 
 **Paste back:** support's answers in your own words (no ticket number or account name), the three counts and the button names.
 

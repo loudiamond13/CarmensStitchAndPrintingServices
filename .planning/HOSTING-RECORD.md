@@ -1,6 +1,6 @@
 # SmarterASP.NET Hosting Record (FND-13)
 
-*Created: 2026-10-07T11:10:20-05:00 · Updated: 2026-12-26T19:12:26-06:00*
+*Created: 2026-10-07T11:10:20-05:00 · Updated: 2026-12-26T19:29:12-06:00*
 
 D-28 decision: option-a (2026-10-07) - a separate, throwaway probe site next to the live site (never on top of it) plus look-only (SELECT) database queries that the owner runs in the control panel.
 
@@ -170,6 +170,7 @@ it on 2026-10-07: `cspstailoring.com` (public, not secret).
 | Database allocated size | B4; owner query on the CSPS database, step 3 of legacy-cutover.md | AllocatedMB 19.9 on 2026-12-26, of the 1000 MB limit. The legacy database had 16.0 on 2026-10-07 | Verified | 2026-12-26 |
 | Hosting login owns the database | B5 (IsDbOwner only) | IsDbOwner 1 (the hosting login is a member of db_owner) | Verified | 2026-10-07 |
 | Hosting login permissions | B6 | db_owner-level: CONTROL plus all DDL/DML (among them CONTROL, ALTER, CREATE TABLE, BACKUP DATABASE and ALTER ANY DATABASE DDL TRIGGER); the full list was provided by the owner | Verified | 2026-10-07 |
+| Panel restore over the live database | Owner, undo practice, step 5 of legacy-cutover.md | Works: the Restore icon beside the live database put a fresh panel backup back over it. Afterwards compatibility_level 170, is_read_committed_snapshot_on 1, the app login still worked with only its two roles, and /health said Healthy | Verified | 2026-12-26 |
 | .NET runtime patch | C probe: frameworkDescription, environmentVersion | .NET 10.0.7, 64-bit. This is below the 10.0.13 CSPS needs, so CSPS ships its own runtime (see "ASP.NET Core 10.0.13 (or newer) runtime on the host") | Verified | 2026-10-16 |
 | In-process hosting | C probe: processName, inProcess; or the live legacy app's web.config (owner-pasted) | The live legacy app's web.config uses AspNetCoreModuleV2 with `hostingModel="inprocess"` (2026-10-07). The probe confirmed it: process w3wp, in-process true, 64-bit | Verified | 2026-10-16 |
 | Content root vs current directory | C probe: contentRootPath, currentDirectory | The same folder (the path itself is not recorded) | Verified | 2026-10-16 |
