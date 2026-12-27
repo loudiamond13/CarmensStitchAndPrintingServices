@@ -205,6 +205,12 @@ function Read-ManagerFile {
             Stop-Script "The Manager file has no value for the key: $key."
         }
     }
+    # A bracket means the text to fill in is still there.
+    foreach ($key in @('email', 'first-name', 'last-name')) {
+        if ($found[$key] -match '[<>]') {
+            Stop-Script "The Manager file still has an angle bracket in the key: $key. Nothing was dropped."
+        }
+    }
     # The same rules as the bootstrap command, checked here before anything is dropped.
     if ($found['email'].Length -gt 256 -or $found['email'] -cnotmatch '^[^\s@,;:"<>()]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$') {
         Stop-Script 'The email in the Manager file is not a plain address. Nothing was dropped.'

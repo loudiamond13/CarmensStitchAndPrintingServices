@@ -158,9 +158,14 @@ internal sealed partial record RehearsalAdminsFile
     private static string? MissingKey(List<Dictionary<string, string>> found) =>
         found.Count > 0 && Array.Find(Keys, key => !found[^1].ContainsKey(key)) is { } key ? NoValue(key, found.Count) : null;
 
-    // The rules of the Users page, plus two the rehearsal script has for the Manager file: a stricter email form and no punctuation after a name.
+    // The rules of the Users page, plus three the rehearsal script has for the Manager file: no angle bracket, a stricter email form and no punctuation after a name.
     private static string? WrongValue(RehearsalPerson person, int place)
     {
+        if (Array.Find([(Key: EmailKey, Value: person.Email), (Key: FirstNameKey, Value: person.FirstName), (Key: LastNameKey, Value: person.LastName)], static pair => pair.Value.AsSpan().ContainsAny('<', '>')) is { Key: { } marked })
+        {
+            return $"The Admins file still has an angle bracket in the key: {marked} (person {place}).";
+        }
+
         var result = new CreateUserRequestValidator().Validate(new CreateUserRequest(person.FirstName, person.LastName, person.Email, Roles.Admin, CreateUserRequest.InvitationAccess, TemporaryPassword: null));
         var wrong = result.Errors.Select(static failure => failure.PropertyName).ToHashSet(StringComparer.Ordinal);
         return wrong.Contains(nameof(CreateUserRequest.Email)) || !PlainAddress().IsMatch(person.Email) ? $"The Admins file has an email that is not a plain address (person {place})."
