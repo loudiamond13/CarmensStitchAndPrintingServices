@@ -1,6 +1,6 @@
 # Runbook: bring the legacy data into the live site
 
-*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-27T00:30:29-06:00*
+*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-27T00:34:32-06:00*
 
 This is the Phase 17 plan for putting the shop's old orders, payments and expenses into the live site. You do every step on the host, on GitHub and on your PC. Claude checks each result before the next step starts.
 
@@ -437,14 +437,24 @@ It reads and writes nothing.
 5. Look at the two target lines on your screen. They must name the live server and database.
 6. Show the exit code with `$LASTEXITCODE`.
 
-The first run shows `Orders: 91 would be imported, 0 skipped.` and `Company expenses: 189 would be imported, 0 skipped.`, with exit code 0. In a resume, what is saved already shows as skipped, so the two numbers on each line add up to 91 and to 189. Lines that start `Transformed:`, `Listed:` or `Skipped:` are normal.
+The first run shows three count lines, with exit code 0:
+
+- `Orders: 91 would be imported, 0 skipped.`
+- `Company expenses: 189 would be imported, 0 skipped.`
+- `Money transfers: 6 would be imported, 0 skipped.`
+
+In a resume, what is saved already shows as skipped, so the two numbers on each line add up to 91 orders, 189 company expenses and 6 money transfers. The six transfers are always together: 6 and 0, or 0 and 6.
+
+Lines that start `Transformed:` or `Listed:` are normal.
+
+"Skipped" means two things: a line that starts `Skipped:` is an old row left out on purpose, by one of your rulings, and the number before `skipped.` in a count line is what is in CSPS already. Both are normal.
 
 A line that starts `Warning:` means: do not import yet.
 
 - If it is about the server certificate, do item 2 again, then run the dry run again.
 - If it is about the legacy restore, do item 1 again, then run the dry run again.
 
-**Paste back:** the two count lines and the exit code. Never the target lines.
+**Paste back:** the three count lines and the exit code. Never the target lines.
 
 **Claude checks:** the numbers, and that the exit code is 0.
 
@@ -470,17 +480,21 @@ Start within 60 minutes of the dry run.
 5. At `Type the database name to continue:`, type the database name exactly as the line above shows it, then press Enter.
 6. Show the exit code with `$LASTEXITCODE`.
 
-A pass shows `Orders: 91 imported, 0 skipped.` and `Company expenses: 189 imported, 0 skipped.`, with exit code 0.
+A pass shows three count lines, with exit code 0:
 
-**Paste back:** the two count lines and the exit code.
+- `Orders: 91 imported, 0 skipped.`
+- `Company expenses: 189 imported, 0 skipped.`
+- `Money transfers: 6 imported, 0 skipped.`
+
+**Paste back:** the three count lines and the exit code.
 
 **Claude checks:** the numbers and the exit code, and writes them into the row `Live import`. When the first import ends with exit code 2 or 64, or was cancelled at a prompt, Claude writes "refused, nothing written" into that row, and "started" again before you run the command again. The line `This database already holds the full legacy import.` is the exception: it counts as started. In a resume the row is never set back.
 
-**Stop if:** the run does not end with those two lines and exit code 0. Find the line in "What the screen says, and what to do" and do only what its row says. Before the one resume, Claude confirms the two things of item 1 again. If one of them is not so, nobody imports, and "If the day cannot go on" says what follows: it is not the same before and after the import has started.
+**Stop if:** the run does not end with those three lines and exit code 0. Find the line in "What the screen says, and what to do" and do only what its row says. Before the one resume, Claude confirms the two things of item 1 again. If one of them is not so, nobody imports, and "If the day cannot go on" says what follows: it is not the same before and after the import has started.
 
 ## Step 11. The reconcile (17 D-19)
 
-Do it straight after the import, while the holding page is still up. It reads both databases and compares them. It changes no data.
+Do it straight after the import, while the holding page is still up and before anyone records a money transfer on the site. A transfer that staff record looks like a mistake to the check. The page stays up until you have signed in step 12, so nobody can record one. The check reads both databases and compares them. It changes no data.
 
 **Who:** You.
 
@@ -495,13 +509,17 @@ Do it straight after the import, while the holding page is still up. It reads bo
 2. Paste or type the same connection string at the hidden prompt. If the tool did not ask for the connection string, `--live` was missing: that result is not about the live site. Tell Claude, and run the command again as written above.
 3. Show the exit code with `$LASTEXITCODE`.
 
-A pass shows `Reconciliation: passed. Every difference is explained.` with exit code 0, and ends with `Written: the private report.` and `Written: the committed summary.` Expect 91 orders, 202 items, 152 payments (3 more became notes), 52 discounts, 266 order expenses and 189 company expenses. Expect `Order rows: 91 orders compared, 0 differ.` and `People and times: 952 records compared, 0 differences.`
+A pass shows `Reconciliation: passed. Every difference is explained.` with exit code 0, and ends with `Written: the private report.` and `Written: the committed summary.` Expect 91 orders, 202 items, 152 payments (3 more became notes), 52 discounts, 266 order expenses, 189 company expenses and 6 money transfers. Then expect these lines:
+
+- `Order rows: 91 orders compared, 0 differ.`
+- `People and times: 952 records compared, 0 differences.`
+- `Money on hand: 4 people compared, 0 differences.`
 
 If the reconcile stops, is refused or cannot write a report, the page stays up and you run it again. It only reads, so this is not a stop (17 D-19). If it still cannot finish, Claude looks at it with you before anything else.
 
-**Paste back:** the exit code, the result line, the count lines and the "People and times" line. They hold no names or amounts. Never the target lines.
+**Paste back:** the exit code, the result line, the count lines, the "People and times" line and the "Money on hand" line. They hold no names or amounts. Never the target lines.
 
-**Claude checks:** each number against the expected one, 952 included, and that `17-RECONCILIATION-SUMMARY.md` was written just now and says `Database: live`.
+**Claude checks:** each number against the expected one, 952 included, that the money of 4 people was compared, and that `17-RECONCILIATION-SUMMARY.md` was written just now and says `Database: live`.
 
 **Stop if:** a number is not the expected one: do not sign, and let Claude look at it with you. For anything but a pass, find the line in "What the screen says, and what to do".
 
@@ -513,7 +531,7 @@ If the reconcile stops, is refused or cannot write a report, the page stays up a
 
 1. Open the newest `reconciliation-....md` in `_local\legacy-migration`. It is private: it holds names and amounts.
 2. Check that it says "Result: pass", every sum reads "match", no order row reads DIFFERS, 952 records were compared with 0 differences, and nothing is rejected.
-3. Check "Money on hand": the change for the matched person is what you expect.
+3. Look at "Money on hand". It has one row for each of the four people: you and the three Admins. Open the rehearsal's report beside it, the one you signed: it is the older `reconciliation-....md` in the same folder, and the name holds its date. Compare each of the four rows. What the person received and paid, the transfers in and out, and the change must be the same as in the rehearsal. If one is not, do not sign. Say only which person, like "Legacy staff 2", and which column.
 4. Reply in your own words "Live report signed off", with the date. The page stays up until then (17 D-02).
 5. Do not run `reconcile --live` again until Claude says the signed summary file is committed: a new run writes over it.
 
@@ -554,9 +572,11 @@ The site is open now, so a visitor can send a quote request. Until your yes in s
 
 1. Open the report of step 12 and go to its last section, "Sample orders". It lists 10 sample orders with the total, paid and balance to expect.
 2. Look only: never press Save, and change nothing. On the Orders page, set Status to All statuses, then search for the order number: the page hides finished orders older than 30 days until you do. Open each of the 10 sample orders in the staff pages. Compare total, paid and balance, and look at the discount, the note about a deleted payment and the expenses.
-3. Open the dashboard and your money on hand. Both have changed, because the old payments and expenses now count. The report shows the change in money on hand, under "Money on hand".
+3. Open the dashboard and your money on hand. Both have changed, because the old payments, expenses and transfers now count. The report shows the change in money on hand, under "Money on hand".
+4. Open **My Money** and then the tab **Transfers**. It shows the six old transfers between the people. Five of them say "Legacy import" under "Recorded by", because the old system did not keep who entered them. That is right. The tab "All Staff" shows the money on hand of each person.
+5. If you used the resume, look at nothing more, but know this. The audit log says "Legacy data imported" and shows no counts. If the first run stopped while it saved the transfers, it left no entry, and the entry of the second run holds `orders=0` and `company-expenses=0`, because it counts only what that run saved. That is right: the reconcile of step 11 decides, not this entry.
 
-**Paste back:** only "10 of 10 match" or how many do not, then "dashboard OK" or not, and "money on hand OK" or not. No order numbers, names or amounts.
+**Paste back:** only "10 of 10 match" or how many do not, then "dashboard OK" or not, "money on hand OK" or not, and "6 transfers seen" or not. No order numbers, names or amounts.
 
 **Claude checks:** your answers, and writes them into the log.
 
@@ -588,17 +608,19 @@ Find the line on your screen and do what its row says. The command you typed dec
 
 | What you see | Exit code | What to do |
 |---|---|---|
-| The import ends with `Orders: 91 imported, 0 skipped.` and `Company expenses: 189 imported, 0 skipped.` In a resume, more show as skipped | 0 | Go on to step 11. If the two numbers on a line do not add up to 91 and 189, tell Claude. The reconcile still decides. |
+| The import ends with `Orders: 91 imported, 0 skipped.`, `Company expenses: 189 imported, 0 skipped.` and `Money transfers: 6 imported, 0 skipped.` In a resume, more show as skipped | 0 | Go on to step 11. If the two numbers on a line do not add up to 91 orders, 189 company expenses and 6 transfers, tell Claude. The reconcile still decides. |
 | A typing slip or a mistyped command, in the dry run or the import, also in the resume: `No connection string was entered.`, `Refusing: the connection string could not be read.`, `Refusing: the connection string must name the database.`, `Refusing: AttachDBFilename is not allowed.`, `Refusing: Failover Partner is not allowed.`, `Refusing: the live connection must be encrypted (Encrypt=True or Strict).`, `Refusing: this database is not the rehearsal database.`, `Refusing: the typed name is not the database name.`, or the line that starts `Usage: dotnet run --project tools/Csps.LegacyMigration -- <` | 2, or exit code 64 for the usage line | Nothing was written. Type it again, in your own terminal window. This does not use up the resume (17 D-21). |
 | The import: `Run a dry run first: no recent passing dry run matches this backup and target.` | 2 | The dry run is older than 60 minutes or no longer fits. Run the dry run again, then the import. This does not use up the resume. If the sentence comes back right after a new dry run, treat it as any other refusal. |
 | The dry run ends with exit code 1, whatever it says, for example `Fix the problem named by the step and run the dry run again.` | 1 | Nothing was written: this is not a stop (17 D-12) and does not use up the resume (17 D-21). Put right what the step names (the network, LocalDB or a typed detail; never code, data or a setting) and run the dry run again. |
 | The dry run fails the same way again, after you did what the row above says | 1 | Claude looks at it with you. Before the import has started: open the site again and take another day. After the import has started: the page stays up, no new backup is made, and "The undo" follows only if the resume cannot run at all. |
-| Any other refusal, or rejected rows (`Rejected rows:` and `Nothing was written.`), before the import has started | 2 | Paste the sentence or the rejected lines to Claude. Open the site again with action `online` and take another day. One cause of a rejected money transfer is a staff account made too early (15 D-36, 17 D-04). |
+| The dry run or the import: `The people pairs are not the ones the owner confirmed (17 D-35). Nothing was written.`, then lines about "Legacy staff" and `Ask the owner to confirm the new pairs, then run again.` | 2 | An account is missing, or it has another email or role than the one of step 7. Paste the lines to Claude: they hold no names. Before the import has started: open the site again with action `online`, put the account right as step 7 says, and start again at step 6 with a new backup. After the import has started: Claude looks at it with you first. The page stays up, and no new backup is made. |
+| The dry run or the import: `Some of the old money transfers are in this database, but not all of them as they were imported. No transfer was added. Ask for help before running it again.` | 2, or 1 | No transfer was added (17 D-38). Paste the sentence and the exit code to Claude, and do nothing else. Never add or remove a transfer by hand. The page stays up until Claude has looked at it with you. With exit code 1 the import has started, and the orders and expenses of that run stay saved. |
+| Any other refusal, or rejected rows (`Rejected rows:` and `Nothing was written.`), before the import has started | 2 | Paste the sentence or the rejected lines to Claude. Open the site again with action `online` and take another day. |
 | Any other refusal of the resume, or rejected rows in it, after the import has started | 2 | The page stays up, and no new backup is made. Claude reads the sentence with you first. If nothing has to change, the resume goes on with a new dry run. If code, data or a setting would have to change, the resume cannot run: do "The undo" with the backup of step 8. |
-| The import: `The run failed with an unexpected error.` | 1 | First look at the step it names. With `checking the backup and the restore` and `Saved so far: 0 orders, 0 company expenses.`, check the typed details: a wrong server name, user name or password is not refused, and a lost connection looks the same. A slip found there is typed again (17 D-21). Every other time it is a stop: use the one resume. If you have used it already, do "The undo". |
+| The import: `The run failed with an unexpected error.` | 1 | First look at the step it names. With `checking the backup and the restore` and `Saved so far: 0 orders, 0 company expenses, 0 money transfers.`, check the typed details: a wrong server name, user name or password is not refused, and a lost connection looks the same. A slip found there is typed again (17 D-21). Every other time it is a stop: use the one resume. If you have used it already, do "The undo". |
 | The import: `The run was cancelled. Nothing partial was written` | 1 | Look at the next line. If it says `in the step "starting"`, you cancelled at a prompt and nothing was read or written: type it again. That does not use up the resume (17 D-21). Every other time, use the one resume. If you have used it already, do "The undo". |
 | The import: `The run stopped on`, with a record and a code, then `Run it again after fixing the cause: what is already saved is skipped.` | 1 | Fix nothing today (17 D-12), whatever the line says. Use the one resume. A cause in the data stops it again. If you have used the resume already, do "The undo". |
-| The import: `The import stopped before its summary entry was saved.` with `Ask for help before running it again.` | 1 | Paste the count lines. Claude checks them. If they make sense, use the one resume. If they do not, or you have used it already, do "The undo" (17 D-16). |
+| The import: `The import stopped before its summary entry was saved.` with `Ask for help before running it again.` | 1 | Paste the count lines. Claude checks them. If they make sense, use the one resume. If the resume then says `This database already holds the full legacy import.`, everything is in: go on to step 11. If the counts do not make sense, or you have used the resume already, do "The undo" (17 D-16). |
 | The import: the window closed, or no last line shows | none | It counts as a stop: use the one resume. If you have used it already, do "The undo". |
 | The import: `This database already holds the full legacy import.` | 2 | Everything is in. Go on to step 11. |
 | The reconcile: `Reconciliation: passed. Every difference is explained.`, with `Written: the private report.` and `Written: the committed summary.` | 0 | Go on to step 12. |
@@ -654,19 +676,23 @@ Steps 16 to 18 come after your yes in step 15.
 
 **Stop if:** the drill does not say "Overall: All checks passed". Delete nothing, and tell Claude.
 
-## Step 17. Staff accounts and the first real order (17 D-04)
+## Step 17. The three Admins sign in, and the first real order (17 D-04, D-35)
 
-**Who:** You. Claude makes no account.
+There is no account to make here. The three accounts are there since step 7 (17 D-35).
+
+**Who:** You, then the three Admins.
 
 **What to do:**
 
-1. Only after the sign-off of step 12 and your yes of step 15: add each staff member on the Users page, in the normal way. If you want no other staff yet, that is fine.
-2. No old account is imported, so no password email goes out to anyone from the old system (15 D-09).
-3. When staff save the first real order, open it and check that its total, paid and balance are right.
+1. Only after the sign-off of step 12 and your yes of step 15: tell the three to open the link in the invitation email and set their own password.
+2. Look on the Users page after that. A person who still shows "Invite expired" is too late, because the link works for 7 days. Open that person with the pencil and press **Resend Invitation**. The invitation is the only way: 17 D-37 allows no temporary password.
+3. No old account is imported, so no password email goes out to anyone from the old system (15 D-09).
+4. Wait until all three have signed in once. Each looks at **My Money** and tells you if it is not what they expect.
+5. Only then do they work on the site. When one of them saves the first real order, open it and check that its total, paid and balance are right.
 
-**Paste back:** how many accounts you made, how many people have signed in, and the date of the first real order.
+**Paste back:** how many of the three have signed in, how many new invitations you sent, and the date of the first real order.
 
-**Claude checks:** writes the counts and dates into the log.
+**Claude checks:** three people have signed in, and writes the counts and dates into the log.
 
 **Stop if:** an account or an order does not look right. Tell Claude, with no names or amounts.
 

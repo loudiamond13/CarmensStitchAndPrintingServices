@@ -156,7 +156,7 @@ internal sealed partial class RunLog(TextWriter output, TextWriter error, bool d
         var reached = progress.LastLegacyId is { } id ? string.Create(CultureInfo.InvariantCulture, $"{progress.LastEntity} {id}") : "none yet";
         return error.WriteLineAsync(string.Create(
             CultureInfo.InvariantCulture,
-            $"The run was in the step \"{RunProgress.NameOf(progress.Step)}\". Last legacy record reached: {reached}. Saved so far: {progress.OrdersSaved} orders, {progress.CompanyExpensesSaved} company expenses."));
+            $"The run was in the step \"{RunProgress.NameOf(progress.Step)}\". Last legacy record reached: {reached}. Saved so far: {progress.OrdersSaved} orders, {progress.CompanyExpensesSaved} company expenses, {progress.TransfersSaved} money transfers."));
     }
 
     /// <summary>Says why a guard stopped the run before anything was written: one of the fixed refusal sentences of <c>RunGuard</c>.</summary>
