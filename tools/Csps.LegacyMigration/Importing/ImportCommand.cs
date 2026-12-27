@@ -173,6 +173,7 @@ internal static class ImportCommand
         {
             // The only refusal of this step: some of the transfers came into the target during the run.
             await run.Log.RefusedAsync(TargetFacts.TransfersPartlyThereSentence).ConfigureAwait(false);
+            await EntryWasLostAsync(run, closing, orders, expenses, transfers).ConfigureAwait(false);
             return Program.Failed;
         }
 
