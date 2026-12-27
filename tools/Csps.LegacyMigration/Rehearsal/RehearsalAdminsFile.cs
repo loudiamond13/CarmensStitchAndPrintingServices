@@ -68,6 +68,38 @@ internal sealed partial record RehearsalAdminsFile
         }
     }
 
+    /// <summary>
+    /// Compares the people with the email of the Manager file, which is read as the rehearsal script reads it. A file that is missing, cannot be
+    /// read or has no email is not a problem here: the script checks it.
+    /// </summary>
+    /// <param name="managerPath">Where the Manager file is.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The refusal, or null when no person has the Manager's email.</returns>
+    public async Task<string?> SameEmailAsManagerAsync(string managerPath, CancellationToken cancellationToken)
+    {
+        if (!File.Exists(managerPath))
+        {
+            return null;
+        }
+
+        string[] lines;
+        try
+        {
+            lines = await File.ReadAllLinesAsync(managerPath, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception caught) when (caught is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+
+        var email = lines.Select(static line => line.Trim())
+            .Where(static line => !line.StartsWith('#'))
+            .Select(static line => line.Split('=', 2, StringSplitOptions.TrimEntries))
+            .LastOrDefault(static pair => pair.Length == 2 && pair[0].Equals(EmailKey, StringComparison.OrdinalIgnoreCase))?[1];
+        var place = People.Select(static person => person.Email).ToList().FindIndex(known => known.Equals(email, StringComparison.OrdinalIgnoreCase)) + 1;
+        return place > 0 ? $"The Admins file has the same email as the Manager file (person {place})." : null;
+    }
+
     /// <summary>Gives only the type name, so no email or name is ever printed.</summary>
     /// <returns>The type name.</returns>
     public override string ToString() => nameof(RehearsalAdminsFile);
