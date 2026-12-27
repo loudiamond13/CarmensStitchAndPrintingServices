@@ -1,6 +1,6 @@
 # SmarterASP.NET Hosting Record (FND-13)
 
-*Created: 2026-10-07T11:10:20-05:00 · Updated: 2026-12-26T19:05:38-06:00*
+*Created: 2026-10-07T11:10:20-05:00 · Updated: 2026-12-26T19:12:26-06:00*
 
 D-28 decision: option-a (2026-10-07) - a separate, throwaway probe site next to the live site (never on top of it) plus look-only (SELECT) database queries that the owner runs in the control panel.
 
@@ -176,7 +176,7 @@ it on 2026-10-07: `cspstailoring.com` (public, not secret).
 | Logs folder writable | C probe: logsWritable | Yes. The logs folder did not exist before; the app could create it and write to it | Verified | 2026-10-16 |
 | Client IP / proxy topology | C probe: remoteIpAddress, xForwardedFor, xRealIp, cfConnectingIp | No proxy: X-Forwarded-For, X-Real-IP and CF-Connecting-IP were all empty, and the app saw the caller's own address directly (not recorded) | Verified | 2026-10-16 |
 | HTTPS termination | C probe: isHttps, xForwardedProto; first-deploy smoke (https-redirect, security-headers) | The app sees https itself (isHttps true) with no X-Forwarded-Proto, so TLS ends at IIS on the same server. Outside view of the live site (2026-10-07): IIS 10 with a Let's Encrypt certificate. First CSPS deploy (run 39006538697, and again from this PC on 2026-10-17): http answered 301 to https, and HSTS and the strict CSP are present | Verified | 2026-10-17 |
-| The site's own HTTPS certificate | Owner, browser certificate viewer, step 3 of legacy-cutover.md | Let's Encrypt, for cspstailoring.com, issued 2026-10-08, **ends 2027-01-06**. The one before it was to end 2026-10-13, so it was replaced about 5 days before its end. Whether the host renews it by itself is not confirmed. Look again on 2027-01-02 | Verified | 2026-12-26 |
+| The site's own HTTPS certificate | Owner, browser certificate viewer, step 3 of legacy-cutover.md | Let's Encrypt, for cspstailoring.com, issued 2026-10-08, **ends 2027-01-06**. The one before it was to end 2026-10-13, so it was replaced about 5 days before its end. The owner saw auto-renew on and no error in the panel on 2026-12-26. The renewal itself has not been seen yet. Look again on 2027-01-02 | Verified | 2026-12-26 |
 | Asia/Manila and en-PH available | C probe: manilaZone, enPhCulture | Both available: Asia/Manila found at +08:00, and en-PH formats money as "₱12,450.00" | Verified | 2026-10-16 |
 | PFX EphemeralKeySet round trip | C probe: certificateRoundTrips (ephemeral, machine, user, ephemeral-3des) | ephemeral, user and ephemeral-3des fail at load with 0x80090024 ("The profile for the user is a temporary profile"). machine works, and its key was removed after use. CSPS now loads its certificate with MachineKeySet (quick 261016-w4u) | Verified | 2026-10-16 |
 | App pool memory available | C probe: totalAvailableMemoryBytes | Not known. The probe saw about 24 GB, which is the server's memory, not the 256 MB app-pool limit, so the pool limit itself is still unseen | Unverified | - |
