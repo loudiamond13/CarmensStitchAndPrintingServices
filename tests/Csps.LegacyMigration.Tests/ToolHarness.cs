@@ -257,9 +257,9 @@ internal sealed class ToolHarness : IAsyncDisposable
     /// <summary>The people pairs of the fake restore as the "owner" confirmed them: three legacy users, none matched to staff.</summary>
     public static ConfirmedPeople FakeConfirmedPeople { get; } = new(
         [
-            new ConfirmedPair("Legacy staff 1", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false),
-            new ConfirmedPair("Legacy staff 2", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false),
-            new ConfirmedPair("Legacy staff 3", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false),
+            new ConfirmedPair("Legacy staff 1", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false, null),
+            new ConfirmedPair("Legacy staff 2", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false, null),
+            new ConfirmedPair("Legacy staff 3", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false, null),
         ],
         new PeopleCounts(0, 0, 0, 3, 0, 0, 0));
 

@@ -443,9 +443,9 @@ public sealed class EndToEndTests
         // The other two users have no account, so the harness leaves their money transfers out.
         var harness = await ToolHarness.CreateAsync(new ConfirmedPeople(
             [
-                new ConfirmedPair("Legacy staff 1", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false),
-                new ConfirmedPair("Legacy staff 2", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false),
-                new ConfirmedPair("Legacy staff 3", true, PeopleMatchedBy.UserName, PeopleRoleCheck.Passes, false),
+                new ConfirmedPair("Legacy staff 1", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false, null),
+                new ConfirmedPair("Legacy staff 2", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false, null),
+                new ConfirmedPair("Legacy staff 3", true, PeopleMatchedBy.UserName, PeopleRoleCheck.Passes, false, Roles.Admin),
             ],
             new PeopleCounts(0, 1, 0, 2, 0, 0, 0)));
         await using (harness)

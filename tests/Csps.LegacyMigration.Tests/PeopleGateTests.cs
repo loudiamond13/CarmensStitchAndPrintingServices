@@ -24,7 +24,7 @@ public sealed class PeopleGateTests
 
         confirmed.Pairs.Select(static pair => pair.Pseudonym).ShouldBe(["Legacy staff 1", "Legacy staff 2", "Legacy staff 3", "Legacy staff 4", "Legacy staff 5"]);
         confirmed.Pairs.Take(4).ShouldAllBe(static pair => !pair.Matched && pair.MatchedBy == PeopleMatchedBy.None && pair.RoleCheck == PeopleRoleCheck.NotApplicable && !pair.Ambiguous);
-        confirmed.Pairs[4].ShouldBe(new ConfirmedPair("Legacy staff 5", true, PeopleMatchedBy.Email, PeopleRoleCheck.Passes, false));
+        confirmed.Pairs[4].ShouldBe(new ConfirmedPair("Legacy staff 5", true, PeopleMatchedBy.Email, PeopleRoleCheck.Passes, false, Roles.Manager));
         confirmed.Counts.ShouldBe(new PeopleCounts(1, 0, 0, 4, 0, 0, 0));
     }
 
@@ -261,9 +261,9 @@ public sealed class PeopleGateTests
 
     private static ConfirmedPeople Confirmed(ConfirmedPair first, ConfirmedPair second, ConfirmedPair third, PeopleCounts counts) => new([first, second, third], counts);
 
-    private static ConfirmedPair Unmatched(int number) => new($"Legacy staff {number}", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false);
+    private static ConfirmedPair Unmatched(int number) => new($"Legacy staff {number}", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false, null);
 
-    private static ConfirmedPair MatchedByEmail(int number, string role = Roles.Manager) => new($"Legacy staff {number}", true, PeopleMatchedBy.Email, PeopleRoleCheck.Passes, false);
+    private static ConfirmedPair MatchedByEmail(int number, string role = Roles.Manager) => new($"Legacy staff {number}", true, PeopleMatchedBy.Email, PeopleRoleCheck.Passes, false, role);
 
     private static LiveStaff Staff(Guid id, string email, string role) => new(id, email, "Zed", "Zero", role, true, false);
 

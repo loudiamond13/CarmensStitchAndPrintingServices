@@ -359,9 +359,9 @@ public sealed class DryRunReceiptTests
         }
     }
 
-    private static ConfirmedPair Matched(int number) => new($"Legacy staff {number}", true, PeopleMatchedBy.UserName, PeopleRoleCheck.Passes, false);
+    private static ConfirmedPair Matched(int number) => new($"Legacy staff {number}", true, PeopleMatchedBy.UserName, PeopleRoleCheck.Passes, false, Roles.Admin);
 
-    private static ConfirmedPair Unmatched(int number) => new($"Legacy staff {number}", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false);
+    private static ConfirmedPair Unmatched(int number) => new($"Legacy staff {number}", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false, null);
 
     private static async Task RenameAccountAsync(ToolHarness harness, string email, string newEmail)
     {

@@ -156,9 +156,9 @@ internal static class TransferPeople
     /// <summary>Gets the confirmed pairs: Legacy staff 1 and 2 are matched by email, Legacy staff 3 has no account.</summary>
     public static ConfirmedPeople Confirmed { get; } = new(
         [
-            new ConfirmedPair("Legacy staff 1", true, PeopleMatchedBy.Email, PeopleRoleCheck.Passes, false),
-            new ConfirmedPair("Legacy staff 2", true, PeopleMatchedBy.Email, PeopleRoleCheck.Passes, false),
-            new ConfirmedPair("Legacy staff 3", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false),
+            new ConfirmedPair("Legacy staff 1", true, PeopleMatchedBy.Email, PeopleRoleCheck.Passes, false, Roles.Admin),
+            new ConfirmedPair("Legacy staff 2", true, PeopleMatchedBy.Email, PeopleRoleCheck.Passes, false, Roles.Admin),
+            new ConfirmedPair("Legacy staff 3", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false, null),
         ],
         new PeopleCounts(2, 0, 0, 1, 0, 0, 0));
 
