@@ -91,6 +91,7 @@ public sealed partial class LegacyCutoverRunbookTests
         Fixed("Listed:"),
         Fixed("Skipped:"),
         Fixed("Run a dry run first: no recent passing dry run matches this backup and target."),
+        Fixed(AnotherAccount),
         Fixed("Fix the problem named by the step and run the dry run again."),
         Fixed("The run failed with an unexpected error."),
         Fixed("The run was cancelled. Nothing partial was written"),
@@ -804,7 +805,7 @@ public sealed partial class LegacyCutoverRunbookTests
         }
 
         // In the stop table a code span is a line of the tool or a Deploy action, so a new or changed quote must be listed above.
-        var quoted = ToolQuotes.Select(static entry => entry.Quote).Append("online").Append(AnotherAccount).ToHashSet(StringComparer.Ordinal);
+        var quoted = ToolQuotes.Select(static entry => entry.Quote).Append("online").ToHashSet(StringComparer.Ordinal);
         StopRows(runbook)
             .SelectMany(static row => MarkdownDoc.BackTicked().Matches(row.Text).Select(static match => match.Groups["name"].Value))
             .Where(span => !quoted.Contains(span))

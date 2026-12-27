@@ -1,7 +1,7 @@
 ---
 phase: 17-legacy-data-cutover
 created: 2026-12-24T01:43:16-06:00
-updated: 2026-12-24T08:02:30-06:00
+updated: 2026-12-27T04:18:12-06:00
 reviewed: 2026-12-24T01:43:16-06:00
 depth: standard
 files_reviewed: 30
@@ -263,3 +263,117 @@ No build or test was run (read-only review).
 **Issue:** Item 6 says the counts must equal the counts written with the backup, but not what to do if they do not. "After an undo on the day" covers only the case where the counts are right. By then item 4 has already opened the site.
 **Fix:** Add to item 6: "If they differ by more than new quote requests, put the holding page up again and tell Claude. Do not start another try."
 **Outcome:** fixed in baaf53bb (test) and 2cc03538
+
+## Review of plans 17-25 to 17-33
+
+Two reviewers read the range 6013899c..dc4f7155 on 2026-12-27: one the tool and its tests, one the guides, the rehearsal script and the doc tests. Neither found a way to double or lose a transfer, an order or an expense. No name, email or amount was found on the screen, in a log or in a tracked file, and `rehearsal-admins` cannot reach another database.
+
+### CR-01: The runbook expects 952 compared records, and a good import now shows another number
+
+legacy-cutover.md steps 11 and 12. The 6 transfers are now compared too, so the owner could stop a good import.
+
+**Outcome:** deferred to plan 17-35: the new number is taken from the new rehearsal, never guessed. No day is named before that plan is done.
+
+### WR-09: A resume after an account was replaced splits one person's records over two accounts
+
+TargetFacts and OrderImporter skip saved records by number only. The reconcile would catch it, the import did not.
+
+**Outcome:** fixed (4e115d4d, 8cc23de0): the run is refused before a write. The runbook forbids a change of accounts between a stop and its resume.
+
+### WR-10: The test for two runs at once could pass without the lock
+
+TransferResumeTests waited one second.
+
+**Outcome:** fixed (53dc17ec): the first run waits until the second one stands at the lock. With the lock line taken out once, the test failed.
+
+### WR-11: The import goes on with TrustServerCertificate=True
+
+Step 10 did not say what a warning line means.
+
+**Outcome:** fixed (568da553): step 10 says to stop at the prompt.
+
+### WR-12: The live report can be compared with the wrong rehearsal report
+
+Several reports exist, and the time in the file name is UTC.
+
+**Outcome:** fixed (568da553): the owner writes down the name of the report they sign.
+
+### WR-13: Other answers of -MakeReadOnly had no action
+
+One of them ends with exit code 0.
+
+**Outcome:** fixed (568da553).
+
+### WR-14: Step 7 took the accounts of an earlier try to be inactive
+
+They can still be active, and the button names were not the real ones.
+
+**Outcome:** fixed (568da553).
+
+### WR-15: A placeholder left in a private file passed as a name
+
+The email rule refused angle brackets, the name rule did not.
+
+**Outcome:** fixed (49fe6a3e, 098a9b47): both files are refused before anything is dropped.
+
+### WR-16: The record tests accept the old sign-off, 17 D-22
+
+LegacyCutoverRecordTests asks for any ruling with "signed off".
+
+**Outcome:** deferred to plan 17-35, which adds the test for the new sign-off. Plans 17-13 and 17-22 check the ruling number by command.
+
+### IN-08: One refusal did not say that the audit entry is missing
+
+ImportCommand returned too early.
+
+**Outcome:** fixed (34727ab8, e5c8b47f).
+
+### IN-09: The money on hand check did not read refunds
+
+The import makes none, but the site's figure subtracts them.
+
+**Outcome:** fixed (d3e85aca, 5a3ce9e8): a refund on an imported order is a difference.
+
+### IN-10: The rounding list left out the transfers
+
+Reconciler. A changed amount failed anyway.
+
+**Outcome:** fixed (2f50a286, 4e4a4238).
+
+### IN-11: Old transfers removed for good come back once with a new import
+
+The tool has no row left to know them by.
+
+**Outcome:** no change: it needs another live import, which the runbook forbids, and the dry run shows it first.
+
+### IN-12: "Nothing was written" tests missed some tables
+
+Transfers and users were not counted.
+
+**Outcome:** fixed (9cce4681).
+
+### IN-13: An Admins file with the Manager's email stopped only after the drop
+
+Only practice databases are dropped.
+
+**Outcome:** fixed (055d445c, 86bde60f): the file check finds it first.
+
+### IN-14: A comment in src is out of date
+
+MoneyTransfer.cs says that the tool does not call Import.
+
+**Outcome:** deferred to the next change in src: a change there means a new scan and a new deploy.
+
+### IN-15: Small gaps in the three guides
+
+What to paste, look only on the Transfers page, three refusals that a new dry run fixes, a closed window, three missing sentences, where the old emails are, exit code 1 of the Admins step, the rehearsal summary written over, the masked target lines.
+
+**Outcome:** fixed (568da553).
+
+### IN-16: Three doc tests could pass with a wrong page
+
+Pieces searched anywhere, "active" found inside "inactive", one old phrase only.
+
+**Outcome:** fixed (e0170f7d, 568da553).
+
+New sentences of the tool that no ruling holds yet: the refusal of WR-09, the refund line of IN-09 (private report only), and the same-email refusal of IN-13. The owner is told with the rehearsal steps.

@@ -78,6 +78,7 @@ public sealed class LegacyDocsTests
         (["The Manager file has no value for the key: ", "$key."], "The Manager file has no value for the key: {key}."),
         (["The Manager file has a value that is longer than ", "100 characters for the key: $key. Nothing was dropped."], "The Manager file has a value that is longer than 100 characters for the key: {key}. Nothing was dropped."),
         (["The Manager file has extra punctuation at the end of the key: ", "$key. Nothing was dropped."], "The Manager file has extra punctuation at the end of the key: {key}. Nothing was dropped."),
+        (["The Manager file still has an angle bracket in the key: ", "$key. Nothing was dropped."], "The Manager file still has an angle bracket in the key: {key}. Nothing was dropped."),
         (["The build of ", " failed (exit code ", "). Nothing was changed."], "The build of {project} failed (exit code {n}). Nothing was changed."),
         (["The local tools could not be restored (exit code ", "). Nothing was changed."], "The local tools could not be restored (exit code {n}). Nothing was changed."),
         (["The Admins file was refused (exit code ", "). Nothing was dropped."], "The Admins file was refused (exit code {n}). Nothing was dropped."),
@@ -104,6 +105,8 @@ public sealed class LegacyDocsTests
         (["The Admins file has an email that is not a plain address (person ", ")."], "The Admins file has an email that is not a plain address (person {n})."),
         (["The Admins file has a value that is longer than 100 characters for the key: ", " (person ", ")."], "The Admins file has a value that is longer than 100 characters for the key: {key} (person {n})."),
         (["The Admins file has extra punctuation at the end of the key: ", " (person ", ")."], "The Admins file has extra punctuation at the end of the key: {key} (person {n})."),
+        (["The Admins file still has an angle bracket in the key: ", " (person ", ")."], "The Admins file still has an angle bracket in the key: {key} (person {n})."),
+        (["The Admins file has the same email as the Manager file (person ", ")."], "The Admins file has the same email as the Manager file (person {n})."),
     ];
 
     // The refusals of the two files for an angle bracket that is left, as the steps show them.
@@ -490,6 +493,7 @@ public sealed class LegacyDocsTests
             "The reset was stopped. Run rehearsal-reset again before the next step.",
             "The reconcile failed with an unexpected error. No details are printed. Check that both databases can be reached and run it again.",
             "The people pairs are not the ones the owner confirmed (17 D-35). Nothing was written.",
+            "Some records already imported belong to an account that is not the one this run found. Nothing was written. Ask for help before running it again.",
         })
         {
             doc.ShouldContain(sentence.TrimEnd(), Case.Sensitive, $"The steps must quote: {sentence}");
@@ -919,6 +923,7 @@ public sealed class LegacyDocsTests
             "The receipt of an earlier dry run could not be removed. Close what holds it and run the dry run again.",
             "The dry run passed, but its receipt could not be saved, so a real run will be refused.",
             "The people pairs are not the ones the owner confirmed (17 D-35). Nothing was written.",
+            "Some records already imported belong to an account that is not the one this run found. Nothing was written. Ask for help before running it again.",
             "Ask the owner to confirm the new pairs, then run again.",
             "Rejected rows: ",
             "would be imported",

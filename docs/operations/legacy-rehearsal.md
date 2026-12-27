@@ -1,6 +1,6 @@
 # Runbook: the legacy rehearsal
 
-*Created: 2026-12-17T06:40:00-06:00 · Updated: 2026-12-27T01:24:45-06:00*
+*Created: 2026-12-17T06:40:00-06:00 · Updated: 2026-12-27T04:16:17-06:00*
 
 The rehearsal moves the whole legacy database into a throwaway CSPS database on this PC, then checks the result. It proves the migration on the real backup before the Phase 17 cutover, and it times each step so the cutover window can be chosen from real numbers (16 D-24 to D-28). One script runs it. You read the output and the reports.
 
@@ -192,6 +192,7 @@ The tool prints one of these sentences with exit code 2, and then the script say
 | The Admins file must hold exactly 3 people. | Write three people: Legacy staff 1, 2 and 4. |
 | The Admins file has no value for the key: {key} (person {n}). | Add the missing line, or write something after the `=`. |
 | The Admins file still has an angle bracket in the key: {key} (person {n}). | Take the `<` and the `>` out of that line. |
+| The Admins file has the same email as the Manager file (person {n}). | Your own email belongs only in the Manager file. Give that person their own old email. |
 | The Admins file has a key twice: {key} (person {n}). | Take out the second line. |
 | The Admins file has a key that is not email, first-name or last-name. | Check the spelling before the `=` on each line. |
 | The Admins file has a line that is not in the form key=value. | A line has no `=`. Fix it or take it out. |
