@@ -174,6 +174,7 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
             .Include(static order => order.Expenses)
             .Include(static order => order.StatusChanges)
             .Include(static order => order.Images)
+            .Include(static order => order.Refunds)
             .AsSplitQuery()
             .OrderBy(static order => order.Number)
             .ToListAsync(cancellationToken)
@@ -253,5 +254,8 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
             row.UpdatedById,
             row.UpdatedAtUtc,
             row.StatusChangedAtUtc,
-            [.. row.StatusChanges.Select(static change => new CspsStatusChange(change.FromStatus, change.ToStatus, change.ChangedById, change.ChangedAtUtc))]);
+            [.. row.StatusChanges.Select(static change => new CspsStatusChange(change.FromStatus, change.ToStatus, change.ChangedById, change.ChangedAtUtc))])
+        {
+            RefundCount = row.Refunds.Count,
+        };
 }
