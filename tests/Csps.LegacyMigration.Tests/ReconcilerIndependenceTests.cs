@@ -43,6 +43,15 @@ public sealed class ReconcilerIndependenceTests
         "LegacyPersonResolver",
         "PeopleProposal",
         "LiveStaff",
+        "TransferImporter",
+        "TransferPresence",
+        "TransferState",
+        "StoredTransfer",
+        "MappedMoneyTransfer",
+        "MoneyTransferImport",
+        "TargetFacts",
+        "ConfirmedPeople",
+        "StaffDisplayNames",
     ];
 
     private static readonly string[] WriteNames = ["SaveChanges", "ExecuteUpdate", "ExecuteDelete", "CommitAsync", ".Commit("];
