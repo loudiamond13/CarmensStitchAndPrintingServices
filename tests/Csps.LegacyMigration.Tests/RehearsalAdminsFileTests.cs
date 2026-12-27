@@ -92,6 +92,47 @@ public sealed class RehearsalAdminsFileTests
         }
     }
 
+    // The Manager gets an account before the Admins do, so the same email would stop the rehearsal after the database was dropped.
+    [Theory]
+    [InlineData("email=quill-2@example.invalid\nfirst-name=Quillmanager\nlast-name=Foursample\n", 2)]
+    [InlineData("# Quillcomment\nfirst-name=Quillmanager\n  EMAIL = QUILL-3@Example.Invalid  \nQuillstray\n", 3)]
+    [InlineData("email=quill-9@example.invalid\nemail=quill-1@example.invalid\n", 1)]
+    public async Task AnAdminWithTheManagersEmailIsRefusedBeforeAnythingIsDropped(string managerText, int place)
+    {
+        using var file = new AdminsFile(One + Two + Three);
+        using var manager = new AdminsFile(managerText);
+
+        foreach (var args in new string[][] { [Verb, Program.DryRunOption], [Verb] })
+        {
+            var run = await ToolHarness.RunWithSeamsAsync(UnreachableSeams(file.FilePath) with { RehearsalManagerPath = manager.FilePath }, args);
+
+            run.ExitCode.ShouldBe(Program.Refused);
+            run.Error.Trim().ShouldBe($"The Admins file has the same email as the Manager file (person {place}).");
+            run.Output.ShouldBeEmpty();
+        }
+    }
+
+    // The script checks the Manager file itself, so the tool only compares an email it finds.
+    [Theory]
+    [InlineData("email=quill-9@example.invalid\nfirst-name=Quilla\nlast-name=Onesample\n")]
+    [InlineData("#email=quill-1@example.invalid\nfirst-name=Quilla\n")]
+    [InlineData("")]
+    [InlineData(null)]
+    public async Task AManagerFileWithAnotherEmailOrNoneIsNoProblem(string? managerText)
+    {
+        using var file = new AdminsFile(One + Two + Three);
+        using var manager = new AdminsFile(managerText ?? string.Empty);
+        if (managerText is null)
+        {
+            File.Delete(manager.FilePath);
+        }
+
+        var run = await ToolHarness.RunWithSeamsAsync(UnreachableSeams(file.FilePath) with { RehearsalManagerPath = manager.FilePath }, Verb, Program.DryRunOption);
+
+        run.ExitCode.ShouldBe(Program.Succeeded, run.Error);
+        run.Output.Trim().ShouldBe(Ready);
+    }
+
     [Theory]
     [InlineData(One + Two + Three)]
     [InlineData("# The three people\n\n" + One + "\n   \n# second\n  " + Two + "\n" + Three + "\n\n")]

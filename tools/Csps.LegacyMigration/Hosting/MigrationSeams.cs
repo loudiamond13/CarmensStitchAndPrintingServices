@@ -50,6 +50,9 @@ internal sealed record MigrationSeams(string SourceConnection, string LocalTarge
     /// <summary>Gets the private file with the three Admins of the rehearsal (17 D-35). It is fixed on the owner's PC; only tests change it.</summary>
     public string RehearsalAdminsPath { get; init; } = string.Empty;
 
+    /// <summary>Gets the private file with the Manager of the rehearsal. The rehearsal script checks it; the tool only compares its email with the Admins file. Only tests change it.</summary>
+    public string RehearsalManagerPath { get; init; } = string.Empty;
+
     /// <summary>Gets which kind of database the run is on.</summary>
     public ReconcileDatabase Database { get; init; } = ReconcileDatabase.Rehearsal;
 
