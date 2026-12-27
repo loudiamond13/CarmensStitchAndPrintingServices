@@ -95,7 +95,7 @@ internal sealed record LegacySide(
     /// <summary>Gets every text value the run read from the restore: names, emails, descriptions, notes and user ids. The committed summary must hold none of them.</summary>
     /// <returns>The values; some may be null or blank.</returns>
     public IEnumerable<string?> ReadValues() =>
-        TextOf(Orders).Concat(TextOf(Items)).Concat(TextOf(Payments)).Concat(TextOf(Discounts)).Concat(TextOf(Expenses)).Concat(TextOf(Users))
+        TextOf(Orders).Concat(TextOf(Items)).Concat(TextOf(Payments)).Concat(TextOf(Discounts)).Concat(TextOf(Expenses)).Concat(TextOf(Transfers)).Concat(TextOf(Users))
             .Concat(Users.Select(static user => $"{user.FirstName} {user.LastName}"));
 
     private static IEnumerable<string?> TextOf<T>(IEnumerable<T> rows)
