@@ -1,6 +1,6 @@
 # Runbook: bring the legacy data into the live site
 
-*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-26T19:29:12-06:00*
+*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-27T00:30:29-06:00*
 
 This is the Phase 17 plan for putting the shop's old orders, payments and expenses into the live site. You do every step on the host, on GitHub and on your PC. Claude checks each result before the next step starts.
 
@@ -38,12 +38,14 @@ Steps 1 to 5 are done days before the import. They import nothing. No import hap
 **What to do:**
 
 1. The Deploy workflow can check that it talks to your host by the fingerprint of the Web Deploy certificate. Save it once, before the deploy. It is an extra check on top of the normal one ([deploy.md](deploy.md), "Secrets and variables").
-2. In Windows PowerShell, in the project folder, put your own host name in the third line. It is the `win####.site4now.net` part of the Web Deploy address. Then paste the whole block. It saves the fingerprint as a GitHub secret and prints only the end date.
+2. In Windows PowerShell, in the project folder, paste the whole block as it is. Change nothing in it. When it asks, type or paste your Web Deploy server and press Enter: the `win####.site4now.net` part of the Web Deploy address, with your own numbers. If more of the address comes along, the block takes it off. It then saves the fingerprint as a GitHub secret and prints only the end date. If it says that this is not a Web Deploy server name, nothing was saved: paste the block again.
 
    ```powershell
    & {
        $ErrorActionPreference = 'Stop'
-       $webDeploy = 'win####.site4now.net'   # your real Web Deploy server
+       $typed = Read-Host 'Web Deploy server, like win####.site4now.net'
+       $webDeploy = $typed.Trim() -replace '^[a-z]+://', '' -replace '[/?].*$', '' -replace ':\d+$', ''
+       if ($webDeploy -notmatch '^win\d+\.site4now\.net$') { throw 'This is not a Web Deploy server name. Nothing was saved.' }
        $client = New-Object System.Net.Sockets.TcpClient($webDeploy, 8172)
        $ssl = New-Object System.Net.Security.SslStream($client.GetStream(), $false, { $true })
        $ssl.AuthenticateAsClient($webDeploy)
@@ -305,56 +307,66 @@ Do this step again before every try, also after an undo.
 
 **What to do:**
 
-1. Say that today is the day.
-2. Claude confirms by name that everything under "Before the day" is done, including the live restore of step 5 and the route it took (17 D-17, D-18).
-3. Claude checks the tool and the site, and tells you each result (17 D-03, D-07):
-   - The log has the line "Rehearsal signed off", and Claude reads the newest "Rehearsal commit" in it.
+1. Open the site in a browser and read the end date of its certificate, as in step 3, item 5. Tell Claude the date. If it still ends 2027-01-06, it was not renewed. Then Claude asks you first whether to wait or to go on (17 D-30), and the day is not named before you have answered.
+2. Say that today is the day.
+3. Claude confirms by name that everything under "Before the day" is done, including the live restore of step 5 and the route it took (17 D-17, D-18).
+4. Claude checks the tool and the site, and tells you each result (17 D-03, D-07):
+   - The log has the line "Rehearsal signed off" with a ruling newer than 17 D-39, and Claude reads the newest "Rehearsal commit" in it.
    - Since that commit, nothing the tool is built from has changed: the tool, its shared code, the domain, application and infrastructure projects, and the files that set the package and SDK versions.
    - The newest release is the one in the log's "Deployed" row, and the shared code in it is the same as in this checkout.
    - This checkout equals merged `main`, and it has no uncommitted change.
    - The last CI run on `main` is green, and the certificate of step 1 does not end within three weeks.
    - The table "The cutover" in the log holds no row of an undone try.
-4. If the tool or the shared code has changed, the day waits: you rehearse again and sign again ([legacy-rehearsal.md](legacy-rehearsal.md)). When the change is in `src`, you also deploy again (step 2), and you save that version's `csps-migrations.sql` again (step 2, item 6).
-5. Plug in the laptop, turn sleep off, and use a wired network if you can.
-6. Run the shared-machine check in [backup-restore.md](backup-restore.md), "Restore it on this PC", step 1.
-7. Tell Claude you are about to use the PC's database server, so Claude can stop its own copy of it. Close any other session in the Claude app that uses it. The app's copy and your terminal's copy can lock each other out.
-8. Check the restore of the old system's data:
+5. If the tool or the shared code has changed, the day waits: you rehearse again and sign again ([legacy-rehearsal.md](legacy-rehearsal.md)). When the change is in `src`, you also deploy again (step 2), and you save that version's `csps-migrations.sql` again (step 2, item 6).
+6. Plug in the laptop, turn sleep off, and use a wired network if you can.
+7. Run the shared-machine check in [backup-restore.md](backup-restore.md), "Restore it on this PC", step 1.
+8. Tell Claude you are about to use the PC's database server, so Claude can stop its own copy of it. Close any other session in the Claude app that uses it. The app's copy and your terminal's copy can lock each other out.
+9. Check the restore of the old system's data:
 
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-LegacyReceipt.ps1 -Status
    ```
 
-9. On GitHub, open the Actions page and check that no Deploy run is in progress.
-10. Make no new staff account before the sign-off (17 D-04). A new account can change the people pairs and stop the tool.
+10. On GitHub, open the Actions page and check that no Deploy run is in progress.
+11. Have the Admins file of the rehearsal at hand: `_local/legacy-migration/rehearsal-admins.txt`. Step 7 needs its emails and names. Never paste it.
+12. On the Users page, set Status to All statuses and look which accounts exist. Change nothing yet. The first time you see only yourself. After an earlier try you see four people, and three of them are Inactive.
 
-**Paste back:** the status line, "no deploy running" and "plugged in, sleep off".
+**Paste back:** the end date of the site's certificate, the status line, "no deploy running", "plugged in, sleep off", "Admins file at hand", and how many users you see and how many are Inactive.
 
-**Claude checks:** the status line reads `CSPS_Legacy_Restore: present (read-only: yes)`, and each check of item 3 passes.
+**Claude checks:** the status line starts with `CSPS_Legacy_Restore: present`, and each check of item 4 passes.
 
-**Stop if:** a check fails. Nothing has changed yet. Claude says which check failed, and the day waits until it passes.
+**Stop if:** the certificate was not renewed and you have not decided yet, or a check fails. Nothing has changed yet. Claude says which check failed, and the day waits until it passes.
 
-## Step 7. Count, then put the holding page up (17 D-02)
+## Step 7. Make the accounts, count, then put the holding page up (17 D-02, D-35)
 
-**Who:** You.
+The accounts come first for two reasons. The import finds the old staff by their email, so the accounts must be there. And an account that is in the backup is still there after an undo (17 D-33).
+
+**Who:** You, by hand (17 D-35). No tool makes them, and Claude does not.
 
 **What to do:**
 
-1. Wait 10 minutes after the last email the site sent. A queued email inside the backup would be sent again after a restore. The holding page stops the site from sending, so wait before you put it up.
-2. Read the three counts (step 4, item 3) and write them down. Then go straight to item 3.
-3. Put the holding page up and wait until the run is green.
+1. Open the Users page and the Admins file side by side.
+   - **If the three accounts are not there yet:** press **Add User**, once each for Legacy staff 1, Legacy staff 2 and Legacy staff 4. Use the same email and the same names as in the Admins file. Leave the role on Admin and the access on "Email an invitation" (17 D-37), then press **Create User**. Make no account for Legacy staff 3.
+   - **If they are there from an earlier try:** press the **Activate** button in each of the three rows, and make no new one.
+   - **If only some of them are there:** activate those and make only the missing ones.
+2. Set Status to All statuses. You must see 4 users, all Active, and in the Role column 3 Admins and 1 Manager. The tool refuses any other role. "Invite pending" or "Invite expired" beside a name is fine. Compare the three emails with the Admins file, letter by letter.
+3. Tell the three to wait. They keep the email with the link and enter nothing on the site until you say so in step 17. The link works once and for 7 days. While the holding page is up it does not open.
+4. Wait 10 minutes after the last email the site sent, the invitations included (17 D-26). A queued email inside the backup would be sent again after a restore. The holding page stops the site from sending, so wait before you put it up.
+5. Read the three counts (step 4, item 3) and write them down. Users must be 4. Then go straight to item 6.
+6. Put the holding page up and wait until the run is green.
 
    ```powershell
    gh workflow run deploy.yml --ref main -f action=offline
    ```
 
-4. Open the home page and the staff sign-in page. Both show "Updating, back in a minute".
-5. From here until step 13, run no Deploy (17 D-02).
+7. Open the home page and the staff sign-in page. Both show "Updating, back in a minute".
+8. From here until step 13, run no Deploy (17 D-02).
 
-**Paste back:** the three counts and "both pages paused".
+**Paste back:** "3 Admins and the Manager, all active", "emails compared", "waited 10 minutes", the three counts and "both pages paused". Never a name or an email.
 
-**Claude checks:** the pause run is green, and writes it into the log.
+**Claude checks:** the counts show 4 users, the pause run is green, and writes it into the log.
 
-**Stop if:** the run is red, or a page still shows the site. Nothing is imported: open the site with action `online` and tell Claude.
+**Stop if:** you do not see 4 users, or an email or a role is not the one in the Admins file: do not put the page up, and tell Claude. If the run is red, or a page still shows the site, nothing is imported: open the site with action `online` and tell Claude.
 
 ## Step 8. Make and prove the fresh backup
 
@@ -364,25 +376,41 @@ This backup is the only way back from the import.
 
 **What to do:**
 
-1. In the panel, back up the database. Download the file into `_local`, named like `csps-live-before-import.bak`. If what you get is not a `.bak` file, stop and tell Claude.
-2. Prove it with the drill, as in step 5, item 6, with the counts of step 7.
+1. In the panel, back up the database. Download the file straight into `_local` and give it a name no other file there has, like `csps-live-before-import-2.bak`. Keep the older backup files where they are. If what you get is not a `.bak` file, stop and tell Claude.
+2. Check that it is a new file. The drill alone cannot tell: on 2026-12-26 an old backup was taken by mistake. Paste this block as it is, in the project folder. When it asks, type the name of the new file. It changes nothing.
 
    ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-BackupDrill.ps1 -BakPath _local\<file>.bak -ExpectedOrders <n> -ExpectedUsers <n> -ExpectedQuoteRequests <n>
+   & {
+       $ErrorActionPreference = 'Stop'
+       $name = (Read-Host 'Name of the new backup file').Trim().Trim('"')
+       $new = Get-Item -LiteralPath (Join-Path '_local' $name)
+       $older = @(Get-ChildItem -Path _local -Filter *.bak -File -Recurse | Where-Object { $_.FullName -ne $new.FullName })
+       $hash = (Get-FileHash -LiteralPath $new.FullName -Algorithm SHA256).Hash
+       $same = @($older | Where-Object { (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash -eq $hash })
+       "Older files compared: $($older.Count). Same as an older file: $($same.Count)."
+       "SHA-256 starts with $($hash.Substring(0, 8).ToLowerInvariant())."
+   }
    ```
 
-3. If only the quote request count is off because a request came in late, do what step 5, item 6 says.
-4. Drop the drill copy.
+   It must say `Same as an older file: 0.` If it says 1 or more, it is an old file, whatever its name says: do not use it. Download the backup of today again and run the block again. If it says `Older files compared: 0`, nothing was compared: tell Claude. If it shows a red error, check the name and paste the block again.
+3. Prove the new file with the drill, as in step 5, item 6, with the counts of step 7. The users are 4.
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-BackupDrill.ps1 -BakPath _local\<file>.bak -ExpectedOrders <n> -ExpectedUsers 4 -ExpectedQuoteRequests <n>
+   ```
+
+4. If only the quote request count is off because a request came in late, do what step 5, item 6 says.
+5. Drop the drill copy.
 
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-BackupDrill.ps1 -Drop
    ```
 
-**Paste back:** "All checks passed" from the drill.
+**Paste back:** the two lines of the block, and "All checks passed" from the drill.
 
-**Claude checks:** the drill passed with those counts, and the pause of step 7 is still the last Deploy run. Claude writes the backup into the log.
+**Claude checks:** the first 8 characters of the SHA-256 are not those of an earlier backup in the log, the drill passed with those counts and 4 users, and the pause of step 7 is still the last Deploy run. Claude writes the backup into the log.
 
-**Stop if:** the drill does not say "Overall: All checks passed". Nothing is imported: open the site with action `online` and tell Claude.
+**Stop if:** the file is still the same as an older one after a second download, or the drill does not say "Overall: All checks passed". Nothing is imported: open the site with action `online` and tell Claude.
 
 ## Step 9. The dry run
 
@@ -392,26 +420,29 @@ It reads and writes nothing.
 
 **What to do:**
 
-1. In the project folder, run:
+1. Make the old data on this PC read-only. Do this every time, right before the dry run, also when step 6 said yes. It says `CSPS_Legacy_Restore is now read-only.`
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-LegacyReceipt.ps1 -MakeReadOnly
+   ```
+
+2. Have the app login's connection string ready, without `TrustServerCertificate=True`. If yours holds that part, take it out where you keep the string, in your password manager, before you copy it.
+3. In the project folder, run:
 
    ```powershell
    dotnet run --project tools/Csps.LegacyMigration -- dry-run --live
    ```
 
-2. Paste or type the app login's connection string only at the hidden prompt, `Connection string (hidden):`. [legacy-live-dry-run.md](legacy-live-dry-run.md), "Before you start", item 4, says where it is. Nothing shows while you type.
-3. Look at the two target lines on your screen. They must name the live server and database.
-4. Show the exit code with `$LASTEXITCODE`.
+4. Paste or type the app login's connection string only at the hidden prompt, `Connection string (hidden):`. [legacy-live-dry-run.md](legacy-live-dry-run.md), "Before you start", item 4, says where it is. Nothing shows while you type.
+5. Look at the two target lines on your screen. They must name the live server and database.
+6. Show the exit code with `$LASTEXITCODE`.
 
 The first run shows `Orders: 91 would be imported, 0 skipped.` and `Company expenses: 189 would be imported, 0 skipped.`, with exit code 0. In a resume, what is saved already shows as skipped, so the two numbers on each line add up to 91 and to 189. Lines that start `Transformed:`, `Listed:` or `Skipped:` are normal.
 
 A line that starts `Warning:` means: do not import yet.
 
-- If it is about the server certificate, run the dry run again with a connection string that does not hold `TrustServerCertificate=True`.
-- If it is about the legacy restore, run this, then the dry run again:
-
-  ```powershell
-  powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-LegacyReceipt.ps1 -MakeReadOnly
-  ```
+- If it is about the server certificate, do item 2 again, then run the dry run again.
+- If it is about the legacy restore, do item 1 again, then run the dry run again.
 
 **Paste back:** the two count lines and the exit code. Never the target lines.
 
@@ -581,13 +612,15 @@ Find the line on your screen and do what its row says. The command you typed dec
 
 **When the import has started.** The import has started as soon as you press Enter on the `import --live` command of step 10. Only when that first run ends with exit code 2, or with 64 for a mistyped command, was nothing written, and the import has not started. The same holds when you cancelled it at a prompt and the next line says the step "starting". Any other end counts as started, also a closed window or a lost connection. The sentence "This database already holds the full legacy import." counts as started too.
 
-**Before the import has started.** Nothing was imported. Open the site again if it is not open. Claude moves the lines of this try aside with the words "nothing was imported". The next try starts again at step 6, with a new backup.
+**Before the import has started.** Nothing was imported. Open the site again if it is not open. Nothing is restored, so the accounts of step 7 stay as they are. Claude asks you whether to make the three Admin accounts inactive until the next try, as after an undo. Claude moves the lines of this try aside with the words "nothing was imported". The next try starts again at step 6, with a new backup.
 
 **After the import has started.** The backup of step 8 is the only way back, so it stays as it is, and the page stays up. Do not make a new backup, do not start again at step 6, and do not write "nothing was imported". A typing slip in the resume is typed again and does not use up the resume (17 D-21). A dry run that fails is run again, and does not use it up either. If the dry run is older than 60 minutes by then, run it again first. If the tool refuses the resume for another reason, Claude reads the sentence with you first. If the resume cannot run at all, or really ran and stopped, do "The undo" with the backup of step 8 (17 D-12). If the site was open or a Deploy ran in between, do not resume: copy the quote requests of that time by hand first, then do "The undo" (17 D-10).
 
 ### After an undo on the day
 
 Use this when the restore is done and the counts are right. The route that passed the practice is the one that is used. Claude moves that try's lines out of the table "The cutover" to a section "Undone attempt" and keeps them there. The next try is another day and starts again at step 6.
+
+The backup of step 8 holds the three Admin accounts, so after the undo they are there again and active. Do this as soon as the site is open and you are signed in: on the Users page, press the **Deactivate** button in each of the three rows, then **Deactivate User**. They stay inactive until the next try (17 D-39), so nobody enters anything on the site in between. Tell the three. Step 7 makes them active again.
 
 ## After the day
 
