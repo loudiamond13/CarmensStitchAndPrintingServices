@@ -1,15 +1,27 @@
 using System.Globalization;
+using Csps.Application.Common;
+using Csps.Application.Money;
+using Csps.Application.Ports;
 using Csps.Application.Security;
 using Csps.Domain.Auditing;
+using Csps.Domain.Common;
+using Csps.Domain.Money;
+using Csps.Infrastructure.Persistence;
+using Csps.Legacy.Shared.Mapping;
 using Csps.Legacy.Testing;
 using Csps.LegacyMigration.Hosting;
+using Csps.LegacyMigration.Importing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Csps.LegacyMigration.Tests;
 
 /// <summary>17 D-36, D-38: whatever point a run stopped at, the runs after it leave each old money transfer in the target once. Made-up people only.</summary>
 public sealed class TransferResumeTests
 {
+    private const string Full = "This database already holds the full legacy import.";
+    private const string PartlyThere = "Some of the old money transfers are in this database, but not all of them as they were imported. No transfer was added. Ask for help before running it again.";
+
     [Fact]
     public async Task ARunThatBreaksWhileSavingTheTransfersLeavesNoneAndTheNextRunSavesEachOnce()
     {
@@ -38,9 +50,204 @@ public sealed class TransferResumeTests
             var third = await harness.ImportAsync();
 
             third.ExitCode.ShouldBe(Program.Refused);
-            third.Error.Trim().ShouldBe("This database already holds the full legacy import.");
+            third.Error.Trim().ShouldBe(Full);
             (await TargetAsync(harness)).ShouldBe(new Target(3, 1, 2));
             (await EntriesAsync(harness)).Count.ShouldBe(1);
+        }
+    }
+
+    [Fact]
+    public async Task ATransferDeletedInTheAppStillCountsAsThere()
+    {
+        var harness = await CreateAsync();
+        await using (harness)
+        {
+            (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
+            var row = (await RowsAsync(harness))[0];
+            await DeleteInTheAppAsync(harness, row);
+
+            var again = await harness.ImportAsync();
+
+            again.ExitCode.ShouldBe(Program.Refused);
+            again.Error.Trim().ShouldBe(Full);
+            var rows = await RowsAsync(harness);
+            rows.Count.ShouldBe(2);
+            rows[0].Id.ShouldBe(row.Id);
+            rows[0].DeletedAtUtc.ShouldNotBeNull();
+            rows[0].UpdatedAtUtc.ShouldNotBeNull();
+            rows[1].DeletedAtUtc.ShouldBeNull();
+        }
+    }
+
+    [Fact]
+    public async Task ATransferRemovedForGoodStopsTheDryRunAndTheImportBeforeAnythingIsWritten()
+    {
+        var harness = await CreateAsync();
+        await using (harness)
+        {
+            (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
+            await RemoveForGoodInTheAppAsync(harness, (await RowsAsync(harness))[0]);
+            await DeleteTheCompanyExpenseAsync(harness);
+
+            foreach (var run in new[] { await harness.DryRunAsync(), await harness.RunAsync("import") })
+            {
+                run.ExitCode.ShouldBe(Program.Refused);
+                run.Output.ShouldBeEmpty();
+                run.Error.Trim().ShouldBe(PartlyThere);
+            }
+
+            File.Exists(harness.DryRunReceiptPath).ShouldBeFalse();
+            (await TargetAsync(harness)).ShouldBe(new Target(3, 0, 1));
+            (await EntriesAsync(harness)).Count.ShouldBe(1);
+        }
+    }
+
+    [Fact]
+    public async Task WhenEveryOldTransferWasRemovedForGoodAnImportBringsEachBackOnce()
+    {
+        var harness = await CreateAsync();
+        await using (harness)
+        {
+            (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
+            foreach (var row in await RowsAsync(harness))
+            {
+                await RemoveForGoodInTheAppAsync(harness, row);
+            }
+
+            var dry = await harness.DryRunAsync();
+
+            dry.ExitCode.ShouldBe(Program.Succeeded, dry.Error);
+            dry.Output.ShouldContain("Money transfers: 2 would be imported, 0 skipped.");
+            (await TargetAsync(harness)).ShouldBe(new Target(3, 1, 0));
+
+            var run = await harness.RunAsync("import");
+
+            run.ExitCode.ShouldBe(Program.Succeeded, run.Error);
+            (await TargetAsync(harness)).ShouldBe(new Target(3, 1, 2));
+        }
+    }
+
+    [Fact]
+    public async Task ATransferThatArrivesBeforeTheFreshReadStopsTheRunWithNothingWritten()
+    {
+        var harness = await CreateAsync();
+        await using (harness)
+        {
+            (await harness.DryRunAsync()).ExitCode.ShouldBe(Program.Succeeded);
+
+            var run = await harness.RunWithSeamsOnReadOnlyRestoreAsync(harness.Seams with { AfterPrepare = () => PlantAsync(harness, 1) }, "import");
+
+            run.ExitCode.ShouldBe(Program.Refused);
+            run.Error.Trim().ShouldBe(PartlyThere);
+            (await TargetAsync(harness)).ShouldBe(new Target(0, 0, 1));
+        }
+    }
+
+    [Fact]
+    public async Task SomeTransfersFoundOnlyInsideTheWriteFailTheRunAndNoneIsAdded()
+    {
+        var harness = await CreateAsync();
+        await using (harness)
+        {
+            (await harness.DryRunAsync()).ExitCode.ShouldBe(Program.Succeeded);
+
+            var run = await harness.RunWithSeamsOnReadOnlyRestoreAsync(harness.Seams with { BeforeFirstSave = () => PlantAsync(harness, 1) }, "import");
+
+            run.ExitCode.ShouldBe(Program.Failed);
+            run.Error.Trim().ShouldBe(PartlyThere);
+            run.Output.ShouldNotContain("Money transfers:");
+            (await TargetAsync(harness)).ShouldBe(new Target(3, 1, 1));
+            (await EntriesAsync(harness)).ShouldBeEmpty();
+        }
+    }
+
+    [Fact]
+    public async Task EveryTransferFoundOnlyInsideTheWriteIsSkippedAndTheLostEntryIsReported()
+    {
+        var harness = await CreateAsync();
+        await using (harness)
+        {
+            (await harness.DryRunAsync()).ExitCode.ShouldBe(Program.Succeeded);
+
+            var run = await harness.RunWithSeamsOnReadOnlyRestoreAsync(harness.Seams with { BeforeFirstSave = () => PlantAsync(harness, 2) }, "import");
+
+            run.ExitCode.ShouldBe(Program.Failed);
+            run.Output.ShouldContain("Money transfers: 0 imported, 2 skipped.");
+            run.Error.Trim().ShouldBe(RunLog.EntryNotSaved);
+            (await TargetAsync(harness)).ShouldBe(new Target(3, 1, 2));
+            (await harness.ImportAsync()).Error.Trim().ShouldBe(Full);
+            (await TargetAsync(harness)).Transfers.ShouldBe(2);
+        }
+    }
+
+    [Fact]
+    public async Task TwoRunsThatSaveTheTransfersAtTheSameTimeSaveEachOnce()
+    {
+        var harness = await CreateAsync();
+        await using (harness)
+        {
+            var token = TestContext.Current.CancellationToken;
+            var rows = await OldTransfersAsync(harness);
+            var inside = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var goOn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            var first = SaveAsync(harness, rows, () =>
+            {
+                inside.SetResult();
+                return goOn.Task;
+            });
+            await inside.Task.WaitAsync(TimeSpan.FromSeconds(30), token);
+            var second = SaveAsync(harness, rows, static () => Task.CompletedTask);
+            await Task.Delay(TimeSpan.FromSeconds(1), token);
+            goOn.SetResult();
+
+            (await first).ShouldBe(new ImportCounts(2, 0));
+            (await second).ShouldBe(new ImportCounts(0, 2));
+            (await TargetAsync(harness)).Transfers.ShouldBe(2);
+            (await EntriesAsync(harness)).Count.ShouldBe(1);
+        }
+    }
+
+    [Fact]
+    public async Task ATimeWithAFractionAndAnUpdaterAreFoundAgain()
+    {
+        var harness = await CreateAsync();
+        await using (harness)
+        {
+            await harness.Restore.ExecuteTestSqlAsync(
+                $"UPDATE [MoneyTransfers] SET [TransferDate] = '2025-05-01T10:00:00.123', [UpdatedBy] = '{FakeLegacyRestore.AdminUserName}', [UpdatedDate] = '2025-05-03T08:15:30.657' WHERE [MoneyTransfersId] = 1",
+                TestContext.Current.CancellationToken);
+            (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
+
+            var again = await harness.ImportAsync();
+
+            again.ExitCode.ShouldBe(Program.Refused);
+            again.Error.Trim().ShouldBe(Full);
+            (await TargetAsync(harness)).Transfers.ShouldBe(2);
+        }
+    }
+
+    // The old person now resolves to another account, so the rows in the target name another creator than the plan does.
+    [Fact]
+    public async Task AnOldPersonWhoGotAnotherAccountAfterTheImportDoesNotDoubleTheTransfers()
+    {
+        var harness = await CreateAsync();
+        await using (harness)
+        {
+            (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
+            foreach (var email in new[] { FakeLegacyRestore.AdminUserName, FakeLegacyRestore.CompanyUserName })
+            {
+                await RenameAccountAsync(harness, email, "moved-" + email);
+                await TransferPeople.AddStaffAsync(harness, email, Roles.Admin);
+            }
+
+            foreach (var run in new[] { await harness.DryRunAsync(), await harness.RunAsync("import") })
+            {
+                run.ExitCode.ShouldBe(Program.Refused);
+                run.Error.Trim().ShouldBe(PartlyThere);
+            }
+
+            (await TargetAsync(harness)).ShouldBe(new Target(3, 1, 2));
         }
     }
 
@@ -55,6 +262,107 @@ public sealed class TransferResumeTests
 
     private static MigrationSeams FailingAuditSave(ToolHarness harness) =>
         harness.Seams with { BeforeAuditSave = static () => throw new InvalidOperationException("The audit save was refused by the test.") };
+
+    // The app's own delete, with the real stamps of a save.
+    private static Task DeleteInTheAppAsync(ToolHarness harness, MoneyTransfer row) =>
+        InAppAsync(harness, async (services, token) =>
+            (await ActivatorUtilities.CreateInstance<DeleteMoneyTransferHandler>(services).HandleAsync(row.Id, RowVersions.ToText(row.RowVersion), token)).IsSuccess.ShouldBeTrue());
+
+    private static async Task RemoveForGoodInTheAppAsync(ToolHarness harness, MoneyTransfer row)
+    {
+        await DeleteInTheAppAsync(harness, row);
+        await InAppAsync(harness, async (services, token) =>
+            (await ActivatorUtilities.CreateInstance<RemoveMoneyTransferHandler>(services).HandleAsync(row.Id, token)).IsSuccess.ShouldBeTrue());
+    }
+
+    // Puts the first of the old transfers into the target, as an import would.
+    private static async Task PlantAsync(ToolHarness harness, int count)
+    {
+        var rows = await OldTransfersAsync(harness);
+        await InAppAsync(harness, async (services, token) =>
+        {
+            var context = services.GetRequiredService<CspsDbContext>();
+            foreach (var row in rows.Take(count).Select(static mapped => mapped.Import!))
+            {
+                context.MoneyTransfers.Add(MoneyTransfer.Import(row.FromUserId, row.ToUserId, row.Amount, row.TransferDate, null, row.Attribution, TimeProvider.System.GetUtcNow()).Value);
+            }
+
+            await context.SaveChangesAsync(token);
+        });
+    }
+
+    // The two fake transfers as the plan maps them.
+    private static async Task<IReadOnlyList<MappedMoneyTransfer>> OldTransfersAsync(ToolHarness harness)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var context = harness.Target.CreateContext();
+        await using (context.ConfigureAwait(false))
+        {
+            var first = await context.Users.Where(static user => user.Email == FakeLegacyRestore.AdminUserName).Select(static user => user.Id).SingleAsync(token);
+            var second = await context.Users.Where(static user => user.Email == FakeLegacyRestore.CompanyUserName).Select(static user => user.Id).SingleAsync(token);
+            return
+            [
+                new MappedMoneyTransfer(1, new MoneyTransferImport(1, first, second, 500m, new DateOnly(2025, 5, 1), new ImportedAttribution(first, new DateTimeOffset(2025, 5, 1, 10, 0, 0, TimeSpan.Zero), null, null)), [], []),
+                new MappedMoneyTransfer(2, new MoneyTransferImport(2, second, first, 125.5m, new DateOnly(2025, 5, 2), new ImportedAttribution(second, new DateTimeOffset(2025, 5, 2, 11, 30, 0, TimeSpan.Zero), null, null)), [], []),
+            ];
+        }
+    }
+
+    // The transfer step of one run, with its own services and closing entry.
+    private static async Task<ImportCounts> SaveAsync(ToolHarness harness, IReadOnlyList<MappedMoneyTransfer> rows, Func<Task> beforeEntry)
+    {
+        var closing = new ClosingEntry(null, null, true, static (saved, expenses, transfers) => new RunCounts(saved.Count, 0, 0, 0, 0, expenses, transfers, 0, 0), TimeProvider.System.GetUtcNow(), beforeEntry);
+        var provider = MigrationHost.Build(harness.Target.ConnectionString, TimeProvider.System, Guid.NewGuid().ToString("N"), dryRun: false);
+        await using (provider.ConfigureAwait(false))
+        {
+            return await TransferImporter.RunAsync(provider, rows, dryRun: false, new RunProgress(), TestContext.Current.CancellationToken, closing);
+        }
+    }
+
+    private static async Task InAppAsync(ToolHarness harness, Func<IServiceProvider, CancellationToken, Task> work)
+    {
+        var provider = MigrationHost.Build(harness.Target.ConnectionString, TimeProvider.System, Guid.NewGuid().ToString("N"), dryRun: false);
+        await using (provider.ConfigureAwait(false))
+        {
+            var scope = provider.CreateAsyncScope();
+            await using (scope.ConfigureAwait(false))
+            {
+                await work(scope.ServiceProvider, TestContext.Current.CancellationToken);
+            }
+        }
+    }
+
+    private static async Task DeleteTheCompanyExpenseAsync(ToolHarness harness)
+    {
+        var context = harness.Target.CreateContext();
+        await using (context.ConfigureAwait(false))
+        {
+            (await context.CompanyExpenses.IgnoreQueryFilters().ExecuteDeleteAsync(TestContext.Current.CancellationToken)).ShouldBe(1);
+        }
+    }
+
+    private static async Task RenameAccountAsync(ToolHarness harness, string email, string newEmail)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var context = harness.Target.CreateContext();
+        await using (context.ConfigureAwait(false))
+        {
+            var user = await context.Users.SingleAsync(candidate => candidate.Email == email, token);
+            user.Email = user.UserName = newEmail;
+            user.NormalizedEmail = user.NormalizedUserName = newEmail.ToUpperInvariant();
+            await context.SaveChangesAsync(token);
+        }
+    }
+
+    // The transfers in the database, deleted ones included, oldest first.
+    private static async Task<List<MoneyTransfer>> RowsAsync(ToolHarness harness)
+    {
+        var context = harness.Target.CreateContext();
+        await using (context.ConfigureAwait(false))
+        {
+            return await context.MoneyTransfers.AsNoTracking().IgnoreQueryFilters().OrderBy(static row => row.CreatedAtUtc).ToListAsync(TestContext.Current.CancellationToken);
+        }
+    }
 
     // The rows in the database, deleted ones included.
     private static async Task<Target> TargetAsync(ToolHarness harness)
