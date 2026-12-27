@@ -1,6 +1,6 @@
 # Legacy data mapping
 
-*Created: 2026-12-11T12:24:00-06:00 · Updated: 2026-12-26T22:42:03-06:00*
+*Created: 2026-12-11T12:24:00-06:00 · Updated: 2026-12-27T00:38:21-06:00*
 
 This page maps the old production database to the CSPS model (MIG-02, success criterion 3). It names tables, columns, rules and the owner rulings behind them. It holds no value, person's name, amount, address or credential. People appear only as "Legacy staff N". The repo is public.
 
@@ -8,7 +8,7 @@ This page maps the old production database to the CSPS model (MIG-02, success cr
 
 - **One table per legacy table.** Each has three columns: the legacy column, the CSPS target and the rule. The legacy column names come from `.planning/LEGACY-SCHEMA.md`, which lists every column of all 17 legacy tables.
 - **CSPS target.** The CSPS table and column the value goes to, written `Table.Column`. A column that CSPS computes itself and the import never copies says so. A column that has no place in CSPS reads `Not migrated: <reason>`.
-- **Rule.** The owner ruling (a D-number from `.planning/phases/15-legacy-discovery-mapping/15-CONTEXT.md`) or the earlier 07.1 ruling that decides the row, and a short note.
+- **Rule.** The owner ruling (a D-number from `.planning/phases/15-legacy-discovery-mapping/15-CONTEXT.md`) or the earlier 07.1 ruling that decides the row, and a short note. A number with `17` in front, like 17 D-36, is from `.planning/phases/17-legacy-data-cutover/17-CONTEXT.md` and is newer.
 - **Order of this page.** The tables come first, then the value rules that apply across tables, then the approval. The value rules include the rulings from the owner's private review of real records (unfinished orders, staff pairs, the balance preview). After them come the Received by and Paid by rules, the proposals, the open questions, the rulings that real data stresses and the proposed wording. Where a row points to a rule, it names the heading that holds it.
 - **Proposals and questions.** Anything that needs the owner's choice is written as a proposal with its options, the recommended one first. Nothing here decides for the owner.
 - **Counts.** Counts come from the schema record. They are counts only.
@@ -150,22 +150,24 @@ Two CSPS fields have no legacy column:
 
 ## MoneyTransfers
 
-`MoneyTransfers` has 6 rows. None has a blank side and none has the same person on both sides. D-36 (Q6): both sides of all 6 match the Legacy holder, so the 6 are skipped and the reconciliation report lists each by legacy id. The rows below say where each value would go under D-07 and D-11.
+`MoneyTransfers` has 6 rows. None has a blank side and none has the same person on both sides. The 6 are imported between the people of 17 D-35 (17 D-36), and the reconciliation compares each of them with its old row. Before that, D-36 (Q6) left the 6 out, because both sides of all 6 matched the Legacy holder. Replaced by 17 D-36 (owner, 2026-12-26).
 
 | Legacy column | CSPS target | Rule |
 |---|---|---|
-| `MoneyTransfersId` | Not migrated: the 6 transfers are skipped (D-36), so `MoneyTransfers.LegacyId` is not needed (D-51) | The reconciliation report names each skipped transfer by this id. |
-| `TransferFrom` | `MoneyTransfers.FromUserId` | D-07 and D-11: matched to a CSPS staff member, else the Legacy holder. All 6 values are user names. |
+| `MoneyTransfersId` | Not migrated: CSPS keeps no old id for a transfer (17 D-36) | A second run knows an old transfer by its created time, so `MoneyTransfers.LegacyId` is not needed (D-51). The private report names a transfer by this id when it differs. |
+| `TransferFrom` | `MoneyTransfers.FromUserId` | D-07, D-11 and 17 D-35: the matched account. A side with no matched account stops the run. All 6 values are user names. |
 | `TransferTo` | `MoneyTransfers.ToUserId` | D-07 and D-11, as `TransferFrom`. |
 | `TransferDate` | `MoneyTransfers.TransferDate` | D-18 and 07.1 D-24: the stored time is read as UTC and the date is the Manila date. All 6 carry a time of day and none falls in the late-day shift. |
 | `TransferAmount` | `MoneyTransfers.Amount` | All amounts are above zero, which the CSPS check needs. Two decimals. |
-| `TransferBy` | `MoneyTransfers.CreatedById` | D-10 and D-18. 1 of 6 has a value and 5 are empty. See Who and when columns. |
+| `TransferBy` | `MoneyTransfers.CreatedById` | D-10 and D-18: the named person, else Legacy import. 1 of 6 has a value and 5 are empty. See Who and when columns. |
 | `UpdatedBy` | `MoneyTransfers.UpdatedById` | D-10 and D-18. All 6 are empty. See Who and when columns. |
 | `UpdatedDate` | `MoneyTransfers.UpdatedAtUtc` | D-18 keeps the legacy value. All 6 are empty, so it stays empty. |
 
-Two CSPS fields have no legacy column. `MoneyTransfers.Note` stays empty and `MoneyTransfers.IsHandover` is false.
+Two CSPS fields have no legacy column. An imported transfer has no note (`MoneyTransfers.Note` stays empty) and is not a hand-over (`MoneyTransfers.IsHandover` is false).
 
-**Holder-only transfers.** CSPS refuses a transfer whose sender and recipient are the same account (`CK_MoneyTransfers_FromTo_Different`). If two different legacy people both resolve to the Legacy holder, the transfer cannot be imported as it is. The private review found that all 6 do this (4 of the 5 legacy users go to the Legacy holder). The rule for that case is question Q6, written under Money on hand and transfers and Open questions for the owner. Proposal P4 is a `MoneyTransfer` import path with named relaxations.
+**How the 6 are saved (17 D-36, 17 D-38).** The created time is the transfer date (D-33). All 6 are saved in one transaction with the closing audit entry, so either all are there or none. No old id is kept. If a run finds only some of them, it stops and adds nothing.
+
+**Holder-only transfers (the state before 17 D-35).** CSPS refuses a transfer whose sender and recipient are the same account (`CK_MoneyTransfers_FromTo_Different`). If two different legacy people both resolve to the Legacy holder, the transfer cannot be imported as it is. The private review found that all 6 do this (4 of the 5 legacy users go to the Legacy holder). The rule for that case is question Q6, written under Money on hand and transfers and Open questions for the owner. Proposal P4 is a `MoneyTransfer` import path with named relaxations.
 
 ## OrderImages
 
@@ -375,10 +377,11 @@ The five legacy users, numbered by legacy id order and named only by pseudonym (
 ### Money on hand and transfers
 
 - **All legacy money counts (D-11, costly).** Imported payments, order expenses and company expenses count toward the matched staff member's money on hand. Staff balances change at import, and undoing it later means removing the imported records after staff worked from the new balances. No refunds are known.
-- **Money credited to the Legacy holder never shows (D-11).** The money reader leaves the holder out of every balance, so only a matched person can see imported money. On the live copy no balance changes (0 staff).
+- **The 6 transfers count for the matched people (17 D-36).** The person who gave the money has less on hand and the person who got it has more. The import and the reconciliation both need an account for each side (17 D-35).
+- **Money credited to the Legacy holder never shows (D-11).** The money reader leaves the holder out of every balance, so only a matched person can see imported money. In the preview, with one matched person, no balance changed on the live copy (0 staff). With the four people of 17 D-35 their balances change at import.
 - **No opening balances (D-12).** Money on hand counts only recorded records.
 - **The preview was reviewed (D-13, D-31).** The owner reviewed the private balance preview and confirmed nothing was recorded in the live system since the Dec 3 backup. The live copy was then dropped. Counts: 1 staff member in the preview, 0 staff whose balance changes, 3 deleted legacy payments left out.
-- **Holder-only transfers (Q6).** The 6 legacy transfers have two sides that match different legacy people. Four of the five legacy users go to the Legacy holder, so all 6 transfers have the holder on both sides: 6 skipped and 0 counted in the preview. CSPS refuses a transfer from an account to itself (`CK_MoneyTransfers_FromTo_Different`). Because the holder never shows in a balance, skipping them changes no staff balance. D-11 said the 6 transfers import, so the owner decides in question Q6, and proposal P4 covers the import path.
+- **Holder-only transfers (Q6).** The 6 legacy transfers have two sides that match different legacy people. Four of the five legacy users go to the Legacy holder, so all 6 transfers have the holder on both sides: 6 skipped and 0 counted in the preview. CSPS refuses a transfer from an account to itself (`CK_MoneyTransfers_FromTo_Different`). Because the holder never shows in a balance, skipping them changes no staff balance. D-11 said the 6 transfers import, so the owner decides in question Q6, and proposal P4 covers the import path. Replaced by 17 D-36 (owner, 2026-12-26): with the people of 17 D-35 no transfer has the holder on a side.
 
 ### Who and when columns
 
@@ -424,7 +427,7 @@ D-17: the 3 legacy order images are left out of the import and listed in the rec
 
 Every migrated payment gets a receiver. The source is the verified legacy backup (D-19). No payment is dropped or changed, except the 3 deleted ones, which become notes (see Deleted records).
 
-1. **Receiver.** `Payments.PaidTo` is matched by D-07 to a CSPS staff member. A blank, unknown or unmatched name goes to the hidden Legacy holder. All 155 values are user names. The result goes to `OrderPayments.ReceivedByUserId`. Of the 5 legacy users, only Legacy staff 5 matches (D-30).
+1. **Receiver.** `Payments.PaidTo` is matched by D-07 to a CSPS staff member. A blank, unknown or unmatched name goes to the hidden Legacy holder. All 155 values are user names. The result goes to `OrderPayments.ReceivedByUserId`. Of the 5 legacy users, 4 match: Legacy staff 1, 2, 4 and 5 (17 D-35, which replaces D-30).
 2. **Exact fields.** The amount, the payment date (the Manila date of the stored time, D-18) and the order link stay exact. The legacy table has no reference column, so no reference is written. The payer text (`Payments.PaidBy`) is kept in the payment note (07.1 D-32).
 3. **Method.** Every imported payment gets the method Cash (D-15, costly). The count is question Q11.
 4. **Money on hand.** Imported payments count toward the receiver's money on hand (D-11, costly). A payment received by the Legacy holder never shows in a balance.
@@ -446,7 +449,7 @@ Every migrated expense gets a Paid by, and every migrated record gets a created 
 | Order payment | `Payments.CreatedBy`, else Legacy import | no legacy column: the payment date (D-33) | `Payments.UpdatedBy` and `UpdatedDate` |
 | Order discount | no legacy creator: Legacy import | `Discounts.DiscountDate` (all empty): the order's created time (D-33) | `Discounts.UpdatedBy` and `UpdateDate` |
 | Order expense and company expense | no legacy creator: Legacy import | no legacy column: the spent date (D-33) | `Expenses.UpdatedBy` and `UpdatedDate` |
-| Money transfer | `MoneyTransfers.TransferBy`, else Legacy import | no legacy column: the transfer date (D-33); the 6 are skipped (D-36) | `MoneyTransfers.UpdatedBy` and `UpdatedDate` |
+| Money transfer | `MoneyTransfers.TransferBy`, else Legacy import | no legacy column: the transfer date (D-33); the 6 are imported (17 D-36), which replaces D-36 | `MoneyTransfers.UpdatedBy` and `UpdatedDate` |
 
 The reconciliation report covers every expense and every record. Keeping legacy times and creators needs proposals P2 and P3, because the normal save path stamps the current actor and the current clock.
 
@@ -481,10 +484,10 @@ Each proposal says what changes, why, the kind of change and how reversible it i
 ### P4: Import paths for money transfers and company expenses
 
 - What changes: `MoneyTransfer.Import` and `CompanyExpense.Import` with named relaxations, as `Order.Import` has. The transfer path skips the balance and active checks and keeps the rule that the two sides differ. The company expense path skips the 30-day future date rule and the active payer and active category checks.
-- Why: the normal paths refuse legacy data (Pitfall 5, D-11). With the people pairs as ruled (D-30), all 6 transfers have the Legacy holder on both sides and cannot import as a transfer (question Q6). The company expense path is needed for the 189 company expenses.
+- Why: the normal paths refuse legacy data (Pitfall 5, D-11). With the people pairs as ruled (D-30), all 6 transfers have the Legacy holder on both sides and cannot import as a transfer (question Q6). The company expense path is needed for the 189 company expenses. Replaced by 17 D-36 (owner, 2026-12-26): the 6 transfers use the transfer path.
 - Kind: domain code.
 - Door: reversible before import.
-- Ruled: D-49 (owner, 2026-12-11). Approved as written. The 6 transfers cannot import as a transfer (Q6, D-36), and the company expense path is needed for the 189 company expenses.
+- Ruled: D-49 (owner, 2026-12-11). Approved as written. The 6 transfers cannot import as a transfer (Q6, D-36), and the company expense path is needed for the 189 company expenses. Replaced by 17 D-36 (owner, 2026-12-26) for the transfers.
 
 ### P5: The holder reads "Legacy import" on Recorded by and Last changed by
 
@@ -497,10 +500,10 @@ Each proposal says what changes, why, the kind of change and how reversible it i
 ### P6: A nullable LegacyId on company expenses and money transfers
 
 - What changes: a nullable `LegacyId` column with a unique index that only checks rows that have a value, on `CompanyExpenses` and `MoneyTransfers`. Orders use the unique `L` number. Children save inside their order's transaction.
-- Why: MIG-03 and a safe re-run of the import (a second run changes nothing). If the 6 transfers are skipped (question Q6), `MoneyTransfers.LegacyId` is not needed.
+- Why: MIG-03 and a safe re-run of the import (a second run changes nothing). If the 6 transfers are skipped (question Q6), `MoneyTransfers.LegacyId` is not needed. The 6 are imported now (17 D-36) and it is still not needed, because a second run knows them by their created time.
 - Kind: schema.
 - Door: an additive schema change. It is nullable and is not a drop, a rename or a lossy change, but it is still a schema change, so it needs the owner's approval. No migration is written in Phase 15.
-- Ruled: D-51 (owner, 2026-12-11). Approved as written. If the 6 transfers are skipped (Q6, D-36), `MoneyTransfers.LegacyId` is not needed. An additive schema change; no migration is written in Phase 15.
+- Ruled: D-51 (owner, 2026-12-11). Approved as written. If the 6 transfers are skipped (Q6, D-36), `MoneyTransfers.LegacyId` is not needed. An additive schema change; no migration is written in Phase 15. The column was not added for transfers, also not after 17 D-36.
 
 ### P7: "Garments" is created and retired by the import step
 
@@ -579,12 +582,12 @@ Other options: (2) always "Legacy import". (3) The matched `Orders.CreatedBy`.
 
 ### Q6: Transfers whose two sides are both the Legacy holder (D-11, Pitfall 5)
 
-Ruled: D-36 (owner, 2026-12-11). Chosen: Skip the 6 transfers, with a reconciliation note listing each by legacy id. The rows stay in the restored copy and the report. D-12 stays true.
+Ruled: D-36 (owner, 2026-12-11). Chosen: Skip the 6 transfers, with a reconciliation note listing each by legacy id. The rows stay in the restored copy and the report. D-12 stays true. Replaced by 17 D-36 (owner, 2026-12-26): the 6 are imported between the people of 17 D-35. D-12 still stays true.
 
-All 6 legacy transfers have the Legacy holder on both sides under the confirmed pairs (D-30), and CSPS refuses a transfer from an account to itself. 6 were skipped and 0 counted in the preview. Staff balances do not change either way (0 staff), because the holder never shows in a balance.
+Before 17 D-35: all 6 legacy transfers have the Legacy holder on both sides under the confirmed pairs (D-30), and CSPS refuses a transfer from an account to itself. 6 were skipped and 0 counted in the preview. Staff balances do not change either way (0 staff), because the holder never shows in a balance.
 
 Recommended: skip the 6 with a reconciliation note listing each by legacy id. Nothing is lost: the rows stay in the restored copy and the report. D-12 (no opening balances) stays true.
-Other options: (2) import them against a second hidden holder record for unmatched legacy staff. That needs a new hidden record, which touches D-09 and D-10. (3) Add overrides so some legacy staff match CSPS staff and the transfers get two different sides. The owner confirmed no overrides in D-30, so this would reopen that ruling.
+Other options: (2) import them against a second hidden holder record for unmatched legacy staff. That needs a new hidden record, which touches D-09 and D-10. (3) Add overrides so some legacy staff match CSPS staff and the transfers get two different sides. The owner confirmed no overrides in D-30, so this would reopen that ruling. In the end no override was needed: the accounts of 17 D-35 match by email.
 
 ### Q7: P6 and P2 (additive schema and the stamp seam)
 
@@ -695,8 +698,8 @@ These rulings are settled, and the real data shows where they matter. They are l
 | D-06: totals are computed, any difference blocks | 0 differences on the restored copy and on the live copy. 0 completed orders with a stored balance. 27 unfinished orders owe money. | Totals, Q16 |
 | D-01: the `L` order number | All 91 orders carry the `L` form, so the audit display loses their number unless P1 is approved. | Order numbers, P1 |
 | D-05, D-10, D-18: legacy creators and times | Every imported record needs them, and the normal save path overwrites them. | P2, P3, Q7 |
-| D-07, D-30: matched people | 4 of 5 legacy users are unmatched and go to the Legacy holder, whose money never shows in a balance. | People |
-| D-11: legacy money counts in money on hand (costly) | 0 staff whose balance changes on the live copy. 6 transfers skipped because both sides are the holder. | Money on hand and transfers, P4, Q6 |
+| D-07, 17 D-35: matched people | 4 of 5 legacy users match by email. The fifth goes to the Legacy holder and has no payment, expense or transfer. Replaces D-30, where 4 of 5 were unmatched. | People |
+| D-11: legacy money counts in money on hand (costly) | The balances of the 4 matched people change at import. The 6 transfers count too. Replaced by 17 D-36 (owner, 2026-12-26): before, the 6 were skipped and 0 balances changed. | Money on hand and transfers, P4, Q6 |
 | D-15: Cash (costly) | 155 payments, 152 with no method counted, 3 deleted. | Q11 |
 | D-18: dates that keep their legacy value | 52 of 52 discount dates and 197 of 202 item created dates are empty. | Q3 |
 | D-04, D-28: marks on unfinished orders | No mark was made, so all 60 unfinished orders stay live (D-03). | Order status and unfinished orders, Q2 |
