@@ -1,6 +1,6 @@
 # Phase 17: Legacy Data Cutover - Context
 
-*Created: 2026-12-23T18:02:03-06:00 · Updated: 2026-12-27T10:35:46-06:00*
+*Created: 2026-12-23T18:02:03-06:00 · Updated: 2026-12-27T10:39:24-06:00*
 
 **Gathered:** 2026-12-23
 **Status:** Ready for planning
@@ -85,6 +85,7 @@ The site switch itself already happened in Phase 3. The mapping and the import r
 - **D-39:** After an undo of the next import, the three Admin accounts are made inactive until the next try, so nobody enters anything on the live site in between. (owner, 2026-12-26)
 - **D-40:** If the import day stops before the import has started, the three Admin accounts are made inactive too, until the next try. This is the same rule as after an undo (D-39). (owner, 2026-12-27)
 - **D-41:** **The rehearsal of 2026-12-27 is signed off.** The owner ran the changed tool twice on this PC on commit 20cb6cc4, once with a stop after 40 orders and once straight through. The owner was asked to check the money on hand of the four people in the private report of the second run, and answered "Rehearsal report signed off". This closes the "rehearsed and signed again" of D-34 and takes the place of D-22. It covers the rehearsal only: the push, the merge and the import day are asked separately. (owner, 2026-12-27)
+- **D-42:** Push the branch docs/17-cutover-records and open the pull request to main. The merge is asked separately. (owner, 2026-12-27) **Reversibility:** one-way: pushed files are public for good.
 
 ### Claude's Discretion
 - The layout of the runbook, the watch checklist and the way the 10 sample orders are picked.
