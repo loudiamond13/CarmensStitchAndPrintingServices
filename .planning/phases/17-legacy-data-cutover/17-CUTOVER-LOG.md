@@ -1,6 +1,6 @@
 # Phase 17 cutover log
 
-*Created: 2026-12-24T07:57:35-06:00 · Updated: 2026-12-26T19:44:53-06:00*
+*Created: 2026-12-24T07:57:35-06:00 · Updated: 2026-12-26T19:49:55-06:00*
 
 Dates, exit codes, run numbers and counts only. No names, amounts, emails, order numbers or connection details. The full report of each run stays private in the owner's local folder.
 
@@ -56,5 +56,7 @@ Host support answered the ticket of runbook step 4 on 2026-12-24. The answer rea
 | Ready for the day | 2026-12-26 | The owner named today (17 D-32). Rehearsal commit 909edbdc22c68dd1398f2dc78abffcbe00618e2c with no change since in the tool or what it is built from. Release deploy-20261227005316-26d850c is live. The code equals main, and CI on main is green. Way back: Route A, over the live database. No lines of an earlier try. No Deploy run in progress. The host's Web Deploy certificate ends 2027-05-15 | Yes |
 | Page up | 2026-12-26 | Counts read before it: 0 orders, 1 user, 1 quote request (a test). The old data on the owner's PC is present and read-only. The owner said to pause before the 10 minutes of 17 D-26 were over: the last email was the sign-in code, and it had arrived. Both pages answered 503 with "back in a minute". Run 52039290427, green | Yes |
 | Fresh backup | 2026-12-26 | Made while the page was up. File csps-live-before-import-new.bak, SHA-256 starts 1bd8e8e6. The drill said "All checks passed": 0 orders, 1 user, 1 quote request, the last migration, 56 tables, 409 rows. The first file given was the practice backup again (same SHA-256), so it was not used | Yes, from the owner's paste |
+| Live dry run | 2026-12-26 | Run 2 times. The first gave the right counts with two warnings: the server certificate was not checked, and the old data on the PC was not read-only. The owner fixed both. The second, before 19:50: 91 orders and 189 company expenses would be imported, 0 skipped, no warning, exit code 0 | Yes, from the owner's terminal |
+| Live import | 2026-12-26 | started, 19:49. Before it: the tool is the signed one, and the site is still paused by run 52039290427. resume used: no | Yes |
 
 The CI package of this commit is kept until 2027-01-07 (local time). The owner saved its database script on 2026-12-26. The audit exceptions in docs/audit-exceptions.json run out on 2027-01-27: after that date CI fails until the owner renews them.
