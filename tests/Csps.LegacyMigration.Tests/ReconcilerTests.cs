@@ -457,10 +457,13 @@ public sealed partial class ReconcilerTests
         snapshot.Csps[1] = snapshot.Csps[1] with { Payments = [new CspsPayment(100m, LegacyHolder.Id, ReconcileTestSides.Staff)], Expenses = [new CspsOrderExpense(55.25m, other, ReconcileTestSides.Staff)] };
         snapshot.Company[0] = snapshot.Company[0] with { PaidByUserId = ReconcileTestSides.Staff };
 
-        var money = snapshot.Compare().PersonMoney;
+        var result = snapshot.Compare();
+        var money = result.PersonMoney;
 
         money.Select(static person => (person.UserId, person.Received, person.Paid, person.Change)).ToList()
             .ShouldBe([(ReconcileTestSides.Staff, 800m, 120m, 680m), (other, 0m, 55.25m, -55.25m)], ignoreOrder: true);
+        // No old user is matched to either account, so none of their money comes from the old data.
+        result.Unexplained.Count(static line => line is { Area: "Money on hand", Subject: "one account with no old user" }).ShouldBe(2);
     }
 
     [Fact]
