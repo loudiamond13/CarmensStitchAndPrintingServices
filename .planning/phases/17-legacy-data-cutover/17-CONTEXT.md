@@ -1,6 +1,6 @@
 # Phase 17: Legacy Data Cutover - Context
 
-*Created: 2026-12-23T18:02:03-06:00 · Updated: 2026-12-26T20:09:49-06:00*
+*Created: 2026-12-23T18:02:03-06:00 · Updated: 2026-12-26T20:50:40-06:00*
 
 **Gathered:** 2026-12-23
 **Status:** Ready for planning
@@ -80,6 +80,9 @@ The site switch itself already happened in Phase 3. The mapping and the import r
 - **D-34:** The try of 2026-12-26 is undone (D-33). Nothing of it counts for the next try: the next one starts at plan 17-13 Task 1, after the tool is changed, rehearsed and signed again (D-07). (owner, 2026-12-26)
 - **D-35:** Who the old staff are in CSPS. Legacy staff 1, 2 and 4 (old role Admin) get accounts with the role Admin and the same email as in the old system, so they match by email. Legacy staff 5 is the owner, the Manager, as before. Legacy staff 3 (old role Company) gets no account and is not needed on the live site: anything it made or changed stays "Legacy import". It has no payment, expense or transfer (15 D-08), so no money on hand is touched. This replaces 15 D-30 and narrows 15 D-09: the accounts are made by hand on the Users page, never by the tool. (owner, 2026-12-26)
 - **D-36:** The 6 old money transfers are imported, between the people of D-35, and count in money on hand. This replaces the skip of 15 D-36. (owner, 2026-12-26)
+- **D-37:** The three Admin accounts are made by email invitation on the import day, so each person sets their own password. No temporary password is used. (owner, 2026-12-26)
+- **D-38:** If the tool finds only some of the old money transfers in the target, it stops, adds nothing and says so. It never adds only the missing ones by itself. (owner, 2026-12-26)
+- **D-39:** After an undo of the next import, the three Admin accounts are made inactive until the next try, so nobody enters anything on the live site in between. (owner, 2026-12-26)
 
 ### Claude's Discretion
 - The layout of the runbook, the watch checklist and the way the 10 sample orders are picked.
