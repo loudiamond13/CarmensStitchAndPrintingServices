@@ -1,6 +1,6 @@
 # Phase 17 cutover log
 
-*Created: 2026-12-24T07:57:35-06:00 · Updated: 2026-12-26T19:12:26-06:00*
+*Created: 2026-12-24T07:57:35-06:00 · Updated: 2026-12-26T19:13:45-06:00*
 
 Dates, exit codes, run numbers and counts only. No names, amounts, emails, order numbers or connection details. The full report of each run stays private in the owner's local folder.
 
@@ -46,5 +46,6 @@ Host support answered the ticket of runbook step 4 on 2026-12-24. The answer rea
 | Live audit | 2026-12-26 | Run 52035065735, green, after the deploy: 3 of 3 live checks, ZAP 3 informational alerts and 0 failing. Lighthouse accessibility 1.00 on all 7 pages; the products page scored 0.87 for speed (report only, 14 D-133) | Yes |
 | Production facts | 2026-12-26 | Ready, with one thing to watch: the site's own HTTPS certificate ends 2027-01-06. Auto-renew is on and the panel shows no error (17 D-30). It is looked at again on 2027-01-02, and no import day is set before the new one is in place. As expected: level 170, snapshot 1, 19.9 of 1000 MB, the app login has only the read and write roles, SPF, DKIM and DMARC pass | Yes, from the values the owner pasted |
 | Restore route offered | 2026-12-26 | Route A, over the live database. The owner saw a Restore icon beside the live database, next to Backup, and pressed nothing. Host support said such a restore replaces what is there | Yes, from the owner's screenshot |
+| Ready for the practice | 2026-12-26 | Host support answered (see Before the practice), the panel offers Route A, and no written copy of the site content is needed (17 D-29). The live site holds no orders and no quote requests yet, the owner said. The owner chose to start the practice | Yes, from the owner's words |
 
 The CI package of this commit is kept until 2027-01-07 (local time). The owner saved its database script on 2026-12-26. The audit exceptions in docs/audit-exceptions.json run out on 2027-01-27: after that date CI fails until the owner renews them.
