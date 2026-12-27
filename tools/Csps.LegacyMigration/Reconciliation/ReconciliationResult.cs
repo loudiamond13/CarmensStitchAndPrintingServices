@@ -136,6 +136,18 @@ internal sealed record PersonMoney(Guid UserId, decimal Received, decimal Paid, 
 {
     /// <summary>Gets the change: received less paid, plus transfers in, less transfers out.</summary>
     public decimal Change => Received - Paid + TransfersIn - TransfersOut;
+
+    /// <summary>Gets each figure by name, with whether it is the same as in the old data.</summary>
+    public (bool Matches, string Figure)[] Checks =>
+    [
+        (Received == Expected.Received, "received"),
+        (Paid == Expected.Paid, "paid"),
+        (TransfersIn == Expected.TransfersIn, "transfers in"),
+        (TransfersOut == Expected.TransfersOut, "transfers out"),
+    ];
+
+    /// <summary>Gets the names of the figures that differ, empty when all are the same.</summary>
+    public IReadOnlyList<string> Differences => [.. Checks.Where(static check => !check.Matches).Select(static check => check.Figure)];
 }
 
 /// <summary>How many money values of one entity were stored at more than two decimals, and how many of those rounding changed (16 D-47).</summary>

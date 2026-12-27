@@ -291,20 +291,23 @@ internal static class PrivateReport
     private static void MoneyOnHand(StringBuilder text, ReconciliationResult result, IReadOnlyDictionary<Guid, string> names)
     {
         Heading(text, "Money on hand");
+        Line(text, result.MoneyOnHandLine);
+        Line(text);
         if (result.PersonMoney.Count == 0)
         {
-            Line(text, "No matched staff member received or paid money in the imported records. Records credited to the Legacy holder are not listed.");
+            Line(text, "No matched staff member was found, so nobody is listed. Records credited to the Legacy holder are not listed.");
             return;
         }
 
-        Line(text, "The change each matched staff member gets from the imported records: what they received less what they paid (16 D-15).");
+        Line(text, "Imported records only. The change is what the person received, less what they paid, plus the transfers to them, less the transfers from them. Deleted records do not count (17 D-36).");
         Line(text);
-        Line(text, "| Person | Received | Paid | Change |");
-        Line(text, "|---|---|---|---|");
+        Line(text, "| Person | Received | Paid | Transfers in | Transfers out | Change | Same as the old data |");
+        Line(text, "|---|---|---|---|---|---|---|");
         foreach (var person in result.PersonMoney.OrderBy(person => names.GetValueOrDefault(person.UserId, string.Empty), StringComparer.Ordinal).ThenBy(static person => person.UserId))
         {
             var name = ReportFormat.Cell(names.GetValueOrDefault(person.UserId, "an account that was not found"));
-            Line(text, $"| {name} | {ReportFormat.Money(person.Received)} | {ReportFormat.Money(person.Paid)} | {ReportFormat.Money(person.Change)} |");
+            var same = person.Differences is { Count: > 0 } figures ? $"no: {string.Join(", ", figures)}" : "yes";
+            Line(text, $"| {name} | {ReportFormat.Money(person.Received)} | {ReportFormat.Money(person.Paid)} | {ReportFormat.Money(person.TransfersIn)} | {ReportFormat.Money(person.TransfersOut)} | {ReportFormat.Money(person.Change)} | {same} |");
         }
     }
 

@@ -35,19 +35,9 @@ internal static class MoneyOnHandComparison
         foreach (var id in lookup.Accounts.Union(stored.Keys).Order())
         {
             var found = stored.GetValueOrDefault(id, Nothing);
-            var wanted = expected.GetValueOrDefault(id, Nothing);
-            people.Add(new PersonMoney(id, found.Received, found.Paid, found.TransfersIn, found.TransfersOut, wanted));
-            AttributionComparison.Report(
-                lines,
-                ReconcileArea.MoneyOnHand,
-                lookup.Accounts.Contains(id) ? MatchedSubject : UnmatchedSubject,
-                "money on hand",
-                [
-                    (found.Received == wanted.Received, "received"),
-                    (found.Paid == wanted.Paid, "paid"),
-                    (found.TransfersIn == wanted.TransfersIn, "transfers in"),
-                    (found.TransfersOut == wanted.TransfersOut, "transfers out"),
-                ]);
+            var person = new PersonMoney(id, found.Received, found.Paid, found.TransfersIn, found.TransfersOut, expected.GetValueOrDefault(id, Nothing));
+            people.Add(person);
+            AttributionComparison.Report(lines, ReconcileArea.MoneyOnHand, lookup.Accounts.Contains(id) ? MatchedSubject : UnmatchedSubject, "money on hand", person.Checks);
         }
 
         return new MoneyOnHandCheck(people, lines);
