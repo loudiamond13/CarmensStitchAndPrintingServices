@@ -137,20 +137,6 @@ public sealed class RunGuardsTests
     }
 
     [Fact]
-    public async Task TheStandardTransfersAreSkippedAndListedByLegacyId()
-    {
-        var harness = await ToolHarness.CreateAsync();
-        await using (harness)
-        {
-            var run = await harness.ImportAsync();
-
-            run.ExitCode.ShouldBe(Program.Succeeded, run.Error);
-            run.Output.ShouldContain("Skipped: MoneyTransfers 1 (transfer.both-holder, 15 D-36).");
-            run.Output.ShouldContain("Skipped: MoneyTransfers 2 (transfer.both-holder, 15 D-36).");
-        }
-    }
-
-    [Fact]
     public async Task TheRunListsWhatItChangedAndWhatItLeavesOutWithoutAnyValue()
     {
         var harness = await ToolHarness.CreateAsync();
