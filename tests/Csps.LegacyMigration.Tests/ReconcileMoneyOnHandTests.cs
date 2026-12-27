@@ -1,6 +1,7 @@
 using Csps.Application.Ports;
 using Csps.Application.Security;
 using Csps.Domain.Identity;
+using Csps.Domain.Orders;
 using Csps.Legacy.Shared.Source;
 using Csps.Legacy.Testing;
 using Csps.LegacyMigration.Hosting;
@@ -141,6 +142,47 @@ public sealed class ReconcileMoneyOnHandTests
         Lines(result).ShouldBeEmpty();
     }
 
+    // The import makes no refund, and the figures of the check leave them out, so each one is a difference by itself.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EachRefundOnAnImportedOrderIsADifference(bool deleted)
+    {
+        var sides = WithMoney();
+        sides.Orders[0].IsDeleted = deleted;
+        sides.Csps[0] = sides.Csps[0] with { RefundCount = 2, Deleted = deleted };
+
+        var outcome = ReconcileCommand.Finish(new ReconcileRequest(string.Empty, string.Empty, null, null), sides.BuildLegacy(), sides.BuildCsps());
+
+        outcome.ExitCode.ShouldBe(ReconcileCommand.Unexplained);
+        var line = new UnexplainedLine(Area, sides.Csps[0].Number, "money on hand: a refund was handed back");
+        Lines(outcome.Result).ShouldBe([line, line]);
+        outcome.Result.SummaryLines().ShouldContain("Money on hand: 2 people compared, 2 differences.");
+    }
+
+    [Fact]
+    public async Task ARefundMadeInTheAppFailsTheCheckWithNoNameOrAmountShown()
+    {
+        var (harness, _, second) = await ImportedAsync();
+        await using (harness)
+        {
+            await RefundAsync(harness, second, 321.09m);
+
+            var run = await harness.ReconcileAsync();
+
+            run.ExitCode.ShouldBe(ReconcileCommand.Unexplained);
+            run.Output.ShouldContain("Money on hand: 2 people compared, 1 differences.");
+            var summary = await File.ReadAllTextAsync(harness.SummaryPath, TestContext.Current.CancellationToken);
+            ReportTempFolder.Section(summary, "Rejected by area").ShouldContain("| Money on hand | 1 |");
+            foreach (var text in new[] { run.Output, run.Error, summary })
+            {
+                text.ShouldNotContain("321.09");
+                text.ShouldNotContain("ORD-2025");
+                text.ShouldNotContain("Handed back in the test");
+            }
+        }
+    }
+
     [Fact]
     public async Task AfterARealImportTheFiguresAreTheOnesTheAppShows()
     {
@@ -228,6 +270,23 @@ public sealed class ReconcileMoneyOnHandTests
             var transfers = await context.MoneyTransfers.Where(static row => row.Amount == 125.5m).ExecuteUpdateAsync(
                 set => set.SetProperty(static row => row.DeletedAtUtc, at).SetProperty(static row => row.DeletedById, LegacyHolder.Id), token);
             (orders, expenses, transfers).ShouldBe((1, 1, 1));
+        }
+    }
+
+    // Cancels the paid order and hands some of its money back, through the order itself.
+    private static async Task RefundAsync(ToolHarness harness, Guid person, decimal amount)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var now = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
+        var context = harness.Target.CreateContext();
+        await using (context.ConfigureAwait(false))
+        {
+            var order = await context.Orders.Include(static row => row.Items).Include(static row => row.Payments).Include(static row => row.Discounts).Include(static row => row.Expenses).Include(static row => row.Refunds).Include(static row => row.StatusChanges)
+                .AsSplitQuery().SingleAsync(static row => row.Number == "ORD-2025-L0001", token);
+            order.ChangeStatus(OrderStatus.Pending, person, now.AddMinutes(-1));
+            order.ChangeStatus(OrderStatus.Cancelled, person, now).IsSuccess.ShouldBeTrue();
+            order.AddRefund(new NewOrderRefund(new DateOnly(2026, 1, 2), amount, "Handed back in the test", person), new DateOnly(2026, 1, 2), now).IsSuccess.ShouldBeTrue();
+            await context.SaveChangesAsync(token);
         }
     }
 

@@ -373,15 +373,21 @@ public sealed class PeopleGateTests
     private static ConfirmedPeople ConfirmedPeopleWithFirstMatched() =>
         new([MatchedByEmail(1, Roles.Admin), Unmatched(2), Unmatched(3)], new PeopleCounts(1, 0, 0, 2, 0, 0, 0));
 
-    private static async Task<int> RowCountsAsync(ToolHarness harness)
+    private static async Task<int[]> RowCountsAsync(ToolHarness harness)
     {
         var context = harness.Target.CreateContext();
         await using (context.ConfigureAwait(false))
         {
             var token = TestContext.Current.CancellationToken;
-            return await context.Orders.AsNoTracking().CountAsync(token)
-                + await context.CompanyExpenses.AsNoTracking().IgnoreQueryFilters().CountAsync(token)
-                + (1000 * await context.ProductTypes.AsNoTracking().CountAsync(token));
+            return
+            [
+                await context.Orders.IgnoreQueryFilters().CountAsync(token),
+                await context.CompanyExpenses.IgnoreQueryFilters().CountAsync(token),
+                await context.MoneyTransfers.IgnoreQueryFilters().CountAsync(token),
+                await context.ProductTypes.CountAsync(token),
+                await context.Users.IgnoreQueryFilters().CountAsync(token),
+                await context.AuditLog.CountAsync(token),
+            ];
         }
     }
 

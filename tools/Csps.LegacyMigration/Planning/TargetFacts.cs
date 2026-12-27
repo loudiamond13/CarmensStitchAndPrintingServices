@@ -7,23 +7,28 @@ namespace Csps.LegacyMigration.Planning;
 
 /// <summary>
 /// What the target database already holds, read through EF (16 D-05, D-08, D-34): the numbers of the legacy orders, the legacy ids of the company
-/// expenses, the numbers of the orders staff made, which are not legacy orders, and the money transfers. Soft-deleted rows count.
+/// expenses, the numbers of the orders staff made, which are not legacy orders, the money transfers, and the accounts on the records. Soft-deleted rows count.
 /// </summary>
 /// <param name="LegacyOrderNumbers">The numbers of the orders that came from the legacy import.</param>
 /// <param name="CompanyExpenseLegacyIds">The legacy ids of the imported company expenses.</param>
 /// <param name="StaffOrderNumbers">The numbers of every other order, in order.</param>
 /// <param name="Transfers">Every money transfer, imported or made by staff.</param>
+/// <param name="People">The accounts on every order, order part and imported company expense.</param>
 internal sealed partial record TargetFacts(
     IReadOnlySet<string> LegacyOrderNumbers,
     IReadOnlySet<int> CompanyExpenseLegacyIds,
     IReadOnlyList<string> StaffOrderNumbers,
-    IReadOnlyList<StoredTransfer> Transfers)
+    IReadOnlyList<StoredTransfer> Transfers,
+    IReadOnlyList<RecordPeople> People)
 {
     /// <summary>The sentence the tool prints when a second real import is refused (16 D-34).</summary>
     public const string AlreadyImportedSentence = "This database already holds the full legacy import.";
 
     /// <summary>The sentence the tool prints when the target holds only some of the old money transfers, or changed ones (17 D-38).</summary>
     public const string TransfersPartlyThereSentence = "Some of the old money transfers are in this database, but not all of them as they were imported. No transfer was added. Ask for help before running it again.";
+
+    /// <summary>The sentence the tool prints when records of an earlier import name another account than this run would give them (17 D-33).</summary>
+    public const string OtherAccountSentence = "Some records already imported belong to an account that is not the one this run found. Nothing was written. Ask for help before running it again.";
 
     /// <summary>Reads the facts.</summary>
     /// <param name="context">The context over the target.</param>
@@ -43,7 +48,8 @@ internal sealed partial record TargetFacts(
             numbers.Where(IsLegacyNumber).ToHashSet(StringComparer.Ordinal),
             expenseIds.ToHashSet(),
             [.. numbers.Where(static number => !IsLegacyNumber(number)).Order(StringComparer.Ordinal)],
-            await TransferPresence.ReadAsync(context, cancellationToken).ConfigureAwait(false));
+            await TransferPresence.ReadAsync(context, cancellationToken).ConfigureAwait(false),
+            await ImportedPeople.ReadAsync(context, cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>Tells which of the plan's money transfers the target holds.</summary>

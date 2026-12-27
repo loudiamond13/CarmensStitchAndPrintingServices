@@ -59,6 +59,24 @@ public sealed class TransferImportTests
     }
 
     [Fact]
+    public async Task AnImportAddsNoAccountAndChangesNone()
+    {
+        var harness = await TransferPeople.CreateHarnessAsync();
+        await using (harness)
+        {
+            await TransferPeople.AddStaffAsync(harness, FakeLegacyRestore.AdminUserName, Roles.Admin);
+            await TransferPeople.AddStaffAsync(harness, FakeLegacyRestore.CompanyUserName, Roles.Admin);
+            var before = await AccountsAsync(harness);
+
+            (await harness.ImportAsync()).ExitCode.ShouldBe(Program.Succeeded);
+
+            // The two people and the Legacy holder.
+            before.Count.ShouldBe(3);
+            (await AccountsAsync(harness)).ShouldBe(before);
+        }
+    }
+
+    [Fact]
     public async Task ADryRunCountsTheTransfersAndWritesNone()
     {
         var harness = await TransferPeople.CreateHarnessAsync();
@@ -138,6 +156,19 @@ public sealed class TransferImportTests
         row.UpdatedById.ShouldBeNull();
         row.UpdatedAtUtc.ShouldBeNull();
         row.DeletedAtUtc.ShouldBeNull();
+    }
+
+    // Every account row with its role links, in id order.
+    private static async Task<List<string>> AccountsAsync(ToolHarness harness)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var context = harness.Target.CreateContext();
+        await using (context.ConfigureAwait(false))
+        {
+            var links = await context.UserRoles.AsNoTracking().ToListAsync(token);
+            var users = await context.Users.AsNoTracking().IgnoreQueryFilters().OrderBy(static user => user.Id).ToListAsync(token);
+            return users.ConvertAll(user => string.Join('|', user.Id, user.Email, user.FirstName, user.LastName, user.IsActive, user.PasswordHash, user.SecurityStamp, string.Join(',', links.Where(link => link.UserId == user.Id).Select(static link => link.RoleId).Order())));
+        }
     }
 
     private static async Task<List<MoneyTransfer>> TransfersAsync(ToolHarness harness)

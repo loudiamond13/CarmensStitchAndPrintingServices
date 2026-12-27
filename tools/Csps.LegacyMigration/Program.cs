@@ -276,7 +276,7 @@ internal static class Program
         try
         {
             var file = await RehearsalAdminsFile.ReadAsync(seams.RehearsalAdminsPath, cancellationToken).ConfigureAwait(false);
-            if (file.Refusal is { } refusal)
+            if ((file.Refusal ?? await file.SameEmailAsManagerAsync(seams.RehearsalManagerPath, cancellationToken).ConfigureAwait(false)) is { } refusal)
             {
                 await error.WriteLineAsync(refusal).ConfigureAwait(false);
                 return Refused;

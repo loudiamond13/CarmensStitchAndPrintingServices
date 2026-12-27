@@ -4,24 +4,26 @@ namespace Csps.LegacyMigration.Reconciliation;
 
 /// <summary>What the money on hand check compared and found.</summary>
 /// <param name="People">Each person compared, in account id order.</param>
-/// <param name="Lines">One line for each person whose figures differ.</param>
+/// <param name="Lines">One line for each person whose figures differ, and one for each refund on an imported order.</param>
 internal sealed record MoneyOnHandCheck(IReadOnlyList<PersonMoney> People, IReadOnlyList<UnexplainedLine> Lines);
 
 /// <summary>
 /// Compares each person's money on hand with the old data (17 D-33, D-36). Both sides are added up here from their own rows. A removed payment,
-/// a removed transfer, a removed company expense and the money of a deleted order do not count, as on the money page of the site.
+/// a removed transfer, a removed company expense and the money of a deleted order do not count, as on the money page of the site. The site also takes
+/// off the refunds a person handed back. The import makes none, so any refund on an imported order is a difference and is left out of the figures.
 /// </summary>
 internal static class MoneyOnHandComparison
 {
     private const string MatchedSubject = "one matched person";
     private const string UnmatchedSubject = "one account with no old user";
+    private const string RefundReason = "money on hand: a refund was handed back";
 
     private static readonly MoneyFigures Nothing = new(0m, 0m, 0m, 0m);
 
     /// <summary>Compares the figures of every matched person, and of every other account that holds imported money.</summary>
     /// <param name="legacy">The legacy rows.</param>
     /// <param name="csps">The target.</param>
-    /// <returns>The people and the lines. A line names the figures, never the person or an amount.</returns>
+    /// <returns>The people and the lines. A line names the figures or the order of a refund, never the person or an amount.</returns>
     public static MoneyOnHandCheck Compare(LegacySide legacy, CspsSide csps)
     {
         ArgumentNullException.ThrowIfNull(legacy);
@@ -40,6 +42,7 @@ internal static class MoneyOnHandComparison
             AttributionComparison.Report(lines, ReconcileArea.MoneyOnHand, lookup.Accounts.Contains(id) ? MatchedSubject : UnmatchedSubject, "money on hand", person.Checks);
         }
 
+        lines.AddRange(csps.Orders.SelectMany(static order => Enumerable.Repeat(new UnexplainedLine(ReconcileArea.MoneyOnHand, order.Number, RefundReason), order.RefundCount)));
         return new MoneyOnHandCheck(people, lines);
     }
 

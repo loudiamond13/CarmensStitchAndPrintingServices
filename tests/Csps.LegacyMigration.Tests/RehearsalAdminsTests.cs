@@ -187,6 +187,7 @@ public sealed class RehearsalAdminsTests
         seams.AllowedLocalTarget.ShouldBe("CSPS_Rehearsal");
         seams.LocalDataSource.ShouldBe(@"(localdb)\MSSQLLocalDB");
         seams.RehearsalAdminsPath.Replace('\\', '/').ShouldEndWith("/_local/legacy-migration/rehearsal-admins.txt");
+        seams.RehearsalManagerPath.Replace('\\', '/').ShouldEndWith("/_local/legacy-migration/rehearsal-manager.txt");
     }
 
     [Fact]

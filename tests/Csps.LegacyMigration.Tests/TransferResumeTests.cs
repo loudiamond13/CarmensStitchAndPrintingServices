@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Globalization;
 using Csps.Application.Common;
 using Csps.Application.Money;
@@ -12,6 +13,7 @@ using Csps.Legacy.Testing;
 using Csps.LegacyMigration.Hosting;
 using Csps.LegacyMigration.Importing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Csps.LegacyMigration.Tests;
@@ -154,10 +156,28 @@ public sealed class TransferResumeTests
             var run = await harness.RunWithSeamsOnReadOnlyRestoreAsync(harness.Seams with { BeforeFirstSave = () => PlantAsync(harness, 1) }, "import");
 
             run.ExitCode.ShouldBe(Program.Failed);
-            run.Error.Trim().ShouldBe(PartlyThere);
+            run.Error.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ShouldBe([PartlyThere, RunLog.EntryNotSaved]);
             run.Output.ShouldNotContain("Money transfers:");
             (await TargetAsync(harness)).ShouldBe(new Target(3, 1, 1));
             (await EntriesAsync(harness)).ShouldBeEmpty();
+        }
+    }
+
+    [Fact]
+    public async Task ARunThatSavedNothingBeforeItMetSomeTransfersReportsNoLostEntry()
+    {
+        var harness = await CreateAsync();
+        await using (harness)
+        {
+            (await harness.DryRunAsync()).ExitCode.ShouldBe(Program.Succeeded);
+            (await harness.RunWithSeamsOnReadOnlyRestoreAsync(FailingAuditSave(harness), "import")).ExitCode.ShouldBe(Program.Failed);
+            (await harness.DryRunAsync()).ExitCode.ShouldBe(Program.Succeeded);
+
+            var run = await harness.RunWithSeamsOnReadOnlyRestoreAsync(harness.Seams with { BeforeFirstSave = () => PlantAsync(harness, 1) }, "import");
+
+            run.ExitCode.ShouldBe(Program.Failed);
+            run.Error.Trim().ShouldBe(PartlyThere);
+            (await TargetAsync(harness)).ShouldBe(new Target(3, 1, 1));
         }
     }
 
@@ -197,10 +217,14 @@ public sealed class TransferResumeTests
                 return goOn.Task;
             });
             await inside.Task.WaitAsync(TimeSpan.FromSeconds(30), token);
-            var second = SaveAsync(harness, rows, static () => Task.CompletedTask);
-            await Task.Delay(TimeSpan.FromSeconds(1), token);
+            var atTheLock = new StaffMoneyLockSignal();
+            var second = SaveAsync(harness, rows, static () => Task.CompletedTask, atTheLock);
+            var asked = await Task.WhenAny(atTheLock.Asked, Task.Delay(TimeSpan.FromSeconds(10), token)) == atTheLock.Asked;
+            var waits = !second.IsCompleted;
             goOn.SetResult();
 
+            asked.ShouldBeTrue("The second run must ask for the staff money lock while the first one holds it.");
+            waits.ShouldBeTrue("The second run must wait for the lock.");
             (await first).ShouldBe(new ImportCounts(2, 0));
             (await second).ShouldBe(new ImportCounts(0, 2));
             (await TargetAsync(harness)).Transfers.ShouldBe(2);
@@ -401,6 +425,24 @@ public sealed class TransferResumeTests
         return await Program.RunAsync(["import"], seams, output, error, cancel.Token);
     }
 
+    // Tells when a run sends the command that takes the staff money lock. Only that command names the lock.
+    private sealed class StaffMoneyLockSignal : DbCommandInterceptor
+    {
+        private readonly TaskCompletionSource _asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Asked => _asked.Task;
+
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (command.Parameters.Cast<DbParameter>().Any(static parameter => Equals(parameter.Value, "staff-money")))
+            {
+                _asked.TrySetResult();
+            }
+
+            return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+        }
+    }
+
     // Cancels the run right after it printed a line.
     private sealed class CancellingWriter(string? after, CancellationTokenSource cancel) : StringWriter(CultureInfo.InvariantCulture)
     {
@@ -472,10 +514,16 @@ public sealed class TransferResumeTests
     }
 
     // The transfer step of one run, with its own services and closing entry.
-    private static async Task<ImportCounts> SaveAsync(ToolHarness harness, IReadOnlyList<MappedMoneyTransfer> rows, Func<Task> beforeEntry)
+    private static async Task<ImportCounts> SaveAsync(ToolHarness harness, IReadOnlyList<MappedMoneyTransfer> rows, Func<Task> beforeEntry, IInterceptor? watch = null)
     {
         var closing = new ClosingEntry(null, null, true, static (saved, expenses, transfers) => new RunCounts(saved.Count, 0, 0, 0, 0, expenses, transfers, 0, 0), TimeProvider.System.GetUtcNow(), beforeEntry);
-        var provider = MigrationHost.Build(harness.Target.ConnectionString, TimeProvider.System, Guid.NewGuid().ToString("N"), dryRun: false);
+        var provider = MigrationHost.Build(harness.Target.ConnectionString, TimeProvider.System, Guid.NewGuid().ToString("N"), dryRun: false, services =>
+        {
+            if (watch is not null)
+            {
+                services.ConfigureDbContext<CspsDbContext>(options => options.AddInterceptors(watch));
+            }
+        });
         await using (provider.ConfigureAwait(false))
         {
             return await TransferImporter.RunAsync(provider, rows, dryRun: false, new RunProgress(), TestContext.Current.CancellationToken, closing);

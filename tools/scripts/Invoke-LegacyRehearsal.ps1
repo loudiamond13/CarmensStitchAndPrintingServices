@@ -32,6 +32,7 @@
       - The Manager file is read here. Its three values go only into the start info of the bootstrap child process,
         never onto a command line, and are never printed. The connection string is set only on that one child process.
       - The Admins file is never read here. The script only looks if it is there. The import tool reads it.
+        That tool also reads the email in the Manager file, to refuse an Admin with the same email. It prints neither.
       - The script writes only into _local\legacy-migration, which is git-ignored.
       - The script reads one prompt, the Enter after the preflight. It reads no other input.
       - git is read only: rev-parse HEAD and status --porcelain, for the commit line. The status call uses
@@ -203,6 +204,12 @@ function Read-ManagerFile {
     foreach ($key in @('email', 'first-name', 'last-name')) {
         if (-not $found.ContainsKey($key) -or [string]::IsNullOrWhiteSpace($found[$key])) {
             Stop-Script "The Manager file has no value for the key: $key."
+        }
+    }
+    # A bracket means the text to fill in is still there.
+    foreach ($key in @('email', 'first-name', 'last-name')) {
+        if ($found[$key] -match '[<>]') {
+            Stop-Script "The Manager file still has an angle bracket in the key: $key. Nothing was dropped."
         }
     }
     # The same rules as the bootstrap command, checked here before anything is dropped.
