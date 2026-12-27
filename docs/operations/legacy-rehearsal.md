@@ -1,6 +1,6 @@
 # Runbook: the legacy rehearsal
 
-*Created: 2026-12-17T06:40:00-06:00 · Updated: 2026-12-26T23:43:42-06:00*
+*Created: 2026-12-17T06:40:00-06:00 · Updated: 2026-12-27T01:24:45-06:00*
 
 The rehearsal moves the whole legacy database into a throwaway CSPS database on this PC, then checks the result. It proves the migration on the real backup before the Phase 17 cutover, and it times each step so the cutover window can be chosen from real numbers (16 D-24 to D-28). One script runs it. You read the output and the reports.
 
@@ -41,7 +41,7 @@ The schema script comes from the files in this checkout, so run the script from 
 
    The email must be the address of `Legacy staff 5`, which is your own account in the old system (17 D-35). With another address the people do not match the way they do live, and the dry run refuses.
 
-   A missing key, a blank value, an email that is not a plain address, a name over 100 characters, or a name that ends in a comma, semicolon, colon or quotation mark stops the script before anything is dropped. The script never prints the values. The file never goes in git.
+   A missing key, a blank value, a `<` or `>` that is left, an email that is not a plain address, a name over 100 characters, or a name that ends in a comma, semicolon, colon or quotation mark stops the script before anything is dropped. The script never prints the values. The file never goes in git.
 4. The Admins file exists at `_local/legacy-migration/rehearsal-admins.txt`. It holds the three people who become Admins: `Legacy staff 1`, `Legacy staff 2` and `Legacy staff 4` (17 D-35). They are the three other people who had the role Admin in the old system. Make the file like this:
 
    - Open Notepad and write these nine lines. Put your own words where the angle brackets are, and leave the brackets out.
@@ -61,8 +61,11 @@ The schema script comes from the files in this checkout, so run the script from 
    ```
 
    - Each email is the same as in the old system. It is how the old records find their person.
+   - The order of the three people does not matter. The email decides who is who. Only keep the three lines of one person together.
+   - **Where to find the old emails:** open the report of an earlier rehearsal, a file `reconciliation-....md` in `_local/legacy-migration`. Go to the part `Skipped`, and in it to the table with the columns `Legacy staff` and `Who`. Under `Who` is the name, and in brackets the old user name. In the old system the user name is the email. If what is in brackets is not an email, stop and tell Claude, without pasting it.
    - Write each name as you will type them on the live Users page.
    - Leave `Legacy staff 3` out. That is the old account with the role Company, and it gets no account.
+   - Before you save, check that no `<` or `>` is left anywhere in the file.
    - Choose Save As, pick the folder `_local/legacy-migration`, type the file name `rehearsal-admins.txt`, and choose UTF-8 next to Encoding.
 
    The script checks the file before anything is dropped, and it never shows what you wrote. Never paste this file or send it to anyone, also not to Claude. It never goes in git.
@@ -133,9 +136,9 @@ The script hands your three values to the command through variables set for that
 
 The tool prints `Admins added: 3.` and nothing else. The three accounts exist only in the rehearsal database. They have no password, and nobody gets an email. You make the live accounts yourself on the Users page, on the day of the import (17 D-35, D-37).
 
-Exit code 1 has one of two sentences. In both cases no Admin was added:
+Exit code 1 has one of two sentences. In both cases no Admin was added. The file was checked before, so the form of your file is not the cause:
 
-- "The Admins could not be added to the rehearsal database, so none was added. No details are printed, because they can hold names or emails. Check that no email in the Admins file is also the Manager's email, then start the rehearsal again." If the emails are fine and it happens again, ask for help.
+- "The Admins could not be added to the rehearsal database, so none was added. No details are printed, because they can hold names or emails. Check that no email in the Admins file is also the Manager's email, then start the rehearsal again." Look at that one thing. If the Manager's email is not in the Admins file, ask for help.
 - "The command was stopped. Start the rehearsal again." You pressed Ctrl+C. Run the whole script again.
 
 ### Steps `dry run` and `import`
@@ -163,11 +166,14 @@ Each refusal is one fixed sentence, exit code 2, and nothing is written.
 | Refusing: Failover Partner is not allowed. | A connection string names a second server. Remove it. |
 | This backup is not the verified file. | The `.bak` is not the one in the Phase 3 receipt. |
 | The restore does not match the receipt. | The restore's table counts differ from the receipt. |
+| The backup file or its receipt could not be read. | Check that the verified `.bak` and the Phase 3 receipt are in `_local`, and that no program holds them open. Then run the script again. |
+| The receipt of an earlier dry run could not be removed. Close what holds it and run the dry run again. | Close the program that has `dry-run.txt` open, then run the script again. |
 | The legacy restore is not read-only. Run Restore-LegacyReceipt.ps1 -MakeReadOnly first. | Mark the restore read-only again. A dry run only warns. |
 | Run a dry run first: no recent passing dry run matches this backup and target. | A real run needs a dry run that passed in the last 60 minutes on the same backup and target (16 D-06). |
 | The matched staff accounts are not the ones the dry run saw. Run the dry run again and check the people. | A staff account changed between the two runs. |
 | This database already holds the full legacy import. | A second real import is refused (16 D-34). |
 | Some of the old money transfers are in this database, but not all of them as they were imported. No transfer was added. Ask for help before running it again. | Stop and tell Claude. Do not add or delete a transfer by hand (17 D-38). |
+| Some records already imported belong to an account that is not the one this run found. Nothing was written. Ask for help before running it again. | Stop and tell Claude. An account was changed between a stopped import and the one that finishes it. |
 | The target database is missing migrations: {n} to apply. Apply the reviewed script first. | The `schema` step did not finish. |
 | The target database has migrations this tool does not know: {n}. Use the tool build that matches the database. | The tool is older than the database. |
 
@@ -185,6 +191,7 @@ The tool prints one of these sentences with exit code 2, and then the script say
 | The Admins file could not be read. Save it as UTF-8 text and close it in other programs. | Save it again with Encoding UTF-8, then close Notepad. |
 | The Admins file must hold exactly 3 people. | Write three people: Legacy staff 1, 2 and 4. |
 | The Admins file has no value for the key: {key} (person {n}). | Add the missing line, or write something after the `=`. |
+| The Admins file still has an angle bracket in the key: {key} (person {n}). | Take the `<` and the `>` out of that line. |
 | The Admins file has a key twice: {key} (person {n}). | Take out the second line. |
 | The Admins file has a key that is not email, first-name or last-name. | Check the spelling before the `=` on each line. |
 | The Admins file has a line that is not in the form key=value. | A line has no `=`. Fix it or take it out. |
@@ -198,6 +205,7 @@ The tool prints one of these sentences with exit code 2, and then the script say
 
 A failed or cancelled run prints where it was: the step name, the last legacy record it reached and what was saved. It never prints details of the error, because they can hold names or amounts.
 
+- "The dry run passed, but its receipt could not be saved, so a real run will be refused." comes with exit code 1. Nothing is wrong with the data. Close the program that has `dry-run.txt` open, then run the script again. If it happens again, ask for help.
 - After a failure before any record is saved, fix the cause and run the dry run again.
 - After a failure that began saving records, run the import again to finish. What is saved is skipped. The money transfers are saved last and all together, so either all six are there or none. If it asks for a dry run first, do that first (16 D-62).
 - The first Ctrl+C stops the run cleanly: "The run was cancelled. Nothing partial was written: an order or batch being saved was rolled back, and a second run skips what is already saved." A second Ctrl+C ends the process. This works at the hidden prompts too (16 D-82).
@@ -216,6 +224,7 @@ The script itself stops, before or between the steps, with one of these sentence
 | sqlcmd was not found. Install the SQL Server command-line tools, then run this again. | Install them. Nothing was changed. |
 | The Manager file was not found: _local\legacy-migration\rehearsal-manager.txt. Create it with the keys email, first-name and last-name. | Create the file as in "Before you start". |
 | The Manager file has no value for the key: {key}. | Add the key or fill in its value. Nothing was dropped. |
+| The Manager file still has an angle bracket in the key: {key}. Nothing was dropped. | Take the `<` and the `>` out of that line, then run the script again. |
 | The email in the Manager file is not a plain address. Nothing was dropped. | Fix the `email` line. Take out any comma, quotation mark or space. |
 | The Manager file has a value that is longer than 100 characters for the key: {key}. Nothing was dropped. | Shorten that value, then run the script again. |
 | The Manager file has extra punctuation at the end of the key: {key}. Nothing was dropped. | Fix that line, then run the script again. |
@@ -225,7 +234,7 @@ The script itself stops, before or between the steps, with one of these sentence
 | LocalDB could not be started. | Ask for help. Nothing was changed. |
 | The build of {project} failed (exit code {n}). Nothing was changed. | Fix the build error printed above the sentence, then run the script again. |
 | The local tools could not be restored (exit code {n}). Nothing was changed. | Ask for help. |
-| The Admins file was refused (exit code {n}). Nothing was dropped. | The tool's own sentence is above it and says what is wrong. Look it up under "Refusals of the Admins file", fix the file and run the script again. |
+| The Admins file was refused (exit code {n}). Nothing was dropped. | With exit code 2 the tool's own sentence is above it and says what is wrong. Look it up under "Refusals of the Admins file", fix the file and run the script again. With exit code 1 it is not about the file: ask for help. |
 | The step stopped with an error. No details are printed. | The step failed in a way the script could not read. The stopped-step sentence follows. Ask for help. |
 | The rehearsal stopped at the step '{name}' (exit code {n}). Nothing after it was run. | Read the time table above it and the section for that step here. |
 | The bootstrap command did not seed the Manager (exit codes: 2 refused, 64 a problem with the arguments or settings, 1 failed). | See the step `manager`. |
@@ -268,7 +277,7 @@ It also works out each person's money on hand from the old records and compares 
 5. `Money on hand`. One row for each of the four people: you and the three Admins (16 D-15, 17 D-36). It shows what the person received and paid, the transfers in and out, and the change. Check all four rows before anything goes live (see below).
 6. `Sample orders`. The 10 orders to look at in the staff pages after the import, with the total, paid and balance to expect. Look only, change nothing.
 
-**The money on hand of the four people.** The tool proves that these figures equal the old records. Only you can say if they are what you expect. If a row looks wrong, tell Claude only which person (for example `Legacy staff 2`) and which column, never the amount. Then nothing goes live until the cause is found.
+**The money on hand of the four people.** The tool proves that these figures equal the old records. Only you can say if they are what you expect. If a row looks wrong, tell Claude only which person (for example `Legacy staff 2`) and which column, never the amount. The table under `Skipped` that has the column `Legacy staff` says which number each person has: paste the number, never the name. Then nothing goes live until the cause is found.
 
 Five of the six old transfers do not say who entered them. For those, CSPS shows "Legacy import" as the person who recorded them. The people who gave and got the money are right.
 
@@ -288,6 +297,8 @@ No run writes `.planning/phases/16-legacy-data-import/16-RECONCILIATION-SUMMARY.
 ## The pass bar
 
 The rehearsal passes with two clean runs in a row, plus one interrupted run, each reconciling at 100% (16 D-27). You watch the final clean run, read its private report and sign it off with a dated ruling (16 D-13, D-28).
+
+Write down the full file name of the report you sign. On the day of the import you open that same file again. The time in the name is UTC, so an evening run can show the next day.
 
 ## What to paste back
 

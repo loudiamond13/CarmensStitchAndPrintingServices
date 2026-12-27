@@ -524,7 +524,7 @@ public sealed partial class LegacyCutoverRunbookTests
         var step = Step(runbook, 7);
         ShouldHoldInOrder(
             step,
-            "17 D-35", "No tool makes them", "Admins file", "Email an invitation", "17 D-37", "earlier try", "**Activate", "make no new one", "3 Admins and 1 Manager",
+            "17 D-35", "No tool makes them", "Admins file", "Email an invitation", "17 D-37", "earlier try", "**Activate", "Make no new one", "3 Admins and 1 Manager",
             "enter nothing", "Wait 10 minutes after the last email", "the invitations included", "17 D-26", "three counts", "Users must be 4", "-f action=offline");
         step.ShouldContain("Legacy staff 3");
     }
