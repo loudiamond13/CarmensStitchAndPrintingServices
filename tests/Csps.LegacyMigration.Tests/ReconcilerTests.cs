@@ -77,7 +77,7 @@ public sealed partial class ReconcilerTests
             result.ExtraTargetOrders.ShouldBeEmpty();
             result.AttributionGaps.ShouldBeEmpty();
             result.Explained.Select(static line => (line.Class.Decision, line.Count)).ToList()
-                .ShouldBe([("15 D-34", 1), ("15 D-17", 1), ("15 D-41", 1), ("15 D-36", 2), ("15 D-09", 3), ("15 D-40", 1), ("15 D-18", 3)], ignoreOrder: true);
+                .ShouldBe([("15 D-34", 1), ("15 D-17", 1), ("15 D-41", 1), ("15 D-36", 0), ("15 D-09", 3), ("15 D-40", 1), ("15 D-18", 3)], ignoreOrder: true);
             result.Rounding.Single(static line => line.Entity == ReconcileEntity.OrderItems).Changed.ShouldBe(0);
         }
     }

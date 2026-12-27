@@ -108,6 +108,16 @@ internal static class MappingTestData
         PaidBy = paidBy,
     };
 
+    public static FullMoneyTransfersRow LegacyTransfer(int id = 1, string from = "ada", string to = "bea", decimal amount = 300m, DateTime? date = null, string? recordedBy = "ada") => new()
+    {
+        MoneyTransfersId = id,
+        TransferFrom = from,
+        TransferTo = to,
+        TransferDate = date ?? new DateTime(2025, 3, 5, 3, 0, 0, DateTimeKind.Unspecified),
+        TransferAmount = amount,
+        TransferBy = recordedBy,
+    };
+
     public static LegacyOrderParts Parts(
         IEnumerable<FullOrderItemsRow>? items = null,
         IEnumerable<FullPaymentsRow>? payments = null,

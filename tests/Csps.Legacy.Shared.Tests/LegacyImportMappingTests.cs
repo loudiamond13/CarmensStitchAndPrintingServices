@@ -370,6 +370,68 @@ public sealed class LegacyImportMappingTests
     }
 
     [Fact]
+    public void AMoneyTransferMapsToItsTwoPeopleTheManilaDateAndItsRecorder()
+    {
+        var transfer = LegacyTransfer(id: 7, amount: 300.5000m, date: new DateTime(2025, 3, 5, 17, 0, 0, DateTimeKind.Unspecified), recordedBy: "bea");
+
+        var mapped = LegacyImportMapping.MapTransfer(transfer, Context());
+
+        mapped.LegacyId.ShouldBe(7);
+        mapped.Rejected.ShouldBeEmpty();
+        mapped.Import.ShouldBe(new MoneyTransferImport(
+            7,
+            StaffAda,
+            StaffBea,
+            300.50m,
+            new DateOnly(2025, 3, 6),
+            new Domain.Common.ImportedAttribution(StaffBea, new DateTimeOffset(2025, 3, 5, 17, 0, 0, TimeSpan.Zero), null, null)));
+        mapped.Transformed.ShouldBe([new RowNote(LegacyReasons.Transfers, 7, LegacyReasons.MoneyTwoDecimals)]);
+    }
+
+    // "cy" is an old user with no account, and "Ada Example" is the display name of "ada".
+    [Theory]
+    [InlineData("nobody here", "cy")]
+    [InlineData("cy", "cy")]
+    [InlineData("ada", "cy")]
+    [InlineData("nobody here", "bea")]
+    [InlineData("", "bea")]
+    [InlineData("ada", "   ")]
+    [InlineData("ada", "ada")]
+    [InlineData("ada", "Ada Example")]
+    public void ATransferWithoutTwoDifferentMatchedPeopleIsRejected(string from, string to)
+    {
+        var mapped = LegacyImportMapping.MapTransfer(LegacyTransfer(id: 7, from: from, to: to), Context());
+
+        mapped.Import.ShouldBeNull();
+        mapped.Rejected.ShouldBe([new RowNote(LegacyReasons.Transfers, 7, "transfer.not-two-people")]);
+    }
+
+    [Theory]
+    [InlineData("2024-12-31T23:59:59", null, LegacyReasons.TimeBeforeEarliest)]
+    [InlineData("2026-12-15T00:00:01", null, LegacyReasons.TimeAfterRunStart)]
+    [InlineData("2025-03-05T03:00:00", "2026-12-15T00:00:01", LegacyReasons.TimeAfterRunStart)]
+    [InlineData("2025-03-05T03:00:00", "2025-03-05T02:59:59", LegacyReasons.RowUpdatedBeforeCreated)]
+    public void ATransferTimeOutsideTheRunOrAnUpdateBeforeTheTransferIsRejected(string date, string? updated, string reason)
+    {
+        var transfer = LegacyTransfer(id: 7, date: Stored(date));
+        transfer.UpdatedDate = updated is null ? null : Stored(updated);
+
+        var mapped = LegacyImportMapping.MapTransfer(transfer, Context() with { Window = LegacyTimeWindow.ForRun(Now) });
+
+        mapped.Import.ShouldBeNull();
+        mapped.Rejected.ShouldBe([new RowNote(LegacyReasons.Transfers, 7, reason)]);
+    }
+
+    [Fact]
+    public void ATransferWithAThirdDecimalIsRejectedAndNeverRounded()
+    {
+        var mapped = LegacyImportMapping.MapTransfer(LegacyTransfer(id: 7, amount: 10.005m), Context());
+
+        mapped.Import.ShouldBeNull();
+        mapped.Rejected.ShouldBe([new RowNote(LegacyReasons.Transfers, 7, LegacyReasons.MoneyExtraDecimals)]);
+    }
+
+    [Fact]
     public void ASoftDeletedOrderIsARejectedRow()
     {
         var order = LegacyOrder();
@@ -571,6 +633,8 @@ public sealed class LegacyImportMappingTests
         imported.Balance.ShouldBe(249.50m);
         imported.ExpensesTotal.ShouldBe(120m);
     }
+
+    private static DateTime Stored(string text) => DateTime.ParseExact(text, "yyyy-MM-dd'T'HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
 
     private static Domain.Orders.Order ImportIt(OrderImportSnapshot snapshot) =>
         Domain.Orders.Order.Import(snapshot, OrderImportRules.Default, Now, Today).Value;

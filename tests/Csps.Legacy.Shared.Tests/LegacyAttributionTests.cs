@@ -192,6 +192,40 @@ public sealed class LegacyAttributionTests
         }
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("  ")]
+    [InlineData("cy")]
+    public void ATransferWithNoMatchedRecorderIsCreatedByTheHolderAtItsTransferDate(string? recordedBy)
+    {
+        var stamp = LegacyAttribution.ForTransfer(LegacyTransfer(recordedBy: recordedBy), People());
+
+        stamp.ShouldBe(new Domain.Common.ImportedAttribution(LegacyHolder.Id, new DateTimeOffset(2025, 3, 5, 3, 0, 0, TimeSpan.Zero), null, null));
+    }
+
+    [Fact]
+    public void ATransferIsCreatedByItsRecorderAndUpdatedByTheSameRuleAsACompanyExpense()
+    {
+        var updated = new DateTime(2025, 3, 9, 6, 0, 0, DateTimeKind.Unspecified);
+        var named = LegacyTransfer(recordedBy: "bea");
+        named.UpdatedBy = "ada";
+        var dated = LegacyTransfer(recordedBy: "bea");
+        dated.UpdatedDate = updated;
+        var both = LegacyTransfer(recordedBy: "bea");
+        both.UpdatedBy = "ada";
+        both.UpdatedDate = updated;
+
+        var stamps = new[] { named, dated, both }.Select(static row => LegacyAttribution.ForTransfer(row, People())).ToList();
+
+        stamps.ShouldAllBe(static stamp => stamp.CreatedById == StaffBea);
+        stamps.Select(static stamp => (stamp.UpdatedById, stamp.UpdatedAtUtc)).ShouldBe(
+        [
+            (StaffAda, stamps[0].CreatedAtUtc),
+            (LegacyHolder.Id, LegacyAttribution.AsUtc(updated)),
+            (StaffAda, LegacyAttribution.AsUtc(updated)),
+        ]);
+    }
+
     [Fact]
     public void ThreeOrdersWithOneStoredDateGetOneMillisecondApartInLegacyIdOrder()
     {

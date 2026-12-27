@@ -1,18 +1,20 @@
 using System.Globalization;
+using Csps.Application.Security;
 using Csps.Legacy.Shared.People;
 
 namespace Csps.LegacyMigration.Importing;
 
 /// <summary>
 /// One legacy user's pair as the owner confirmed it, by shape only: no legacy id, no staff id, no name, no email. The shape is enough to see
-/// that a pair moved to someone else or stopped matching, and it keeps real people out of tracked files.
+/// that a pair moved to someone else, stopped matching or has another role, and it keeps real people out of tracked files.
 /// </summary>
 /// <param name="Pseudonym">"Legacy staff N", numbered in legacy id order.</param>
 /// <param name="Matched">True when a staff account is paired.</param>
 /// <param name="MatchedBy">The rule that found the pair.</param>
 /// <param name="RoleCheck">The role rule result.</param>
 /// <param name="Ambiguous">True when the owner would have to choose.</param>
-internal sealed record ConfirmedPair(string Pseudonym, bool Matched, PeopleMatchedBy MatchedBy, PeopleRoleCheck RoleCheck, bool Ambiguous)
+/// <param name="StaffRole">The CSPS role of the paired account, or null when no account is paired (17 D-35).</param>
+internal sealed record ConfirmedPair(string Pseudonym, bool Matched, PeopleMatchedBy MatchedBy, PeopleRoleCheck RoleCheck, bool Ambiguous, string? StaffRole)
 {
     /// <summary>Reads the shape of a pair.</summary>
     /// <param name="pair">The pair from the matcher.</param>
@@ -21,7 +23,7 @@ internal sealed record ConfirmedPair(string Pseudonym, bool Matched, PeopleMatch
     {
         ArgumentNullException.ThrowIfNull(pair);
 
-        return new ConfirmedPair(pair.Pseudonym, pair.MatchedStaffId is not null, pair.MatchedBy, pair.RoleCheck, pair.Ambiguous);
+        return new ConfirmedPair(pair.Pseudonym, pair.MatchedStaffId is not null, pair.MatchedBy, pair.RoleCheck, pair.Ambiguous, pair.StaffRole);
     }
 }
 
@@ -35,7 +37,7 @@ internal sealed record ConfirmedPeople(IReadOnlyList<ConfirmedPair> Pairs, Peopl
 {
     /// <summary>
     /// Gets the pairs of 15 D-30 (LEGACY-MAPPING.md, People): Legacy staff 1 to 4 are unmatched and go to the Legacy holder; Legacy staff 5 is matched
-    /// by email and keeps the role rule. Counts: 1 by email, 0 by user name, 0 by display name, 4 unmatched, 0 ambiguous, 0 role flags, 0 overrides.
+    /// by email, keeps the role rule and is a Manager (17 D-35). Counts: 1 by email, 0 by user name, 0 by display name, 4 unmatched, 0 ambiguous, 0 role flags, 0 overrides.
     /// </summary>
     public static ConfirmedPeople OwnerConfirmed { get; } = new(
         [
@@ -43,7 +45,7 @@ internal sealed record ConfirmedPeople(IReadOnlyList<ConfirmedPair> Pairs, Peopl
             Unmatched(2),
             Unmatched(3),
             Unmatched(4),
-            new ConfirmedPair("Legacy staff 5", true, PeopleMatchedBy.Email, PeopleRoleCheck.Passes, false),
+            new ConfirmedPair("Legacy staff 5", true, PeopleMatchedBy.Email, PeopleRoleCheck.Passes, false, Roles.Manager),
         ],
         new PeopleCounts(1, 0, 0, 4, 0, 0, 0));
 
@@ -62,9 +64,17 @@ internal sealed record ConfirmedPeople(IReadOnlyList<ConfirmedPair> Pairs, Peopl
 
         for (var index = 0; index < Math.Min(Pairs.Count, actual.Pairs.Count); index++)
         {
-            if (ConfirmedPair.Of(actual.Pairs[index]) != Pairs[index])
+            var found = ConfirmedPair.Of(actual.Pairs[index]);
+            var confirmed = Pairs[index];
+            if (found with { StaffRole = confirmed.StaffRole } != confirmed)
             {
-                lines.Add(string.Create(CultureInfo.InvariantCulture, $"{actual.Pairs[index].Pseudonym} is paired differently from the confirmed pair."));
+                lines.Add($"{found.Pseudonym} is paired differently from the confirmed pair.");
+            }
+
+            // The counts do not show the role, so it gets its own line.
+            if (found.Matched && confirmed.Matched && found.StaffRole != confirmed.StaffRole)
+            {
+                lines.Add($"{found.Pseudonym} has the role {found.StaffRole ?? "none"}, not the confirmed role {confirmed.StaffRole ?? "none"}.");
             }
         }
 
@@ -78,7 +88,7 @@ internal sealed record ConfirmedPeople(IReadOnlyList<ConfirmedPair> Pairs, Peopl
     }
 
     private static ConfirmedPair Unmatched(int number) =>
-        new(string.Create(CultureInfo.InvariantCulture, $"Legacy staff {number}"), false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false);
+        new(string.Create(CultureInfo.InvariantCulture, $"Legacy staff {number}"), false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false, null);
 
     /// <summary>Words the counts of the pairs, every one of them, so two sets that differ always read differently.</summary>
     /// <param name="counts">The counts.</param>

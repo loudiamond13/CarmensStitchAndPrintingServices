@@ -1,4 +1,5 @@
 using Csps.Application.Expenses;
+using Csps.Domain.Common;
 using Csps.Domain.Identity;
 using Csps.Domain.Orders;
 using Csps.Legacy.Shared.People;
@@ -33,6 +34,26 @@ internal sealed record MappedOrder(
 internal sealed record MappedCompanyExpense(
     int LegacyId,
     CompanyExpenseImport? Import,
+    IReadOnlyList<RowNote> Transformed,
+    IReadOnlyList<RowNote> Rejected);
+
+/// <summary>One old money transfer ready for the import. The old table has no note.</summary>
+/// <param name="LegacyId">The legacy transfer id.</param>
+/// <param name="FromUserId">The account that gave the money.</param>
+/// <param name="ToUserId">The account that got the money.</param>
+/// <param name="Amount">The amount.</param>
+/// <param name="TransferDate">The Manila date of the transfer.</param>
+/// <param name="Attribution">Who recorded and changed it, and when.</param>
+internal sealed record MoneyTransferImport(int LegacyId, Guid FromUserId, Guid ToUserId, decimal Amount, DateOnly TransferDate, ImportedAttribution Attribution);
+
+/// <summary>One legacy money transfer after the approved mapping (17 D-36).</summary>
+/// <param name="LegacyId">The legacy transfer id.</param>
+/// <param name="Import">The transfer ready for the import, or null when the row is rejected.</param>
+/// <param name="Transformed">Rows changed by two-decimal storage (16 D-02).</param>
+/// <param name="Rejected">Rows the map does not accept (16 D-01).</param>
+internal sealed record MappedMoneyTransfer(
+    int LegacyId,
+    MoneyTransferImport? Import,
     IReadOnlyList<RowNote> Transformed,
     IReadOnlyList<RowNote> Rejected);
 
@@ -91,6 +112,9 @@ internal static class LegacyReasons
     /// <summary>The legacy Expenses table.</summary>
     public const string Expenses = "Expenses";
 
+    /// <summary>The legacy MoneyTransfers table.</summary>
+    public const string Transfers = "MoneyTransfers";
+
     /// <summary>A soft-deleted legacy order (16 D-38).</summary>
     public const string OrderDeleted = "order.deleted";
 
@@ -117,6 +141,9 @@ internal static class LegacyReasons
 
     /// <summary>A legacy company expense that also names an order.</summary>
     public const string ExpenseCompanyHasOrder = "expense.company-has-order";
+
+    /// <summary>A legacy money transfer whose two sides are not two different matched people (17 D-36).</summary>
+    public const string TransferNotTwoPeople = "transfer.not-two-people";
 
     /// <summary>An item's done flag is dropped; the item still imports (15 D-40).</summary>
     public const string ItemDoneFlagDropped = "item.done-flag-dropped";
@@ -166,6 +193,7 @@ internal static class LegacyReasons
         ExpenseNoOrder,
         ExpenseNoDate,
         ExpenseCompanyHasOrder,
+        TransferNotTwoPeople,
         ItemDoneFlagDropped,
         PaymentDeletedKeptAsNote,
         TextTrimmed,

@@ -363,7 +363,7 @@ public sealed class ImporterTests
         var badMethod = Order(2, snapshot => snapshot with { Payments = [new NewOrderPayment(new DateOnly(2025, 3, 1), 10m, Guid.NewGuid(), null, null, LegacyHolder.Id)] });
         var badPerson = Order(3, snapshot => snapshot with { Payments = [new NewOrderPayment(new DateOnly(2025, 3, 1), 10m, OrderListSeed.PaymentMethods[0].Id, null, null, Guid.NewGuid())] });
 
-        var missing = await ReferenceChecks.FindMissingAsync(run.Services, [good, badMethod, badPerson], [], TestContext.Current.CancellationToken);
+        var missing = await ReferenceChecks.FindMissingAsync(run.Services, [good, badMethod, badPerson], [], [], TestContext.Current.CancellationToken);
 
         missing.ShouldBe(
             [
@@ -378,7 +378,7 @@ public sealed class ImporterTests
         await using var run = await Provider.CreateAsync();
         var bad = Expense(7) with { CategoryId = Guid.NewGuid() };
 
-        var missing = await ReferenceChecks.FindMissingAsync(run.Services, [], [new MappedCompanyExpense(7, bad, [], []), new MappedCompanyExpense(8, Expense(8), [], [])], TestContext.Current.CancellationToken);
+        var missing = await ReferenceChecks.FindMissingAsync(run.Services, [], [new MappedCompanyExpense(7, bad, [], []), new MappedCompanyExpense(8, Expense(8), [], [])], [], TestContext.Current.CancellationToken);
 
         missing.ShouldBe([new PlanNote(LegacyReasons.Expenses, 7, PlanReasons.ListEntryMissing, ReferenceChecks.CompanyExpenseCategory)]);
     }
@@ -388,7 +388,7 @@ public sealed class ImporterTests
     {
         await using var run = await Provider.CreateAsync();
 
-        var missing = await ReferenceChecks.FindMissingAsync(run.Services, [Order(1)], [], TestContext.Current.CancellationToken);
+        var missing = await ReferenceChecks.FindMissingAsync(run.Services, [Order(1)], [], [], TestContext.Current.CancellationToken);
 
         missing.ShouldBeEmpty();
     }

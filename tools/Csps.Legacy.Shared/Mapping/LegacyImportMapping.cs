@@ -2,6 +2,7 @@ using System.Globalization;
 using Csps.Application.Expenses;
 using Csps.Domain.Common;
 using Csps.Domain.Expenses;
+using Csps.Domain.Identity;
 using Csps.Domain.OrderLists;
 using Csps.Domain.Orders;
 using Csps.Legacy.Shared.Source;
@@ -126,6 +127,33 @@ internal static class LegacyImportMapping
             null,
             LegacyAttribution.ForExpense(expense, spent, context.People));
         return new MappedCompanyExpense(id, import, notes.Transformed, notes.Rejected);
+    }
+
+    /// <summary>Maps one legacy money transfer (17 D-36): two different matched people, the Manila date and who recorded it.</summary>
+    /// <param name="transfer">The legacy transfer row.</param>
+    /// <param name="context">The people of this run.</param>
+    /// <returns>The mapped transfer; the import is null when the row is rejected.</returns>
+    public static MappedMoneyTransfer MapTransfer(FullMoneyTransfersRow transfer, LegacyMappingContext context)
+    {
+        ArgumentNullException.ThrowIfNull(transfer);
+        ArgumentNullException.ThrowIfNull(context);
+
+        var notes = new RowNotes();
+        var id = transfer.MoneyTransfersId;
+        var from = context.People.Resolve(transfer.TransferFrom).UserId;
+        var to = context.People.Resolve(transfer.TransferTo).UserId;
+        if (from == LegacyHolder.Id || to == LegacyHolder.Id || from == to)
+        {
+            notes.Reject(LegacyReasons.Transfers, id, LegacyReasons.TransferNotTwoPeople);
+        }
+
+        var amount = notes.Money(LegacyReasons.Transfers, id, transfer.TransferAmount);
+        var stamp = LegacyAttribution.ForTransfer(transfer, context.People);
+        CheckStamp(notes, LegacyReasons.Transfers, id, stamp, context.Window);
+        var import = notes.Rejected.Count > 0
+            ? null
+            : new MoneyTransferImport(id, from, to, amount, LegacyDates.ToManilaDate(transfer.TransferDate), stamp);
+        return new MappedMoneyTransfer(id, import, notes.Transformed, notes.Rejected);
     }
 
     /// <summary>

@@ -10,7 +10,7 @@ namespace Csps.LegacyMigration.Tests;
 
 /// <summary>
 /// 16 D-46: the import refuses a run whose people pairs or counts differ from the pairs the owner confirmed (15 D-30). The pairs are pinned by
-/// shape only: pseudonym, whether matched, how, the role check and ambiguity. No real id, name or email is in a tracked file. Made-up people only.
+/// shape only: pseudonym, whether matched, how, the role check, ambiguity and the CSPS role (17 D-35). No real id, name or email is in a tracked file. Made-up people only.
 /// </summary>
 public sealed class PeopleGateTests
 {
@@ -24,7 +24,7 @@ public sealed class PeopleGateTests
 
         confirmed.Pairs.Select(static pair => pair.Pseudonym).ShouldBe(["Legacy staff 1", "Legacy staff 2", "Legacy staff 3", "Legacy staff 4", "Legacy staff 5"]);
         confirmed.Pairs.Take(4).ShouldAllBe(static pair => !pair.Matched && pair.MatchedBy == PeopleMatchedBy.None && pair.RoleCheck == PeopleRoleCheck.NotApplicable && !pair.Ambiguous);
-        confirmed.Pairs[4].ShouldBe(new ConfirmedPair("Legacy staff 5", true, PeopleMatchedBy.Email, PeopleRoleCheck.Passes, false));
+        confirmed.Pairs[4].ShouldBe(new ConfirmedPair("Legacy staff 5", true, PeopleMatchedBy.Email, PeopleRoleCheck.Passes, false, Roles.Manager));
         confirmed.Counts.ShouldBe(new PeopleCounts(1, 0, 0, 4, 0, 0, 0));
     }
 
@@ -148,7 +148,7 @@ public sealed class PeopleGateTests
         var harness = await ToolHarness.CreateAsync();
         await using (harness)
         {
-            await AddAdminAsync(harness, FakeLegacyEmail);
+            await AddStaffAsync(harness, FakeLegacyEmail, Roles.Admin);
             var before = await RowCountsAsync(harness);
 
             var run = await harness.ImportAsync();
@@ -172,10 +172,52 @@ public sealed class PeopleGateTests
         }
     }
 
+    [Fact]
+    public async Task AnOldAdminMatchedToAManagerAccountIsRefused()
+    {
+        var harness = await ToolHarness.CreateAsync(ConfirmedPeopleWithFirstMatched());
+        await using (harness)
+        {
+            await AddStaffAsync(harness, FakeLegacyEmail, Roles.Manager);
+            var before = await RowCountsAsync(harness);
+
+            var dry = await harness.DryRunAsync();
+            var import = await harness.ImportAsync();
+
+            foreach (var run in new[] { dry, import })
+            {
+                run.ExitCode.ShouldBe(Program.Refused);
+                run.Output.ShouldBeEmpty();
+                run.Error.ShouldContain("not the ones the owner confirmed");
+                run.Error.ShouldContain("Legacy staff 1 has the role Manager, not the confirmed role Admin.");
+                run.Error.ShouldNotContain("paired differently");
+                run.Error.ShouldNotContain("SENTINEL", Case.Insensitive);
+                run.Error.ShouldNotContain("example.invalid");
+            }
+
+            (await RowCountsAsync(harness)).ShouldBe(before);
+        }
+    }
+
+    [Theory]
+    [InlineData(Roles.Manager, false)]
+    [InlineData(Roles.Admin, true)]
+    public void LegacyStaffFiveIsConfirmedAsManagerAndAnAdminAccountIsADifference(string role, bool differs)
+    {
+        var differences = ConfirmedPeople.OwnerConfirmed.Differences(BuildFive(role));
+
+        differences.Contains("Legacy staff 5 has the role Admin, not the confirmed role Manager.").ShouldBe(differs);
+        (differences.Count > 0).ShouldBe(differs);
+        foreach (var secret in new[] { "example.invalid", "Zed", "Example", "U5", StaffGuid.ToString() })
+        {
+            string.Join('\n', differences).ShouldNotContain(secret);
+        }
+    }
+
     private const string FakeLegacyEmail = "sentinel-1@example.invalid";
 
     private static ConfirmedPeople ConfirmedPeopleWithFirstMatched() =>
-        new([MatchedByEmail(1), Unmatched(2), Unmatched(3)], new PeopleCounts(1, 0, 0, 2, 0, 0, 0));
+        new([MatchedByEmail(1, Roles.Admin), Unmatched(2), Unmatched(3)], new PeopleCounts(1, 0, 0, 2, 0, 0, 0));
 
     private static async Task<int> RowCountsAsync(ToolHarness harness)
     {
@@ -189,13 +231,13 @@ public sealed class PeopleGateTests
         }
     }
 
-    private static async Task AddAdminAsync(ToolHarness harness, string email)
+    private static async Task AddStaffAsync(ToolHarness harness, string email, string roleName)
     {
         var context = harness.Target.CreateContext();
         await using (context.ConfigureAwait(false))
         {
             var token = TestContext.Current.CancellationToken;
-            var roleId = await context.Roles.Where(static role => role.Name == Roles.Admin).Select(static role => role.Id).SingleAsync(token);
+            var roleId = await context.Roles.Where(role => role.Name == roleName).Select(static role => role.Id).SingleAsync(token);
             var id = Guid.NewGuid();
             context.Users.Add(new ApplicationUser
             {
@@ -219,9 +261,9 @@ public sealed class PeopleGateTests
 
     private static ConfirmedPeople Confirmed(ConfirmedPair first, ConfirmedPair second, ConfirmedPair third, PeopleCounts counts) => new([first, second, third], counts);
 
-    private static ConfirmedPair Unmatched(int number) => new($"Legacy staff {number}", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false);
+    private static ConfirmedPair Unmatched(int number) => new($"Legacy staff {number}", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false, null);
 
-    private static ConfirmedPair MatchedByEmail(int number) => new($"Legacy staff {number}", true, PeopleMatchedBy.Email, PeopleRoleCheck.Passes, false);
+    private static ConfirmedPair MatchedByEmail(int number, string role = Roles.Manager) => new($"Legacy staff {number}", true, PeopleMatchedBy.Email, PeopleRoleCheck.Passes, false, role);
 
     private static LiveStaff Staff(Guid id, string email, string role) => new(id, email, "Zed", "Zero", role, true, false);
 
@@ -240,6 +282,14 @@ public sealed class PeopleGateTests
             [new FullAspNetRolesRow { Id = "R", Name = legacyRoleOfThird }],
             [new FullAspNetUserRolesRow { UserId = "U3", RoleId = "R" }],
             staff);
+
+    // Five old Admins, of whom only the fifth has an account, with the role named by the argument.
+    private static LegacyPeople BuildFive(string staffRole) =>
+        LegacyPeople.Build(
+            Enumerable.Range(1, 5).Select(static number => User($"U{number}", $"user-{number}", $"user-{number}@example.invalid", $"First{number}", "Example")).ToList(),
+            [new FullAspNetRolesRow { Id = "R", Name = "Admin" }],
+            Enumerable.Range(1, 5).Select(static number => new FullAspNetUserRolesRow { UserId = $"U{number}", RoleId = "R" }).ToList(),
+            [Staff(StaffGuid, "user-5@example.invalid", staffRole)]);
 
     private static string RepoRoot()
     {

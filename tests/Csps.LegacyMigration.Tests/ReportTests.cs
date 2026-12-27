@@ -45,8 +45,8 @@ public sealed partial class ReportTests
             text.ShouldContain("| Orders | 3 | 3 | 0 | 0 |");
             text.ShouldContain("| Order items | 4 | 4 | 0 | 0 |");
             text.ShouldContain("| Payments | 3 | 2 | 1 | 0 |");
-            text.ShouldContain("| Money transfers | 2 | not measured | 2 | 0 |");
-            text.ShouldContain("| transfers-skipped | 15 D-36 | 2 |");
+            text.ShouldContain("| Money transfers | 0 | not measured | 0 | 0 |");
+            text.ShouldContain("| transfers-skipped | 15 D-36 | 0 |");
             text.ShouldContain("| payments-deleted-as-notes | 15 D-34 | 1 |");
             foreach (var sum in new[] { "Items", "Payments kept", "Discounts", "Order expenses", "Company expenses" })
             {
@@ -278,7 +278,7 @@ public sealed partial class ReportTests
     }
 
     [Fact]
-    public async Task TheSkippedSectionListsImagesUsersTransfersAndDeletedPayments()
+    public async Task TheSkippedSectionListsImagesUsersAndDeletedPayments()
     {
         var harness = await ToolHarness.CreateAsync();
         await using (harness)
@@ -291,9 +291,6 @@ public sealed partial class ReportTests
 
             skipped.ShouldContain("| 1 | 1 | ORD-2025-L0001 |");
             skipped.ShouldContain("15 D-17");
-            skipped.ShouldContain("| Money transfers | 1 |");
-            skipped.ShouldContain("| Money transfers | 2 |");
-            skipped.ShouldContain("15 D-36");
             skipped.ShouldContain($"| Payments | 2 | 1 | ORD-2025-L0001 | {Peso}400.00 |");
             skipped.ShouldContain("15 D-34");
             skipped.ShouldContain("No account was created for any legacy user");
@@ -665,9 +662,9 @@ public sealed partial class ReportTests
     private static ConfirmedPeople ConfirmedPeopleWithThirdMatched() =>
         new(
             [
-                new ConfirmedPair("Legacy staff 1", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false),
-                new ConfirmedPair("Legacy staff 2", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false),
-                new ConfirmedPair("Legacy staff 3", true, PeopleMatchedBy.UserName, PeopleRoleCheck.Passes, false),
+                new ConfirmedPair("Legacy staff 1", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false, null),
+                new ConfirmedPair("Legacy staff 2", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false, null),
+                new ConfirmedPair("Legacy staff 3", true, PeopleMatchedBy.UserName, PeopleRoleCheck.Passes, false, Roles.Admin),
             ],
             new PeopleCounts(0, 1, 0, 2, 0, 0, 0));
 
