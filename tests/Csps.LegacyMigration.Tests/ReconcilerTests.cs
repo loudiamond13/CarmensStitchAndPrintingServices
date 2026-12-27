@@ -481,7 +481,23 @@ public sealed partial class ReconcilerTests
         items.ChangedLegacyIds.ShouldBe([2]);
         var payments = result.Rounding.Single(static line => line.Entity == ReconcileEntity.Payments);
         (payments.Normalized, payments.Changed, payments.ChangedLegacyIds.Count).ShouldBe((1, 0, 0));
-        result.Rounding.Select(static line => line.Entity).ShouldBe([ReconcileEntity.OrderItems, ReconcileEntity.Payments, ReconcileEntity.Discounts, ReconcileEntity.OrderExpenses, ReconcileEntity.CompanyExpenses]);
+        result.Rounding.Select(static line => line.Entity).ShouldBe([ReconcileEntity.OrderItems, ReconcileEntity.Payments, ReconcileEntity.Discounts, ReconcileEntity.OrderExpenses, ReconcileEntity.CompanyExpenses, ReconcileEntity.Transfers]);
+    }
+
+    [Fact]
+    public void RoundingOfTheTransfersIsCountedAndPrintedWithTheChangedLegacyIds()
+    {
+        var sides = ReconcileTestSides.WithTransfers();
+        sides.Transfers[0].TransferAmount = 500.0000m;
+        sides.Transfers[1].TransferAmount += 0.0010m;
+
+        var result = sides.Compare();
+
+        var line = result.Rounding.Single(static line => line.Entity == ReconcileEntity.Transfers);
+        (line.Normalized, line.Changed).ShouldBe((1, 1));
+        line.ChangedLegacyIds.ShouldBe([sides.Transfers[1].MoneyTransfersId]);
+        result.SummaryLines().ShouldContain($"Rounding to two decimals, {ReconcileEntity.Transfers.ToLowerInvariant()}: 1 normalized, 1 changed.");
+        sides.Rows().Transformed.ShouldContain(row => row.Entity == ReconcileEntity.Transfers && row.LegacyId == sides.Transfers[1].MoneyTransfersId);
     }
 
     [Fact]
