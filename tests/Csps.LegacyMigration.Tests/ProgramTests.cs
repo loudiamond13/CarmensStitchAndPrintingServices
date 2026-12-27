@@ -77,7 +77,7 @@ public sealed class ProgramTests
 
         await Program.RunAsync([], DummySeams, output, error, TestContext.Current.CancellationToken);
 
-        error.ToString().ShouldContain("<dry-run|import|reconcile|rehearsal-reset> [--dry-run]");
+        error.ToString().ShouldContain("<dry-run|import|reconcile|rehearsal-admins|rehearsal-reset> [--dry-run]");
         error.ToString().ShouldContain("Never run the import against a database staff have started using.");
     }
 
@@ -283,11 +283,12 @@ public sealed class ProgramTests
     [Fact]
     public void EveryVerbSaysWhetherItWritesWithoutADryRun()
     {
-        Program.Verbs.Keys.Order(StringComparer.Ordinal).ShouldBe(["dry-run", "import", "reconcile", "rehearsal-reset"]);
+        Program.Verbs.Keys.Order(StringComparer.Ordinal).ShouldBe(["dry-run", "import", "reconcile", "rehearsal-admins", "rehearsal-reset"]);
 
         Program.Verbs["dry-run"].WritesWithoutDryRun.ShouldBeFalse();
         Program.Verbs["import"].WritesWithoutDryRun.ShouldBeTrue();
         Program.Verbs["reconcile"].WritesWithoutDryRun.ShouldBeFalse();
+        Program.Verbs["rehearsal-admins"].WritesWithoutDryRun.ShouldBeTrue();
         Program.Verbs["rehearsal-reset"].WritesWithoutDryRun.ShouldBeTrue();
     }
 
