@@ -1,16 +1,54 @@
 # Phase 17 cutover log
 
-*Created: 2026-12-24T07:57:35-06:00 · Updated: 2026-12-26T20:03:05-06:00*
+*Created: 2026-12-24T07:57:35-06:00 · Updated: 2026-12-27T10:35:46-06:00*
 
 Dates, exit codes, run numbers and counts only. No names, amounts, emails, order numbers or connection details. The full report of each run stays private in the owner's local folder.
 
-Rehearsal signed off: 17 D-22
+Rehearsal signed off: 17 D-41
 
-Rehearsal commit: 909edbdc22c68dd1398f2dc78abffcbe00618e2c
+Rehearsal commit: 20cb6cc4118ab8a58e8976a3e550d6cc671718ae
 
 Restore route: over the live database
 
 ## Rehearsal
+
+The owner ran the changed tool twice on 2026-12-27, on this PC, on commit 20cb6cc4118ab8a58e8976a3e550d6cc671718ae with the working tree clean. The step tables are as the owner pasted them. The count lines were not in the pastes. Claude read them after each run in the counts-only summary the tool wrote, [17-REHEARSAL-RECONCILIATION.md](17-REHEARSAL-RECONCILIATION.md).
+
+### Run 1, stopped after 40 orders and continued
+
+| Step | Seconds | Exit code |
+|---|---|---|
+| restore and fingerprint | 3.0 | 0 |
+| schema script | 19.3 | 0 |
+| schema | 4.5 | 0 |
+| manager | 4.6 | 0 |
+| admins | 3.3 | 0 |
+| dry run | 5.2 | 0 |
+| import (stopped) | 10.4 | 0 |
+| dry run (resume) | 5.1 | 0 |
+| import (resume) | 11.9 | 0 |
+| reconciliation | 3.6 | 0 |
+| Total | 106.9 | |
+
+### Run 2, straight through (the signed one)
+
+| Step | Seconds | Exit code |
+|---|---|---|
+| restore and fingerprint | 1.3 | 0 |
+| schema script | 9.4 | 0 |
+| schema | 4.0 | 0 |
+| manager | 3.9 | 0 |
+| admins | 3.5 | 0 |
+| dry run | 5.2 | 0 |
+| import | 15.4 | 0 |
+| reconciliation | 3.7 | 0 |
+| Total | 52.6 | |
+
+Both pastes end: "The rehearsal finished and the reconciliation passed." Both summaries say the same: result pass, 91 orders, 189 company expenses and 6 money transfers in the old system and in the new one, 91 orders compared and 0 differ, 958 people and times records compared and 0 differences, money on hand of 4 people compared and 0 differences, 0 rejected.
+
+### The rehearsal before the change
+
+This one is for the tool as it was before 17 D-33. Its sign-off (17 D-22, on commit 909edbdc22c68dd1398f2dc78abffcbe00618e2c) opens nothing any more.
 
 Run on 2026-12-24 by the owner, on this PC, with the working tree clean. The step table is as the owner pasted it.
 

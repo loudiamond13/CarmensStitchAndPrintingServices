@@ -1,7 +1,7 @@
 ---
 phase: 17-legacy-data-cutover
 created: 2026-12-24T01:43:16-06:00
-updated: 2026-12-27T04:18:12-06:00
+updated: 2026-12-27T10:37:13-06:00
 reviewed: 2026-12-24T01:43:16-06:00
 depth: standard
 files_reviewed: 30
@@ -272,7 +272,7 @@ Two reviewers read the range 6013899c..dc4f7155 on 2026-12-27: one the tool and 
 
 legacy-cutover.md steps 11 and 12. The 6 transfers are now compared too, so the owner could stop a good import.
 
-**Outcome:** deferred to plan 17-35: the new number is taken from the new rehearsal, never guessed. No day is named before that plan is done.
+**Outcome:** fixed in plan 17-35: 958, taken from the signed rehearsal of 2026-12-27.
 
 ### WR-09: A resume after an account was replaced splits one person's records over two accounts
 
@@ -320,7 +320,7 @@ The email rule refused angle brackets, the name rule did not.
 
 LegacyCutoverRecordTests asks for any ruling with "signed off".
 
-**Outcome:** deferred to plan 17-35, which adds the test for the new sign-off. Plans 17-13 and 17-22 check the ruling number by command.
+**Outcome:** fixed in plan 17-35: `TheRehearsalSignOffIsTheOneOfTheChangedTool` refuses 17 D-22. Plans 17-13 and 17-22 check the ruling number by command too.
 
 ### IN-08: One refusal did not say that the audit entry is missing
 

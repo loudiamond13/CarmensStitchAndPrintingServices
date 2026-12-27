@@ -111,7 +111,7 @@ public sealed partial class LegacyCutoverRunbookTests
         Fixed("unexplained differences"),
         Fixed("Cutover is blocked."),
         ("Order rows: 91 orders compared, 0 differ.", [["Order rows: ", " orders compared, ", " differ."]]),
-        ("People and times: 952 records compared, 0 differences.", [["People and times: ", " records compared, ", " differences."]]),
+        ("People and times: 958 records compared, 0 differences.", [["People and times: ", " records compared, ", " differences."]]),
         ("Money on hand: 4 people compared, 0 differences.", [["Money on hand: ", " people compared, ", " differences."]]),
         ("Written: the private report.", [["\"Written: the {name}.\""], ["ReportLineAsync(\"private report\""]]),
         ("Written: the committed summary.", [["\"Written: the {name}.\""], ["ReportLineAsync(\"committed summary\""]]),

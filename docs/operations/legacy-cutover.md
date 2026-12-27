@@ -1,6 +1,6 @@
 # Runbook: bring the legacy data into the live site
 
-*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-27T09:13:43-06:00*
+*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-27T10:35:46-06:00*
 
 This is the Phase 17 plan for putting the shop's old orders, payments and expenses into the live site. You do every step on the host, on GitHub and on your PC. Claude checks each result before the next step starts.
 
@@ -516,14 +516,14 @@ Do it straight after the import, while the holding page is still up and before a
 A pass shows `Reconciliation: passed. Every difference is explained.` with exit code 0, and ends with `Written: the private report.` and `Written: the committed summary.` Expect 91 orders, 202 items, 152 payments (3 more became notes), 52 discounts, 266 order expenses, 189 company expenses and 6 money transfers. Then expect these lines:
 
 - `Order rows: 91 orders compared, 0 differ.`
-- `People and times: 952 records compared, 0 differences.`
+- `People and times: 958 records compared, 0 differences.`
 - `Money on hand: 4 people compared, 0 differences.`
 
 If the reconcile stops, is refused or cannot write a report, the page stays up and you run it again. It only reads, so this is not a stop (17 D-19). If it still cannot finish, Claude looks at it with you before anything else.
 
 **Paste back:** the exit code, the result line, the count lines, the "People and times" line and the "Money on hand" line. They hold no names or amounts. Never the target lines.
 
-**Claude checks:** each number against the expected one, 952 included, that the money of 4 people was compared, and that `17-RECONCILIATION-SUMMARY.md` was written just now and says `Database: live`.
+**Claude checks:** each number against the expected one, 958 included, that the money of 4 people was compared, and that `17-RECONCILIATION-SUMMARY.md` was written just now and says `Database: live`.
 
 **Stop if:** a number is not the expected one: do not sign, and let Claude look at it with you. For anything but a pass, find the line in "What the screen says, and what to do".
 
@@ -534,7 +534,7 @@ If the reconcile stops, is refused or cannot write a report, the page stays up a
 **What to do:**
 
 1. Open the newest `reconciliation-....md` in `_local\legacy-migration`. It is private: it holds names and amounts.
-2. Check that it says "Result: pass", every sum reads "match", no order row reads DIFFERS, 952 records were compared with 0 differences, and nothing is rejected.
+2. Check that it says "Result: pass", every sum reads "match", no order row reads DIFFERS, 958 records were compared with 0 differences, and nothing is rejected.
 3. Look at "Money on hand". It has one row for each of the four people: you and the three Admins. Open the rehearsal report you signed. It is the file whose name you wrote down at the sign-off, in the same folder. The time in a file name is UTC, so an evening run can show the next day. Compare each of the four rows. What the person received and paid, the transfers in and out, and the change must be the same as in the rehearsal. If one is not, do not sign. Say only which person, like "Legacy staff 2", and which column. The table in the report that has the column "Legacy staff" says which number each person has. Paste the number, never the name.
 4. Reply in your own words "Live report signed off", with the date. The page stays up until then (17 D-02).
 5. Do not run `reconcile --live` again until Claude says the signed summary file is committed: a new run writes over it.
