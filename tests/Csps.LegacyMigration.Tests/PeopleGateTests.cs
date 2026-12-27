@@ -2,6 +2,7 @@ using Csps.Application.Security;
 using Csps.Infrastructure.Identity;
 using Csps.Legacy.Shared.People;
 using Csps.Legacy.Shared.Source;
+using Csps.Legacy.Testing;
 using Csps.LegacyMigration.Importing;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -9,8 +10,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Csps.LegacyMigration.Tests;
 
 /// <summary>
-/// 16 D-46: the import refuses a run whose people pairs or counts differ from the pairs the owner confirmed (15 D-30). The pairs are pinned by
-/// shape only: pseudonym, whether matched, how, the role check, ambiguity and the CSPS role (17 D-35). No real id, name or email is in a tracked file. Made-up people only.
+/// 16 D-46: the import refuses a run whose people pairs or counts differ from the pairs the owner confirmed (17 D-35). The pairs are pinned by
+/// shape only: pseudonym, whether matched, how, the role check, ambiguity and the CSPS role. No real id, name or email is in a tracked file. Made-up people only.
 /// </summary>
 public sealed class PeopleGateTests
 {
@@ -18,14 +19,19 @@ public sealed class PeopleGateTests
     private static readonly Guid OtherStaffGuid = Guid.Parse("44444444-4444-4444-4444-444444444444");
 
     [Fact]
-    public void TheOwnerConfirmedPairsAreTheFiveOfD30()
+    public void TheOwnerConfirmedPairsAreFourAccountsByEmailAndOnePersonWithNone()
     {
         var confirmed = ConfirmedPeople.OwnerConfirmed;
 
-        confirmed.Pairs.Select(static pair => pair.Pseudonym).ShouldBe(["Legacy staff 1", "Legacy staff 2", "Legacy staff 3", "Legacy staff 4", "Legacy staff 5"]);
-        confirmed.Pairs.Take(4).ShouldAllBe(static pair => !pair.Matched && pair.MatchedBy == PeopleMatchedBy.None && pair.RoleCheck == PeopleRoleCheck.NotApplicable && !pair.Ambiguous);
-        confirmed.Pairs[4].ShouldBe(new ConfirmedPair("Legacy staff 5", true, PeopleMatchedBy.Email, PeopleRoleCheck.Passes, false, Roles.Manager));
-        confirmed.Counts.ShouldBe(new PeopleCounts(1, 0, 0, 4, 0, 0, 0));
+        confirmed.Pairs.ShouldBe(
+        [
+            MatchedByEmail(1, Roles.Admin),
+            MatchedByEmail(2, Roles.Admin),
+            Unmatched(3),
+            MatchedByEmail(4, Roles.Admin),
+            MatchedByEmail(5, Roles.Manager),
+        ]);
+        confirmed.Counts.ShouldBe(new PeopleCounts(4, 0, 0, 1, 0, 0, 0));
     }
 
     [Fact]
@@ -33,7 +39,7 @@ public sealed class PeopleGateTests
     {
         var text = File.ReadAllText(Path.Combine(RepoRoot(), ".planning", "LEGACY-MAPPING.md"));
 
-        text.ShouldContain("1 matched by email, 0 by user name, 0 by display name, 4 unmatched, 0 ambiguous, 0 role-rule flags and 0 overrides.");
+        text.ShouldContain("4 matched by email, 0 by user name, 0 by display name, 1 unmatched, 0 ambiguous, 0 role-rule flags and 0 overrides.");
     }
 
     [Fact]
@@ -199,6 +205,85 @@ public sealed class PeopleGateTests
         }
     }
 
+    [Fact]
+    public async Task AnImportGoesAheadWithTheFourAccountsTheOwnerNamedAndChangesNoAccount()
+    {
+        var harness = await CreateFivePeopleHarnessAsync();
+        await using (harness)
+        {
+            await AddTheFourAccountsAsync(harness);
+            var before = await AccountsAsync(harness);
+
+            var run = await harness.ImportAsync();
+
+            run.ExitCode.ShouldBe(Program.Succeeded, run.Error);
+            (await AccountsAsync(harness)).ShouldBe(before);
+        }
+    }
+
+    [Fact]
+    public async Task AnAccountThatIsNotActiveIsStillTheConfirmedPersonAndStaysInactive()
+    {
+        var harness = await CreateFivePeopleHarnessAsync();
+        await using (harness)
+        {
+            await AddTheFourAccountsAsync(harness, activeAdmins: false);
+            var before = await AccountsAsync(harness);
+
+            foreach (var run in new[] { await harness.DryRunAsync(), await harness.ImportAsync() })
+            {
+                run.ExitCode.ShouldBe(Program.Succeeded, run.Error);
+            }
+
+            (await AccountsAsync(harness)).ShouldBe(before);
+        }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(4)]
+    public async Task StaffOneTwoAndFourMustBeAdmins(int number)
+    {
+        var harness = await CreateFivePeopleHarnessAsync();
+        await using (harness)
+        {
+            foreach (var other in new[] { 1, 2, 4, 5 })
+            {
+                await AddStaffAsync(harness, FivePeopleEmail(other), other == number || other == 5 ? Roles.Manager : Roles.Admin);
+            }
+
+            await AssertRefusedAsync(harness, $"Legacy staff {number} has the role Manager, not the confirmed role Admin.");
+        }
+    }
+
+    [Theory]
+    [InlineData("an Admin account is missing", "Legacy staff 2 is paired differently from the confirmed pair.")]
+    [InlineData("an Admin account has another email", "Legacy staff 4 is paired differently from the confirmed pair.")]
+    [InlineData("the Manager is an Admin", "Legacy staff 5 has the role Admin, not the confirmed role Manager.")]
+    [InlineData("the person with no account has one", "Legacy staff 3 is paired differently from the confirmed pair.")]
+    public async Task OneAccountThatDiffersStopsTheRunBeforeAnythingIsWritten(string difference, string line)
+    {
+        var harness = await CreateFivePeopleHarnessAsync();
+        await using (harness)
+        {
+            await AddStaffAsync(harness, FivePeopleEmail(1), Roles.Admin);
+            if (difference != "an Admin account is missing")
+            {
+                await AddStaffAsync(harness, FivePeopleEmail(2), Roles.Admin);
+            }
+
+            await AddStaffAsync(harness, difference == "an Admin account has another email" ? "typed-wrong@example.invalid" : FivePeopleEmail(4), Roles.Admin);
+            await AddStaffAsync(harness, FivePeopleEmail(5), difference == "the Manager is an Admin" ? Roles.Admin : Roles.Manager);
+            if (difference == "the person with no account has one")
+            {
+                await AddStaffAsync(harness, FivePeopleEmail(3), Roles.Manager);
+            }
+
+            await AssertRefusedAsync(harness, line);
+        }
+    }
+
     [Theory]
     [InlineData(Roles.Manager, false)]
     [InlineData(Roles.Admin, true)]
@@ -216,6 +301,75 @@ public sealed class PeopleGateTests
 
     private const string FakeLegacyEmail = "sentinel-1@example.invalid";
 
+    private static string FivePeopleEmail(int number) => $"sentinel-{number}@example.invalid";
+
+    // The owner's own pairs over five made-up old users: 1, 2, 4 and 5 were Admins and 3 was Company. No account is there yet.
+    private static async Task<ToolHarness> CreateFivePeopleHarnessAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var harness = await ToolHarness.CreateAsync(ConfirmedPeople.OwnerConfirmed);
+        await SetOldRoleAsync(harness, FakeLegacyRestore.EmployeeUserId, FakeLegacyRestore.CompanyRoleId);
+        await SetOldRoleAsync(harness, FakeLegacyRestore.CompanyUserId, FakeLegacyRestore.AdminRoleId);
+        foreach (var number in new[] { 4, 5 })
+        {
+            var email = FivePeopleEmail(number);
+            await harness.Restore.ExecuteTestSqlAsync(
+                "INSERT INTO [AspNetUsers] ([Id], [UserName], [NormalizedUserName], [Email], [NormalizedEmail], [EmailConfirmed], [PasswordHash], [SecurityStamp], [ConcurrencyStamp], [PhoneNumberConfirmed], [TwoFactorEnabled], [LockoutEnabled], [AccessFailedCount], [FirstName], [LastName]) "
+                + $"SELECT 'SENTINEL-USER-{number}', '{email}', UPPER('{email}'), '{email}', UPPER('{email}'), 1, [PasswordHash], [SecurityStamp], [ConcurrencyStamp], 0, 0, 0, 0, 'SENTINEL-{number}', 'SENTINEL-MORE' FROM [AspNetUsers] WHERE [Id] = '{FakeLegacyRestore.AdminUserId}'",
+                token);
+            await harness.Restore.ExecuteTestSqlAsync($"INSERT INTO [AspNetUserRoles] ([UserId], [RoleId]) VALUES ('SENTINEL-USER-{number}', '{FakeLegacyRestore.AdminRoleId}')", token);
+        }
+
+        return harness;
+    }
+
+    private static Task SetOldRoleAsync(ToolHarness harness, string userId, string roleId) =>
+        harness.Restore.ExecuteTestSqlAsync($"UPDATE [AspNetUserRoles] SET [RoleId] = '{roleId}' WHERE [UserId] = '{userId}'", TestContext.Current.CancellationToken);
+
+    private static async Task AddTheFourAccountsAsync(ToolHarness harness, bool activeAdmins = true)
+    {
+        foreach (var number in new[] { 1, 2, 4 })
+        {
+            await AddStaffAsync(harness, FivePeopleEmail(number), Roles.Admin, activeAdmins);
+        }
+
+        await AddStaffAsync(harness, FivePeopleEmail(5), Roles.Manager);
+    }
+
+    // The dry run and the import both stop, name only this one difference and leave the records and the accounts as they were.
+    private static async Task AssertRefusedAsync(ToolHarness harness, string line)
+    {
+        var records = await RowCountsAsync(harness);
+        var accounts = await AccountsAsync(harness);
+
+        foreach (var run in new[] { await harness.DryRunAsync(), await harness.ImportAsync() })
+        {
+            run.ExitCode.ShouldBe(Program.Refused);
+            run.Output.ShouldBeEmpty();
+            run.Error.ShouldContain("not the ones the owner confirmed");
+            run.Error.Split(Environment.NewLine).Where(static text => text.StartsWith("Legacy staff", StringComparison.Ordinal)).ShouldBe([line]);
+            run.Error.ShouldNotContain("SENTINEL", Case.Insensitive);
+            run.Error.ShouldNotContain("example.invalid");
+        }
+
+        (await RowCountsAsync(harness)).ShouldBe(records);
+        (await AccountsAsync(harness)).ShouldBe(accounts);
+    }
+
+    private static async Task<List<string>> AccountsAsync(ToolHarness harness)
+    {
+        var context = harness.Target.CreateContext();
+        await using (context.ConfigureAwait(false))
+        {
+            var rows = await (
+                from user in context.Users.AsNoTracking().IgnoreQueryFilters()
+                join link in context.UserRoles on user.Id equals link.UserId into links
+                from link in links.DefaultIfEmpty()
+                select new { user.Id, user.Email, user.IsActive, user.PasswordHash, RoleId = (Guid?)link.RoleId }).ToListAsync(TestContext.Current.CancellationToken);
+            return [.. rows.Select(static row => row.ToString()!).Order(StringComparer.Ordinal)];
+        }
+    }
+
     private static ConfirmedPeople ConfirmedPeopleWithFirstMatched() =>
         new([MatchedByEmail(1, Roles.Admin), Unmatched(2), Unmatched(3)], new PeopleCounts(1, 0, 0, 2, 0, 0, 0));
 
@@ -231,7 +385,7 @@ public sealed class PeopleGateTests
         }
     }
 
-    private static async Task AddStaffAsync(ToolHarness harness, string email, string roleName)
+    private static async Task AddStaffAsync(ToolHarness harness, string email, string roleName, bool isActive = true)
     {
         var context = harness.Target.CreateContext();
         await using (context.ConfigureAwait(false))
@@ -251,7 +405,7 @@ public sealed class PeopleGateTests
                 EmailConfirmed = true,
                 PasswordHash = "AAAA",
                 SecurityStamp = Guid.NewGuid().ToString("N"),
-                IsActive = true,
+                IsActive = isActive,
                 CreatedAtUtc = TimeProvider.System.GetUtcNow(),
             });
             context.UserRoles.Add(new IdentityUserRole<Guid> { UserId = id, RoleId = roleId });
@@ -283,13 +437,18 @@ public sealed class PeopleGateTests
             [new FullAspNetUserRolesRow { UserId = "U3", RoleId = "R" }],
             staff);
 
-    // Five old Admins, of whom only the fifth has an account, with the role named by the argument.
-    private static LegacyPeople BuildFive(string staffRole) =>
+    // Five old users in the shape the owner confirmed: the third was Company and has no account, and the fifth has the role named by the argument.
+    private static LegacyPeople BuildFive(string roleOfFifth) =>
         LegacyPeople.Build(
             Enumerable.Range(1, 5).Select(static number => User($"U{number}", $"user-{number}", $"user-{number}@example.invalid", $"First{number}", "Example")).ToList(),
-            [new FullAspNetRolesRow { Id = "R", Name = "Admin" }],
-            Enumerable.Range(1, 5).Select(static number => new FullAspNetUserRolesRow { UserId = $"U{number}", RoleId = "R" }).ToList(),
-            [Staff(StaffGuid, "user-5@example.invalid", staffRole)]);
+            [new FullAspNetRolesRow { Id = "R", Name = "Admin" }, new FullAspNetRolesRow { Id = "C", Name = "Company" }],
+            Enumerable.Range(1, 5).Select(static number => new FullAspNetUserRolesRow { UserId = $"U{number}", RoleId = number == 3 ? "C" : "R" }).ToList(),
+            [
+                Staff(Guid.NewGuid(), "user-1@example.invalid", Roles.Admin),
+                Staff(Guid.NewGuid(), "user-2@example.invalid", Roles.Admin),
+                Staff(Guid.NewGuid(), "user-4@example.invalid", Roles.Admin),
+                Staff(StaffGuid, "user-5@example.invalid", roleOfFifth),
+            ]);
 
     private static string RepoRoot()
     {
