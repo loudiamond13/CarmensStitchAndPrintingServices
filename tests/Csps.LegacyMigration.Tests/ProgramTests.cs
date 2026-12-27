@@ -354,7 +354,7 @@ public sealed class ProgramTests
         error.ToString().ShouldContain("unexpected error");
         error.ToString().ShouldContain("Run the import again to finish");
         error.ToString().ShouldNotContain("Run the dry run again");
-        error.ToString().ShouldContain("The run was in the step \"saving orders\". Last legacy record reached: Orders 12. Saved so far: 5 orders, 0 company expenses.");
+        error.ToString().ShouldContain("The run was in the step \"saving orders\". Last legacy record reached: Orders 12. Saved so far: 5 orders, 0 company expenses, 0 money transfers.");
         error.ToString().ShouldNotContain("SENTINEL");
     }
 }

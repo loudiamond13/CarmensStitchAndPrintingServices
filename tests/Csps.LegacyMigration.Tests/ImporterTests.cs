@@ -425,13 +425,14 @@ public sealed class ImporterTests
         progress.Enter(RunStep.SavingOrders);
         progress.Reach(LegacyReasons.Orders, 17);
         progress.OrdersWereSaved(4);
-        progress.CompanyExpensesWereSaved(0);
+        progress.CompanyExpensesWereSaved(3);
+        progress.TransfersWereSaved(2);
         using var output = new StringWriter();
         using var error = new StringWriter();
 
         await new RunLog(output, error, dryRun: false).InterruptedAsync(progress);
 
-        error.ToString().Trim().ShouldBe("The run was in the step \"saving orders\". Last legacy record reached: Orders 17. Saved so far: 4 orders, 0 company expenses.");
+        error.ToString().Trim().ShouldBe("The run was in the step \"saving orders\". Last legacy record reached: Orders 17. Saved so far: 4 orders, 3 company expenses, 2 money transfers.");
     }
 
     [Fact]
