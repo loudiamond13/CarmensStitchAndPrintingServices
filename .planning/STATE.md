@@ -3,19 +3,19 @@ gsd_state_version: "1.0"
 current_phase: 17
 current_phase_name: Legacy Data Cutover
 status: executing
-stopped_at: Phase 17 wave 17 complete (17-32 17-33 17-34)
-last_updated: "2026-12-27T10:29:41.783Z"
+stopped_at: Phase 17 wave 18 complete (17-35)
+last_updated: "2026-12-27T16:38:38.548Z"
 last_activity: 2026-12-27
-last_activity_desc: Phase 17 wave 17 complete
-state_head: cf2802254b6f9f576ebe52c6721440d23fbdb0ee
+last_activity_desc: Phase 17 wave 18 complete
+state_head: d922abbdd999b258956630ff2244eecfbe978307
 progress:
   total_phases: 19
   completed_phases: 15
   total_plans: 553
-  completed_plans: 542
+  completed_plans: 543
   percent: 79
 created: "2026-10-07T00:08:54-05:00"
-updated: "2026-12-27T04:29:41-06:00"
+updated: "2026-12-27T10:38:38-06:00"
 ---
 
 # Project State
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-31)
 Phase: 17 (Legacy Data Cutover) — EXECUTING
 Plan: 27 of 36
 Status: Executing Phase 17
-Last activity: 2026-12-27 - Phase 17 wave 17 complete (17-32 17-33 17-34)
+Last activity: 2026-12-27 - Phase 17 wave 18 complete (17-35)
 Previous: 2026-12-22 - Completed quick task 261222-rg4: Fix the flaky LegalPages title test
 Previous: 2026-12-09 - Completed plan 14-28: NVDA 89 of 89 Pass, VoiceOver flows 1 and 2 Pass, D.4 and D.5 Pass, staff app install Pass; rulings D-168 to D-171
 Previous: 2026-12-09 - Completed plan 14-27: ZAP on main, deploy, live audit and the live log check all passed; D-39 pin and the maintenance key stay Pending for the owner
@@ -1029,7 +1029,7 @@ Phase 17 owner backlog (away mode, parked 2026-12-24; nothing here was auto-appr
 - [x] **Done 2026-12-24, signed off as 17 D-22.** **Plan 17-08, the full rehearsal on this PC and your sign-off (17 D-07).** Waves 1 to 6 (9 plans) are done, merged into the phase branch and green. Start with `/gsd-execute-phase 17`: Claude finishes the review check, stops its own copy of the PC's database server, and names the commit to rehearse. You then run `tools/scripts/Invoke-LegacyRehearsal.ps1` in your own terminal, read the private report and reply "Rehearsal report signed off" with the date. Expected: all exit codes 0 and `People and times: 952 records compared, 0 differences.` Nothing is pushed yet.
 - [x] **Ruled 17 D-25 (owner, 2026-12-24): choice 1, keep.** **Confirm one reading of 17 D-21 (17-REVIEW.md WR-05, WR-07).** The runbook now treats two more slips like a typing slip, so they do not use up the one resume: a command typed without `--live` (it ran on the practice database on this PC), and a cancel at a prompt before anything was read. Choices: (1) **recommended:** keep it, because nothing reached the live site; (2) count them as the one resume.
 - [ ] **Open since 2026-12-26: the HTTPS certificate of cspstailoring.com ends 2027-01-06 (plan 17-11).** The panel shows auto-renew on and no error (17 D-30). The one before it was replaced about 5 days before its end. The owner looks at the certificate again on 2027-01-02. If it still ends 2027-01-06 then, the owner messages host support that day. No import day is set before the new certificate is in place. After that, add the new end date to 17-CUTOVER-LOG.md and HOSTING-RECORD.md.
-- [ ] **Open since 2026-12-26: the next import (17 D-33, D-34).** The six old money transfers are no longer between "Legacy" and "Legacy": the tool refuses such transfers today, so an import path for them is needed too, maybe with a change in src and a new deploy. The import of 2026-12-26 worked and was undone because the owner wants the old records under each person's name. Before the next try: the owner settles the people questions (roles, emails), the tool's confirmed pairs and the rehearsal's staff are changed test first, the owner rehearses and signs again, and the change is merged. The accounts are made on the live site only right before the next import, because staff must not enter anything before it.
+- [ ] **Open since 2026-12-26: the next import (17 D-33, D-34).** The six old money transfers are no longer between "Legacy" and "Legacy": the tool refuses such transfers today, so an import path for them is needed too, maybe with a change in src and a new deploy. The import of 2026-12-26 worked and was undone because the owner wants the old records under each person's name. Before the next try: the owner settles the people questions (roles, emails), the tool's confirmed pairs and the rehearsal's staff are changed test first, the owner rehearses and signs again, and the change is merged. **2026-12-27: built, reviewed, rehearsed twice and signed off (17 D-41). Left: the push, the merge and the new day, each on the owner's word.** The accounts are made on the live site only right before the next import, because staff must not enter anything before it.
 
 PR #39 owner backlog (away mode, parked 2026-12-09; nothing here was auto-approved):
 
@@ -1315,8 +1315,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-27T10:29:33.028Z
-Stopped at: Phase 17 wave 17 complete (17-32 17-33 17-34)
+Last session: 2026-12-27T16:38:27.564Z
+Stopped at: Phase 17 wave 18 complete (17-35)
 Resume file: None
 
 Handoff for the next `/gsd-execute-phase 9` run (2026-11-04):
