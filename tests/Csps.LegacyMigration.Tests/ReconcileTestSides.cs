@@ -11,11 +11,15 @@ namespace Csps.LegacyMigration.Tests;
 
 /// <summary>
 /// A mutable pair of in-memory snapshots that agree with each other: two orders, a company expense, one deleted payment, one discount per
-/// order, one order expense per order, two transfers, one image and a second order type no order uses. A fact edits one value and compares.
+/// order, one order expense per order, one image and a second order type no order uses. A fact edits one value and compares.
 /// </summary>
 internal sealed class ReconcileTestSides
 {
     public static readonly Guid Staff = new("11111111-1111-1111-1111-111111111111");
+
+    public static readonly Guid Ada = new("22222222-2222-2222-2222-222222222222");
+
+    public static readonly Guid Bea = new("33333333-3333-3333-3333-333333333333");
 
     public List<FullOrdersRow> Orders { get; } = [];
 
@@ -28,6 +32,10 @@ internal sealed class ReconcileTestSides
     public List<FullExpensesRow> Expenses { get; } = [];
 
     public static Guid CashId { get; } = OrderListSeed.PaymentMethods.Single(static row => row.Name == "Cash").Id;
+
+    public List<FullMoneyTransfersRow> Transfers { get; } = [];
+
+    public List<CspsTransfer> CspsTransfers { get; } = [];
 
     public List<int> OrderTypeIds { get; } = [1, 2];
 
@@ -114,6 +122,36 @@ internal sealed class ReconcileTestSides
         return sides;
     }
 
+    // Adds two matched people and three transfers between them. The second falls on the next day in Manila, has no recorder and was changed later.
+    // The third has the same values as the first.
+    public static ReconcileTestSides WithTransfers()
+    {
+        var sides = Clean();
+        sides.Users.AddRange(
+            [
+                new FullAspNetUsersRow { Id = "U1", UserName = "ada.user", Email = "ada@example.invalid", FirstName = "Ada", LastName = "Alpha" },
+                new FullAspNetUsersRow { Id = "U2", UserName = "bea.user", Email = "bea@example.invalid", FirstName = "Bea", LastName = "Beta" },
+            ]);
+        sides.StaffAccounts.AddRange(
+            [
+                new StaffAccount(Ada, "ada@example.invalid", "Ada", "Alpha", true, false),
+                new StaffAccount(Bea, "bea@example.invalid", "Bea", "Beta", true, false),
+            ]);
+        var sent = new DateTime(2025, 5, 1, 10, 0, 0, DateTimeKind.Unspecified);
+        var late = new DateTime(2025, 5, 2, 17, 30, 0, DateTimeKind.Unspecified);
+        sides.Transfers.AddRange(
+            [
+                new FullMoneyTransfersRow { MoneyTransfersId = 1, TransferFrom = "ada.user", TransferTo = "bea.user", TransferDate = sent, TransferAmount = 500m, TransferBy = "Ada Alpha" },
+                new FullMoneyTransfersRow { MoneyTransfersId = 2, TransferFrom = "bea.user", TransferTo = "ada.user", TransferDate = late, TransferAmount = 125.5m, UpdatedBy = "bea.user", UpdatedDate = late.AddDays(1) },
+                new FullMoneyTransfersRow { MoneyTransfersId = 3, TransferFrom = "ada.user", TransferTo = "bea.user", TransferDate = sent, TransferAmount = 500m, TransferBy = "Ada Alpha" },
+            ]);
+        var sentUtc = new DateTimeOffset(sent, TimeSpan.Zero);
+        var lateUtc = new DateTimeOffset(late, TimeSpan.Zero);
+        var first = new CspsTransfer(Ada, Bea, 500m, new DateOnly(2025, 5, 1), null, false, false, Ada, sentUtc, null, null);
+        sides.CspsTransfers.AddRange([first, new CspsTransfer(Bea, Ada, 125.5m, new DateOnly(2025, 5, 3), null, false, false, LegacyHolder.Id, lateUtc, Bea, lateUtc.AddDays(1)), first]);
+        return sides;
+    }
+
     // The history row carries the status-changed time, so it moves with it. So do the items and discounts created with the order.
     public void Stamp(int index, DateTimeOffset created, DateTimeOffset statusChanged)
     {
@@ -128,9 +166,9 @@ internal sealed class ReconcileTestSides
         };
     }
 
-    public LegacySide BuildLegacy() => new(Orders, Items, Payments, Discounts, Expenses, OrderTypeIds, 2, 1, 3, 3) { Users = Users, Statuses = Statuses };
+    public LegacySide BuildLegacy() => new(Orders, Items, Payments, Discounts, Expenses, OrderTypeIds, Transfers, 1, 3, 3) { Users = Users, Statuses = Statuses };
 
-    public CspsSide BuildCsps() => new(Csps, Company, 1) { MalformedLegacyNumbers = MalformedLegacyNumbers, Staff = StaffAccounts, UserNames = UserNames };
+    public CspsSide BuildCsps() => new(Csps, Company, 1) { Transfers = CspsTransfers, MalformedLegacyNumbers = MalformedLegacyNumbers, Staff = StaffAccounts, UserNames = UserNames };
 
     public RowComparisonResult Rows() => RowComparison.Compare(BuildLegacy(), BuildCsps(), Compare());
 

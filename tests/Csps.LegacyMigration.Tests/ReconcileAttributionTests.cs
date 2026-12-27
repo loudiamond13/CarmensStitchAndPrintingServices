@@ -317,7 +317,7 @@ public sealed class ReconcileAttributionTests
 
         sides.Csps[0] = order with { Payments = [first with { ReceivedByUserId = Account }, second with { ReceivedByUserId = LegacyHolder.Id }] };
 
-        sides.Compare().Unexplained.ShouldBe([new UnexplainedLine(Area, FirstOrder, "payment rows differ: values are on other rows")]);
+        sides.Compare().Unexplained.Where(static line => line.Area != ReconcileArea.MoneyOnHand).ShouldBe([new UnexplainedLine(Area, FirstOrder, "payment rows differ: values are on other rows")]);
     }
 
     [Fact]
@@ -650,7 +650,7 @@ public sealed class ReconcileAttributionTests
             var outcome = await ReconcileCommand.RunAsync(request, token);
 
             outcome.ExitCode.ShouldBe(ReconcileCommand.Unexplained);
-            outcome.Result.Unexplained.ShouldBe(
+            outcome.Result.Unexplained.Where(static line => line.Area != ReconcileArea.MoneyOnHand).ShouldBe(
             [
                 new UnexplainedLine(Area, "Company expense 100", "company expense: created by, created time, last changed by, last changed time, paid by differ"),
             ]);
@@ -697,7 +697,7 @@ public sealed class ReconcileAttributionTests
 
             const string stamps = "created by, created time, last changed by, last changed time";
             outcome.ExitCode.ShouldBe(ReconcileCommand.Unexplained);
-            outcome.Result.Unexplained.ShouldBe(
+            outcome.Result.Unexplained.Where(static line => line.Area != ReconcileArea.MoneyOnHand).ShouldBe(
             [
                 new UnexplainedLine(Area, FirstOrder, $"item rows differ: {stamps}"),
                 new UnexplainedLine(Area, FirstOrder, $"payment rows differ: {stamps}, received by"),

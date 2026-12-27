@@ -103,7 +103,11 @@ internal sealed record CspsOrder(
     Guid? UpdatedById = null,
     DateTimeOffset? UpdatedAtUtc = null,
     DateTimeOffset StatusChangedAtUtc = default,
-    IReadOnlyList<CspsStatusChange>? StatusChanges = null);
+    IReadOnlyList<CspsStatusChange>? StatusChanges = null)
+{
+    /// <summary>Gets how many refunds it holds. The import makes none.</summary>
+    public int RefundCount { get; init; }
+}
 
 /// <summary>One company expense of the target that carries a legacy id.</summary>
 /// <param name="LegacyId">The legacy expense id.</param>
@@ -116,7 +120,22 @@ internal sealed record CspsOrder(
 /// <param name="CreatedAtUtc">When it was created; the default time stands for a value that was not read, and never equals a real one.</param>
 /// <param name="UpdatedById">Who last changed it, or null when nobody did.</param>
 /// <param name="UpdatedAtUtc">When it was last changed, or null when it never was.</param>
-internal sealed record CspsCompanyExpense(int LegacyId, decimal Amount, Guid PaidByUserId, Guid? CreatedById, DateOnly ExpenseDate = default, Guid CategoryId = default, string Description = "", DateTimeOffset CreatedAtUtc = default, Guid? UpdatedById = null, DateTimeOffset? UpdatedAtUtc = null);
+/// <param name="Deleted">True when it is soft-deleted.</param>
+internal sealed record CspsCompanyExpense(int LegacyId, decimal Amount, Guid PaidByUserId, Guid? CreatedById, DateOnly ExpenseDate = default, Guid CategoryId = default, string Description = "", DateTimeOffset CreatedAtUtc = default, Guid? UpdatedById = null, DateTimeOffset? UpdatedAtUtc = null, bool Deleted = false);
+
+/// <summary>One money transfer of the target. It carries no legacy id.</summary>
+/// <param name="FromUserId">Who sent it.</param>
+/// <param name="ToUserId">Who received it.</param>
+/// <param name="Amount">The amount.</param>
+/// <param name="TransferDate">The stored transfer date.</param>
+/// <param name="Note">The stored note, or null when there is none.</param>
+/// <param name="IsHandover">True when it is marked as a hand-over.</param>
+/// <param name="Deleted">True when it is soft-deleted.</param>
+/// <param name="CreatedById">Who created it, or null.</param>
+/// <param name="CreatedAtUtc">When it was created.</param>
+/// <param name="UpdatedById">Who last changed it, or null when nobody did.</param>
+/// <param name="UpdatedAtUtc">When it was last changed, or null when it never was.</param>
+internal sealed record CspsTransfer(Guid FromUserId, Guid ToUserId, decimal Amount, DateOnly TransferDate, string? Note, bool IsHandover, bool Deleted, Guid? CreatedById, DateTimeOffset CreatedAtUtc, Guid? UpdatedById, DateTimeOffset? UpdatedAtUtc);
 
 /// <summary>The target as the reconciler sees it: what the import is expected to have written, read fresh.</summary>
 /// <param name="Orders">The orders whose number is in the legacy form, soft-deleted ones included.</param>
@@ -126,6 +145,9 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
 {
     /// <summary>Gets a target with nothing imported.</summary>
     public static CspsSide Empty { get; } = new([], [], 0);
+
+    /// <summary>Gets every money transfer, soft-deleted ones included.</summary>
+    public IReadOnlyList<CspsTransfer> Transfers { get; init; } = [];
 
     /// <summary>Gets the Admin and Manager accounts, for the people list of the private report.</summary>
     public IReadOnlyList<StaffAccount> Staff { get; init; } = [];
@@ -139,7 +161,7 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
     /// <summary>Reads the target through the read-only context.</summary>
     /// <param name="target">The open read context.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>The orders, company expenses and Garments count.</returns>
+    /// <returns>The orders, company expenses, money transfers and Garments count.</returns>
     public static async Task<CspsSide> ReadAsync(TargetReadContext target, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(target);
@@ -152,6 +174,7 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
             .Include(static order => order.Expenses)
             .Include(static order => order.StatusChanges)
             .Include(static order => order.Images)
+            .Include(static order => order.Refunds)
             .AsSplitQuery()
             .OrderBy(static order => order.Number)
             .ToListAsync(cancellationToken)
@@ -174,7 +197,7 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
         var expenses = await target.CompanyExpenses
             .Where(static expense => expense.LegacyId != null)
             .OrderBy(static expense => expense.LegacyId)
-            .Select(static expense => new CspsCompanyExpense(expense.LegacyId.GetValueOrDefault(), expense.Amount, expense.PaidByUserId, expense.CreatedById, expense.ExpenseDate, expense.CategoryId, expense.Description, expense.CreatedAtUtc, expense.UpdatedById, expense.UpdatedAtUtc))
+            .Select(static expense => new CspsCompanyExpense(expense.LegacyId.GetValueOrDefault(), expense.Amount, expense.PaidByUserId, expense.CreatedById, expense.ExpenseDate, expense.CategoryId, expense.Description, expense.CreatedAtUtc, expense.UpdatedById, expense.UpdatedAtUtc, expense.DeletedAtUtc != null))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
@@ -183,12 +206,17 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
         return new CspsSide(orders, expenses, garmentsCount)
         {
             MalformedLegacyNumbers = malformed,
+            Transfers = await target.MoneyTransfers
+                .OrderBy(static row => row.CreatedAtUtc).ThenBy(static row => row.Id)
+                .Select(static row => new CspsTransfer(row.FromUserId, row.ToUserId, row.Amount, row.TransferDate, row.Note, row.IsHandover, row.DeletedAtUtc != null, row.CreatedById, row.CreatedAtUtc, row.UpdatedById, row.UpdatedAtUtc))
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false),
             Staff = await target.ReadStaffAsync(cancellationToken).ConfigureAwait(false),
             UserNames = await target.ReadUserNamesAsync(cancellationToken).ConfigureAwait(false),
         };
     }
 
-    /// <summary>Gets every text value the run read from the target: order numbers, customer names, note lines, payment notes and references, descriptions, staff emails and names. The committed summary must hold none of them.</summary>
+    /// <summary>Gets every text value the run read from the target: order numbers, customer names, note lines, payment notes and references, descriptions, transfer notes, staff emails and names. The committed summary must hold none of them.</summary>
     /// <returns>The values; some may be blank.</returns>
     public IEnumerable<string?> ReadValues() =>
         Orders.SelectMany(static order => new[] { order.Number, order.CustomerName }.Concat(order.Notes?.Split('\n') ?? []))
@@ -197,6 +225,7 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
             .Concat(Orders.SelectMany(static order => order.Discounts.Select(static discount => discount.Reason)))
             .Concat(Orders.SelectMany(static order => order.Expenses.Select(static expense => expense.Description)))
             .Concat(CompanyExpenses.Select(static expense => expense.Description))
+            .Concat(Transfers.Select(static transfer => transfer.Note))
             .Concat(MalformedLegacyNumbers)
             .Concat(UserNames.Values)
             .Concat(Staff.SelectMany(static staff => new[] { staff.Email, staff.FirstName, staff.LastName }));
@@ -225,5 +254,8 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
             row.UpdatedById,
             row.UpdatedAtUtc,
             row.StatusChangedAtUtc,
-            [.. row.StatusChanges.Select(static change => new CspsStatusChange(change.FromStatus, change.ToStatus, change.ChangedById, change.ChangedAtUtc))]);
+            [.. row.StatusChanges.Select(static change => new CspsStatusChange(change.FromStatus, change.ToStatus, change.ChangedById, change.ChangedAtUtc))])
+        {
+            RefundCount = row.Refunds.Count,
+        };
 }

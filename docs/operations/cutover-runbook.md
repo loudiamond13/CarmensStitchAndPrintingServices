@@ -1,6 +1,6 @@
 # Runbook: switch the live site from the legacy app to CSPS
 
-*Created: 2026-10-16T08:20:00-05:00 · Updated: 2026-10-25T22:05:00-05:00*
+*Created: 2026-10-16T08:20:00-05:00 · Updated: 2026-12-24T23:49:56-06:00*
 
 This is the numbered plan for the day CSPS replaces the legacy site on the live host (D-01, D-18, OPS-04). You do every control-panel step. Claude checks each result before the next step starts. The legacy data is kept byte for byte in a verified backup (`.bak`) first (D-03, D-04), and the legacy site's files are kept as a rollback kit (D-05).
 
@@ -178,11 +178,11 @@ Do this step only now, after Step 3. The legacy site runs on the pool as it is t
 1. Add the repository secrets from your PC, inside the project folder. Each command asks for the value, hidden. Never paste a value into chat or a file:
 
    ```powershell
-   gh secret set WEBDEPLOY_SERVER
-   gh secret set WEBDEPLOY_SITE
-   gh secret set WEBDEPLOY_USERNAME
-   gh secret set WEBDEPLOY_PASSWORD
-   gh variable set SITE_ORIGIN --body https://cspstailoring.com
+   gh secret set WEBDEPLOY_SERVER -R loudiamond13/CarmensStitchAndPrintingServices
+   gh secret set WEBDEPLOY_SITE -R loudiamond13/CarmensStitchAndPrintingServices
+   gh secret set WEBDEPLOY_USERNAME -R loudiamond13/CarmensStitchAndPrintingServices
+   gh secret set WEBDEPLOY_PASSWORD -R loudiamond13/CarmensStitchAndPrintingServices
+   gh variable set SITE_ORIGIN -R loudiamond13/CarmensStitchAndPrintingServices --body https://cspstailoring.com
    ```
 
    `WEBDEPLOY_SERVER` is the `win####.site4now.net` part of the Web Deploy address (no `https://`, no port). `WEBDEPLOY_SITE` is the `site=` part. The password must not contain a comma, a quote, a semicolon, a space or a control character; if the host gave you one with such a character, ask the host for a new one ([deploy.md](deploy.md), "Secrets and variables").
@@ -196,7 +196,8 @@ Do this step only now, after Step 3. The legacy site runs on the pool as it is t
    $ssl.AuthenticateAsClient($server)
    $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($ssl.RemoteCertificate)
    $hash = [System.Security.Cryptography.SHA256]::Create().ComputeHash($cert.RawData)
-   ($hash | ForEach-Object { $_.ToString('x2') }) -join '' | gh secret set WEBDEPLOY_CERT_SHA256
+   ($hash | ForEach-Object { $_.ToString('x2') }) -join '' | gh secret set WEBDEPLOY_CERT_SHA256 -R loudiamond13/CarmensStitchAndPrintingServices
+   if ($LASTEXITCODE -ne 0) { throw 'The secret was not saved.' }
    $ssl.Dispose(); $client.Dispose()
    ```
 
@@ -208,15 +209,15 @@ Do this step only now, after Step 3. The legacy site runs on the pool as it is t
    ```powershell
    $bytes = New-Object byte[] 24
    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
-   ($bytes | ForEach-Object { $_.ToString('x2') }) -join '' | gh secret set HOSTPROBE_KEY
+   ($bytes | ForEach-Object { $_.ToString('x2') }) -join '' | gh secret set HOSTPROBE_KEY -R loudiamond13/CarmensStitchAndPrintingServices
    ```
 
    Claude asks "may I run the host check?" and runs the `hostprobe` action (rules in [the probe's README](../../tools/Csps.HostProbe/README.md)).
-5. Delete the secret as soon as the probe has answered: `gh secret delete HOSTPROBE_KEY`.
+5. Delete the secret as soon as the probe has answered: `gh secret delete HOSTPROBE_KEY -R loudiamond13/CarmensStitchAndPrintingServices`.
 
 **Paste back:** "secrets set" (names only), and the SITE_ORIGIN value. Claude reports the dry-run and probe results back to you.
 
-**Claude checks:** `gh secret list` shows the secret names (not values), the dry run lists the files it would change and reached port 8172 with a good login, and the probe's facts (runtime patch, in-process, compression, URL Rewrite, certificate loading, time zone, memory) are recorded in `.planning/HOSTING-RECORD.md` as Verified with the evidence. If the runtime patch is too old, Claude plans a self-contained `win-x64` publish before Step 7.
+**Claude checks:** `gh secret list -R loudiamond13/CarmensStitchAndPrintingServices` shows the secret names (not values), the dry run lists the files it would change and reached port 8172 with a good login, and the probe's facts (runtime patch, in-process, compression, URL Rewrite, certificate loading, time zone, memory) are recorded in `.planning/HOSTING-RECORD.md` as Verified with the evidence. If the runtime patch is too old, Claude plans a self-contained `win-x64` publish before Step 7.
 
 **Stop if:** the dry run cannot log in or reach the host, the certificate does not match the pin, the probe finds the .NET runtime missing or the compression setting refused (Claude removes that setting through a change on `main` first), or `HOSTPROBE_KEY` is still set afterwards.
 

@@ -440,12 +440,12 @@ public sealed class EndToEndTests
     public async Task MovingAnyOneCheckedColumnFailsARealReconcileAndPuttingItBackPasses()
     {
         // The third fake user has a staff account. They received a payment, paid an order expense and paid the added company expense.
-        // The other two users make the money transfers, which only skip while neither has an account (15 D-36).
+        // The other two users have no account, so the harness leaves their money transfers out.
         var harness = await ToolHarness.CreateAsync(new ConfirmedPeople(
             [
-                new ConfirmedPair("Legacy staff 1", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false),
-                new ConfirmedPair("Legacy staff 2", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false),
-                new ConfirmedPair("Legacy staff 3", true, PeopleMatchedBy.UserName, PeopleRoleCheck.Passes, false),
+                new ConfirmedPair("Legacy staff 1", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false, null),
+                new ConfirmedPair("Legacy staff 2", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false, null),
+                new ConfirmedPair("Legacy staff 3", true, PeopleMatchedBy.UserName, PeopleRoleCheck.Passes, false, Roles.Admin),
             ],
             new PeopleCounts(0, 1, 0, 2, 0, 0, 0)));
         await using (harness)
@@ -489,11 +489,14 @@ public sealed class EndToEndTests
                     var moved = await harness.ReconcileAsync();
 
                     moved.ExitCode.ShouldBe(ReconcileCommand.Unexplained, column.Name);
-                    moved.Output.ShouldContain("Reconciliation: 1 unexplained differences.", customMessage: column.Name);
+                    // A receiver or a payer that moves also takes the money off the matched person.
+                    var money = column.Name.EndsWith("ReceivedByUserId", StringComparison.Ordinal) || column.Name.EndsWith("PaidByUserId", StringComparison.Ordinal);
+                    moved.Output.ShouldContain($"Reconciliation: {(money ? 2 : 1)} unexplained differences.", customMessage: column.Name);
+                    moved.Output.ShouldContain($"Money on hand: 1 people compared, {(money ? 1 : 0)} differences.", customMessage: column.Name);
                     moved.Output.ShouldContain($"People and times: {records} records compared, 1 differences.", customMessage: column.Name);
                     var summary = await File.ReadAllTextAsync(harness.SummaryPath, token);
                     ReportTempFolder.Section(summary, "Rejected by area").Split('\n').Where(static line => line.StartsWith("| ", StringComparison.Ordinal))
-                        .ShouldBe(["| Area | Rows |", "| People and times | 1 |"], column.Name);
+                        .ShouldBe(money ? ["| Area | Rows |", "| Money on hand | 1 |", "| People and times | 1 |"] : ["| Area | Rows |", "| People and times | 1 |"], column.Name);
 
                     await putBack();
                     var restored = await harness.ReconcileAsync();

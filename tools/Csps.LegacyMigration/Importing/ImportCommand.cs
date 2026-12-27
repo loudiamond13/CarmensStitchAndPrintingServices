@@ -15,13 +15,14 @@ namespace Csps.LegacyMigration.Importing;
 /// <summary>
 /// The <c>dry-run</c> and <c>import</c> verbs. Both read the legacy restore and the people of the target, then stop before anything is written
 /// if the people pairs are not the confirmed ones (16 D-46). Both then build the <see cref="ImportPlan"/> over every row (16 D-01) and run the
-/// read-only reference lookups (16 D-53); a rejected row stops the run. A real run is also refused when the target already holds every legacy
-/// order and company expense (16 D-34). The dry run then counts. The import lists the staff orders in the target (16 D-08) and writes: Garments
-/// first, then each order in its own transaction in legacy id order, then the company expenses in batches. Before anything is read, the backup
-/// file, the restore and its read-only flag are checked (16 D-07, P10). A real run also needs a passing dry run from the last hour on the same
+/// read-only reference lookups (16 D-53); a rejected row stops the run, and so does a record of an earlier import that names another account than this
+/// run would give it. A real run is also refused when the target already holds every legacy
+/// order, company expense and money transfer (16 D-34). The dry run then counts. The import lists the staff orders in the target (16 D-08) and writes: Garments
+/// first, then each order in its own transaction in legacy id order, then the company expenses in batches, then all money transfers at once
+/// (17 D-36). Before anything is read, the backup file, the restore and its read-only flag are checked (16 D-07, P10). A real run also needs a passing dry run from the last hour on the same
 /// backup, target and rows (16 D-06); a passing dry run saves that receipt. Right before the first write a real run reads everything again,
 /// compares that read with the receipt and writes the rows of that read (16 D-71). A real run that saves at least one record writes one summary
-/// audit entry of counts only (16 D-29), saved in the transaction of its last order or batch (16 D-72).
+/// audit entry of counts only (16 D-29), saved in the transaction of its last unit (16 D-72).
 /// </summary>
 internal static class ImportCommand
 {
@@ -94,7 +95,7 @@ internal static class ImportCommand
         return new Prepared(reading, null);
     }
 
-    // The writes of a real run, or the counts of a dry run: orders in legacy id order, then the company expenses. A real run reads everything again
+    // The writes of a real run, or the counts of a dry run: orders in legacy id order, the company expenses, then the money transfers. A real run reads everything again
     // first and writes the plan of that read.
     private static async Task<int> WriteAsync(RunContext run, Reading reading, CancellationToken cancellationToken)
     {
@@ -148,7 +149,7 @@ internal static class ImportCommand
 
         if (orders.StoppedEarly)
         {
-            if (await EntryWasLostAsync(run, closing, orders, new ImportCounts(0, 0)).ConfigureAwait(false))
+            if (await EntryWasLostAsync(run, closing, orders, new ImportCounts(0, 0), new ImportCounts(0, 0)).ConfigureAwait(false))
             {
                 return Program.Failed;
             }
@@ -166,13 +167,25 @@ internal static class ImportCommand
             return Program.Failed;
         }
 
+        run.Progress.Enter(RunStep.SavingTransfers);
+        var transfers = await TransferImporter.RunAsync(run.Provider, plan.Transfers, run.DryRun, run.Progress, cancellationToken, closing, existing.TransferStateOf(plan)).ConfigureAwait(false);
+        if (transfers.Failure is not null)
+        {
+            // The only refusal of this step: some of the transfers came into the target during the run.
+            await run.Log.RefusedAsync(TargetFacts.TransfersPartlyThereSentence).ConfigureAwait(false);
+            await EntryWasLostAsync(run, closing, orders, expenses, transfers).ConfigureAwait(false);
+            return Program.Failed;
+        }
+
+        await run.Log.TransfersAsync(transfers).ConfigureAwait(false);
+
         if (run.DryRun && await run.Guard.AfterDryRunAsync(reading.Hashes, cancellationToken).ConfigureAwait(false) is { } notSaved)
         {
             await run.Log.RefusedAsync(notSaved).ConfigureAwait(false);
             return Program.Failed;
         }
 
-        if (await EntryWasLostAsync(run, closing, orders, expenses).ConfigureAwait(false))
+        if (await EntryWasLostAsync(run, closing, orders, expenses, transfers).ConfigureAwait(false))
         {
             return Program.Failed;
         }
@@ -188,19 +201,21 @@ internal static class ImportCommand
     /// <param name="closing">The closing entry of the run, or null for a dry run or a run with nothing left to save.</param>
     /// <param name="orders">What the order step saved.</param>
     /// <param name="expenses">What the company expense step saved.</param>
+    /// <param name="transfers">What the money transfer step saved.</param>
     /// <returns>True when records were saved and the entry was not recorded.</returns>
-    internal static bool EntryWasLost(ClosingEntry? closing, ImportCounts orders, ImportCounts expenses)
+    internal static bool EntryWasLost(ClosingEntry? closing, ImportCounts orders, ImportCounts expenses, ImportCounts transfers)
     {
         ArgumentNullException.ThrowIfNull(orders);
         ArgumentNullException.ThrowIfNull(expenses);
+        ArgumentNullException.ThrowIfNull(transfers);
 
-        return closing is { Recorded: false } && orders.Imported + expenses.Imported > 0;
+        return closing is { Recorded: false } && orders.Imported + expenses.Imported + transfers.Imported > 0;
     }
 
     // A run that lost its entry says so in the approved sentence and fails closed (16 D-86).
-    private static async Task<bool> EntryWasLostAsync(RunContext run, ClosingEntry? closing, ImportCounts orders, ImportCounts expenses)
+    private static async Task<bool> EntryWasLostAsync(RunContext run, ClosingEntry? closing, ImportCounts orders, ImportCounts expenses, ImportCounts transfers)
     {
-        if (!EntryWasLost(closing, orders, expenses))
+        if (!EntryWasLost(closing, orders, expenses, transfers))
         {
             return false;
         }
@@ -225,12 +240,12 @@ internal static class ImportCommand
         var names = StaffDisplayNames.Build(staff);
         var garments = await GarmentsProductType.FindAsync(run.Provider, cancellationToken).ConfigureAwait(false) ?? GarmentsProductType.PendingId;
         var plan = ImportPlan.Build(set, people, names, garments, run.Clock.UtcNow, run.Clock.Today);
-        plan = plan.WithRejected(await ReferenceChecks.FindMissingAsync(run.Provider, plan.Orders, plan.CompanyExpenses, cancellationToken).ConfigureAwait(false));
+        plan = plan.WithRejected(await ReferenceChecks.FindMissingAsync(run.Provider, plan.Orders, plan.CompanyExpenses, plan.Transfers, cancellationToken).ConfigureAwait(false));
         var facts = await ReadFactsAsync(run.Provider, cancellationToken).ConfigureAwait(false);
         return new Reading(set, people, names, plan, facts, new RunFacts(RunFingerprints.PlanHash(plan, facts), RunFingerprints.StaffFingerprint(people)), []);
     }
 
-    // The refusals a read can lead to, in order: the people changed, a rejected row, and (real run only) a target that already holds everything.
+    // The refusals a read can lead to, in order: the people changed, a rejected row, only some of the old transfers in the target, records there on another account, and (real run only) a target that already holds everything.
     private static async Task<int?> RefuseAsync(RunContext run, Reading reading)
     {
         if (reading.PeopleDifferences.Count > 0)
@@ -242,6 +257,18 @@ internal static class ImportCommand
         if (reading.Plan.Rejected.Count > 0)
         {
             await run.Log.RejectedAsync(reading.Plan.Rejected).ConfigureAwait(false);
+            return Program.Refused;
+        }
+
+        if (reading.Existing.TransferStateOf(reading.Plan) == TransferState.Some)
+        {
+            await run.Log.RefusedAsync(TargetFacts.TransfersPartlyThereSentence).ConfigureAwait(false);
+            return Program.Refused;
+        }
+
+        if (ImportedPeople.Differ(reading.Plan, reading.Existing.People))
+        {
+            await run.Log.RefusedAsync(TargetFacts.OtherAccountSentence).ConfigureAwait(false);
             return Program.Refused;
         }
 

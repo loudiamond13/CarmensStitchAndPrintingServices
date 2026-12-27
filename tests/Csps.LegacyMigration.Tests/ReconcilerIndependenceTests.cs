@@ -43,6 +43,15 @@ public sealed class ReconcilerIndependenceTests
         "LegacyPersonResolver",
         "PeopleProposal",
         "LiveStaff",
+        "TransferImporter",
+        "TransferPresence",
+        "TransferState",
+        "StoredTransfer",
+        "MappedMoneyTransfer",
+        "MoneyTransferImport",
+        "TargetFacts",
+        "ConfirmedPeople",
+        "StaffDisplayNames",
     ];
 
     private static readonly string[] WriteNames = ["SaveChanges", "ExecuteUpdate", "ExecuteDelete", "CommitAsync", ".Commit("];
@@ -98,6 +107,21 @@ public sealed class ReconcilerIndependenceTests
 
         Offences(text, ImportNames).ShouldBeEmpty();
         Offences(text + "\nvar stamps = LegacyAttribution.ForOrder(order);", ImportNames).ShouldBe(["LegacyAttribution"]);
+    }
+
+    // The same for the files that compare the money transfers and each person's money on hand, with every name of the transfer import.
+    [Theory]
+    [InlineData("TransferComparison.cs")]
+    [InlineData("MoneyOnHandComparison.cs")]
+    public void TheScanCatchesATransferImportNamePlantedInAFileOfTheTransferCheck(string name)
+    {
+        var text = File.ReadAllText(ReconcilerFiles().Single(file => Path.GetFileName(file) == name));
+
+        Offences(text, ImportNames).ShouldBeEmpty();
+        foreach (var planted in new[] { "TransferImporter", "TransferPresence", "TransferState", "StoredTransfer", "MappedMoneyTransfer", "MoneyTransferImport", "TargetFacts", "ConfirmedPeople", "StaffDisplayNames" })
+        {
+            Offences($"{text}\n// works like {planted}", ImportNames).ShouldBe([planted]);
+        }
     }
 
     [Fact]
@@ -172,8 +196,12 @@ public sealed class ReconcilerIndependenceTests
                 await harness.Restore.CountAsync<FullOrdersRow>(token),
                 await harness.Restore.CountAsync<FullPaymentsRow>(token),
                 await harness.Restore.CountAsync<FullExpensesRow>(token),
+                await harness.Restore.CountAsync<FullMoneyTransfersRow>(token),
+                await harness.Restore.CountAsync<FullAspNetUsersRow>(token),
                 await context.Orders.IgnoreQueryFilters().CountAsync(token),
                 await context.CompanyExpenses.IgnoreQueryFilters().CountAsync(token),
+                await context.MoneyTransfers.IgnoreQueryFilters().CountAsync(token),
+                await context.Users.IgnoreQueryFilters().CountAsync(token),
                 await context.AuditLog.CountAsync(token),
                 await context.ProductTypes.CountAsync(token),
             ];

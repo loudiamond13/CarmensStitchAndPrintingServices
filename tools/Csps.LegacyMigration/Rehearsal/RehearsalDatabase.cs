@@ -38,20 +38,16 @@ internal static class RehearsalDatabase
         }
     }
 
-    /// <summary>Drops the database if it exists, creates it empty and reads its level.</summary>
-    /// <param name="connectionString">The target the guard allowed.</param>
-    /// <param name="allowedName">The one database name the reset may drop.</param>
+    /// <summary>Throws unless the target is the rehearsal database on this PC. The reset and the Admins command both call it right before they write.</summary>
+    /// <param name="connectionString">The target.</param>
+    /// <param name="allowedName">The one database name the rehearsal may write to.</param>
     /// <param name="localDataSource">The data source that counts as this PC.</param>
-    /// <param name="readLevel">Reads the level of the new database. Tests replace it.</param>
-    /// <param name="cancellationToken">Cancels the reset.</param>
-    /// <returns>True when the new database has the required level.</returns>
-    /// <exception cref="InvalidOperationException">The name is empty or denied, the allowed name is denied, the server is not the local one, the name is not the allowed one, or the connection sets an attached file or a failover partner. Nothing is opened first.</exception>
-    public static async Task<bool> ResetAsync(string connectionString, string allowedName, string localDataSource, Func<string, CancellationToken, Task<int?>> readLevel, CancellationToken cancellationToken)
+    /// <exception cref="InvalidOperationException">The name is empty or denied, the allowed name is denied, the server is not the local one, the name is not the allowed one, or the connection sets an attached file or a failover partner. Nothing is opened.</exception>
+    public static void RequireAllowed(string connectionString, string allowedName, string localDataSource)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
         ArgumentNullException.ThrowIfNull(allowedName);
         ArgumentNullException.ThrowIfNull(localDataSource);
-        ArgumentNullException.ThrowIfNull(readLevel);
 
         var target = new SqlConnectionStringBuilder(connectionString);
         var name = target.InitialCatalog;
@@ -65,6 +61,20 @@ internal static class RehearsalDatabase
         {
             throw new InvalidOperationException("The database is not one the rehearsal may drop.");
         }
+    }
+
+    /// <summary>Drops the database if it exists, creates it empty and reads its level.</summary>
+    /// <param name="connectionString">The target the guard allowed.</param>
+    /// <param name="allowedName">The one database name the reset may drop.</param>
+    /// <param name="localDataSource">The data source that counts as this PC.</param>
+    /// <param name="readLevel">Reads the level of the new database. Tests replace it.</param>
+    /// <param name="cancellationToken">Cancels the reset.</param>
+    /// <returns>True when the new database has the required level.</returns>
+    /// <exception cref="InvalidOperationException"><see cref="RequireAllowed"/> refuses the target. Nothing is opened first.</exception>
+    public static async Task<bool> ResetAsync(string connectionString, string allowedName, string localDataSource, Func<string, CancellationToken, Task<int?>> readLevel, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(readLevel);
+        RequireAllowed(connectionString, allowedName, localDataSource);
 
         var options = new DbContextOptionsBuilder<CspsDbContext>();
         CspsDbContextOptions.Configure(options, connectionString);

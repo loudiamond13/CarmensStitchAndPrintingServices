@@ -1,5 +1,5 @@
 # Legacy reconciliation summary
-*Created: 2026-12-24T07:54:51-06:00 · Updated: 2026-12-24T07:54:51-06:00*
+*Created: 2026-12-24T07:54:51-06:00 · Updated: 2026-12-27T10:33:59-06:00*
 
 This file holds counts only. It has no amounts, names, emails or order numbers (16 D-09, D-11). The full report is private.
 
@@ -16,7 +16,7 @@ Database: rehearsal
 | Discounts | 52 | 52 | 0 | 0 |
 | Order expenses | 266 | 266 | 0 | 0 |
 | Company expenses | 189 | 189 | 0 | 0 |
-| Money transfers | 6 | not measured | 6 | 0 |
+| Money transfers | 6 | 6 | 0 | 0 |
 | Order images | 3 | 0 | 3 | 0 |
 | User accounts | 5 | not measured | 5 | 0 |
 | Order types | 2 | 1 | 1 | 0 |
@@ -28,7 +28,6 @@ Database: rehearsal
 | Class | Ruling | Rows |
 |---|---|---|
 | payments-deleted-as-notes | 15 D-34 | 3 |
-| transfers-skipped | 15 D-36 | 6 |
 | images-left-out | 15 D-17 | 3 |
 | users-not-imported | 15 D-09 | 5 |
 | order-type-unused | 15 D-41 | 1 |
@@ -44,6 +43,7 @@ Database: rehearsal
 | Discounts | match |
 | Order expenses | match |
 | Company expenses | match |
+| Money transfers | match |
 
 ## Rows
 
@@ -53,12 +53,14 @@ Database: rehearsal
 | Orders matching | 91 |
 | Orders differing | 0 |
 | Transformed | 104 |
-| Skipped | 23 |
+| Skipped | 17 |
 | Rejected | 0 |
 
 Order rows: 91 orders compared, 0 differ.
 
-People and times: 952 records compared, 0 differences.
+People and times: 958 records compared, 0 differences.
+
+Money on hand: 4 people compared, 0 differences.
 
 ## Transformed by reason
 
@@ -81,3 +83,4 @@ People and times: 952 records compared, 0 differences.
 | Discounts | 52 | 0 |
 | Order expenses | 266 | 0 |
 | Company expenses | 189 | 0 |
+| Money transfers | 6 | 0 |

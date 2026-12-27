@@ -137,20 +137,6 @@ public sealed class RunGuardsTests
     }
 
     [Fact]
-    public async Task TheStandardTransfersAreSkippedAndListedByLegacyId()
-    {
-        var harness = await ToolHarness.CreateAsync();
-        await using (harness)
-        {
-            var run = await harness.ImportAsync();
-
-            run.ExitCode.ShouldBe(Program.Succeeded, run.Error);
-            run.Output.ShouldContain("Skipped: MoneyTransfers 1 (transfer.both-holder, 15 D-36).");
-            run.Output.ShouldContain("Skipped: MoneyTransfers 2 (transfer.both-holder, 15 D-36).");
-        }
-    }
-
-    [Fact]
     public async Task TheRunListsWhatItChangedAndWhatItLeavesOutWithoutAnyValue()
     {
         var harness = await ToolHarness.CreateAsync();
@@ -165,7 +151,7 @@ public sealed class RunGuardsTests
             dry.Output.ShouldContain("Skipped: Statuses 1 (status.category-dropped, 15 D-18).");
             dry.Output.ShouldContain("Skipped: OrderTypes 2 (order-type.unused, 15 D-41).");
             dry.Output.ShouldContain("Skipped: OrderItems 2 (item.done-flag-dropped, 15 D-40).");
-            dry.Output.ShouldContain("Skipped: AspNetUsers Legacy staff 1 (user.not-imported, 15 D-30).");
+            dry.Output.ShouldContain("Skipped: AspNetUsers Legacy staff 1 (user.not-imported, 17 D-35).");
             dry.Output.ShouldContain("Orders: 3 would be imported, 0 skipped.");
             dry.Output.ShouldNotContain("SENTINEL");
             dry.Output.ShouldNotContain("example.invalid");

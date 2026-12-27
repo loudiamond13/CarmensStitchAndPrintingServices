@@ -77,7 +77,7 @@ public sealed partial class ReconcilerTests
             result.ExtraTargetOrders.ShouldBeEmpty();
             result.AttributionGaps.ShouldBeEmpty();
             result.Explained.Select(static line => (line.Class.Decision, line.Count)).ToList()
-                .ShouldBe([("15 D-34", 1), ("15 D-17", 1), ("15 D-41", 1), ("15 D-36", 2), ("15 D-09", 3), ("15 D-40", 1), ("15 D-18", 3)], ignoreOrder: true);
+                .ShouldBe([("15 D-34", 1), ("15 D-17", 1), ("15 D-41", 1), ("15 D-09", 3), ("15 D-40", 1), ("15 D-18", 3)], ignoreOrder: true);
             result.Rounding.Single(static line => line.Entity == ReconcileEntity.OrderItems).Changed.ShouldBe(0);
         }
     }
@@ -179,7 +179,7 @@ public sealed partial class ReconcilerTests
 
         result.Passed.ShouldBeTrue(string.Join(Environment.NewLine, result.Unexplained));
         result.Unexplained.ShouldBeEmpty();
-        result.Sums.Select(static sum => sum.Name).ShouldBe([ReconcileSum.Items, ReconcileSum.PaymentsKept, ReconcileSum.Discounts, ReconcileSum.OrderExpenses, ReconcileSum.CompanyExpenses]);
+        result.Sums.Select(static sum => sum.Name).ShouldBe([ReconcileSum.Items, ReconcileSum.PaymentsKept, ReconcileSum.Discounts, ReconcileSum.OrderExpenses, ReconcileSum.CompanyExpenses, ReconcileSum.Transfers]);
         result.Sums.ShouldAllBe(static sum => sum.Matches);
         result.Orders.ShouldAllBe(static row => row.Matches);
         var first = result.Orders[0];
@@ -190,19 +190,18 @@ public sealed partial class ReconcilerTests
     }
 
     [Fact]
-    public void OnlyTheSevenNamedClassesExistEachWithItsDecision()
+    public void OnlyTheSixNamedClassesExistEachWithItsDecision()
     {
-        ExplainedClasses.All.Select(static item => item.Decision).ShouldBe(["15 D-36", "15 D-34", "15 D-17", "15 D-09", "15 D-40", "15 D-18", "15 D-41"]);
-        ExplainedClasses.All.Select(static item => item.Key).Distinct().Count().ShouldBe(7);
+        ExplainedClasses.All.Select(static item => item.Decision).ShouldBe(["15 D-34", "15 D-17", "15 D-09", "15 D-40", "15 D-18", "15 D-41"]);
+        ExplainedClasses.All.Select(static item => item.Key).Distinct().Count().ShouldBe(6);
     }
 
     [Fact]
-    public void EachClassIsListedWithItsCountAndFourHaveNoTargetSide()
+    public void EachClassIsListedWithItsCountAndThreeHaveNoTargetSide()
     {
         var explained = ReconcileTestSides.Clean().Compare().Explained.ToDictionary(static line => line.Class.Decision);
 
         explained.Keys.ShouldBe(ExplainedClasses.All.Select(static item => item.Decision), ignoreOrder: true);
-        explained["15 D-36"].ShouldBe(new ExplainedLine(ExplainedClasses.Transfers, 2, false));
         explained["15 D-34"].ShouldBe(new ExplainedLine(ExplainedClasses.DeletedPayments, 1, true));
         explained["15 D-17"].ShouldBe(new ExplainedLine(ExplainedClasses.Images, 1, true));
         explained["15 D-09"].ShouldBe(new ExplainedLine(ExplainedClasses.Users, 3, false));
@@ -458,10 +457,13 @@ public sealed partial class ReconcilerTests
         snapshot.Csps[1] = snapshot.Csps[1] with { Payments = [new CspsPayment(100m, LegacyHolder.Id, ReconcileTestSides.Staff)], Expenses = [new CspsOrderExpense(55.25m, other, ReconcileTestSides.Staff)] };
         snapshot.Company[0] = snapshot.Company[0] with { PaidByUserId = ReconcileTestSides.Staff };
 
-        var money = snapshot.Compare().PersonMoney;
+        var result = snapshot.Compare();
+        var money = result.PersonMoney;
 
         money.Select(static person => (person.UserId, person.Received, person.Paid, person.Change)).ToList()
             .ShouldBe([(ReconcileTestSides.Staff, 800m, 120m, 680m), (other, 0m, 55.25m, -55.25m)], ignoreOrder: true);
+        // No old user is matched to either account, so none of their money comes from the old data.
+        result.Unexplained.Count(static line => line is { Area: "Money on hand", Subject: "one account with no old user" }).ShouldBe(2);
     }
 
     [Fact]
@@ -479,7 +481,23 @@ public sealed partial class ReconcilerTests
         items.ChangedLegacyIds.ShouldBe([2]);
         var payments = result.Rounding.Single(static line => line.Entity == ReconcileEntity.Payments);
         (payments.Normalized, payments.Changed, payments.ChangedLegacyIds.Count).ShouldBe((1, 0, 0));
-        result.Rounding.Select(static line => line.Entity).ShouldBe([ReconcileEntity.OrderItems, ReconcileEntity.Payments, ReconcileEntity.Discounts, ReconcileEntity.OrderExpenses, ReconcileEntity.CompanyExpenses]);
+        result.Rounding.Select(static line => line.Entity).ShouldBe([ReconcileEntity.OrderItems, ReconcileEntity.Payments, ReconcileEntity.Discounts, ReconcileEntity.OrderExpenses, ReconcileEntity.CompanyExpenses, ReconcileEntity.Transfers]);
+    }
+
+    [Fact]
+    public void RoundingOfTheTransfersIsCountedAndPrintedWithTheChangedLegacyIds()
+    {
+        var sides = ReconcileTestSides.WithTransfers();
+        sides.Transfers[0].TransferAmount = 500.0000m;
+        sides.Transfers[1].TransferAmount += 0.0010m;
+
+        var result = sides.Compare();
+
+        var line = result.Rounding.Single(static line => line.Entity == ReconcileEntity.Transfers);
+        (line.Normalized, line.Changed).ShouldBe((1, 1));
+        line.ChangedLegacyIds.ShouldBe([sides.Transfers[1].MoneyTransfersId]);
+        result.SummaryLines().ShouldContain($"Rounding to two decimals, {ReconcileEntity.Transfers.ToLowerInvariant()}: 1 normalized, 1 changed.");
+        sides.Rows().Transformed.ShouldContain(row => row.Entity == ReconcileEntity.Transfers && row.LegacyId == sides.Transfers[1].MoneyTransfersId);
     }
 
     [Fact]

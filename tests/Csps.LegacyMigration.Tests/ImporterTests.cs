@@ -94,7 +94,8 @@ public sealed class ImporterTests
         var closing = new ClosingEntry(
             2,
             null,
-            static (saved, expenses) => new RunCounts(saved.Count, 0, 0, 0, 0, expenses, 0, 0),
+            false,
+            static (saved, expenses, transfers) => new RunCounts(saved.Count, 0, 0, 0, 0, expenses, transfers, 0, 0),
             new DateTimeOffset(2026, 12, 20, 10, 0, 0, TimeSpan.Zero),
             static () => Task.CompletedTask,
             endsRunAtClosingOrder: true);
@@ -363,7 +364,7 @@ public sealed class ImporterTests
         var badMethod = Order(2, snapshot => snapshot with { Payments = [new NewOrderPayment(new DateOnly(2025, 3, 1), 10m, Guid.NewGuid(), null, null, LegacyHolder.Id)] });
         var badPerson = Order(3, snapshot => snapshot with { Payments = [new NewOrderPayment(new DateOnly(2025, 3, 1), 10m, OrderListSeed.PaymentMethods[0].Id, null, null, Guid.NewGuid())] });
 
-        var missing = await ReferenceChecks.FindMissingAsync(run.Services, [good, badMethod, badPerson], [], TestContext.Current.CancellationToken);
+        var missing = await ReferenceChecks.FindMissingAsync(run.Services, [good, badMethod, badPerson], [], [], TestContext.Current.CancellationToken);
 
         missing.ShouldBe(
             [
@@ -378,7 +379,7 @@ public sealed class ImporterTests
         await using var run = await Provider.CreateAsync();
         var bad = Expense(7) with { CategoryId = Guid.NewGuid() };
 
-        var missing = await ReferenceChecks.FindMissingAsync(run.Services, [], [new MappedCompanyExpense(7, bad, [], []), new MappedCompanyExpense(8, Expense(8), [], [])], TestContext.Current.CancellationToken);
+        var missing = await ReferenceChecks.FindMissingAsync(run.Services, [], [new MappedCompanyExpense(7, bad, [], []), new MappedCompanyExpense(8, Expense(8), [], [])], [], TestContext.Current.CancellationToken);
 
         missing.ShouldBe([new PlanNote(LegacyReasons.Expenses, 7, PlanReasons.ListEntryMissing, ReferenceChecks.CompanyExpenseCategory)]);
     }
@@ -388,7 +389,7 @@ public sealed class ImporterTests
     {
         await using var run = await Provider.CreateAsync();
 
-        var missing = await ReferenceChecks.FindMissingAsync(run.Services, [Order(1)], [], TestContext.Current.CancellationToken);
+        var missing = await ReferenceChecks.FindMissingAsync(run.Services, [Order(1)], [], [], TestContext.Current.CancellationToken);
 
         missing.ShouldBeEmpty();
     }
@@ -424,13 +425,14 @@ public sealed class ImporterTests
         progress.Enter(RunStep.SavingOrders);
         progress.Reach(LegacyReasons.Orders, 17);
         progress.OrdersWereSaved(4);
-        progress.CompanyExpensesWereSaved(0);
+        progress.CompanyExpensesWereSaved(3);
+        progress.TransfersWereSaved(2);
         using var output = new StringWriter();
         using var error = new StringWriter();
 
         await new RunLog(output, error, dryRun: false).InterruptedAsync(progress);
 
-        error.ToString().Trim().ShouldBe("The run was in the step \"saving orders\". Last legacy record reached: Orders 17. Saved so far: 4 orders, 0 company expenses.");
+        error.ToString().Trim().ShouldBe("The run was in the step \"saving orders\". Last legacy record reached: Orders 17. Saved so far: 4 orders, 3 company expenses, 2 money transfers.");
     }
 
     [Fact]
@@ -470,7 +472,7 @@ public sealed class ImporterTests
         new(legacyId, new DateOnly(2025, 3, 1), ExpenseCategorySeed.OthersId, "Thread", 10m, LegacyHolder.Id, null, new ImportedAttribution(LegacyHolder.Id, new DateTimeOffset(2025, 3, 1, 0, 0, 0, TimeSpan.Zero), null, null));
 
     private static ClosingEntry Closing(int? closingOrder, int? closingExpense, Func<Task> beforeSave) =>
-        new(closingOrder, closingExpense, static (saved, expenses) => new RunCounts(saved.Count, 0, 0, 0, 0, expenses, 0, 0), new DateTimeOffset(2026, 12, 20, 10, 0, 0, TimeSpan.Zero), beforeSave);
+        new(closingOrder, closingExpense, false, static (saved, expenses, transfers) => new RunCounts(saved.Count, 0, 0, 0, 0, expenses, transfers, 0, 0), new DateTimeOffset(2026, 12, 20, 10, 0, 0, TimeSpan.Zero), beforeSave);
 
     // A throwaway migrated target and the tool's service provider over it; both go when the test ends.
     private sealed class Provider : IAsyncDisposable

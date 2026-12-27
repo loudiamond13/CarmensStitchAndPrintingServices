@@ -257,9 +257,9 @@ internal sealed class ToolHarness : IAsyncDisposable
     /// <summary>The people pairs of the fake restore as the "owner" confirmed them: three legacy users, none matched to staff.</summary>
     public static ConfirmedPeople FakeConfirmedPeople { get; } = new(
         [
-            new ConfirmedPair("Legacy staff 1", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false),
-            new ConfirmedPair("Legacy staff 2", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false),
-            new ConfirmedPair("Legacy staff 3", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false),
+            new ConfirmedPair("Legacy staff 1", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false, null),
+            new ConfirmedPair("Legacy staff 2", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false, null),
+            new ConfirmedPair("Legacy staff 3", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false, null),
         ],
         new PeopleCounts(0, 0, 0, 3, 0, 0, 0));
 
@@ -319,15 +319,16 @@ internal sealed class ToolHarness : IAsyncDisposable
 
     /// <summary>Builds the fake restore and a migrated target. Both are dropped on disposal.</summary>
     /// <param name="confirmed">The people pairs the run treats as confirmed; the fake restore's own pairs when null.</param>
+    /// <param name="keepTransfers">True to keep the two fake money transfers. Both of their people then need a matched account.</param>
     /// <returns>The ready harness.</returns>
-    public static async Task<ToolHarness> CreateAsync(ConfirmedPeople? confirmed = null)
+    public static async Task<ToolHarness> CreateAsync(ConfirmedPeople? confirmed = null, bool keepTransfers = false)
     {
         var token = TestContext.Current.CancellationToken;
         var folder = Path.Combine(Path.GetTempPath(), "csps-harness-" + Guid.NewGuid().ToString("N"));
         var restore = await FakeLegacyRestore.CreateAsync(token);
         try
         {
-            await MakeTheFakeRestoreImportableAsync(restore, token);
+            await MakeTheFakeRestoreImportableAsync(restore, keepTransfers, token);
             var target = await CspsDatabase.CreateAsync();
             Directory.CreateDirectory(folder);
             var backup = RandomNumberGenerator.GetBytes(4096);
@@ -345,11 +346,16 @@ internal sealed class ToolHarness : IAsyncDisposable
     }
 
     // The standard fake stores the order totals before the discount, and its second order uses the second order type. The tool refuses both
-    // (15 D-06, 15 D-41), so the harness corrects them here and leaves the shared kit as it is.
-    private static async Task MakeTheFakeRestoreImportableAsync(FakeLegacyRestore restore, CancellationToken token)
+    // (15 D-06, 15 D-41), so the harness corrects them here and leaves the shared kit as it is. The default people have no account, so the
+    // two transfers between them go too, unless a test keeps them (17 D-36).
+    private static async Task MakeTheFakeRestoreImportableAsync(FakeLegacyRestore restore, bool keepTransfers, CancellationToken token)
     {
         await restore.ExecuteTestSqlAsync(string.Create(CultureInfo.InvariantCulture, $"UPDATE [Orders] SET [TotalAmount] = {FakeAmounts.FirstOrderTotal} WHERE [OrderId] = 1"), token);
         await restore.ExecuteTestSqlAsync(string.Create(CultureInfo.InvariantCulture, $"UPDATE [Orders] SET [TotalAmount] = {FakeAmounts.SecondOrderTotal}, [OrderTypeId] = 1 WHERE [OrderId] = 2"), token);
+        if (!keepTransfers)
+        {
+            await restore.ExecuteTestSqlAsync("DELETE FROM [MoneyTransfers]", token);
+        }
     }
 
     /// <summary>True when the database named by the connection string can be reached.</summary>

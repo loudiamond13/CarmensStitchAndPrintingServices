@@ -11,7 +11,7 @@ namespace Csps.LegacyMigration.Reading;
 /// <param name="Payments">Every payment, deleted ones included.</param>
 /// <param name="Discounts">Every discount.</param>
 /// <param name="Expenses">Every expense, company and order.</param>
-/// <param name="Transfers">Every money transfer (not imported, kept for the reports).</param>
+/// <param name="Transfers">Every money transfer.</param>
 /// <param name="Images">Every order image (not imported, kept for the reports).</param>
 /// <param name="Users">Every legacy user.</param>
 /// <param name="Roles">Every legacy role.</param>

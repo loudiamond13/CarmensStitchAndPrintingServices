@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace Csps.ArchitectureTests;
@@ -24,7 +25,8 @@ public sealed partial class LegacyCutoverRecordTests
 
         lines.ShouldContain("Result: pass");
         lines.ShouldContain("Database: rehearsal");
-        lines.ShouldContain("People and times: 952 records compared, 0 differences.");
+        lines.ShouldContain("People and times: 958 records compared, 0 differences.");
+        lines.ShouldContain("Money on hand: 4 people compared, 0 differences.");
     }
 
     [Fact]
@@ -38,6 +40,17 @@ public sealed partial class LegacyCutoverRecordTests
         ruling.ShouldNotBeNull($"{id} is cited by the log but is not a ruling in 17-CONTEXT.md.");
         ruling.ShouldContain("signed off", Case.Insensitive);
         ruling.ShouldContain("(owner, ");
+    }
+
+    // The import changed after D-39, so an older sign-off covers another tool.
+    [Fact]
+    public void TheRehearsalSignOffIsTheOneOfTheChangedTool()
+    {
+        var context = MarkdownDoc.Read(ContextPath);
+        SignsTheChangedTool("Rehearsal signed off: 17 D-22\n", context).ShouldBeFalse("The sign-off of 2026-12-24 is for the tool before the change.");
+        SignsTheChangedTool("Rehearsal signed off: 17 D-40\n", context).ShouldBeFalse("A newer ruling that signs no rehearsal opens nothing.");
+
+        SignsTheChangedTool(MarkdownDoc.Read(LogPath), context).ShouldBeTrue("The log must cite a ruling newer than D-39 that says 'The rehearsal of (date) is signed off'.");
     }
 
     [Fact]
@@ -95,6 +108,14 @@ public sealed partial class LegacyCutoverRecordTests
         CommitLine().IsMatch("Rehearsal commit: 909edbdc").ShouldBeFalse();
     }
 
+    private static bool SignsTheChangedTool(string log, string context)
+    {
+        var cited = RehearsalSignOff().Match(log.ReplaceLineEndings("\n"));
+        return cited.Success
+            && int.Parse(cited.Groups["n"].Value, CultureInfo.InvariantCulture) > 39
+            && MarkdownDoc.Lines(context).Any(line => line.StartsWith($"- **D-{cited.Groups["n"].Value}:**", StringComparison.Ordinal) && SignedRehearsal().IsMatch(line));
+    }
+
     // What an undone try leaves behind that a later check could read as done.
     private static List<string> OpenGates(string log, bool liveSummaryExists)
     {
@@ -121,6 +142,9 @@ public sealed partial class LegacyCutoverRecordTests
 
     [GeneratedRegex(@"^Rehearsal signed off: 17 D-(?<n>\d+)\b", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
     private static partial Regex RehearsalSignOff();
+
+    [GeneratedRegex(@"The rehearsal of 20\d{2}-\d{2}-\d{2} is signed off", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex SignedRehearsal();
 
     [GeneratedRegex(@"^Rehearsal commit: [0-9a-f]{40}$", RegexOptions.CultureInvariant)]
     private static partial Regex CommitLine();

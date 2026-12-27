@@ -50,12 +50,21 @@ internal static class Program
 
     private const string RehearsalResetStoppedMessage = "The reset was stopped. Run rehearsal-reset again before the next step.";
 
+    private const string AdminsFileReadyMessage = "Admins file: 3 people, ready.";
+
+    private const string AdminsAddedMessage = "Admins added: 3.";
+
+    private const string AdminsFailedMessage = "The Admins could not be added to the rehearsal database, so none was added. No details are printed, because they can hold names or emails. Check that no email in the Admins file is also the Manager's email, then start the rehearsal again.";
+
+    private const string AdminsStoppedMessage = "The command was stopped. Start the rehearsal again.";
+
     // Verb name to its handler and the options it accepts. Each verb says whether it writes without --dry-run.
     internal static readonly IReadOnlyDictionary<string, Verb> Verbs = new Dictionary<string, Verb>(StringComparer.Ordinal)
     {
         ["dry-run"] = new([DryRunOption, LiveOption], static (_, seams, output, error, progress, token) => ImportCommand.RunAsync(seams, dryRun: true, progress, output, error, token), WritesWithoutDryRun: false),
         ["import"] = new([DryRunOption, StopAfterOrdersOption, LiveOption], static (options, seams, output, error, progress, token) => ImportCommand.RunAsync(seams, options.Contains(DryRunOption), progress, output, error, token), WritesWithoutDryRun: true),
         ["reconcile"] = new([LiveOption], static (_, seams, output, error, progress, token) => ReconcileAsync(seams, output, error, progress, token), WritesWithoutDryRun: false),
+        ["rehearsal-admins"] = new([DryRunOption], static (options, seams, output, error, _, token) => RehearsalAdminsAsync(seams, options.Contains(DryRunOption), output, error, token), WritesWithoutDryRun: true),
         ["rehearsal-reset"] = new([], static (_, seams, output, error, _, token) => RehearsalResetAsync(seams, RehearsalDatabase.ReadLevelAsync, output, error, token), WritesWithoutDryRun: true),
     };
 
@@ -252,6 +261,44 @@ internal static class Program
         }
 
         await output.WriteLineAsync(RehearsalReadyMessage).ConfigureAwait(false);
+        return Succeeded;
+    }
+
+    /// <summary>The <c>rehearsal-admins</c> verb: adds the three Admins of the private file to the rehearsal database (17 D-35), or only checks the file. Nothing it prints holds text from the file.</summary>
+    /// <param name="seams">The seams that hold the target and the file.</param>
+    /// <param name="dryRun">True to check the file and connect to nothing.</param>
+    /// <param name="output">Where the progress line goes.</param>
+    /// <param name="error">Where the problem line goes.</param>
+    /// <param name="cancellationToken">Cancels the run.</param>
+    /// <returns>The exit code.</returns>
+    internal static async Task<int> RehearsalAdminsAsync(MigrationSeams seams, bool dryRun, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var file = await RehearsalAdminsFile.ReadAsync(seams.RehearsalAdminsPath, cancellationToken).ConfigureAwait(false);
+            if ((file.Refusal ?? await file.SameEmailAsManagerAsync(seams.RehearsalManagerPath, cancellationToken).ConfigureAwait(false)) is { } refusal)
+            {
+                await error.WriteLineAsync(refusal).ConfigureAwait(false);
+                return Refused;
+            }
+
+            if (!dryRun)
+            {
+                await RehearsalAdmins.AddAsync(seams, file.People, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch (Exception) when (cancellationToken.IsCancellationRequested)
+        {
+            await error.WriteLineAsync(AdminsStoppedMessage).ConfigureAwait(false);
+            return Failed;
+        }
+        catch (Exception)
+        {
+            await error.WriteLineAsync(AdminsFailedMessage).ConfigureAwait(false);
+            return Failed;
+        }
+
+        await output.WriteLineAsync(dryRun ? AdminsFileReadyMessage : AdminsAddedMessage).ConfigureAwait(false);
         return Succeeded;
     }
 

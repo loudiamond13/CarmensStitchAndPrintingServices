@@ -23,15 +23,15 @@ public sealed partial class RunAuditEntryTests
     [Fact]
     public void TheDetailIsFixedKeysAndCountsOnly()
     {
-        var detail = RunAuditEntry.Detail(new RunCounts(12, 40, 30, 3, 5, 10, 17, 60), Started);
+        var detail = RunAuditEntry.Detail(new RunCounts(12, 40, 30, 3, 5, 10, 6, 17, 60), Started);
 
-        detail.ShouldBe("started=2026-12-20T10:00:00Z; orders=12; items=40; payments=30; discounts=3; order-expenses=5; company-expenses=10; skipped=17; transformed=60");
+        detail.ShouldBe("started=2026-12-20T10:00:00Z; orders=12; items=40; payments=30; discounts=3; order-expenses=5; company-expenses=10; transfers=6; skipped=17; transformed=60");
     }
 
     [Fact]
     public void TheDetailUsesUtcWhateverTheOffsetOfTheStartTime()
     {
-        var detail = RunAuditEntry.Detail(new RunCounts(0, 0, 0, 0, 0, 0, 0, 0), new DateTimeOffset(2026, 12, 20, 18, 0, 0, TimeSpan.FromHours(8)));
+        var detail = RunAuditEntry.Detail(new RunCounts(0, 0, 0, 0, 0, 0, 0, 0, 0), new DateTimeOffset(2026, 12, 20, 18, 0, 0, TimeSpan.FromHours(8)));
 
         detail.ShouldStartWith("started=2026-12-20T10:00:00Z;");
     }
@@ -39,7 +39,7 @@ public sealed partial class RunAuditEntryTests
     [Fact]
     public void TheLargestCountsStillFitTheAuditLimit()
     {
-        var detail = RunAuditEntry.Detail(new RunCounts(int.MaxValue, int.MaxValue, int.MaxValue, int.MaxValue, int.MaxValue, int.MaxValue, int.MaxValue, int.MaxValue), DateTimeOffset.MaxValue);
+        var detail = RunAuditEntry.Detail(new RunCounts(int.MaxValue, int.MaxValue, int.MaxValue, int.MaxValue, int.MaxValue, int.MaxValue, int.MaxValue, int.MaxValue, int.MaxValue), DateTimeOffset.MaxValue);
 
         detail.Length.ShouldBeLessThanOrEqualTo(AuditEntry.DetailMaxLength);
     }
@@ -367,13 +367,14 @@ public sealed partial class RunAuditEntryTests
     {
         var unrecorded = Closing();
         var recorded = Closing();
-        await recorded.SaveWithEntryAsync(CommittingServices(commit: true), static _ => Task.FromResult(Result.Success(1)), static _ => (1, 0), TestContext.Current.CancellationToken);
+        await recorded.SaveWithEntryAsync(CommittingServices(commit: true), static _ => Task.FromResult(Result.Success(1)), static _ => (1, 0, 0), TestContext.Current.CancellationToken);
 
-        ImportCommand.EntryWasLost(unrecorded, new ImportCounts(2, 0), new ImportCounts(1, 0)).ShouldBeTrue();
-        ImportCommand.EntryWasLost(unrecorded, new ImportCounts(0, 0), new ImportCounts(1, 0)).ShouldBeTrue();
-        ImportCommand.EntryWasLost(unrecorded, new ImportCounts(0, 2), new ImportCounts(0, 0)).ShouldBeFalse();
-        ImportCommand.EntryWasLost(recorded, new ImportCounts(2, 0), new ImportCounts(1, 0)).ShouldBeFalse();
-        ImportCommand.EntryWasLost(null, new ImportCounts(2, 0), new ImportCounts(1, 0)).ShouldBeFalse();
+        ImportCommand.EntryWasLost(unrecorded, new ImportCounts(2, 0), new ImportCounts(1, 0), new ImportCounts(0, 0)).ShouldBeTrue();
+        ImportCommand.EntryWasLost(unrecorded, new ImportCounts(0, 0), new ImportCounts(1, 0), new ImportCounts(0, 0)).ShouldBeTrue();
+        ImportCommand.EntryWasLost(unrecorded, new ImportCounts(0, 0), new ImportCounts(0, 0), new ImportCounts(2, 0)).ShouldBeTrue();
+        ImportCommand.EntryWasLost(unrecorded, new ImportCounts(0, 2), new ImportCounts(0, 0), new ImportCounts(0, 0)).ShouldBeFalse();
+        ImportCommand.EntryWasLost(recorded, new ImportCounts(2, 0), new ImportCounts(1, 0), new ImportCounts(0, 0)).ShouldBeFalse();
+        ImportCommand.EntryWasLost(null, new ImportCounts(2, 0), new ImportCounts(1, 0), new ImportCounts(0, 0)).ShouldBeFalse();
     }
 
     [Fact]
@@ -383,18 +384,18 @@ public sealed partial class RunAuditEntryTests
         var failing = Closing();
 
         await Should.ThrowAsync<InvalidOperationException>(
-            () => failing.SaveWithEntryAsync(CommittingServices(commit: false), static _ => Task.FromResult(Result.Success(1)), static _ => (1, 0), token));
+            () => failing.SaveWithEntryAsync(CommittingServices(commit: false), static _ => Task.FromResult(Result.Success(1)), static _ => (1, 0, 0), token));
 
         failing.Recorded.ShouldBeFalse();
 
         var committing = Closing();
-        var result = await committing.SaveWithEntryAsync(CommittingServices(commit: true), static _ => Task.FromResult(Result.Success(1)), static _ => (1, 0), token);
+        var result = await committing.SaveWithEntryAsync(CommittingServices(commit: true), static _ => Task.FromResult(Result.Success(1)), static _ => (1, 0, 0), token);
 
         result.IsSuccess.ShouldBeTrue();
         committing.Recorded.ShouldBeTrue();
 
         var refused = Closing();
-        var refusal = await refused.SaveWithEntryAsync(CommittingServices(commit: true), static _ => Task.FromResult(Result.Failure<int>(OrderErrors.Busy)), static _ => (1, 0), token);
+        var refusal = await refused.SaveWithEntryAsync(CommittingServices(commit: true), static _ => Task.FromResult(Result.Failure<int>(OrderErrors.Busy)), static _ => (1, 0, 0), token);
 
         refusal.IsFailure.ShouldBeTrue();
         refused.Recorded.ShouldBeFalse();
@@ -404,39 +405,47 @@ public sealed partial class RunAuditEntryTests
     public async Task TheEntryHoldsTheOrdersTheRunSavedAndTheOneThatClosesIt()
     {
         var token = TestContext.Current.CancellationToken;
-        (int[] Orders, int Expenses)? seen = null;
-        ClosingEntry Capturing(int? closingOrder, int? closingExpense) => new(
+        (int[] Orders, int Expenses, int Transfers)? seen = null;
+        ClosingEntry Capturing(int? closingOrder, int? closingExpense, bool closesTransfers) => new(
             closingOrder,
             closingExpense,
-            (saved, expenses) =>
+            closesTransfers,
+            (saved, expenses, transfers) =>
             {
-                seen = ([.. saved.Order()], expenses);
-                return new RunCounts(saved.Count, 0, 0, 0, 0, expenses, 0, 0);
+                seen = ([.. saved.Order()], expenses, transfers);
+                return new RunCounts(saved.Count, 0, 0, 0, 0, expenses, transfers, 0, 0);
             },
             Started,
             static () => Task.CompletedTask);
 
-        var orderUnit = Capturing(3, null);
+        var orderUnit = Capturing(3, null, false);
         orderUnit.OrderWasSaved(1);
         orderUnit.OrderWasSaved(2);
-        (await orderUnit.SaveWithEntryAsync(CommittingServices(commit: true), static _ => Task.FromResult(Result.Success(1)), static _ => (3, 0), token)).IsSuccess.ShouldBeTrue();
+        (await orderUnit.SaveWithEntryAsync(CommittingServices(commit: true), static _ => Task.FromResult(Result.Success(1)), static _ => (3, 0, 0), token)).IsSuccess.ShouldBeTrue();
 
         seen.ShouldNotBeNull().Orders.ShouldBe([1, 2, 3]);
         seen.Value.Expenses.ShouldBe(0);
 
-        var expenseUnit = Capturing(null, 8);
+        var expenseUnit = Capturing(null, 8, false);
         expenseUnit.OrderWasSaved(1);
         expenseUnit.OrderWasSaved(2);
-        (await expenseUnit.SaveWithEntryAsync(CommittingServices(commit: true), static _ => Task.FromResult(Result.Success(1)), static _ => (null, 4), token)).IsSuccess.ShouldBeTrue();
+        (await expenseUnit.SaveWithEntryAsync(CommittingServices(commit: true), static _ => Task.FromResult(Result.Success(1)), static _ => (null, 4, 0), token)).IsSuccess.ShouldBeTrue();
 
         seen.ShouldNotBeNull().Orders.ShouldBe([1, 2]);
         seen.Value.Expenses.ShouldBe(4);
+
+        var transferUnit = Capturing(null, null, true);
+        transferUnit.OrderWasSaved(1);
+        (await transferUnit.SaveWithEntryAsync(CommittingServices(commit: true), static _ => Task.FromResult(Result.Success(1)), static _ => (null, 4, 2), token)).IsSuccess.ShouldBeTrue();
+
+        seen.ShouldNotBeNull().Orders.ShouldBe([1]);
+        (seen.Value.Expenses, seen.Value.Transfers).ShouldBe((4, 2));
     }
 
     [Fact]
     public void TheOrderStepEndsAtTheClosingOrderOnlyWhenTheEntryIsBuiltForAReachableStopLimit()
     {
-        ClosingEntry Entry(bool ends) => new(2, null, static (saved, expenses) => new RunCounts(saved.Count, 0, 0, 0, 0, expenses, 0, 0), Started, static () => Task.CompletedTask, ends);
+        ClosingEntry Entry(bool ends) => new(2, null, false, static (saved, expenses, transfers) => new RunCounts(saved.Count, 0, 0, 0, 0, expenses, transfers, 0, 0), Started, static () => Task.CompletedTask, ends);
 
         Entry(ends: true).EndsRunAfterOrder(2).ShouldBeTrue();
         Entry(ends: true).EndsRunAfterOrder(1).ShouldBeFalse();
@@ -455,7 +464,7 @@ public sealed partial class RunAuditEntryTests
         ClosingEntry.StopLimitApplies(stopAfter, ordersLeft).ShouldBe(applies);
 
     private static ClosingEntry Closing() =>
-        new(1, null, static (saved, expenses) => new RunCounts(saved.Count, 0, 0, 0, 0, expenses, 0, 0), Started, static () => Task.CompletedTask);
+        new(1, null, false, static (saved, expenses, transfers) => new RunCounts(saved.Count, 0, 0, 0, 0, expenses, transfers, 0, 0), Started, static () => Task.CompletedTask);
 
     private static ServiceProvider CommittingServices(bool commit) =>
         new ServiceCollection()
@@ -541,16 +550,20 @@ public sealed partial class RunAuditEntryTests
     }
 
     [Theory]
-    [InlineData(new[] { 1, 2, 3 }, new int[0], null, 3, null)]
-    [InlineData(new[] { 1, 2, 3 }, new[] { 7, 8 }, null, null, 8)]
-    [InlineData(new[] { 1, 2, 3 }, new[] { 8 }, 2, 2, null)]
-    [InlineData(new[] { 1, 2, 3 }, new[] { 8 }, 3, 3, null)]
-    [InlineData(new[] { 1, 2, 3 }, new[] { 8 }, 4, null, 8)]
-    [InlineData(new[] { 1, 2, 3 }, new int[0], 5, 3, null)]
-    [InlineData(new int[0], new[] { 8 }, 1, null, 8)]
-    [InlineData(new int[0], new int[0], null, null, null)]
-    public void TheClosingUnitIsTheLastRecordTheRunWillSave(int[] ordersLeft, int[] expensesLeft, int? stopAfter, int? closingOrder, int? closingExpense) =>
-        ClosingEntry.Choose(ordersLeft, expensesLeft, stopAfter).ShouldBe((closingOrder, closingExpense));
+    [InlineData(new[] { 1, 2, 3 }, new int[0], false, null, 3, null, false)]
+    [InlineData(new[] { 1, 2, 3 }, new[] { 7, 8 }, false, null, null, 8, false)]
+    [InlineData(new[] { 1, 2, 3 }, new[] { 8 }, false, 2, 2, null, false)]
+    [InlineData(new[] { 1, 2, 3 }, new[] { 8 }, false, 3, 3, null, false)]
+    [InlineData(new[] { 1, 2, 3 }, new[] { 8 }, false, 4, null, 8, false)]
+    [InlineData(new[] { 1, 2, 3 }, new int[0], false, 5, 3, null, false)]
+    [InlineData(new int[0], new[] { 8 }, false, 1, null, 8, false)]
+    [InlineData(new int[0], new int[0], false, null, null, null, false)]
+    [InlineData(new[] { 1, 2, 3 }, new[] { 7, 8 }, true, null, null, null, true)]
+    [InlineData(new[] { 1, 2, 3 }, new[] { 8 }, true, 2, 2, null, false)]
+    [InlineData(new[] { 1, 2, 3 }, new[] { 8 }, true, 4, null, null, true)]
+    [InlineData(new int[0], new int[0], true, null, null, null, true)]
+    public void TheClosingUnitIsTheLastRecordTheRunWillSave(int[] ordersLeft, int[] expensesLeft, bool transfersLeft, int? stopAfter, int? closingOrder, int? closingExpense, bool closesTransfers) =>
+        ClosingEntry.Choose(ordersLeft, expensesLeft, transfersLeft, stopAfter).ShouldBe((closingOrder, closingExpense, closesTransfers));
 
     [Fact]
     public async Task TheRealRunHostResolvesTheAuditTrail()

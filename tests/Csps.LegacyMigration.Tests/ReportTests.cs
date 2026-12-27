@@ -45,10 +45,10 @@ public sealed partial class ReportTests
             text.ShouldContain("| Orders | 3 | 3 | 0 | 0 |");
             text.ShouldContain("| Order items | 4 | 4 | 0 | 0 |");
             text.ShouldContain("| Payments | 3 | 2 | 1 | 0 |");
-            text.ShouldContain("| Money transfers | 2 | not measured | 2 | 0 |");
-            text.ShouldContain("| transfers-skipped | 15 D-36 | 2 |");
+            text.ShouldContain("| Money transfers | 0 | 0 | 0 | 0 |");
+            text.ShouldNotContain("transfers-skipped");
             text.ShouldContain("| payments-deleted-as-notes | 15 D-34 | 1 |");
-            foreach (var sum in new[] { "Items", "Payments kept", "Discounts", "Order expenses", "Company expenses" })
+            foreach (var sum in new[] { "Items", "Payments kept", "Discounts", "Order expenses", "Company expenses", "Money transfers" })
             {
                 text.ShouldContain($"| {sum} | match |");
             }
@@ -278,7 +278,7 @@ public sealed partial class ReportTests
     }
 
     [Fact]
-    public async Task TheSkippedSectionListsImagesUsersTransfersAndDeletedPayments()
+    public async Task TheSkippedSectionListsImagesUsersAndDeletedPayments()
     {
         var harness = await ToolHarness.CreateAsync();
         await using (harness)
@@ -291,15 +291,13 @@ public sealed partial class ReportTests
 
             skipped.ShouldContain("| 1 | 1 | ORD-2025-L0001 |");
             skipped.ShouldContain("15 D-17");
-            skipped.ShouldContain("| Money transfers | 1 |");
-            skipped.ShouldContain("| Money transfers | 2 |");
-            skipped.ShouldContain("15 D-36");
             skipped.ShouldContain($"| Payments | 2 | 1 | ORD-2025-L0001 | {Peso}400.00 |");
             skipped.ShouldContain("15 D-34");
             skipped.ShouldContain("No account was created for any legacy user");
             skipped.ShouldContain("| Legacy staff 1 |");
             skipped.ShouldContain("| Legacy staff 3 |");
             skipped.ShouldContain("the Legacy holder");
+            skipped.ShouldNotContain("transfer", Case.Insensitive);
         }
     }
 
@@ -345,11 +343,113 @@ public sealed partial class ReportTests
 
             var text = await ReadPrivateAsync(folder);
 
-            Section(text, "Money on hand").ShouldContain($"| Zed Zero | {Peso}100.00 | {Peso}55.25 | {Peso}44.75 |");
+            Section(text, "Money on hand").ShouldContain($"| Zed Zero | {Peso}100.00 | {Peso}55.25 | {Peso}0.00 | {Peso}0.00 | {Peso}44.75 | yes |");
             Section(text, "Skipped").ShouldContain("| Legacy staff 3 |");
             Section(text, "Skipped").ShouldContain("Zed Zero");
             Section(text, "Skipped").ShouldContain("by user name");
         }
+    }
+
+    // Bea sorts first here, so the order comes from the names and not from the ids. A name can hold a table character.
+    [Fact]
+    public async Task TheMoneyTableShowsTheTransfersAndWhetherItIsTheSame()
+    {
+        using var clean = new ReportTempFolder();
+        using var moved = new ReportTempFolder();
+        var sides = ReconcileMoneyOnHandTests.WithMoney();
+        sides.UserNames[ReconcileTestSides.Ada] = "Zoe | Alpha";
+        sides.UserNames[ReconcileTestSides.Bea] = "Bea Beta";
+        const string header = "| Person | Received | Paid | Transfers in | Transfers out | Change | Same as the old data |";
+
+        FinishInto(clean, sides);
+
+        var section = Section(await ReadPrivateAsync(clean), "Money on hand");
+        section.Split('\n').Where(static line => line.StartsWith('|')).ShouldBe(
+            [
+                header,
+                "|---|---|---|---|---|---|---|",
+                $"| Bea Beta | {Peso}100.00 | {Peso}200.00 | {Peso}1,000.00 | {Peso}125.50 | {Peso}774.50 | yes |",
+                $"| Zoe \\| Alpha | {Peso}800.00 | {Peso}120.00 | {Peso}125.50 | {Peso}1,000.00 | -{Peso}194.50 | yes |",
+            ]);
+        section.ShouldContain("The change is what the person received, less what they paid, plus the transfers to them, less the transfers from them.");
+        section.ShouldContain("Money on hand: 2 people compared, 0 differences.");
+
+        sides.Csps[0] = sides.Csps[0] with { Payments = [sides.Csps[0].Payments[0] with { ReceivedByUserId = ReconcileTestSides.Bea }] };
+        sides.CspsTransfers[1] = sides.CspsTransfers[1] with { ToUserId = ReconcileTestSides.Staff };
+        sides.UserNames[ReconcileTestSides.Staff] = "Cy Other";
+        FinishInto(moved, sides).ExitCode.ShouldBe(ReconcileCommand.Unexplained);
+
+        Section(await ReadPrivateAsync(moved), "Money on hand").Split('\n').Where(static line => line.StartsWith('|')).Skip(2).ShouldBe(
+            [
+                $"| Bea Beta | {Peso}900.00 | {Peso}200.00 | {Peso}1,000.00 | {Peso}125.50 | {Peso}1,574.50 | no: received |",
+                $"| Cy Other | {Peso}0.00 | {Peso}0.00 | {Peso}125.50 | {Peso}0.00 | {Peso}125.50 | no: transfers in |",
+                $"| Zoe \\| Alpha | {Peso}0.00 | {Peso}120.00 | {Peso}0.00 | {Peso}1,000.00 | -{Peso}1,120.00 | no: received, transfers in |",
+            ]);
+    }
+
+    [Fact]
+    public async Task TheSummaryHasOnlyTheCountOfTheMoneyOnHand()
+    {
+        using var folder = new ReportTempFolder();
+        var sides = ReconcileMoneyOnHandTests.WithMoney();
+        sides.UserNames[ReconcileTestSides.Ada] = "Ada Alpha";
+        sides.UserNames[ReconcileTestSides.Bea] = "Bea Beta";
+        sides.Csps[0] = sides.Csps[0] with { Payments = [sides.Csps[0].Payments[0] with { ReceivedByUserId = ReconcileTestSides.Bea }] };
+
+        var outcome = FinishInto(folder, sides);
+
+        outcome.Summary.ShouldNotBeNull().Written.ShouldBeTrue();
+        var summary = await File.ReadAllTextAsync(folder.SummaryPath, TestContext.Current.CancellationToken);
+        var screen = string.Join('\n', outcome.Result.SummaryLines());
+        summary.ShouldContain("| Money on hand | 2 |");
+        foreach (var shown in new[] { summary, screen })
+        {
+            shown.ShouldContain("Money on hand: 2 people compared, 2 differences.");
+            shown.ShouldNotContain(Peso);
+            foreach (var word in new[] { "Ada", "Alpha", "Bea", "Beta", "ada.user", "bea.user", "matched person" })
+            {
+                Regex.IsMatch(shown, $@"\b{Regex.Escape(word)}\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant).ShouldBeFalse($"It holds {word}.");
+            }
+
+            foreach (var id in new[] { ReconcileTestSides.Ada, ReconcileTestSides.Bea })
+            {
+                shown.ShouldNotContain(id.ToString(), Case.Insensitive);
+            }
+
+            foreach (var amount in new[] { "800", "900", "120", "125.5", "125.50", "1000", "1,000", "194.5", "194.50", "774.5", "774.50", "1574.50", "1,574.50" })
+            {
+                AsAmount(amount).IsMatch(shown).ShouldBeFalse($"It holds the figure {amount}.");
+            }
+        }
+    }
+
+    // A name that reaches the area table of the summary stops the file, also under the new area.
+    [Fact]
+    public void ANameInTheMoneyLinesStopsTheSummary()
+    {
+        using var folder = new ReportTempFolder();
+        var result = EmptyResult() with { Unexplained = [new UnexplainedLine($"{ReconcileArea.MoneyOnHand} Zzyx Quibble", "x", "y")] };
+
+        var outcome = CommittedSummary.Save(folder.SummaryPath, result, RowComparisonResult.Empty, ["Zzyx Quibble"], FirstRun);
+
+        outcome.Refusal.ShouldBe(ReportRefusal.HeldPersonalValue);
+        outcome.Section.ShouldBe("Rejected by area");
+        File.Exists(folder.SummaryPath).ShouldBeFalse();
+    }
+
+    // An old text that is the name of the new area, or a word of its line, is the summary's own word.
+    [Theory]
+    [InlineData("Money on hand")]
+    [InlineData("hand")]
+    [InlineData("people")]
+    public void AnOldTextThatIsAWordOfTheMoneyLineDoesNotStopTheSummary(string word)
+    {
+        using var folder = new ReportTempFolder();
+
+        var outcome = CommittedSummary.Save(folder.SummaryPath, EmptyResult(), RowComparisonResult.Empty, [word], FirstRun);
+
+        outcome.Written.ShouldBeTrue();
+        File.ReadAllText(folder.SummaryPath).ShouldContain("Money on hand: 0 people compared, 0 differences.");
     }
 
     [Fact]
@@ -614,6 +714,9 @@ public sealed partial class ReportTests
         outcome.ReportsRefused.ShouldBe(refused);
     }
 
+    private static ReconcileOutcome FinishInto(ReportTempFolder folder, ReconcileTestSides sides) =>
+        ReconcileCommand.Finish(folder.RequestFor("Data Source=a;Initial Catalog=b", "Data Source=c;Initial Catalog=d", FirstRun), sides.BuildLegacy(), sides.BuildCsps());
+
     private static ReconcileDatabase Kind(bool live) => live ? ReconcileDatabase.Live : ReconcileDatabase.Rehearsal;
 
     private static ReconciliationResult EmptyResult() => Reconciler.Compare(LegacySide.Empty, CspsSide.Empty);
@@ -665,9 +768,9 @@ public sealed partial class ReportTests
     private static ConfirmedPeople ConfirmedPeopleWithThirdMatched() =>
         new(
             [
-                new ConfirmedPair("Legacy staff 1", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false),
-                new ConfirmedPair("Legacy staff 2", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false),
-                new ConfirmedPair("Legacy staff 3", true, PeopleMatchedBy.UserName, PeopleRoleCheck.Passes, false),
+                new ConfirmedPair("Legacy staff 1", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false, null),
+                new ConfirmedPair("Legacy staff 2", false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false, null),
+                new ConfirmedPair("Legacy staff 3", true, PeopleMatchedBy.UserName, PeopleRoleCheck.Passes, false, Roles.Admin),
             ],
             new PeopleCounts(0, 1, 0, 2, 0, 0, 0));
 

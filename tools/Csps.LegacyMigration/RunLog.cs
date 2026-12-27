@@ -27,6 +27,11 @@ internal sealed partial class RunLog(TextWriter output, TextWriter error, bool d
     /// <returns>A task that completes when the line is written.</returns>
     public Task CompanyExpensesAsync(ImportCounts counts) => Counts("Company expenses", counts);
 
+    /// <summary>Says how many money transfers were saved (or would be) and how many were already there.</summary>
+    /// <param name="counts">The counts of the money transfers.</param>
+    /// <returns>A task that completes when the line is written.</returns>
+    public Task TransfersAsync(ImportCounts counts) => Counts("Money transfers", counts);
+
     /// <summary>
     /// Says which record the run stopped on, by table, legacy id, error code and field paths, then the approved messages the application gave for
     /// the rows (expenses only). A code or path that is not plain is printed as "(field hidden)".
@@ -151,7 +156,7 @@ internal sealed partial class RunLog(TextWriter output, TextWriter error, bool d
         var reached = progress.LastLegacyId is { } id ? string.Create(CultureInfo.InvariantCulture, $"{progress.LastEntity} {id}") : "none yet";
         return error.WriteLineAsync(string.Create(
             CultureInfo.InvariantCulture,
-            $"The run was in the step \"{RunProgress.NameOf(progress.Step)}\". Last legacy record reached: {reached}. Saved so far: {progress.OrdersSaved} orders, {progress.CompanyExpensesSaved} company expenses."));
+            $"The run was in the step \"{RunProgress.NameOf(progress.Step)}\". Last legacy record reached: {reached}. Saved so far: {progress.OrdersSaved} orders, {progress.CompanyExpensesSaved} company expenses, {progress.TransfersSaved} money transfers."));
     }
 
     /// <summary>Says why a guard stopped the run before anything was written: one of the fixed refusal sentences of <c>RunGuard</c>.</summary>
@@ -171,7 +176,7 @@ internal sealed partial class RunLog(TextWriter output, TextWriter error, bool d
     {
         ArgumentNullException.ThrowIfNull(differences);
 
-        await error.WriteLineAsync("The people pairs are not the ones the owner confirmed (15 D-30). Nothing was written.").ConfigureAwait(false);
+        await error.WriteLineAsync("The people pairs are not the ones the owner confirmed (17 D-35). Nothing was written.").ConfigureAwait(false);
         foreach (var line in differences)
         {
             await error.WriteLineAsync(line).ConfigureAwait(false);

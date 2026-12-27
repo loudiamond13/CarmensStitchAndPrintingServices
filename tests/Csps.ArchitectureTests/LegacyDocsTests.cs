@@ -26,6 +26,7 @@ public sealed class LegacyDocsTests
     private const string MaskedSqlHost = "sql####.site4now.net";
     private const string MaskedDatabase = "db_…_cspsdb";
     private const char PesoSign = '₱';
+    private const string TransfersPartlyThere = "Some of the old money transfers are in this database, but not all of them as they were imported. No transfer was added. Ask for help before running it again.";
 
     private static readonly string[] RequiredSections =
     [
@@ -62,6 +63,7 @@ public sealed class LegacyDocsTests
         "sqlcmd was not found. Install the SQL Server command-line tools, then run this again.",
         "The email in the Manager file is not a plain address. Nothing was dropped.",
         @"The Manager file was not found: _local\legacy-migration\rehearsal-manager.txt. Create it with the keys email, first-name and last-name.",
+        @"The Admins file was not found: _local\legacy-migration\rehearsal-admins.txt. Create it as the rehearsal guide says.",
         "LocalDB could not be started.",
         "The step stopped with an error. No details are printed.",
         "The bootstrap command did not seed the Manager (exit codes: 2 refused, 64 a problem with the arguments or settings, 1 failed).",
@@ -76,9 +78,42 @@ public sealed class LegacyDocsTests
         (["The Manager file has no value for the key: ", "$key."], "The Manager file has no value for the key: {key}."),
         (["The Manager file has a value that is longer than ", "100 characters for the key: $key. Nothing was dropped."], "The Manager file has a value that is longer than 100 characters for the key: {key}. Nothing was dropped."),
         (["The Manager file has extra punctuation at the end of the key: ", "$key. Nothing was dropped."], "The Manager file has extra punctuation at the end of the key: {key}. Nothing was dropped."),
+        (["The Manager file still has an angle bracket in the key: ", "$key. Nothing was dropped."], "The Manager file still has an angle bracket in the key: {key}. Nothing was dropped."),
         (["The build of ", " failed (exit code ", "). Nothing was changed."], "The build of {project} failed (exit code {n}). Nothing was changed."),
         (["The local tools could not be restored (exit code ", "). Nothing was changed."], "The local tools could not be restored (exit code {n}). Nothing was changed."),
+        (["The Admins file was refused (exit code ", "). Nothing was dropped."], "The Admins file was refused (exit code {n}). Nothing was dropped."),
         (["The rehearsal stopped at the step '", "' (exit code ", "). Nothing after it was run."], "The rehearsal stopped at the step '{name}' (exit code {n}). Nothing after it was run."),
+    ];
+
+    // The refusals of the Admins file with no variable in them.
+    private static readonly string[] AdminsFileSentences =
+    [
+        "The Admins file was not found: _local/legacy-migration/rehearsal-admins.txt. Create it with the keys email, first-name and last-name for each of the 3 people.",
+        "The Admins file could not be read. Save it as UTF-8 text and close it in other programs.",
+        "The Admins file must hold exactly 3 people.",
+        "The Admins file has a line that is not in the form key=value.",
+        "The Admins file has a key that is not email, first-name or last-name.",
+        "The Admins file must start each person with the key: email.",
+        "The Admins file has the same email for two people.",
+    ];
+
+    // The refusals that name a key or a person: the fixed parts the tool holds, in order on one line, and how the steps show the sentence.
+    private static readonly (string[] Parts, string Shown)[] AdminsFileSentencesWithAPlaceholder =
+    [
+        (["The Admins file has no value for the key: ", " (person ", ")."], "The Admins file has no value for the key: {key} (person {n})."),
+        (["The Admins file has a key twice: ", " (person ", ")."], "The Admins file has a key twice: {key} (person {n})."),
+        (["The Admins file has an email that is not a plain address (person ", ")."], "The Admins file has an email that is not a plain address (person {n})."),
+        (["The Admins file has a value that is longer than 100 characters for the key: ", " (person ", ")."], "The Admins file has a value that is longer than 100 characters for the key: {key} (person {n})."),
+        (["The Admins file has extra punctuation at the end of the key: ", " (person ", ")."], "The Admins file has extra punctuation at the end of the key: {key} (person {n})."),
+        (["The Admins file still has an angle bracket in the key: ", " (person ", ")."], "The Admins file still has an angle bracket in the key: {key} (person {n})."),
+        (["The Admins file has the same email as the Manager file (person ", ")."], "The Admins file has the same email as the Manager file (person {n})."),
+    ];
+
+    // The refusals of the two files for an angle bracket that is left, as the steps show them.
+    private static readonly string[] AngleBracketSentences =
+    [
+        "The Admins file still has an angle bracket in the key: {key} (person {n}).",
+        "The Manager file still has an angle bracket in the key: {key}. Nothing was dropped.",
     ];
 
     // The three forms of the commit line, with a placeholder for the 40 hex characters.
@@ -434,6 +469,9 @@ public sealed class LegacyDocsTests
             "This backup is not the verified file.",
             "The restore does not match the receipt.",
             "The legacy restore is not read-only. Run Restore-LegacyReceipt.ps1 -MakeReadOnly first.",
+            "The backup file or its receipt could not be read.",
+            "The receipt of an earlier dry run could not be removed. Close what holds it and run the dry run again.",
+            "The dry run passed, but its receipt could not be saved, so a real run will be refused.",
             "Run a dry run first: no recent passing dry run matches this backup and target.",
             "The matched staff accounts are not the ones the dry run saw. Run the dry run again and check the people.",
             "Refusing: this database is not the rehearsal database.",
@@ -454,25 +492,208 @@ public sealed class LegacyDocsTests
             "The rehearsal database could not be reset. No details are printed. Check that LocalDB is running and that nothing else is using the rehearsal database, then run it again.",
             "The reset was stopped. Run rehearsal-reset again before the next step.",
             "The reconcile failed with an unexpected error. No details are printed. Check that both databases can be reached and run it again.",
-            "The people pairs are not the ones the owner confirmed (15 D-30). Nothing was written.",
+            "The people pairs are not the ones the owner confirmed (17 D-35). Nothing was written.",
+            "Some records already imported belong to an account that is not the one this run found. Nothing was written. Ask for help before running it again.",
         })
         {
             doc.ShouldContain(sentence.TrimEnd(), Case.Sensitive, $"The steps must quote: {sentence}");
             tool.ShouldContain(sentence.TrimEnd(), Case.Sensitive, $"The tool no longer prints: {sentence}");
         }
 
-        // A sentence with a number in it: the doc shows the placeholder, the tool holds the fixed halves around its own number.
-        foreach (var (before, after) in ToolSentencesWithANumber)
-        {
-            doc.ShouldContain(before + "{n}" + after, Case.Sensitive, $"The steps must quote: {before}{{n}}{after}");
-            tool.ShouldContain(before, Case.Sensitive, $"The tool no longer prints: {before}");
-            tool.ShouldContain(after, Case.Sensitive, $"The tool no longer prints: {after}");
-        }
+        ShouldQuoteTheSentencesWithANumber(doc, tool);
 
         doc.ShouldNotContain("The import was undone", Case.Sensitive, "The D-84 wording was replaced by D-86.");
         doc.ShouldContain("Legacy data imported", Case.Sensitive, "The audit entry's label.");
         doc.ShouldContain("D-62", Case.Sensitive);
         doc.ShouldContain("D-81", Case.Sensitive);
+    }
+
+    [Fact]
+    public void RehearsalStepsPutEachReceiptSentenceUnderItsExitCode()
+    {
+        var doc = MarkdownDoc.Read(RehearsalPath);
+
+        var refusals = string.Join('\n', SubsectionLines(doc, "### Refusals"));
+        refusals.ShouldContain("exit code 2", Case.Sensitive);
+        refusals.ShouldContain("| The backup file or its receipt could not be read. |", Case.Sensitive);
+        refusals.ShouldContain("| The receipt of an earlier dry run could not be removed. Close what holds it and run the dry run again. |", Case.Sensitive);
+        SubsectionLines(doc, "### Failures and Ctrl+C").ShouldContain(static line =>
+            line.Contains("The dry run passed, but its receipt could not be saved, so a real run will be refused.", StringComparison.Ordinal) && line.Contains("exit code 1", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void RehearsalStepsExplainAnAngleBracketThatIsLeft()
+    {
+        var doc = MarkdownDoc.Read(RehearsalPath);
+
+        string.Join('\n', SubsectionLines(doc, "### Refusals of the Admins file")).ShouldContain($"| {AngleBracketSentences[0]} |", Case.Sensitive);
+        string.Join('\n', SubsectionLines(doc, "### The script's own stop sentences")).ShouldContain($"| {AngleBracketSentences[1]} |", Case.Sensitive);
+        string.Join('\n', MarkdownDoc.SectionAfter(doc, "## Before you start")).ShouldContain("check that no `<` or `>` is left", Case.Sensitive);
+    }
+
+    // The old user name in the report is the old email, so the owner never opens the old database.
+    [Fact]
+    public void RehearsalStepsSayWhereTheOldEmailsAre()
+    {
+        var before = string.Join('\n', MarkdownDoc.SectionAfter(MarkdownDoc.Read(RehearsalPath), "## Before you start"));
+        foreach (var phrase in new[]
+        {
+            "The order of the three people does not matter", "The email decides", "Where to find the old emails", "report of an earlier rehearsal", "`Skipped`", "`Legacy staff`", "`Who`", "in brackets",
+        })
+        {
+            before.ShouldContain(phrase, Case.Sensitive, $"'Before you start' must say '{phrase}'.");
+        }
+
+        var report = File.ReadAllText(RepoRoot.PathOf($"{ToolFolder}/Reports/PrivateReport.cs"));
+        report.ShouldContain("| Legacy staff | Who | Matched to | How |", Case.Sensitive);
+        report.ShouldContain("({ReportFormat.Cell(user.LegacyUserName)})", Case.Sensitive);
+    }
+
+    [Fact]
+    public void RehearsalStepsSayThatAnAdminsCheckWithExitCode1IsNotAboutTheFile()
+    {
+        var doc = MarkdownDoc.Read(RehearsalPath);
+
+        var check = SubsectionLines(doc, "### The script's own stop sentences").Single(static line => line.StartsWith("| The Admins file was refused", StringComparison.Ordinal));
+        check.ShouldContain("exit code 2", Case.Sensitive);
+        check.ShouldContain("With exit code 1 it is not about the file: ask for help.", Case.Sensitive);
+        string.Join('\n', SubsectionLines(doc, "### Step `admins`")).ShouldContain("the form of your file is not the cause", Case.Sensitive);
+    }
+
+    [Fact]
+    public void RehearsalStepsShowHowToWriteTheAdminsFile()
+    {
+        var doc = MarkdownDoc.Read(RehearsalPath);
+        var before = string.Join('\n', MarkdownDoc.SectionAfter(doc, "## Before you start"));
+
+        foreach (var phrase in new[]
+        {
+            "`_local/legacy-migration/rehearsal-admins.txt`",
+            "`Legacy staff 1`, `Legacy staff 2` and `Legacy staff 4`",
+            "Leave `Legacy staff 3` out",
+            "the same as in the old system",
+            "as you will type them on the live Users page",
+            "UTF-8",
+            "17 D-35",
+        })
+        {
+            before.ShouldContain(phrase, Case.Sensitive, $"'Before you start' must say '{phrase}'.");
+        }
+
+        before.ShouldNotContain("the one old account you confirmed", Case.Sensitive, "Four old accounts are confirmed now (17 D-35).");
+
+        // The Manager file and the three people: each key has a placeholder in angle brackets, never a value that looks real.
+        var values = Regex.Matches(doc, @"^\s*(?<key>email|first-name|last-name)=(?<value>.*)$", RegexOptions.Multiline | RegexOptions.CultureInvariant);
+        foreach (var key in new[] { "email", "first-name", "last-name" })
+        {
+            values.Count(match => match.Groups["key"].Value == key).ShouldBe(4, $"The key {key} is shown once for the Manager and once for each Admin.");
+        }
+
+        values.Select(static match => match.Groups["value"].Value.Trim()).ShouldAllBe(static value => value.Length > 2 && value.StartsWith('<') && value.EndsWith('>'));
+        doc.Contains('@', StringComparison.Ordinal).ShouldBeFalse("No example email.");
+    }
+
+    [Fact]
+    public void RehearsalStepsExplainTheAdminsStepAndEveryRefusalOfTheAdminsFile()
+    {
+        var doc = MarkdownDoc.Read(RehearsalPath);
+        var tool = ToolSource();
+
+        var refusals = string.Join('\n', SubsectionLines(doc, "### Refusals of the Admins file"));
+        foreach (var sentence in AdminsFileSentences)
+        {
+            refusals.ShouldContain($"| {sentence} |", Case.Sensitive, $"The steps must quote: {sentence}");
+            tool.ShouldContain(sentence, Case.Sensitive, $"The tool no longer prints: {sentence}");
+        }
+
+        foreach (var (parts, shown) in AdminsFileSentencesWithAPlaceholder)
+        {
+            refusals.ShouldContain($"| {shown} |", Case.Sensitive, $"The steps must quote: {shown}");
+            CodeHoldsPartsInOrder(tool, parts).ShouldBeTrue($"The tool no longer prints, on one line and in this order: {string.Join(" | ", parts)}");
+        }
+
+        // Every sentence of the tool about the file is in one of the two lists.
+        Regex.Count(tool, "\"The Admins file ", RegexOptions.CultureInvariant).ShouldBe(AdminsFileSentences.Length + AdminsFileSentencesWithAPlaceholder.Length, "The tool has a refusal the steps do not explain.");
+
+        var step = string.Join('\n', SubsectionLines(doc, "### Step `admins`"));
+        foreach (var sentence in new[]
+        {
+            "Admins added: 3.",
+            "The Admins could not be added to the rehearsal database, so none was added. No details are printed, because they can hold names or emails. Check that no email in the Admins file is also the Manager's email, then start the rehearsal again.",
+            "The command was stopped. Start the rehearsal again.",
+        })
+        {
+            step.ShouldContain(sentence, Case.Sensitive, $"The steps must quote: {sentence}");
+            tool.ShouldContain(sentence, Case.Sensitive, $"The tool no longer prints: {sentence}");
+        }
+
+        doc.ShouldContain("Admins file: 3 people, ready.", Case.Sensitive);
+        tool.ShouldContain("Admins file: 3 people, ready.", Case.Sensitive);
+    }
+
+    [Fact]
+    public void RehearsalStepsTellHowTheOldTransfersAreImportedAndResumed()
+    {
+        var doc = MarkdownDoc.Read(RehearsalPath);
+
+        var steps = string.Join('\n', SubsectionLines(doc, "### Steps `dry run` and `import`"));
+        steps.ShouldContain("Money transfers: 6 would be imported, 0 skipped.", Case.Sensitive);
+        steps.ShouldContain("Money transfers: 6 imported, 0 skipped.", Case.Sensitive);
+        MarkdownDoc.Lines(steps).Count(static line => line.Contains("`Skipped:`", StringComparison.Ordinal) && line.Contains("left out on purpose", StringComparison.Ordinal) && line.Contains("ruling", StringComparison.Ordinal))
+            .ShouldBe(1, "One line says what Skipped means.");
+        doc.ShouldNotContain("15 ruling", Case.Sensitive, "A skipped row can name a ruling of another phase.");
+
+        var entry = string.Join('\n', SubsectionLines(doc, "### The summary audit entry"));
+        foreach (var phrase in new[] { "the money transfers", "`orders=0`, `company-expenses=0` and `transfers=6`", "That is right" })
+        {
+            entry.ShouldContain(phrase, Case.Sensitive, $"'The summary audit entry' must say '{phrase}'.");
+        }
+
+        var refusals = string.Join('\n', SubsectionLines(doc, "### Refusals"));
+        refusals.ShouldContain($"| {TransfersPartlyThere} |", Case.Sensitive);
+        refusals.ShouldContain("17 D-38", Case.Sensitive);
+        refusals.ShouldContain("exit code 1", Case.Sensitive, "The same sentence found while saving ends with another exit code.");
+        ToolSource().ShouldContain(TransfersPartlyThere, Case.Sensitive);
+
+        string.Join('\n', MarkdownDoc.SectionAfter(doc, "## Run an interrupted rehearsal")).ShouldContain("The money transfers are saved last", Case.Sensitive);
+    }
+
+    [Fact]
+    public void RehearsalStepsTellTheOwnerToCheckTheMoneyOnHandOfTheFourPeople()
+    {
+        var doc = MarkdownDoc.Read(RehearsalPath);
+
+        var reconcile = string.Join('\n', SubsectionLines(doc, "### Step `reconciliation`"));
+        foreach (var phrase in new[]
+        {
+            "It counts orders, the rows inside them, company expenses and money transfers.",
+            "`Money on hand: {n} people compared, {m} differences.`",
+            "every money transfer",
+        })
+        {
+            reconcile.ShouldContain(phrase, Case.Sensitive, $"The reconcile step must say '{phrase}'.");
+        }
+
+        var reports = string.Join('\n', MarkdownDoc.SectionAfter(doc, "## How to read the two reports"));
+        foreach (var phrase in new[]
+        {
+            "the four people",
+            "before anything goes live",
+            "nothing goes live",
+            "paste the number, never the name",
+            "Five of the six old transfers do not say who entered them",
+            "Legacy import",
+            "The people who gave and got the money are right.",
+        })
+        {
+            reports.ShouldContain(phrase, Case.Sensitive, $"'How to read the two reports' must say '{phrase}'.");
+        }
+
+        var paste = string.Join('\n', MarkdownDoc.SectionAfter(doc, "## What to paste back"));
+        MarkdownDoc.Lines(paste).ShouldContain(static line => line.StartsWith("Never paste", StringComparison.Ordinal) && line.Contains("the Admins file", StringComparison.Ordinal), "The Admins file is never pasted.");
+        paste.ShouldContain("Money transfers", Case.Sensitive);
+        paste.ShouldContain("People and times", Case.Sensitive);
+        paste.ShouldContain("Money on hand", Case.Sensitive);
     }
 
     [Fact]
@@ -514,7 +735,7 @@ public sealed class LegacyDocsTests
     public void ThePlaceholderSentenceScannerReadsOnlyCodeAndNeedsEveryPartInOrderOnOneLine(string script, bool found) =>
         CodeHoldsPartsInOrder(RehearsalScriptTests.CodeOnly(script), ["The build of ", " failed (exit code ", "). Nothing was changed."]).ShouldBe(found);
 
-    private static bool CodeHoldsPartsInOrder(string code, string[] parts) =>
+    internal static bool CodeHoldsPartsInOrder(string code, string[] parts) =>
         code.Split('\n').Any(line => RehearsalScriptTests.PartsInOrderOnALine(line, parts));
 
     [Fact]
@@ -605,7 +826,7 @@ public sealed class LegacyDocsTests
         var doc = MarkdownDoc.Read(RehearsalPath);
         var script = File.ReadAllText(RepoRoot.PathOf(RehearsalScript));
 
-        foreach (var step in new[] { "restore and fingerprint", "schema script", "schema", "manager", "dry run", "import", "reconciliation" })
+        foreach (var step in new[] { "restore and fingerprint", "schema script", "schema", "manager", "admins", "dry run", "import", "reconciliation" })
         {
             script.ShouldContain($"Invoke-Step '{step}'", Case.Sensitive);
             doc.ShouldContain($"`{step}`", Case.Sensitive, $"The steps must name the timed step '{step}'.");
@@ -659,9 +880,8 @@ public sealed class LegacyDocsTests
         foreach (var phrase in new[]
         {
             "exit code",
-            $"Target server: {MaskedSqlHost}",
-            $"Target database: {MaskedDatabase}",
-            "mask",
+            "the target lines name the live site: yes or no",
+            "Never paste the two target lines",
             "Encrypt=True",
             "Strict",
             "TrustServerCertificate=True",
@@ -672,6 +892,9 @@ public sealed class LegacyDocsTests
         {
             paste.ShouldContain(phrase, Case.Sensitive, $"'What to paste back' must say '{phrase}'.");
         }
+
+        paste.ShouldNotContain("Target server:", Case.Sensitive);
+        paste.ShouldNotContain("Target database:", Case.Sensitive);
     }
 
     [Fact]
@@ -699,7 +922,8 @@ public sealed class LegacyDocsTests
             "The legacy restore is not read-only. Run Restore-LegacyReceipt.ps1 -MakeReadOnly first.",
             "The receipt of an earlier dry run could not be removed. Close what holds it and run the dry run again.",
             "The dry run passed, but its receipt could not be saved, so a real run will be refused.",
-            "The people pairs are not the ones the owner confirmed (15 D-30). Nothing was written.",
+            "The people pairs are not the ones the owner confirmed (17 D-35). Nothing was written.",
+            "Some records already imported belong to an account that is not the one this run found. Nothing was written. Ask for help before running it again.",
             "Ask the owner to confirm the new pairs, then run again.",
             "Rejected rows: ",
             "would be imported",
@@ -712,19 +936,124 @@ public sealed class LegacyDocsTests
             tool.ShouldContain(sentence.TrimEnd(), Case.Sensitive, $"The tool no longer prints: {sentence}");
         }
 
-        foreach (var (before, after) in ToolSentencesWithANumber)
+        ShouldQuoteTheSentencesWithANumber(doc, tool);
+    }
+
+    [Fact]
+    public void LiveDryRunStepsExpectTheTransfersAndTheFourPeople()
+    {
+        var doc = MarkdownDoc.Read(LiveDryRunPath);
+
+        var pass = string.Join('\n', MarkdownDoc.SectionAfter(doc, "## What a pass looks like"));
+        foreach (var line in new[] { "Orders: 91 would be imported, 0 skipped.", "Company expenses: 189 would be imported, 0 skipped.", "Money transfers: 6 would be imported, 0 skipped." })
         {
-            doc.ShouldContain(before + "{n}" + after, Case.Sensitive, $"The steps must quote: {before}{{n}}{after}");
-            tool.ShouldContain(before, Case.Sensitive, $"The tool no longer prints: {before}");
-            tool.ShouldContain(after, Case.Sensitive, $"The tool no longer prints: {after}");
+            pass.ShouldContain($"`{line}`", Case.Sensitive, $"The pass must show '{line}'.");
+        }
+
+        pass.ShouldContain("all three count lines", Case.Sensitive);
+        ToolSource().ShouldContain("\"Money transfers\"", Case.Sensitive);
+
+        var people = string.Join('\n', MarkdownDoc.SectionAfter(doc, "## The people check"));
+        people.ShouldContain("four matches by email and one unmatched user (17 D-35)", Case.Sensitive);
+        people.ShouldContain("before this dry run", Case.Sensitive, "The three accounts must be on the live site first.");
+        people.ShouldNotContain("15 D-30", Case.Sensitive);
+
+        var messages = string.Join('\n', MarkdownDoc.SectionAfter(doc, "## Messages that stop the run"));
+        messages.ShouldContain($"| {TransfersPartlyThere} |", Case.Sensitive);
+        messages.ShouldContain("17 D-38", Case.Sensitive);
+        messages.ShouldNotContain("Fix it before Phase 17", Case.Sensitive);
+
+        string.Join('\n', MarkdownDoc.SectionAfter(doc, "## What to paste back")).ShouldContain("the three `would be imported` lines", Case.Sensitive);
+    }
+
+    [Fact]
+    public void LiveDryRunStepsMakeTheOldDataReadOnlyFirstAndKeepTheCertificateCheck()
+    {
+        var doc = MarkdownDoc.Read(LiveDryRunPath);
+
+        var run = string.Join('\n', MarkdownDoc.SectionAfter(doc, "## Run the dry run"));
+        var readOnly = run.IndexOf("Restore-LegacyReceipt.ps1 -MakeReadOnly", StringComparison.Ordinal);
+        readOnly.ShouldBeGreaterThanOrEqualTo(0, "The read-only step comes first.");
+        run.IndexOf("every time", StringComparison.Ordinal).ShouldBeInRange(0, readOnly);
+        var good = run.IndexOf("`CSPS_Legacy_Restore is now read-only.`", StringComparison.Ordinal);
+        good.ShouldBeGreaterThan(readOnly);
+        var other = run.IndexOf("If it says anything else, do not run the dry run. Tell Claude the sentence.", StringComparison.Ordinal);
+        other.ShouldBeGreaterThan(good, "Any other answer stops here.");
+        run.IndexOf("-- dry-run --live", StringComparison.Ordinal).ShouldBeGreaterThan(other);
+
+        string.Join('\n', MarkdownDoc.SectionAfter(doc, "## Before you start")).ShouldContain("without `TrustServerCertificate=True`", Case.Sensitive);
+        string.Join('\n', MarkdownDoc.SectionAfter(doc, "## If it cannot connect")).ShouldContain("Never import with it", Case.Sensitive);
+    }
+
+    [Fact]
+    public void RehearsalStepsQuoteTheMoneyOnHandLineOfTheTool()
+    {
+        MarkdownDoc.Read(RehearsalPath).ShouldContain("`Money on hand: {n} people compared, {m} differences.`", Case.Sensitive);
+        CodeHoldsPartsInOrder(ToolSource(), ["Money on hand: ", " people compared, ", " differences."]).ShouldBeTrue("The tool no longer prints the money on hand line.");
+    }
+
+    [Fact]
+    public void LegacyMappingSaysTheTransfersAreImported()
+    {
+        var text = MarkdownDoc.Read(MappingPath);
+
+        var transfers = string.Join('\n', MarkdownDoc.SectionAfter(text, "## MoneyTransfers"));
+        foreach (var phrase in new[]
+        {
+            "17 D-36", "17 D-35", "The 6 are imported", "Manila date", "no note", "not a hand-over", "created time is the transfer date (D-33)", "Legacy import",
+            "one transaction with the closing audit entry", "No old id is kept", "Replaced by 17 D-36 (owner, 2026-12-26)",
+        })
+        {
+            transfers.ShouldContain(phrase, Case.Sensitive, $"'## MoneyTransfers' must say '{phrase}'.");
+        }
+
+        var money = string.Join('\n', SubsectionLines(text, "### Money on hand and transfers"));
+        money.ShouldContain("The 6 transfers count for the matched people (17 D-36)", Case.Sensitive);
+        money.ShouldContain("Replaced by 17 D-36 (owner, 2026-12-26)", Case.Sensitive);
+
+        var paid = string.Join('\n', MarkdownDoc.SectionAfter(text, "## Paid by and creator attribution (MIG-10)"));
+        paid.ShouldContain("the 6 are imported (17 D-36)", Case.Sensitive);
+        foreach (var heading in new[] { "## Proposals", "## Open questions for the owner", "## Rulings real data stresses" })
+        {
+            string.Join('\n', MarkdownDoc.SectionAfter(text, heading)).ShouldContain("Replaced by 17 D-36 (owner, 2026-12-26)", Case.Sensitive, $"'{heading}' must name the new ruling.");
         }
     }
 
-    // Every source file of the import tool, as one text.
-    private static string ToolSource() =>
+    [Fact]
+    public void LegacyMappingNamesTheNewRulingWhereverAnOldOneIsReplaced()
+    {
+        OldRulingLines("All 6 transfers are skipped (D-36).").Count.ShouldBe(1);
+        OldRulingLines("Of the 5 legacy users, only Legacy staff 5 matches (D-30).").Count.ShouldBe(1);
+        OldRulingLines("The 6 transfers were skipped (D-36). Replaced by 17 D-36.").ShouldBeEmpty();
+
+        OldRulingLines(MarkdownDoc.Read(MappingPath)).ShouldBeEmpty("A line with an old people or transfer ruling also names 17 D-35 or 17 D-36.");
+    }
+
+    // Lines that tell the old transfer or people rule without the ruling of 2026-12-26 beside it.
+    private static List<string> OldRulingLines(string text) =>
+        MarkdownDoc.Lines(text)
+            .Where(static line => !line.Contains("17 D-35", StringComparison.Ordinal) && !line.Contains("17 D-36", StringComparison.Ordinal))
+            .Where(static line =>
+                Regex.IsMatch(line, @"^(?=.*\btransfers?\b)(?=.*(\bskip(ped|ping)?\b|holder on both sides|both sides are the holder|cannot import))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+                || Regex.IsMatch(line, @"only Legacy staff 5|4 of 5 legacy users|Four of the five legacy users|4 of the 5 legacy users", RegexOptions.CultureInvariant))
+            .ToList();
+
+    // A sentence with a number in it: the doc shows {n}, one line of the tool holds the fixed halves around its own number.
+    private static void ShouldQuoteTheSentencesWithANumber(string doc, string tool)
+    {
+        foreach (var (before, after) in ToolSentencesWithANumber)
+        {
+            doc.ShouldContain(before + "{n}" + after, Case.Sensitive, $"The steps must quote: {before}{{n}}{after}");
+            CodeHoldsPartsInOrder(tool, [before, after]).ShouldBeTrue($"The tool no longer prints, on one line and in this order: {before} | {after}");
+        }
+    }
+
+    // Every code line of the import tool, as one text. A comment is not something the tool says.
+    internal static string ToolSource() =>
         string.Join('\n', Directory.EnumerateFiles(RepoRoot.PathOf(ToolFolder), "*.cs", SearchOption.AllDirectories)
             .Where(static file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .Select(static file => File.ReadAllText(file)));
+            .SelectMany(File.ReadAllLines)
+            .Where(static line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)));
 
     [Fact]
     public void SharedMachineRulesNameTheRehearsalDatabaseAndTheImportPhases()

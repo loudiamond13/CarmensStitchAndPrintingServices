@@ -12,8 +12,8 @@ namespace Csps.LegacyMigration.Guards;
 internal static class RunFingerprints
 {
     /// <summary>
-    /// Hashes the legacy order numbers and ids and the company expense ids that are still to import (16 D-06): what the plan holds and the
-    /// target does not have yet. A row saved or added to the target since the dry run changes the hash.
+    /// Hashes the legacy order numbers and ids, the company expense ids and the money transfer ids that are still to import (16 D-06):
+    /// what the plan holds and the target does not have yet. A row saved or added to the target since the dry run changes the hash.
     /// </summary>
     /// <param name="plan">The plan of this run.</param>
     /// <param name="facts">What the target already holds.</param>
@@ -23,6 +23,7 @@ internal static class RunFingerprints
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(facts);
 
+        var transfersLeft = facts.TransferStateOf(plan) == TransferState.None;
         var lines = plan.Orders
             .Where(order => order.Snapshot is { } snapshot && !facts.LegacyOrderNumbers.Contains(snapshot.Number))
             .OrderBy(static order => order.LegacyId)
@@ -30,7 +31,11 @@ internal static class RunFingerprints
             .Concat(plan.CompanyExpenses
                 .Where(expense => !facts.CompanyExpenseLegacyIds.Contains(expense.LegacyId))
                 .OrderBy(static expense => expense.LegacyId)
-                .Select(static expense => string.Create(CultureInfo.InvariantCulture, $"expense|{expense.LegacyId}")));
+                .Select(static expense => string.Create(CultureInfo.InvariantCulture, $"expense|{expense.LegacyId}")))
+            .Concat(plan.Transfers
+                .Where(_ => transfersLeft)
+                .OrderBy(static transfer => transfer.LegacyId)
+                .Select(static transfer => string.Create(CultureInfo.InvariantCulture, $"transfer|{transfer.LegacyId}")));
         return Hash(lines);
     }
 
