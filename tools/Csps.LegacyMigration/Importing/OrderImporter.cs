@@ -141,7 +141,7 @@ internal static class OrderImporter
                 : await closing.SaveWithEntryAsync(
                     scope.ServiceProvider,
                     token => handler.HandleAsync(snapshot, OrderImportRules.Default, token),
-                    _ => (legacyId, 0),
+                    _ => (legacyId, 0, 0),
                     cancellationToken).ConfigureAwait(false);
         }
     }

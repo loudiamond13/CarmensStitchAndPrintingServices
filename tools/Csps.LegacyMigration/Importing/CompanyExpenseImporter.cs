@@ -135,7 +135,7 @@ internal static partial class CompanyExpenseImporter
                 : await closing.SaveWithEntryAsync(
                     scope.ServiceProvider,
                     token => handler.HandleAsync(batch, token),
-                    saved => (null, expensesSavedBefore + saved.Saved),
+                    saved => (null, expensesSavedBefore + saved.Saved, 0),
                     cancellationToken).ConfigureAwait(false);
         }
     }

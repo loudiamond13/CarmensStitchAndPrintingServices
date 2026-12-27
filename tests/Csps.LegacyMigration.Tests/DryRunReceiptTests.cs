@@ -187,6 +187,28 @@ public sealed class DryRunReceiptTests
     }
 
     [Fact]
+    public async Task AnImportAfterTheOldTransfersWereAddedSinceTheDryRunIsRefusedUntilANewDryRun()
+    {
+        var harness = await TransferResumeTests.CreateAsync();
+        await using (harness)
+        {
+            await harness.PrepareRealRunAsync();
+            await TransferResumeTests.PlantAsync(harness, 2);
+
+            var import = await harness.RunAsync("import");
+
+            AssertRefused(import, RunGuard.NoFreshDryRun);
+            (await OrderCountAsync(harness)).ShouldBe(0);
+
+            var finished = await harness.ImportAsync();
+
+            finished.ExitCode.ShouldBe(Program.Succeeded, finished.Error);
+            finished.Output.ShouldContain("Money transfers: 0 imported, 2 skipped.");
+            (await OrderCountAsync(harness)).ShouldBe(3);
+        }
+    }
+
+    [Fact]
     public async Task ADifferentStaffAccountInTheSamePlaceIsRefusedAfterTheDryRun()
     {
         var harness = await ToolHarness.CreateAsync(new ConfirmedPeople([Unmatched(1), Unmatched(2), Matched(3)], new PeopleCounts(0, 1, 0, 2, 0, 0, 0)));
