@@ -28,7 +28,7 @@ internal sealed record ConfirmedPair(string Pseudonym, bool Matched, PeopleMatch
 }
 
 /// <summary>
-/// The people pairs and counts the owner confirmed (16 D-46, 15 D-30). A run whose pairs or counts differ is refused before anything is
+/// The people pairs and counts the owner confirmed (16 D-46, 17 D-35). A run whose pairs or counts differ is refused before anything is
 /// written, so the owner confirms again before money or records go to a different person.
 /// </summary>
 /// <param name="Pairs">One pair per legacy user, in pseudonym order.</param>
@@ -36,18 +36,18 @@ internal sealed record ConfirmedPair(string Pseudonym, bool Matched, PeopleMatch
 internal sealed record ConfirmedPeople(IReadOnlyList<ConfirmedPair> Pairs, PeopleCounts Counts)
 {
     /// <summary>
-    /// Gets the pairs of 15 D-30 (LEGACY-MAPPING.md, People): Legacy staff 1 to 4 are unmatched and go to the Legacy holder; Legacy staff 5 is matched
-    /// by email, keeps the role rule and is a Manager (17 D-35). Counts: 1 by email, 0 by user name, 0 by display name, 4 unmatched, 0 ambiguous, 0 role flags, 0 overrides.
+    /// Gets the pairs of 17 D-35 (LEGACY-MAPPING.md, People): Legacy staff 1, 2 and 4 are matched by email and are Admins; Legacy staff 5 is matched
+    /// by email and is the Manager; Legacy staff 3 has no account and goes to the Legacy holder. An inactive account still counts (17 D-39).
     /// </summary>
     public static ConfirmedPeople OwnerConfirmed { get; } = new(
         [
-            Unmatched(1),
-            Unmatched(2),
+            ByEmail(1, Roles.Admin),
+            ByEmail(2, Roles.Admin),
             Unmatched(3),
-            Unmatched(4),
-            new ConfirmedPair("Legacy staff 5", true, PeopleMatchedBy.Email, PeopleRoleCheck.Passes, false, Roles.Manager),
+            ByEmail(4, Roles.Admin),
+            ByEmail(5, Roles.Manager),
         ],
-        new PeopleCounts(1, 0, 0, 4, 0, 0, 0));
+        new PeopleCounts(4, 0, 0, 1, 0, 0, 0));
 
     /// <summary>Compares the confirmed set with the pairs the matcher finds now.</summary>
     /// <param name="actual">The people of this run.</param>
@@ -86,6 +86,9 @@ internal sealed record ConfirmedPeople(IReadOnlyList<ConfirmedPair> Pairs, Peopl
 
         return lines;
     }
+
+    private static ConfirmedPair ByEmail(int number, string staffRole) =>
+        new(string.Create(CultureInfo.InvariantCulture, $"Legacy staff {number}"), true, PeopleMatchedBy.Email, PeopleRoleCheck.Passes, false, staffRole);
 
     private static ConfirmedPair Unmatched(int number) =>
         new(string.Create(CultureInfo.InvariantCulture, $"Legacy staff {number}"), false, PeopleMatchedBy.None, PeopleRoleCheck.NotApplicable, false, null);

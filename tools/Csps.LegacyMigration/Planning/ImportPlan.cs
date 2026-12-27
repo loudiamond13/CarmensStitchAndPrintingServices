@@ -225,7 +225,7 @@ internal sealed class ImportPlan
 
         foreach (var pair in people.Pairs)
         {
-            yield return new SkippedRow(PlanReasons.Users, pair.Pseudonym, PlanReasons.UserNotImported, "15 D-30");
+            yield return new SkippedRow(PlanReasons.Users, pair.Pseudonym, PlanReasons.UserNotImported, "17 D-35");
         }
 
         foreach (var note in orders.SelectMany(static order => order.Explained).Where(static note => note.ReasonKey == LegacyReasons.ItemDoneFlagDropped).OrderBy(static note => note.LegacyId))

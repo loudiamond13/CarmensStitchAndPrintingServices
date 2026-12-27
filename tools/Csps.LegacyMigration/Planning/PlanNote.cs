@@ -66,7 +66,7 @@ internal static class PlanReasons
     /// <summary>An order image, left out (15 D-17).</summary>
     public const string ImageNotImported = "image.not-imported";
 
-    /// <summary>A legacy user, listed and not imported (15 D-30).</summary>
+    /// <summary>A legacy user, listed and not imported (17 D-35).</summary>
     public const string UserNotImported = "user.not-imported";
 
     /// <summary>A status category, dropped (15 D-18).</summary>

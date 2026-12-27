@@ -454,7 +454,7 @@ public sealed class LegacyDocsTests
             "The rehearsal database could not be reset. No details are printed. Check that LocalDB is running and that nothing else is using the rehearsal database, then run it again.",
             "The reset was stopped. Run rehearsal-reset again before the next step.",
             "The reconcile failed with an unexpected error. No details are printed. Check that both databases can be reached and run it again.",
-            "The people pairs are not the ones the owner confirmed (15 D-30). Nothing was written.",
+            "The people pairs are not the ones the owner confirmed (17 D-35). Nothing was written.",
         })
         {
             doc.ShouldContain(sentence.TrimEnd(), Case.Sensitive, $"The steps must quote: {sentence}");
@@ -699,7 +699,7 @@ public sealed class LegacyDocsTests
             "The legacy restore is not read-only. Run Restore-LegacyReceipt.ps1 -MakeReadOnly first.",
             "The receipt of an earlier dry run could not be removed. Close what holds it and run the dry run again.",
             "The dry run passed, but its receipt could not be saved, so a real run will be refused.",
-            "The people pairs are not the ones the owner confirmed (15 D-30). Nothing was written.",
+            "The people pairs are not the ones the owner confirmed (17 D-35). Nothing was written.",
             "Ask the owner to confirm the new pairs, then run again.",
             "Rejected rows: ",
             "would be imported",

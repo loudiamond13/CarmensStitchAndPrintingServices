@@ -176,7 +176,7 @@ internal sealed partial class RunLog(TextWriter output, TextWriter error, bool d
     {
         ArgumentNullException.ThrowIfNull(differences);
 
-        await error.WriteLineAsync("The people pairs are not the ones the owner confirmed (15 D-30). Nothing was written.").ConfigureAwait(false);
+        await error.WriteLineAsync("The people pairs are not the ones the owner confirmed (17 D-35). Nothing was written.").ConfigureAwait(false);
         foreach (var line in differences)
         {
             await error.WriteLineAsync(line).ConfigureAwait(false);
