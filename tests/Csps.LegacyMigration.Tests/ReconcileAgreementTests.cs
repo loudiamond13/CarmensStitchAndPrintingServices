@@ -55,7 +55,7 @@ public sealed class ReconcileAgreementTests
             Now,
             Today);
 
-        var legacy = new LegacySide(orders, [], [], [], [], typeIds, 0, 0, 0, withCategory.Count);
+        var legacy = new LegacySide(orders, [], [], [], [], typeIds, [], 0, 0, withCategory.Count);
         var result = Reconciler.Compare(legacy, CspsSide.Empty);
         var rows = RowComparison.Compare(legacy, CspsSide.Empty, result);
 
@@ -223,7 +223,7 @@ public sealed class ReconcileAgreementTests
         var orders = plan.Orders.Select(mapped => Written(Domain.Orders.Order.Import(mapped.Snapshot.ShouldNotBeNull(), OrderImportRules.Default, Now, Today).Value, mapped.LegacyId)).ToList();
         var expenses = plan.CompanyExpenses.Select(static mapped => Written(mapped.Import.ShouldNotBeNull())).ToList();
         var written = new CspsSide(orders, expenses, 1) { Staff = [staff] };
-        var legacy = new LegacySide(rows.Orders, rows.Items, rows.Payments, rows.Discounts, rows.Expenses, [1], 0, 0, users.Length, 0)
+        var legacy = new LegacySide(rows.Orders, rows.Items, rows.Payments, rows.Discounts, rows.Expenses, [1], [], 0, users.Length, 0)
         {
             Users = users,
             Statuses = [new FullStatusesRow { StatusId = 2, StatusName = "In Progress" }],

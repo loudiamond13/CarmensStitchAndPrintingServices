@@ -211,6 +211,6 @@ public sealed class SampleOrdersTests
 
         public void Expense(int orderId, bool company) => Expenses.Add(new FullExpensesRow { ExpenseId = Expenses.Count + 1, OrderId = orderId, IsCompanyExpenses = company, Amount = 1m });
 
-        public IReadOnlyList<SampleOrder> Pick() => SampleOrders.Pick(new LegacySide(Orders, [], Payments, Discounts, Expenses, [], 0, 0, 0, 0), Rows);
+        public IReadOnlyList<SampleOrder> Pick() => SampleOrders.Pick(new LegacySide(Orders, [], Payments, Discounts, Expenses, [], [], 0, 0, 0), Rows);
     }
 }

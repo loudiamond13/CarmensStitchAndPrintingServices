@@ -122,7 +122,7 @@ public sealed class RowComparisonTests
     public void SkippedRowsNameTheDeletedPaymentsTheDoneFlagsAndTheUnusedTypesAndNoTransfer()
     {
         var side = new Sides();
-        side.Legacy.TransferIds.AddRange([5, 2]);
+        side.Legacy.Transfers.AddRange([new FullMoneyTransfersRow { MoneyTransfersId = 5 }, new FullMoneyTransfersRow { MoneyTransfersId = 2 }]);
         side.Legacy.Payments[0].IsDeleted = true;
         side.Legacy.Items[0].IsDone = true;
         side.Legacy.OrderTypeIds.Add(9);
@@ -212,10 +212,9 @@ public sealed class RowComparisonTests
             RowComparison.Compare(BuildLegacy(), BuildCsps(), result ?? Compare());
 
         private LegacySide BuildLegacy() =>
-            new(Legacy.Orders, Legacy.Items, Legacy.Payments, Legacy.Discounts, Legacy.Expenses, Legacy.OrderTypeIds, Legacy.TransferIds.Count, Legacy.Images.Count, Legacy.Users.Count, 0)
+            new(Legacy.Orders, Legacy.Items, Legacy.Payments, Legacy.Discounts, Legacy.Expenses, Legacy.OrderTypeIds, Legacy.Transfers, Legacy.Images.Count, Legacy.Users.Count, 0)
             {
                 Images = Legacy.Images,
-                TransferIds = Legacy.TransferIds,
                 Users = Legacy.Users,
             };
 
@@ -236,7 +235,7 @@ public sealed class RowComparisonTests
 
         public List<int> OrderTypeIds { get; } = [];
 
-        public List<int> TransferIds { get; } = [];
+        public List<FullMoneyTransfersRow> Transfers { get; } = [];
 
         public List<LegacyImageRef> Images { get; } = [];
 

@@ -32,9 +32,10 @@ internal static class ReconcileArea
     public const string OrderTypes = "Order types";
     public const string OrderRows = "Order rows";
     public const string PeopleAndTimes = "People and times";
+    public const string Transfers = "Money transfers";
 
     /// <summary>Gets every area name.</summary>
-    public static IReadOnlyList<string> All { get; } = [Counts, Sums, OrderFigures, ExtraOrders, Attribution, CompanyExpenses, Text, OrderTypes, OrderRows, PeopleAndTimes];
+    public static IReadOnlyList<string> All { get; } = [Counts, Sums, OrderFigures, ExtraOrders, Attribution, CompanyExpenses, Text, OrderTypes, OrderRows, PeopleAndTimes, Transfers];
 }
 
 /// <summary>The fixed names of the sums the reconciler compares.</summary>
@@ -45,6 +46,7 @@ internal static class ReconcileSum
     public const string Discounts = "Discounts";
     public const string OrderExpenses = "Order expenses";
     public const string CompanyExpenses = "Company expenses";
+    public const string Transfers = "Money transfers";
 }
 
 /// <summary>One entity's counts. A line with no CSPS side is "by design, not measured".</summary>
@@ -146,7 +148,7 @@ internal sealed record ExplainedLine(ExplainedClass Class, int Count, bool Measu
 
 /// <summary>Everything the reconciler found. Figures stay in memory for the private report; the summary lines hold counts and pass or fail only (16 D-11).</summary>
 /// <param name="Entities">The counts per entity.</param>
-/// <param name="Sums">The five sums.</param>
+/// <param name="Sums">The six sums.</param>
 /// <param name="Orders">One row per legacy order.</param>
 /// <param name="ExtraTargetOrders">The numbers of legacy-form orders in the target that match no legacy order.</param>
 /// <param name="MissingStoredTotals">The legacy ids of orders that store no total (16 D-44, non-blocking).</param>

@@ -118,6 +118,20 @@ internal sealed record CspsOrder(
 /// <param name="UpdatedAtUtc">When it was last changed, or null when it never was.</param>
 internal sealed record CspsCompanyExpense(int LegacyId, decimal Amount, Guid PaidByUserId, Guid? CreatedById, DateOnly ExpenseDate = default, Guid CategoryId = default, string Description = "", DateTimeOffset CreatedAtUtc = default, Guid? UpdatedById = null, DateTimeOffset? UpdatedAtUtc = null);
 
+/// <summary>One money transfer of the target. It carries no legacy id.</summary>
+/// <param name="FromUserId">Who sent it.</param>
+/// <param name="ToUserId">Who received it.</param>
+/// <param name="Amount">The amount.</param>
+/// <param name="TransferDate">The stored transfer date.</param>
+/// <param name="Note">The stored note, or null when there is none.</param>
+/// <param name="IsHandover">True when it is marked as a hand-over.</param>
+/// <param name="Deleted">True when it is soft-deleted.</param>
+/// <param name="CreatedById">Who created it, or null.</param>
+/// <param name="CreatedAtUtc">When it was created.</param>
+/// <param name="UpdatedById">Who last changed it, or null when nobody did.</param>
+/// <param name="UpdatedAtUtc">When it was last changed, or null when it never was.</param>
+internal sealed record CspsTransfer(Guid FromUserId, Guid ToUserId, decimal Amount, DateOnly TransferDate, string? Note, bool IsHandover, bool Deleted, Guid? CreatedById, DateTimeOffset CreatedAtUtc, Guid? UpdatedById, DateTimeOffset? UpdatedAtUtc);
+
 /// <summary>The target as the reconciler sees it: what the import is expected to have written, read fresh.</summary>
 /// <param name="Orders">The orders whose number is in the legacy form, soft-deleted ones included.</param>
 /// <param name="CompanyExpenses">The company expenses that carry a legacy id, soft-deleted ones included.</param>
@@ -126,6 +140,9 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
 {
     /// <summary>Gets a target with nothing imported.</summary>
     public static CspsSide Empty { get; } = new([], [], 0);
+
+    /// <summary>Gets every money transfer, soft-deleted ones included.</summary>
+    public IReadOnlyList<CspsTransfer> Transfers { get; init; } = [];
 
     /// <summary>Gets the Admin and Manager accounts, for the people list of the private report.</summary>
     public IReadOnlyList<StaffAccount> Staff { get; init; } = [];
@@ -139,7 +156,7 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
     /// <summary>Reads the target through the read-only context.</summary>
     /// <param name="target">The open read context.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>The orders, company expenses and Garments count.</returns>
+    /// <returns>The orders, company expenses, money transfers and Garments count.</returns>
     public static async Task<CspsSide> ReadAsync(TargetReadContext target, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(target);
@@ -183,6 +200,11 @@ internal sealed record CspsSide(IReadOnlyList<CspsOrder> Orders, IReadOnlyList<C
         return new CspsSide(orders, expenses, garmentsCount)
         {
             MalformedLegacyNumbers = malformed,
+            Transfers = await target.MoneyTransfers
+                .OrderBy(static row => row.CreatedAtUtc).ThenBy(static row => row.Id)
+                .Select(static row => new CspsTransfer(row.FromUserId, row.ToUserId, row.Amount, row.TransferDate, row.Note, row.IsHandover, row.DeletedAtUtc != null, row.CreatedById, row.CreatedAtUtc, row.UpdatedById, row.UpdatedAtUtc))
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false),
             Staff = await target.ReadStaffAsync(cancellationToken).ConfigureAwait(false),
             UserNames = await target.ReadUserNamesAsync(cancellationToken).ConfigureAwait(false),
         };

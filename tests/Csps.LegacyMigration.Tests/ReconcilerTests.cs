@@ -179,7 +179,7 @@ public sealed partial class ReconcilerTests
 
         result.Passed.ShouldBeTrue(string.Join(Environment.NewLine, result.Unexplained));
         result.Unexplained.ShouldBeEmpty();
-        result.Sums.Select(static sum => sum.Name).ShouldBe([ReconcileSum.Items, ReconcileSum.PaymentsKept, ReconcileSum.Discounts, ReconcileSum.OrderExpenses, ReconcileSum.CompanyExpenses, "Money transfers"]);
+        result.Sums.Select(static sum => sum.Name).ShouldBe([ReconcileSum.Items, ReconcileSum.PaymentsKept, ReconcileSum.Discounts, ReconcileSum.OrderExpenses, ReconcileSum.CompanyExpenses, ReconcileSum.Transfers]);
         result.Sums.ShouldAllBe(static sum => sum.Matches);
         result.Orders.ShouldAllBe(static row => row.Matches);
         var first = result.Orders[0];

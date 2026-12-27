@@ -36,6 +36,7 @@ internal static class Reconciler
         unexplained.AddRange(extras.Select(static number => new UnexplainedLine(ReconcileArea.ExtraOrders, number, "no legacy order has this number")));
         unexplained.AddRange(OrderRowComparison.Compare(legacy, csps));
         unexplained.AddRange(CompanyExpenseRows.Compare(legacy, csps));
+        unexplained.AddRange(TransferComparison.Compare(legacy, csps));
         unexplained.AddRange(TextComparison.Compare(legacy, csps).Unexplained);
         unexplained.AddRange(attribution.Lines);
         unexplained.AddRange(OrderTypeLines(legacy));
@@ -93,7 +94,7 @@ internal static class Reconciler
             new(ReconcileEntity.Discounts, legacy.Discounts.Count, csps.Orders.Sum(static order => order.Discounts.Count), true, null, 0),
             new(ReconcileEntity.OrderExpenses, legacy.Expenses.Count(static expense => !expense.IsCompanyExpenses), csps.Orders.Sum(static order => order.Expenses.Count), true, null, 0),
             new(ReconcileEntity.CompanyExpenses, legacy.Expenses.Count(static expense => expense.IsCompanyExpenses), csps.CompanyExpenses.Count, true, null, 0),
-            new(ReconcileEntity.Transfers, legacy.TransferCount, 0, false, ExplainedClasses.Transfers, legacy.TransferCount),
+            new(ReconcileEntity.Transfers, legacy.Transfers.Count, csps.Transfers.Count, true, null, 0),
             new(ReconcileEntity.Images, legacy.ImageCount, csps.Orders.Sum(static order => order.ImageCount), true, ExplainedClasses.Images, legacy.ImageCount),
             new(ReconcileEntity.Users, legacy.UserCount, 0, false, ExplainedClasses.Users, legacy.UserCount),
             new(ReconcileEntity.OrderTypes, legacy.OrderTypeIds.Count, csps.GarmentsCount, true, ExplainedClasses.UnusedOrderType, unusedTypes),
@@ -109,6 +110,7 @@ internal static class Reconciler
         new(ReconcileSum.Discounts, legacy.Discounts.Sum(static discount => discount.Amount), csps.Orders.Sum(static order => order.Discounts.Sum(static discount => discount.Value))),
         new(ReconcileSum.OrderExpenses, legacy.Expenses.Where(static expense => !expense.IsCompanyExpenses).Sum(static expense => expense.Amount), csps.Orders.Sum(static order => order.Expenses.Sum(static expense => expense.Amount))),
         new(ReconcileSum.CompanyExpenses, legacy.Expenses.Where(static expense => expense.IsCompanyExpenses).Sum(static expense => expense.Amount), csps.CompanyExpenses.Sum(static expense => expense.Amount)),
+        new(ReconcileSum.Transfers, legacy.Transfers.Sum(static transfer => transfer.TransferAmount), csps.Transfers.Sum(static transfer => transfer.Amount)),
     ];
 
     private static (List<OrderFigureRow> Rows, List<string> Extras) OrderRows(LegacySide legacy, CspsSide csps)
