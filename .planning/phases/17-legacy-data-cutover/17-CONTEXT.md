@@ -1,6 +1,6 @@
 # Phase 17: Legacy Data Cutover - Context
 
-*Created: 2026-12-23T18:02:03-06:00 · Updated: 2026-12-26T19:58:50-06:00*
+*Created: 2026-12-23T18:02:03-06:00 · Updated: 2026-12-26T20:03:05-06:00*
 
 **Gathered:** 2026-12-23
 **Status:** Ready for planning
@@ -77,6 +77,7 @@ The site switch itself already happened in Phase 3. The mapping and the import r
 - **D-31:** In the undo practice of 2026-12-26 the drill said Mismatch for the quote requests, against the 0 the owner had given. The owner accepts it and the practice goes on with this backup. The file check, orders, users and the last migration all passed, and the backup was made while the site was paused, so it holds every quote request there was. The owner said that every quote request on the live site so far is a test. This is for the practice only: on the day the drill must pass in full. (owner, 2026-12-26)
 - **D-32:** The day of the import is 2026-12-26 (D-01). Claude had recommended 2027-01-02 or later, after the site's own certificate is renewed, and had named the risk: the certificate ends 2027-01-06, and a problem with it would fall in the same week. The owner chose today. The new version went live the same day, not a few days before (D-03). (owner, 2026-12-26)
 - **D-33:** The old records of the other legacy staff go under their own names, and those people get accounts with the Admin role in CSPS. Claude had explained that this needs an undo of today's import, the accounts first, a changed import tool, a new rehearsal and sign-off, and another import, and that their old payments and expenses then count in their money on hand. Claude had recommended keeping the import and adding the accounts after it. The owner chose the names. This replaces the pairs of 15 D-30 for Legacy staff 1 to 4, and the order in D-04: the accounts are made before the next import. The import itself had finished without a fault, and no reconcile was run. (owner, 2026-12-26)
+- **D-34:** The try of 2026-12-26 is undone (D-33). Nothing of it counts for the next try: the next one starts at plan 17-13 Task 1, after the tool is changed, rehearsed and signed again (D-07). (owner, 2026-12-26)
 
 ### Claude's Discretion
 - The layout of the runbook, the watch checklist and the way the 10 sample orders are picked.

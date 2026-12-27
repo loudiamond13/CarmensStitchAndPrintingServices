@@ -1,6 +1,6 @@
 # Roadmap: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-26T19:45:59-06:00*
+*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-26T20:03:05-06:00*
 
 ## Overview
 
@@ -1794,7 +1794,7 @@ Plans:
 
 **Research flag:** Closed: the tool connects to the live database from the owner's PC, proven by `16-LIVE-DRY-RUN.md`.
 
-**Plans:** 16/24 plans executed
+**Plans:** 15/24 plans executed
 
 Plans:
 **Wave 1**
@@ -1837,7 +1837,7 @@ Plans:
 - [x] 17-21-PLAN.md (wave 12): the undo is practised once on the live site; the import waits until it works (D-11, D-17, D-18)
 
 **Wave 13** *(blocked on Wave 12 completion)*
-- [x] 17-13-PLAN.md (wave 13): the day starts: the signed tool and the live version are checked, page up, fresh backup (D-01, D-02, D-03, D-07)
+- [ ] 17-13-PLAN.md (wave 13): the day starts: the signed tool and the live version are checked, page up, fresh backup (D-01, D-02, D-03, D-07)
 
 **Wave 14** *(blocked on Wave 13 completion)*
 - [ ] 17-22-PLAN.md (wave 14): import, reconcile, the owner's sign-off (D-12, D-16, D-19)
@@ -1936,7 +1936,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 17. Decimal insertion
 | 14. Hardening & Release Readiness | 43/43 | Complete    | 2026-12-09 |
 | 15. Legacy Discovery & Mapping | 19/19 | Complete    | 2026-12-11 |
 | 16. Legacy Data Import | 38/38 | Complete    | 2026-12-23 |
-| 17. Legacy Data Cutover | 16/24 | In Progress | - |
+| 17. Legacy Data Cutover | 15/24 | In Progress | - |
 
 ## Backlog
 
