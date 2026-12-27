@@ -67,6 +67,11 @@ public sealed class RehearsalAdminsFileTests
         { "first name with a comma at the end", One + Two.Replace("Quentin", "Quentin,", StringComparison.Ordinal) + Three, Punctuation("first-name", 2) },
         { "last name with a quote at the end", One + Two + Three.Replace("Threesample", "Threesample\"", StringComparison.Ordinal), Punctuation("last-name", 3) },
         { "last name with a curly quote at the end", One.Replace("Onesample", "Onesample\u201D", StringComparison.Ordinal) + Two + Three, Punctuation("last-name", 1) },
+        { "email still a placeholder", One.Replace("quill-1@example.invalid", "<quill email>", StringComparison.Ordinal) + Two + Three, AngleBracket("email", 1) },
+        { "first name still a placeholder", One + Two.Replace("Quentin", "<quill given name>", StringComparison.Ordinal) + Three, AngleBracket("first-name", 2) },
+        { "last name still a placeholder", One + Two + Three.Replace("Threesample", "<quill family name>", StringComparison.Ordinal), AngleBracket("last-name", 3) },
+        { "first name with only the opening bracket", One.Replace("Quilla", "<Quilla", StringComparison.Ordinal) + Two + Three, AngleBracket("first-name", 1) },
+        { "last name with only the closing bracket", One + Two.Replace("Twosample", "Two>sample", StringComparison.Ordinal) + Three, AngleBracket("last-name", 2) },
         { "same email twice", One + Two + Three.Replace("quill-3", "QUILL-1", StringComparison.Ordinal), SameEmail },
     };
 
@@ -229,6 +234,8 @@ public sealed class RehearsalAdminsFileTests
     private static string TooLong(string key, int place) => $"The Admins file has a value that is longer than 100 characters for the key: {key} (person {place}).";
 
     private static string Punctuation(string key, int place) => $"The Admins file has extra punctuation at the end of the key: {key} (person {place}).";
+
+    private static string AngleBracket(string key, int place) => $"The Admins file still has an angle bracket in the key: {key} (person {place}).";
 
     // The values of the file and its stray words, without the short or empty ones.
     private static IEnumerable<string> ValuesOf(string text) =>

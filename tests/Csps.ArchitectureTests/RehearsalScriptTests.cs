@@ -331,7 +331,10 @@ public sealed partial class RehearsalScriptTests
         body.ShouldContain("if ($found['email'].Length -gt " + SignInRequestValidator.EmailMaxLength.ToString(CultureInfo.InvariantCulture) + " -or $found['email'] -cnotmatch '" + BootstrapManagerCommandValidator.PlainEmailPattern.Replace("'", "''", StringComparison.Ordinal) + "') {", Case.Sensitive, "The script and the bootstrap command accept the same addresses.");
         body.ShouldContain("if ($found[$key].Length -gt " + BootstrapManagerCommandValidator.NameMaxLength.ToString(CultureInfo.InvariantCulture) + ") {", Case.Sensitive);
         body.ShouldContain(@"if ($found[$key] -match '[,;:""''\u2018\u2019\u201C\u201D]$') {", Case.Sensitive);
-        foreach (var sentence in new[] { "is not a plain address", "is longer than", "extra punctuation" })
+        body.ShouldContain("if ($found[$key] -match '[<>]') {", Case.Sensitive);
+        body.ShouldContain("Stop-Script \"The Manager file still has an angle bracket in the key: $key. Nothing was dropped.\"", Case.Sensitive);
+        body.IndexOf("angle bracket", StringComparison.Ordinal).ShouldBeLessThan(body.IndexOf("is not a plain address", StringComparison.Ordinal), "A placeholder email is named as one.");
+        foreach (var sentence in new[] { "angle bracket", "is not a plain address", "is longer than", "extra punctuation" })
         {
             var at = body.IndexOf(sentence, StringComparison.Ordinal);
             at.ShouldBeGreaterThan(0, $"The script says '{sentence}'.");
