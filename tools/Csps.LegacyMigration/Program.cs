@@ -255,6 +255,9 @@ internal static class Program
         return Succeeded;
     }
 
+    internal static Task<int> RehearsalAdminsAsync(MigrationSeams seams, bool dryRun, TextWriter output, TextWriter error, CancellationToken cancellationToken) =>
+        Task.FromResult(Succeeded);
+
     // The advice after an unexpected error depends on where the run was: a reconcile, a dry run or a failure before any write, or a failure after writes began.
     private static string FailureAdvice(RunProgress progress, bool isDryRun) =>
         progress.Step == RunStep.Reconciling ? FailedReconcileMessage
