@@ -264,7 +264,7 @@ internal static class Program
         return Succeeded;
     }
 
-    /// <summary>Adds the three Admins of the private file to the rehearsal database (17 D-35), or only checks the file. Nothing it prints holds text from the file.</summary>
+    /// <summary>The <c>rehearsal-admins</c> verb: adds the three Admins of the private file to the rehearsal database (17 D-35), or only checks the file. Nothing it prints holds text from the file.</summary>
     /// <param name="seams">The seams that hold the target and the file.</param>
     /// <param name="dryRun">True to check the file and connect to nothing.</param>
     /// <param name="output">Where the progress line goes.</param>
