@@ -156,10 +156,28 @@ public sealed class TransferResumeTests
             var run = await harness.RunWithSeamsOnReadOnlyRestoreAsync(harness.Seams with { BeforeFirstSave = () => PlantAsync(harness, 1) }, "import");
 
             run.ExitCode.ShouldBe(Program.Failed);
-            run.Error.Trim().ShouldBe(PartlyThere);
+            run.Error.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ShouldBe([PartlyThere, RunLog.EntryNotSaved]);
             run.Output.ShouldNotContain("Money transfers:");
             (await TargetAsync(harness)).ShouldBe(new Target(3, 1, 1));
             (await EntriesAsync(harness)).ShouldBeEmpty();
+        }
+    }
+
+    [Fact]
+    public async Task ARunThatSavedNothingBeforeItMetSomeTransfersReportsNoLostEntry()
+    {
+        var harness = await CreateAsync();
+        await using (harness)
+        {
+            (await harness.DryRunAsync()).ExitCode.ShouldBe(Program.Succeeded);
+            (await harness.RunWithSeamsOnReadOnlyRestoreAsync(FailingAuditSave(harness), "import")).ExitCode.ShouldBe(Program.Failed);
+            (await harness.DryRunAsync()).ExitCode.ShouldBe(Program.Succeeded);
+
+            var run = await harness.RunWithSeamsOnReadOnlyRestoreAsync(harness.Seams with { BeforeFirstSave = () => PlantAsync(harness, 1) }, "import");
+
+            run.ExitCode.ShouldBe(Program.Failed);
+            run.Error.Trim().ShouldBe(PartlyThere);
+            (await TargetAsync(harness)).ShouldBe(new Target(3, 1, 1));
         }
     }
 
