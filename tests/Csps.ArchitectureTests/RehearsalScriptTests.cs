@@ -8,8 +8,8 @@ namespace Csps.ArchitectureTests;
 /// <summary>
 /// Text rules for the legacy rehearsal script (16 D-24 to D-27, D-37; threats T-16-51 to T-16-54). The script is never run here, because it restores the
 /// real backup. The rules read its text: it names only the rehearsal database and the legacy restore, runs one fixed sqlcmd line over the generated
-/// script file, restores through its own receipt, hands the Manager values only to a child process's start info, prints none of them, reads one
-/// prompt after the preflight and times each step.
+/// script file, restores through its own receipt, hands the Manager values only to a child process's start info, prints none of them, never reads the
+/// Admins file, reads one prompt after the preflight and times each step.
 /// </summary>
 public sealed partial class RehearsalScriptTests
 {
@@ -35,7 +35,18 @@ public sealed partial class RehearsalScriptTests
     private const string AutoCloseFailedStart = "The auto close setting of CSPS_Legacy_Restore could not be turned off, so it was not marked read-only: ";
     private const string AutoCloseFailedEnd = " Run the script with -MakeReadOnly on its own to try again.";
 
+    private const string AdminsPathLine = "$adminsFilePath = Join-Path $workFolder 'rehearsal-admins.txt'";
+    private const string AdminsThereLine = "if (-not (Test-Path -LiteralPath $adminsFilePath -PathType Leaf)) {";
+    private const string AdminsMissingLine = @"Stop-Script 'The Admins file was not found: _local\legacy-migration\rehearsal-admins.txt. Create it as the rehearsal guide says.'";
+    private const string AdminsCheckLine = "$adminsCheckExit = Invoke-Tool @('rehearsal-admins', '--dry-run')";
+    private const string AdminsRefusedLine = "Stop-Script \"The Admins file was refused (exit code $adminsCheckExit). Nothing was dropped.\"";
+    private const string AdminsAddLine = "return (Invoke-Tool @('rehearsal-admins'))";
+    private const string ManagerReadLine = "foreach ($line in [System.IO.File]::ReadAllLines($managerFilePath)) {";
+
     private static readonly string[] ManagerFlags = ["--email", "--first-name", "--last-name"];
+
+    // The only code lines that may name the Admins file or its command.
+    private static readonly string[] AdminsLines = [AdminsPathLine, AdminsThereLine, AdminsMissingLine, AdminsCheckLine, AdminsAddLine];
 
     // A call that changes a file, a service or a database, or starts a program.
     private static readonly string[] StateChangeTokens =
@@ -192,10 +203,12 @@ public sealed partial class RehearsalScriptTests
             "Write-Host $commitLine",
             "Invoke-Native 'sqllocaldb' @('start', 'MSSQLLocalDB')",
             "$buildExit = Invoke-Native 'dotnet' @('build', $project",
+            AdminsCheckLine,
             "Invoke-Step 'restore and fingerprint'",
             "Invoke-Step 'schema script'",
             "Invoke-Step 'schema'",
             "Invoke-Step 'manager'",
+            "Invoke-Step 'admins' {",
             "Invoke-Step 'dry run' {",
             "Invoke-Step 'import' {",
             "Invoke-Step 'reconciliation'",
@@ -236,6 +249,75 @@ public sealed partial class RehearsalScriptTests
 
         code.ShouldNotContain("--live", Case.Sensitive, "The rehearsal never goes to a live database.");
     }
+
+    [Fact]
+    public void AMissingOrRefusedAdminsFileStopsTheScriptBeforeAnythingIsDropped()
+    {
+        var code = CodeOnly(ReadScript());
+        var lines = Lines(code).Select(static line => line.Trim()).ToList();
+
+        var missing = lines.IndexOf(AdminsThereLine);
+        missing.ShouldBeGreaterThan(lines.IndexOf("$managerValues = Read-ManagerFile"), "The script looks for the Admins file next to the Manager file check (17 D-35).");
+        lines[missing + 1].ShouldBe(AdminsMissingLine);
+        missing.ShouldBeLessThan(lines.IndexOf(PromptLine), "A missing file stops the script before the prompt.");
+
+        var check = lines.IndexOf(AdminsCheckLine);
+        check.ShouldBeGreaterThan(lines.IndexOf("$buildExit = Invoke-Native 'dotnet' @('build', $project, '-nologo', '-v', 'q')"), "The tool is built before it checks the file.");
+        lines[(check + 1)..(check + 3)].ShouldBe(["if ($adminsCheckExit -ne 0) {", AdminsRefusedLine]);
+        check.ShouldBeLessThan(lines.IndexOf("Invoke-Step 'restore and fingerprint' {"), "A refused file stops the script before the first step that drops anything.");
+    }
+
+    [Fact]
+    public void TheAdminsStepCallsOnlyTheVerbAndRunsInBothKindsOfRun()
+    {
+        var code = CodeOnly(ReadScript());
+        var lines = Lines(code);
+
+        var step = Array.IndexOf(lines, "Invoke-Step 'admins' {");
+        step.ShouldBeGreaterThan(Array.IndexOf(lines, "Invoke-Step 'manager' {"), "The Admins come after the Manager.");
+        BlockOf(lines, step).Select(static line => line.Trim()).ShouldBe([AdminsAddLine], "The step passes no path, no name and no email.");
+        step.ShouldBeLessThan(Array.IndexOf(lines, "if ($PSBoundParameters.ContainsKey('StopAfterOrders')) {"), "The step is not inside the branch for one kind of run.");
+    }
+
+    [Fact]
+    public void TheScriptNeverReadsTheAdminsFile()
+    {
+        var code = CodeOnly(ReadScript());
+
+        LinesNamingTheAdminsFile(code).ShouldBe(AdminsLines, ignoreOrder: false, customMessage: "Only these lines may name the Admins file, and none of them reads it.");
+        LinesReadingAFile(code).ShouldBe([ManagerReadLine], "The Manager file is the only file the script reads.");
+        Regex.Replace(HelpBlock().Match(ReadScript()).Value, @"\s+", " ").ShouldContain("The Admins file is never read here.", Case.Sensitive);
+    }
+
+    [Theory]
+    [InlineData("$x = [System.IO.File]::ReadAllText($adminsFilePath)")]
+    [InlineData("$x = Get-Content $ADMINSFILEPATH")]
+    [InlineData("$x = $adminsFilePath")]
+    [InlineData("Write-Host (Join-Path $workFolder 'Rehearsal-Admins.txt')")]
+    [InlineData("return (Invoke-Tool @('rehearsal-admins', $email))")]
+    public void TheAdminsScannerFindsEveryLineThatNamesTheFileOrTheCommand(string line) => LinesNamingTheAdminsFile(line).ShouldBe([line]);
+
+    [Theory]
+    [InlineData("$x = Get-Content $y")]
+    [InlineData("$x = gc $y")]
+    [InlineData("$x = (cat $y)")]
+    [InlineData("type $y")]
+    [InlineData("Select-String -Path $y -Pattern z")]
+    [InlineData("$x = Import-Csv $y")]
+    [InlineData("$x = [System.IO.File]::ReadAllText($y)")]
+    [InlineData("$x = [IO.File]::ReadLines($y)")]
+    [InlineData("$x = [System.IO.File]::OpenRead($y)")]
+    [InlineData("$x = [System.IO.File]::Open($y, 'Open')")]
+    [InlineData("$x = New-Object System.IO.StreamReader($y)")]
+    [InlineData("$x = [System.IO.StreamReader]::new($y)")]
+    public void TheFileReadScannerFindsEveryRead(string line) => LinesReadingAFile(line).ShouldBe([line]);
+
+    [Theory]
+    [InlineData(AdminsThereLine)]
+    [InlineData(AdminsMissingLine)]
+    [InlineData("$outputTask = $process.StandardOutput.ReadToEndAsync()")]
+    [InlineData("$type = 'content'")]
+    public void TheFileReadScannerIgnoresALineThatReadsNoFile(string line) => LinesReadingAFile(line).ShouldBeEmpty();
 
     [Fact]
     public void TheManagerFileIsReadFromTheLocalFolderWithItsThreeKeys()
@@ -438,7 +520,7 @@ public sealed partial class RehearsalScriptTests
         var code = CodeOnly(ReadScript());
 
         code.ShouldContain("[System.Diagnostics.Stopwatch]::StartNew()", Case.Sensitive);
-        foreach (var step in new[] { "restore and fingerprint", "schema", "dry run", "import", "reconciliation" })
+        foreach (var step in new[] { "restore and fingerprint", "schema", "manager", "admins", "dry run", "import", "reconciliation" })
         {
             code.ShouldContain($"Invoke-Step '{step}'", Case.Sensitive, $"The D-26 step '{step}' must be timed.");
         }
@@ -801,6 +883,16 @@ public sealed partial class RehearsalScriptTests
 
     private static List<string> LinesNamingGit(string code) => LinesContaining(code, "git");
 
+    // Every line that names the Admins file, its path variable or its command, in any letter case, trimmed.
+    private static List<string> LinesNamingTheAdminsFile(string code) =>
+        Lines(code).Select(static line => line.Trim())
+            .Where(static line => line.Contains("rehearsal-admins", StringComparison.OrdinalIgnoreCase) || line.Contains("$adminsFilePath", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+    // Every line that reads a file's text: a .NET read call, a stream or a PowerShell read command, also by its short name.
+    private static List<string> LinesReadingAFile(string code) =>
+        Lines(code).Select(static line => line.Trim()).Where(static line => FileRead().IsMatch(line)).ToList();
+
     // Every line that holds the word, in any letter case, trimmed.
     private static List<string> LinesContaining(string code, string word) =>
         Lines(code).Select(static line => line.Trim()).Where(line => line.Contains(word, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -848,4 +940,7 @@ public sealed partial class RehearsalScriptTests
 
     [GeneratedRegex(@"\$(?<name>[A-Za-z_]\w*)", RegexOptions.CultureInvariant)]
     private static partial Regex Variable();
+
+    [GeneratedRegex(@"File\]::(?:Read|Open)|StreamReader|FileStream|\b(?:Get-Content|Select-String|Import-\w+)\b|(?:^|[|;({=])\s*(?:gc|cat|type|sls|ipcsv)\s", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex FileRead();
 }

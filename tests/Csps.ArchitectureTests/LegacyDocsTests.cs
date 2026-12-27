@@ -62,6 +62,7 @@ public sealed class LegacyDocsTests
         "sqlcmd was not found. Install the SQL Server command-line tools, then run this again.",
         "The email in the Manager file is not a plain address. Nothing was dropped.",
         @"The Manager file was not found: _local\legacy-migration\rehearsal-manager.txt. Create it with the keys email, first-name and last-name.",
+        @"The Admins file was not found: _local\legacy-migration\rehearsal-admins.txt. Create it as the rehearsal guide says.",
         "LocalDB could not be started.",
         "The step stopped with an error. No details are printed.",
         "The bootstrap command did not seed the Manager (exit codes: 2 refused, 64 a problem with the arguments or settings, 1 failed).",
@@ -78,6 +79,7 @@ public sealed class LegacyDocsTests
         (["The Manager file has extra punctuation at the end of the key: ", "$key. Nothing was dropped."], "The Manager file has extra punctuation at the end of the key: {key}. Nothing was dropped."),
         (["The build of ", " failed (exit code ", "). Nothing was changed."], "The build of {project} failed (exit code {n}). Nothing was changed."),
         (["The local tools could not be restored (exit code ", "). Nothing was changed."], "The local tools could not be restored (exit code {n}). Nothing was changed."),
+        (["The Admins file was refused (exit code ", "). Nothing was dropped."], "The Admins file was refused (exit code {n}). Nothing was dropped."),
         (["The rehearsal stopped at the step '", "' (exit code ", "). Nothing after it was run."], "The rehearsal stopped at the step '{name}' (exit code {n}). Nothing after it was run."),
     ];
 
@@ -605,7 +607,7 @@ public sealed class LegacyDocsTests
         var doc = MarkdownDoc.Read(RehearsalPath);
         var script = File.ReadAllText(RepoRoot.PathOf(RehearsalScript));
 
-        foreach (var step in new[] { "restore and fingerprint", "schema script", "schema", "manager", "dry run", "import", "reconciliation" })
+        foreach (var step in new[] { "restore and fingerprint", "schema script", "schema", "manager", "admins", "dry run", "import", "reconciliation" })
         {
             script.ShouldContain($"Invoke-Step '{step}'", Case.Sensitive);
             doc.ShouldContain($"`{step}`", Case.Sensitive, $"The steps must name the timed step '{step}'.");
