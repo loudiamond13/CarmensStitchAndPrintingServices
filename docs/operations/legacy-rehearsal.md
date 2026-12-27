@@ -1,6 +1,6 @@
 # Runbook: the legacy rehearsal
 
-*Created: 2026-12-17T06:40:00-06:00 · Updated: 2026-12-26T23:41:25-06:00*
+*Created: 2026-12-17T06:40:00-06:00 · Updated: 2026-12-26T23:43:42-06:00*
 
 The rehearsal moves the whole legacy database into a throwaway CSPS database on this PC, then checks the result. It proves the migration on the real backup before the Phase 17 cutover, and it times each step so the cutover window can be chosen from real numbers (16 D-24 to D-28). One script runs it. You read the output and the reports.
 
@@ -20,10 +20,10 @@ Never run the import against a database staff have started using.
 | `manager` | The one Manager is created from your private file. The script prints only `Manager seeded`. |
 | `admins` | The three Admins are added from your second private file. The tool prints only `Admins added: 3.` |
 | `dry run` | The tool checks every row and writes nothing. |
-| `import` | The tool writes the orders and company expenses. |
+| `import` | The tool writes the orders, the company expenses and, last, the old money transfers. |
 | `reconciliation` | The tool reads both databases again and compares them. |
 
-The rehearsal database is built like the live one: the reviewed script gives it the seeded lists (Cash, both Others) and the Legacy holder, and the Manager comes from your file (16 D-25). Every rehearsal drops it and starts again.
+The rehearsal database is built like the live one: the reviewed script gives it the seeded lists (Cash, both Others) and the Legacy holder, and the Manager and the three Admins come from your two private files (16 D-25, 17 D-35). Every rehearsal drops it and starts again.
 
 The schema script comes from the files in this checkout, so run the script from a checkout of the commit you mean to ship. The first line of the time table names that commit and says whether the checkout had changes, so a result can be tied to the code that produced it.
 
@@ -39,16 +39,40 @@ The schema script comes from the files in this checkout, so run the script from 
    last-name=<family name>
    ```
 
-   The email must be the address of `Legacy staff 5`, the one old account you confirmed by email (15 D-30). With another address the people do not match the way they do live, and the dry run refuses.
+   The email must be the address of `Legacy staff 5`, which is your own account in the old system (17 D-35). With another address the people do not match the way they do live, and the dry run refuses.
 
    A missing key, a blank value, an email that is not a plain address, a name over 100 characters, or a name that ends in a comma, semicolon, colon or quotation mark stops the script before anything is dropped. The script never prints the values. The file never goes in git.
-4. Run the preflight command from the project rules first, and wait if another project is busy. Then the import tool's whole test suite must be green, with no failure that passes only when run again alone (16 D-85):
+4. The Admins file exists at `_local/legacy-migration/rehearsal-admins.txt`. It holds the three people who become Admins: `Legacy staff 1`, `Legacy staff 2` and `Legacy staff 4` (17 D-35). They are the three other people who had the role Admin in the old system. Make the file like this:
+
+   - Open Notepad and write these nine lines. Put your own words where the angle brackets are, and leave the brackets out.
+
+   ```
+   email=<old email of Legacy staff 1>
+   first-name=<given name>
+   last-name=<family name>
+
+   email=<old email of Legacy staff 2>
+   first-name=<given name>
+   last-name=<family name>
+
+   email=<old email of Legacy staff 4>
+   first-name=<given name>
+   last-name=<family name>
+   ```
+
+   - Each email is the same as in the old system. It is how the old records find their person.
+   - Write each name as you will type them on the live Users page.
+   - Leave `Legacy staff 3` out. That is the old account with the role Company, and it gets no account.
+   - Choose Save As, pick the folder `_local/legacy-migration`, type the file name `rehearsal-admins.txt`, and choose UTF-8 next to Encoding.
+
+   The script checks the file before anything is dropped, and it never shows what you wrote. Never paste this file or send it to anyone, also not to Claude. It never goes in git.
+5. Run the preflight command from the project rules first, and wait if another project is busy. Then the import tool's whole test suite must be green, with no failure that passes only when run again alone (16 D-85):
 
    ```powershell
    dotnet test --project tests/Csps.LegacyMigration.Tests
    ```
 
-5. Nobody else is using the rehearsal database or the legacy restore.
+6. Nobody else is using the rehearsal database or the legacy restore.
 
 ## Run a clean rehearsal
 
@@ -67,6 +91,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Invoke-LegacyR
 The number must be lower than the number of orders the dry run reports (the first number on its `Orders:` line). 40 is lower than the 91 orders in the committed counts. If the number is not lower, the first import finishes everything and `import (resume)` stops with exit code 2 and "This database already holds the full legacy import." Run the script again with a lower number.
 
 The steps are `dry run`, `import (stopped)`, `dry run (resume)`, `import (resume)` and `reconciliation`. The second dry run is needed because a finished import has to be preceded by a fresh dry run on the rows still to import (16 D-62).
+
+The money transfers are saved last, all six together. So `import (stopped)` saves none of them, and `import (resume)` prints `Money transfers: 6 imported, 0 skipped.` No transfer is saved twice.
 
 ## What you see
 
@@ -103,12 +129,23 @@ The script prints `Manager seeded` and nothing else. On a failure it prints the 
 
 The script hands your three values to the command through variables set for that one command only (16 D-91), so none of them is on a command line. The command accepts the rehearsal database because of 16 D-89.
 
+### Step `admins`
+
+The tool prints `Admins added: 3.` and nothing else. The three accounts exist only in the rehearsal database. They have no password, and nobody gets an email. You make the live accounts yourself on the Users page, on the day of the import (17 D-35, D-37).
+
+Exit code 1 has one of two sentences. In both cases no Admin was added:
+
+- "The Admins could not be added to the rehearsal database, so none was added. No details are printed, because they can hold names or emails. Check that no email in the Admins file is also the Manager's email, then start the rehearsal again." If the emails are fine and it happens again, ask for help.
+- "The command was stopped. Start the rehearsal again." You pressed Ctrl+C. Run the whole script again.
+
 ### Steps `dry run` and `import`
 
 Lines you may see, all fixed sentences with counts and legacy ids only:
 
 - `Orders: 91 would be imported, 0 skipped.` for a dry run, and `Orders: 91 imported, 0 skipped.` for an import. The same shape for `Company expenses`.
-- `Transformed: ...`, `Listed: ...` and `Skipped: ...` lines. Each skipped row names its 15 ruling.
+- `Money transfers: 6 would be imported, 0 skipped.` for a dry run, and `Money transfers: 6 imported, 0 skipped.` for an import.
+- `Transformed: ...`, `Listed: ...` and `Skipped: ...` lines.
+- `Skipped:` at the start of a line means a row that is left out on purpose, with the ruling that says so. The number before `skipped.` in a count line is something else: rows that are in CSPS already.
 - `Staff orders already in the target (not legacy orders), n:` lists orders staff made. The run goes on.
 - `Warning: ...` for a restore that is not read-only. Fix it before the real run.
 - `Rejected: ...` lines and `Rejected rows: n. Nothing was written.` A rejected row stops the run before any write. Rule on each one, then run the dry run again (16 D-01).
@@ -130,17 +167,39 @@ Each refusal is one fixed sentence, exit code 2, and nothing is written.
 | Run a dry run first: no recent passing dry run matches this backup and target. | A real run needs a dry run that passed in the last 60 minutes on the same backup and target (16 D-06). |
 | The matched staff accounts are not the ones the dry run saw. Run the dry run again and check the people. | A staff account changed between the two runs. |
 | This database already holds the full legacy import. | A second real import is refused (16 D-34). |
+| Some of the old money transfers are in this database, but not all of them as they were imported. No transfer was added. Ask for help before running it again. | Stop and tell Claude. Do not add or delete a transfer by hand (17 D-38). |
 | The target database is missing migrations: {n} to apply. Apply the reviewed script first. | The `schema` step did not finish. |
 | The target database has migrations this tool does not know: {n}. Use the tool build that matches the database. | The tool is older than the database. |
 
-If the people pairs differ from the ones you confirmed, the tool prints "The people pairs are not the ones the owner confirmed (17 D-35). Nothing was written." and the differences. Ask the owner to confirm the new pairs before running again (16 D-46).
+The import can also find this about the transfers only while it saves them. Then the same sentence comes with exit code 1. No transfer was added, but the orders and expenses of that run stay saved.
+
+If the people pairs differ from the ones you confirmed, the tool prints "The people pairs are not the ones the owner confirmed (17 D-35). Nothing was written." and the differences. Ask the owner to confirm the new pairs before running again (16 D-46). In a rehearsal, first check the emails in your two private files: a wrong email gives this sentence too.
+
+### Refusals of the Admins file
+
+The tool prints one of these sentences with exit code 2, and then the script says that the file was refused. Nothing was dropped. `{key}` is `email`, `first-name` or `last-name`. `{n}` is the person's place in your file: 1, 2 or 3. The sentence never shows what you wrote. Fix the file, save it and run the script again.
+
+| Sentence | What to do |
+|---|---|
+| The Admins file was not found: _local/legacy-migration/rehearsal-admins.txt. Create it with the keys email, first-name and last-name for each of the 3 people. | Make the file as in "Before you start". Check its name and folder. |
+| The Admins file could not be read. Save it as UTF-8 text and close it in other programs. | Save it again with Encoding UTF-8, then close Notepad. |
+| The Admins file must hold exactly 3 people. | Write three people: Legacy staff 1, 2 and 4. |
+| The Admins file has no value for the key: {key} (person {n}). | Add the missing line, or write something after the `=`. |
+| The Admins file has a key twice: {key} (person {n}). | Take out the second line. |
+| The Admins file has a key that is not email, first-name or last-name. | Check the spelling before the `=` on each line. |
+| The Admins file has a line that is not in the form key=value. | A line has no `=`. Fix it or take it out. |
+| The Admins file must start each person with the key: email. | Put the `email` line first. |
+| The Admins file has an email that is not a plain address (person {n}). | Write only the address, with no space, comma, quotation mark or bracket. |
+| The Admins file has a value that is longer than 100 characters for the key: {key} (person {n}). | Shorten that name. |
+| The Admins file has extra punctuation at the end of the key: {key} (person {n}). | Take out the comma, quotation mark, colon or semicolon at the end of the line. |
+| The Admins file has the same email for two people. | Give each person their own old email. |
 
 ### Failures and Ctrl+C
 
 A failed or cancelled run prints where it was: the step name, the last legacy record it reached and what was saved. It never prints details of the error, because they can hold names or amounts.
 
 - After a failure before any record is saved, fix the cause and run the dry run again.
-- After a failure that began saving records, run the import again to finish. What is saved is skipped. If it asks for a dry run first, do that first (16 D-62).
+- After a failure that began saving records, run the import again to finish. What is saved is skipped. The money transfers are saved last and all together, so either all six are there or none. If it asks for a dry run first, do that first (16 D-62).
 - The first Ctrl+C stops the run cleanly: "The run was cancelled. Nothing partial was written: an order or batch being saved was rolled back, and a second run skips what is already saved." A second Ctrl+C ends the process. This works at the hidden prompts too (16 D-82).
 - A Ctrl+C during the reset in step `schema` prints "The reset was stopped. Run rehearsal-reset again before the next step." The database may be half made. Run the whole script again: its `schema` step starts with the reset, so that is the simple fix (16 D-93).
 
@@ -174,7 +233,9 @@ The script itself stops, before or between the steps, with one of these sentence
 
 ### The summary audit entry
 
-Each real run that saves records writes one summary entry, shown in the audit log as `Legacy data imported`. It holds the run time and counts only. No amount, name or order number is in it. The entry is saved in the same transaction as the last batch, so both are saved or neither is (16 D-72, D-79). A run that fails partway writes no entry, and the run that finishes it writes its own.
+Each real run that saves records writes one summary entry, shown in the audit log as `Legacy data imported`. It holds the run time and counts only. No amount, name or order number is in it. The entry is saved together with the last thing the run saves, which is now the money transfers. Both are saved or neither is (16 D-72, D-79). With `-StopAfterOrders` the last thing of the first import is its last order. A run that fails partway writes no entry, and the run that finishes it writes its own.
+
+A run that stopped while it saved the transfers has saved the orders and expenses, but it has no entry. The entry of the run after it then reads `orders=0`, `company-expenses=0` and `transfers=6`. That is right: the first run saved the orders and expenses.
 
 If the check of that entry fails at the end, the import prints "The import stopped before its summary entry was saved. Records saved before this stay saved. Ask for help before running it again." and exits with 1 (16 D-86). Do not run it again until you have asked for help.
 
@@ -190,9 +251,11 @@ The tool reads both databases fresh and compares them (16 D-14). It never reuses
 
 It prints `Reconciliation: passed. Every difference is explained.` or `Reconciliation: n unexplained differences. Cutover is blocked.`, then one line per entity, per sum and per check, then `Written: the private report.` and `Written: the committed summary.` A line that starts `Not written:` says why a report was refused.
 
-It compares counts, sums and the figures of each order, and all imported text. It also compares each order's date and status, and every item, payment, discount and order expense row by row: quantity, price, date, amount, method, reference and category (16 D-132). Company expenses are compared by their old id. It also checks who created, received, paid for and last changed each record, when, and who set each order's status (17 D-07, D-14).
+It compares counts, sums and the figures of each order, and all imported text. It also compares each order's date and status, and every item, payment, discount and order expense row by row: quantity, price, date, amount, method, reference and category (16 D-132). Company expenses are compared by their old id. It compares every money transfer too: who gave the money, who got it, how much and when. It also checks who created, received, paid for and last changed each record, when, and who set each order's status (17 D-07, D-14).
 
-That check has its own count line, `People and times: {n} records compared, {n} differences.` It counts orders, the rows inside them and company expenses. A difference is listed under `People and times` and blocks the cutover. If the line says `0 records compared`, the check did not run on anything: stop and tell Claude.
+That check has its own count line, `People and times: {n} records compared, {n} differences.` It counts orders, the rows inside them, company expenses and money transfers. A difference is listed under `People and times` and blocks the cutover. If the line says `0 records compared`, the check did not run on anything: stop and tell Claude.
+
+It also works out each person's money on hand from the old records and compares it with CSPS: `Money on hand: {n} people compared, {m} differences.` In your rehearsal `{n}` must be 4 and `{m}` must be 0. If not, stop and tell Claude.
 
 ## How to read the two reports
 
@@ -201,9 +264,13 @@ That check has its own count line, `People and times: {n} records compared, {n} 
 1. `Summary`. The first line is `Result: pass` or `Result: fail`. Read the counts under it.
 2. `Per entity`. Legacy and CSPS counts side by side, the explained rows with their ruling, and the sums. Every sum should read `match`.
 3. `Per order`. Every legacy order with its total, paid and balance side by side. Any row marked `DIFFERS` needs a look.
-4. `Transformed`, `Skipped` and `Rejected`. Skipped rows each name a 15 ruling. `Rejected` must say "Nothing was rejected or left unexplained."
-5. `Money on hand`. The change each matched staff member gets (16 D-15). Check it by eye.
+4. `Transformed`, `Skipped` and `Rejected`. Skipped rows each name their ruling. `Rejected` must say "Nothing was rejected or left unexplained."
+5. `Money on hand`. One row for each of the four people: you and the three Admins (16 D-15, 17 D-36). It shows what the person received and paid, the transfers in and out, and the change. Check all four rows before anything goes live (see below).
 6. `Sample orders`. The 10 orders to look at in the staff pages after the import, with the total, paid and balance to expect. Look only, change nothing.
+
+**The money on hand of the four people.** The tool proves that these figures equal the old records. Only you can say if they are what you expect. If a row looks wrong, tell Claude only which person (for example `Legacy staff 2`) and which column, never the amount. Then nothing goes live until the cause is found.
+
+Five of the six old transfers do not say who entered them. For those, CSPS shows "Legacy import" as the person who recorded them. The people who gave and got the money are right.
 
 A staff member renamed after the import shows as an order notes difference. That is accepted (16 D-81), which is why the rule above matters: the reconcile runs straight after the import, before staff use the site.
 
@@ -229,9 +296,14 @@ Paste only these:
 - the exit codes,
 - the step times from the table,
 - the commit line, the first line of the table,
-- the result line of the committed summary.
+- the count lines that start with `Orders`, `Company expenses` and `Money transfers`,
+- the lines that start with `People and times` and `Money on hand`,
+- the result line of the committed summary,
+- if the script stopped, the sentence it stopped with.
 
-Never paste names, amounts or connection strings, and never paste the private report or the Manager file.
+None of these lines holds a name or an amount.
+
+Never paste names, amounts or connection strings, and never paste the private report, the Manager file or the Admins file.
 
 ## How to stop safely
 
