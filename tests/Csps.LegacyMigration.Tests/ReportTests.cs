@@ -45,10 +45,10 @@ public sealed partial class ReportTests
             text.ShouldContain("| Orders | 3 | 3 | 0 | 0 |");
             text.ShouldContain("| Order items | 4 | 4 | 0 | 0 |");
             text.ShouldContain("| Payments | 3 | 2 | 1 | 0 |");
-            text.ShouldContain("| Money transfers | 0 | not measured | 0 | 0 |");
-            text.ShouldContain("| transfers-skipped | 15 D-36 | 0 |");
+            text.ShouldContain("| Money transfers | 0 | 0 | 0 | 0 |");
+            text.ShouldNotContain("transfers-skipped");
             text.ShouldContain("| payments-deleted-as-notes | 15 D-34 | 1 |");
-            foreach (var sum in new[] { "Items", "Payments kept", "Discounts", "Order expenses", "Company expenses" })
+            foreach (var sum in new[] { "Items", "Payments kept", "Discounts", "Order expenses", "Company expenses", "Money transfers" })
             {
                 text.ShouldContain($"| {sum} | match |");
             }
@@ -297,6 +297,7 @@ public sealed partial class ReportTests
             skipped.ShouldContain("| Legacy staff 1 |");
             skipped.ShouldContain("| Legacy staff 3 |");
             skipped.ShouldContain("the Legacy holder");
+            skipped.ShouldNotContain("transfer", Case.Insensitive);
         }
     }
 

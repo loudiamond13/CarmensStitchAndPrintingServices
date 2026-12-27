@@ -120,7 +120,6 @@ internal static class RowComparison
     private static List<SkippedRow> Skipped(LegacySide legacy, Dictionary<int, string> numbers)
     {
         var rows = new List<SkippedRow>();
-        rows.AddRange(legacy.TransferIds.Select(static id => new SkippedRow(ExplainedClasses.Transfers, ReconcileEntity.Transfers, id, null, null, null)));
         rows.AddRange(legacy.Payments.Where(static payment => payment.IsDeleted == true)
             .Select(payment => new SkippedRow(ExplainedClasses.DeletedPayments, ReconcileEntity.Payments, payment.PaymentId, payment.OrderId, numbers.GetValueOrDefault(payment.OrderId), payment.Amount, BusinessDates.ManilaDate(payment.PaymentDate))));
         rows.AddRange(legacy.Items.Where(static item => item.IsDone == true)

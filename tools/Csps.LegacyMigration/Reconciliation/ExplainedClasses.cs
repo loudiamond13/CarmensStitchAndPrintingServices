@@ -12,9 +12,6 @@ internal sealed record ExplainedClass(string Key, string Decision, string Meanin
 /// </summary>
 internal static class ExplainedClasses
 {
-    /// <summary>The skipped money transfers.</summary>
-    public static ExplainedClass Transfers { get; } = new("transfers-skipped", "15 D-36", "Money transfers skipped, both sides being the Legacy holder");
-
     /// <summary>The deleted payments kept as order notes.</summary>
     public static ExplainedClass DeletedPayments { get; } = new("payments-deleted-as-notes", "15 D-34", "Deleted payments kept as order notes");
 
@@ -33,6 +30,6 @@ internal static class ExplainedClasses
     /// <summary>The order type no order uses, left out.</summary>
     public static ExplainedClass UnusedOrderType { get; } = new("order-type-unused", "15 D-41", "Unused order type left out");
 
-    /// <summary>Gets all seven classes.</summary>
-    public static IReadOnlyList<ExplainedClass> All { get; } = [Transfers, DeletedPayments, Images, Users, DoneFlags, StatusCategory, UnusedOrderType];
+    /// <summary>Gets all six classes.</summary>
+    public static IReadOnlyList<ExplainedClass> All { get; } = [DeletedPayments, Images, Users, DoneFlags, StatusCategory, UnusedOrderType];
 }

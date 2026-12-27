@@ -77,7 +77,7 @@ public sealed partial class ReconcilerTests
             result.ExtraTargetOrders.ShouldBeEmpty();
             result.AttributionGaps.ShouldBeEmpty();
             result.Explained.Select(static line => (line.Class.Decision, line.Count)).ToList()
-                .ShouldBe([("15 D-34", 1), ("15 D-17", 1), ("15 D-41", 1), ("15 D-36", 0), ("15 D-09", 3), ("15 D-40", 1), ("15 D-18", 3)], ignoreOrder: true);
+                .ShouldBe([("15 D-34", 1), ("15 D-17", 1), ("15 D-41", 1), ("15 D-09", 3), ("15 D-40", 1), ("15 D-18", 3)], ignoreOrder: true);
             result.Rounding.Single(static line => line.Entity == ReconcileEntity.OrderItems).Changed.ShouldBe(0);
         }
     }
@@ -179,7 +179,7 @@ public sealed partial class ReconcilerTests
 
         result.Passed.ShouldBeTrue(string.Join(Environment.NewLine, result.Unexplained));
         result.Unexplained.ShouldBeEmpty();
-        result.Sums.Select(static sum => sum.Name).ShouldBe([ReconcileSum.Items, ReconcileSum.PaymentsKept, ReconcileSum.Discounts, ReconcileSum.OrderExpenses, ReconcileSum.CompanyExpenses]);
+        result.Sums.Select(static sum => sum.Name).ShouldBe([ReconcileSum.Items, ReconcileSum.PaymentsKept, ReconcileSum.Discounts, ReconcileSum.OrderExpenses, ReconcileSum.CompanyExpenses, ReconcileSum.Transfers]);
         result.Sums.ShouldAllBe(static sum => sum.Matches);
         result.Orders.ShouldAllBe(static row => row.Matches);
         var first = result.Orders[0];
@@ -190,19 +190,18 @@ public sealed partial class ReconcilerTests
     }
 
     [Fact]
-    public void OnlyTheSevenNamedClassesExistEachWithItsDecision()
+    public void OnlyTheSixNamedClassesExistEachWithItsDecision()
     {
-        ExplainedClasses.All.Select(static item => item.Decision).ShouldBe(["15 D-36", "15 D-34", "15 D-17", "15 D-09", "15 D-40", "15 D-18", "15 D-41"]);
-        ExplainedClasses.All.Select(static item => item.Key).Distinct().Count().ShouldBe(7);
+        ExplainedClasses.All.Select(static item => item.Decision).ShouldBe(["15 D-34", "15 D-17", "15 D-09", "15 D-40", "15 D-18", "15 D-41"]);
+        ExplainedClasses.All.Select(static item => item.Key).Distinct().Count().ShouldBe(6);
     }
 
     [Fact]
-    public void EachClassIsListedWithItsCountAndFourHaveNoTargetSide()
+    public void EachClassIsListedWithItsCountAndThreeHaveNoTargetSide()
     {
         var explained = ReconcileTestSides.Clean().Compare().Explained.ToDictionary(static line => line.Class.Decision);
 
         explained.Keys.ShouldBe(ExplainedClasses.All.Select(static item => item.Decision), ignoreOrder: true);
-        explained["15 D-36"].ShouldBe(new ExplainedLine(ExplainedClasses.Transfers, 2, false));
         explained["15 D-34"].ShouldBe(new ExplainedLine(ExplainedClasses.DeletedPayments, 1, true));
         explained["15 D-17"].ShouldBe(new ExplainedLine(ExplainedClasses.Images, 1, true));
         explained["15 D-09"].ShouldBe(new ExplainedLine(ExplainedClasses.Users, 3, false));

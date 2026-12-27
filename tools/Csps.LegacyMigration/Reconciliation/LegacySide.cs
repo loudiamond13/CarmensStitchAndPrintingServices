@@ -11,7 +11,7 @@ internal sealed record LegacyImageRef(int ImageId, int OrderId);
 
 /// <summary>
 /// The legacy restore as the reconciler sees it: the raw rows the figures come from, and counts for the tables whose rows are not needed.
-/// Transfers and images are read by id only. Users are read by their name and email columns only, for the people list of the private report;
+/// Images are read by id only. Users are read by their name and email columns only, for the people list of the private report;
 /// no secret column is ever read into memory.
 /// </summary>
 /// <param name="Orders">Every legacy order.</param>
@@ -20,7 +20,7 @@ internal sealed record LegacyImageRef(int ImageId, int OrderId);
 /// <param name="Discounts">Every discount.</param>
 /// <param name="Expenses">Every expense, company and order.</param>
 /// <param name="OrderTypeIds">The id of every legacy order type.</param>
-/// <param name="TransferCount">How many money transfers there are.</param>
+/// <param name="Transfers">Every money transfer.</param>
 /// <param name="ImageCount">How many order images there are.</param>
 /// <param name="UserCount">How many user accounts there are.</param>
 /// <param name="StatusCategoryCount">How many statuses carry a category.</param>
@@ -31,16 +31,13 @@ internal sealed record LegacySide(
     IReadOnlyList<FullDiscountsRow> Discounts,
     IReadOnlyList<FullExpensesRow> Expenses,
     IReadOnlyList<int> OrderTypeIds,
-    int TransferCount,
+    IReadOnlyList<FullMoneyTransfersRow> Transfers,
     int ImageCount,
     int UserCount,
     int StatusCategoryCount)
 {
     /// <summary>Gets a restore with nothing in it.</summary>
-    public static LegacySide Empty { get; } = new([], [], [], [], [], [], 0, 0, 0, 0);
-
-    /// <summary>Gets the id of every money transfer.</summary>
-    public IReadOnlyList<int> TransferIds { get; init; } = [];
+    public static LegacySide Empty { get; } = new([], [], [], [], [], [], [], 0, 0, 0);
 
     /// <summary>Gets every legacy status with its name.</summary>
     public IReadOnlyList<FullStatusesRow> Statuses { get; init; } = [];
@@ -76,12 +73,11 @@ internal sealed record LegacySide(
                     await source.Discounts.OrderBy(static row => row.OrderDiscountId).ToListAsync(cancellationToken).ConfigureAwait(false),
                     await source.Expenses.OrderBy(static row => row.ExpenseId).ToListAsync(cancellationToken).ConfigureAwait(false),
                     await source.OrderTypes.OrderBy(static row => row.OrderTypeId).Select(static row => row.OrderTypeId).ToListAsync(cancellationToken).ConfigureAwait(false),
-                    await source.MoneyTransfers.CountAsync(cancellationToken).ConfigureAwait(false),
+                    await source.MoneyTransfers.OrderBy(static row => row.MoneyTransfersId).ToListAsync(cancellationToken).ConfigureAwait(false),
                     await source.OrderImages.CountAsync(cancellationToken).ConfigureAwait(false),
                     await source.AspNetUsers.CountAsync(cancellationToken).ConfigureAwait(false),
                     await source.Statuses.CountAsync(static row => row.StatusCategory != null && row.StatusCategory != string.Empty, cancellationToken).ConfigureAwait(false))
                 {
-                    TransferIds = await source.MoneyTransfers.OrderBy(static row => row.MoneyTransfersId).Select(static row => row.MoneyTransfersId).ToListAsync(cancellationToken).ConfigureAwait(false),
                     Statuses = await source.Statuses.OrderBy(static row => row.StatusId).ToListAsync(cancellationToken).ConfigureAwait(false),
                     Images = await source.OrderImages.OrderBy(static row => row.ImageId).Select(static row => new LegacyImageRef(row.ImageId, row.OrderId)).ToListAsync(cancellationToken).ConfigureAwait(false),
                     Users = await source.AspNetUsers.OrderBy(static row => row.Id)
@@ -99,7 +95,7 @@ internal sealed record LegacySide(
     /// <summary>Gets every text value the run read from the restore: names, emails, descriptions, notes and user ids. The committed summary must hold none of them.</summary>
     /// <returns>The values; some may be null or blank.</returns>
     public IEnumerable<string?> ReadValues() =>
-        TextOf(Orders).Concat(TextOf(Items)).Concat(TextOf(Payments)).Concat(TextOf(Discounts)).Concat(TextOf(Expenses)).Concat(TextOf(Users))
+        TextOf(Orders).Concat(TextOf(Items)).Concat(TextOf(Payments)).Concat(TextOf(Discounts)).Concat(TextOf(Expenses)).Concat(TextOf(Transfers)).Concat(TextOf(Users))
             .Concat(Users.Select(static user => $"{user.FirstName} {user.LastName}"));
 
     private static IEnumerable<string?> TextOf<T>(IEnumerable<T> rows)

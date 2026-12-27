@@ -2,6 +2,7 @@ using System.Data;
 using Csps.Application.Security;
 using Csps.Domain.Expenses;
 using Csps.Domain.Identity;
+using Csps.Domain.Money;
 using Csps.Domain.OrderLists;
 using Csps.Domain.Orders;
 using Csps.Infrastructure.Persistence;
@@ -33,6 +34,9 @@ internal sealed class TargetReadContext : IAsyncDisposable
 
     /// <summary>Gets every company expense, soft-deleted ones included.</summary>
     public IQueryable<CompanyExpense> CompanyExpenses => Context.CompanyExpenses.IgnoreQueryFilters();
+
+    /// <summary>Gets every money transfer, soft-deleted ones included.</summary>
+    public IQueryable<MoneyTransfer> MoneyTransfers => Context.MoneyTransfers.IgnoreQueryFilters();
 
     /// <summary>Gets every product type.</summary>
     public IQueryable<ProductType> ProductTypes => Context.ProductTypes;
