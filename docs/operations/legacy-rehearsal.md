@@ -1,6 +1,6 @@
 # Runbook: the legacy rehearsal
 
-*Created: 2026-12-17T06:40:00-06:00 · Updated: 2026-12-24T03:32:11-06:00*
+*Created: 2026-12-17T06:40:00-06:00 · Updated: 2026-12-26T22:55:21-06:00*
 
 The rehearsal moves the whole legacy database into a throwaway CSPS database on this PC, then checks the result. It proves the migration on the real backup before the Phase 17 cutover, and it times each step so the cutover window can be chosen from real numbers (16 D-24 to D-28). One script runs it. You read the output and the reports.
 
@@ -132,7 +132,7 @@ Each refusal is one fixed sentence, exit code 2, and nothing is written.
 | The target database is missing migrations: {n} to apply. Apply the reviewed script first. | The `schema` step did not finish. |
 | The target database has migrations this tool does not know: {n}. Use the tool build that matches the database. | The tool is older than the database. |
 
-If the people pairs differ from the ones you confirmed, the tool prints "The people pairs are not the ones the owner confirmed (15 D-30). Nothing was written." and the differences. Ask the owner to confirm the new pairs before running again (16 D-46).
+If the people pairs differ from the ones you confirmed, the tool prints "The people pairs are not the ones the owner confirmed (17 D-35). Nothing was written." and the differences. Ask the owner to confirm the new pairs before running again (16 D-46).
 
 ### Failures and Ctrl+C
 

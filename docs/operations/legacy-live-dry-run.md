@@ -1,6 +1,6 @@
 # Runbook: the look-only live dry run
 
-*Created: 2026-12-22T18:08:58-06:00 · Updated: 2026-12-22T18:10:04-06:00*
+*Created: 2026-12-22T18:08:58-06:00 · Updated: 2026-12-26T22:55:21-06:00*
 
 This is one dry run against the live database, from your PC (16 D-22). It writes nothing to the live database. No import is run.
 
@@ -54,7 +54,7 @@ The run leaves a small file, `_local/legacy-migration/dry-run.txt`, that names t
 
 It applies here too. The dry run reads the staff accounts from the live database and pairs the legacy users with them. You confirmed one match by email and four unmatched users (15 D-30). The matched account is the Manager from the rehearsal, so the live Manager account needs the same email address. Another live staff account that fits a legacy user also changes the pairs.
 
-If the pairs differ, the run stops with exit code 2 and "The people pairs are not the ones the owner confirmed (15 D-30). Nothing was written." Then come lines with `Legacy staff` numbers and counts, and "Ask the owner to confirm the new pairs, then run again." Paste those lines to Claude. They hold no names.
+If the pairs differ, the run stops with exit code 2 and "The people pairs are not the ones the owner confirmed (17 D-35). Nothing was written." Then come lines with `Legacy staff` numbers and counts, and "Ask the owner to confirm the new pairs, then run again." Paste those lines to Claude. They hold no names.
 
 ## Encryption
 
