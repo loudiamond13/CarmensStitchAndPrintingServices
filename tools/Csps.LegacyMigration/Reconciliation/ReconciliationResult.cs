@@ -33,9 +33,10 @@ internal static class ReconcileArea
     public const string OrderRows = "Order rows";
     public const string PeopleAndTimes = "People and times";
     public const string Transfers = "Money transfers";
+    public const string MoneyOnHand = "Money on hand";
 
     /// <summary>Gets every area name.</summary>
-    public static IReadOnlyList<string> All { get; } = [Counts, Sums, OrderFigures, ExtraOrders, Attribution, CompanyExpenses, Text, OrderTypes, OrderRows, PeopleAndTimes, Transfers];
+    public static IReadOnlyList<string> All { get; } = [Counts, Sums, OrderFigures, ExtraOrders, Attribution, CompanyExpenses, Text, OrderTypes, OrderRows, PeopleAndTimes, Transfers, MoneyOnHand];
 }
 
 /// <summary>The fixed names of the sums the reconciler compares.</summary>
@@ -117,14 +118,36 @@ internal sealed record OrderFigureRow(
 /// <param name="Record">The order number, or the legacy id of a company expense or a transfer.</param>
 internal sealed record AttributionGap(string Kind, string Record);
 
-/// <summary>One staff member's money-on-hand change from the imported records (16 D-15). No name, only the account id.</summary>
+/// <summary>The figures that make one person's money on hand.</summary>
+/// <param name="Received">The payments the person received.</param>
+/// <param name="Paid">The order and company expenses the person paid.</param>
+/// <param name="TransfersIn">The transfers sent to the person.</param>
+/// <param name="TransfersOut">The transfers the person sent.</param>
+internal sealed record MoneyFigures(decimal Received, decimal Paid, decimal TransfersIn, decimal TransfersOut);
+
+/// <summary>One person's money on hand from the imported records (17 D-33, D-36), as CSPS holds it. No name, only the account id.</summary>
 /// <param name="UserId">The staff account id.</param>
-/// <param name="Received">The imported payments the person received.</param>
-/// <param name="Paid">The imported expenses the person paid.</param>
-internal sealed record PersonMoney(Guid UserId, decimal Received, decimal Paid)
+/// <param name="Received">The payments the person received.</param>
+/// <param name="Paid">The order and company expenses the person paid.</param>
+/// <param name="TransfersIn">The transfers sent to the person.</param>
+/// <param name="TransfersOut">The transfers the person sent.</param>
+/// <param name="Expected">The same figures, worked out from the old data.</param>
+internal sealed record PersonMoney(Guid UserId, decimal Received, decimal Paid, decimal TransfersIn, decimal TransfersOut, MoneyFigures Expected)
 {
-    /// <summary>Gets the change: what was received less what was paid.</summary>
-    public decimal Change => Received - Paid;
+    /// <summary>Gets the change: received less paid, plus transfers in, less transfers out.</summary>
+    public decimal Change => Received - Paid + TransfersIn - TransfersOut;
+
+    /// <summary>Gets each figure by name, with whether it is the same as in the old data.</summary>
+    public (bool Matches, string Figure)[] Checks =>
+    [
+        (Received == Expected.Received, "received"),
+        (Paid == Expected.Paid, "paid"),
+        (TransfersIn == Expected.TransfersIn, "transfers in"),
+        (TransfersOut == Expected.TransfersOut, "transfers out"),
+    ];
+
+    /// <summary>Gets the names of the figures that differ, empty when all are the same.</summary>
+    public IReadOnlyList<string> Differences => [.. Checks.Where(static check => !check.Matches).Select(static check => check.Figure)];
 }
 
 /// <summary>How many money values of one entity were stored at more than two decimals, and how many of those rounding changed (16 D-47).</summary>
@@ -153,7 +176,7 @@ internal sealed record ExplainedLine(ExplainedClass Class, int Count, bool Measu
 /// <param name="ExtraTargetOrders">The numbers of legacy-form orders in the target that match no legacy order.</param>
 /// <param name="MissingStoredTotals">The legacy ids of orders that store no total (16 D-44, non-blocking).</param>
 /// <param name="AttributionGaps">The records with no receiver, payer or creator.</param>
-/// <param name="PersonMoney">The money-on-hand change per matched person.</param>
+/// <param name="PersonMoney">The money on hand per person compared.</param>
 /// <param name="Rounding">The rounding counts per entity.</param>
 /// <param name="Unexplained">Every difference no class accounts for.</param>
 internal sealed record ReconciliationResult(
@@ -185,6 +208,10 @@ internal sealed record ReconciliationResult(
     public string PeopleAndTimesLine =>
         Text($"People and times: {PeopleAndTimesCompared} records compared, {Unexplained.Count(static line => line.Area == ReconcileArea.PeopleAndTimes)} differences.");
 
+    /// <summary>Gets the line that says the money on hand check ran: how many people it compared, and how many of them differ.</summary>
+    public string MoneyOnHandLine =>
+        Text($"Money on hand: {PersonMoney.Count} people compared, {Unexplained.Count(static line => line.Area == ReconcileArea.MoneyOnHand)} differences.");
+
     /// <summary>Writes the committed summary: counts and pass or fail only, never a peso figure, name or legacy id (16 D-11).</summary>
     /// <returns>The summary lines.</returns>
     public IReadOnlyList<string> SummaryLines()
@@ -214,7 +241,7 @@ internal sealed record ReconciliationResult(
         lines.Add(Text($"Orders in the target that match no legacy order: {ExtraTargetOrders.Count}."));
         lines.Add(Text($"Orders with no stored legacy total: {MissingStoredTotals.Count}."));
         lines.Add(Text($"Records with no receiver, payer or creator: {AttributionGaps.Count}."));
-        lines.Add(Text($"People whose money on hand changes: {PersonMoney.Count}."));
+        lines.Add(MoneyOnHandLine);
         foreach (var rounding in Rounding)
         {
             lines.Add(Text($"Rounding to two decimals, {rounding.Entity.ToLowerInvariant()}: {rounding.Normalized} normalized, {rounding.Changed} changed."));

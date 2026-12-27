@@ -56,8 +56,8 @@ public sealed class ReconcileTransferTests
         var outcome = ReconcileCommand.Finish(new ReconcileRequest(string.Empty, string.Empty, null, null), sides.BuildLegacy(), sides.BuildCsps());
 
         outcome.ExitCode.ShouldBe(ReconcileCommand.Unexplained);
-        // A changed amount also changes the sum.
-        outcome.Result.Unexplained.Where(static line => line.Area != ReconcileArea.Sums).ShouldBe([new UnexplainedLine(area, "Legacy transfer 2", $"transfer: {field} differs")]);
+        // A changed amount also changes the sum, and money that moved changes the money on hand.
+        outcome.Result.Unexplained.Where(static line => line.Area is not ReconcileArea.Sums and not ReconcileArea.MoneyOnHand).ShouldBe([new UnexplainedLine(area, "Legacy transfer 2", $"transfer: {field} differs")]);
         outcome.Result.Sums.Single(static sum => sum.Name == Transfers).Matches.ShouldBe(field != "amount");
     }
 
@@ -67,7 +67,7 @@ public sealed class ReconcileTransferTests
         var sides = ReconcileTestSides.WithTransfers();
         sides.CspsTransfers[1] = sides.CspsTransfers[1] with { FromUserId = ReconcileTestSides.Ada, ToUserId = ReconcileTestSides.Bea };
 
-        sides.Compare().Unexplained.ShouldBe([new UnexplainedLine(People, "Legacy transfer 2", "transfer: from, to differ")]);
+        sides.Compare().Unexplained.Where(static line => line.Area != ReconcileArea.MoneyOnHand).ShouldBe([new UnexplainedLine(People, "Legacy transfer 2", "transfer: from, to differ")]);
     }
 
     [Theory]
@@ -92,7 +92,7 @@ public sealed class ReconcileTransferTests
         var sides = ReconcileTestSides.WithTransfers();
         sides.CspsTransfers.Add(sides.CspsTransfers[1]);
 
-        sides.Compare().Unexplained.ShouldBe(
+        sides.Compare().Unexplained.Where(static line => line.Area != ReconcileArea.MoneyOnHand).ShouldBe(
         [
             new UnexplainedLine("Counts", Transfers, "differs by 1"),
             new UnexplainedLine("Sums", Transfers, "legacy and CSPS differ"),
@@ -220,7 +220,7 @@ public sealed class ReconcileTransferTests
             var outcome = await ReconcileAsync(harness);
 
             outcome.ExitCode.ShouldBe(ReconcileCommand.Unexplained);
-            outcome.Result.Unexplained.ShouldBe(
+            outcome.Result.Unexplained.Where(static line => line.Area != ReconcileArea.MoneyOnHand).ShouldBe(
             [
                 new UnexplainedLine("Counts", Transfers, "differs by 1"),
                 new UnexplainedLine("Sums", Transfers, "legacy and CSPS differ"),
@@ -252,7 +252,7 @@ public sealed class ReconcileTransferTests
             var outcome = await ReconcileAsync(harness);
 
             outcome.ExitCode.ShouldBe(ReconcileCommand.Unexplained);
-            outcome.Result.Unexplained.ShouldBe([new UnexplainedLine(Transfers, "Legacy transfer 1", "transfer: note, hand-over flag, removed differ")]);
+            outcome.Result.Unexplained.Where(static line => line.Area != ReconcileArea.MoneyOnHand).ShouldBe([new UnexplainedLine(Transfers, "Legacy transfer 1", "transfer: note, hand-over flag, removed differ")]);
         }
     }
 
