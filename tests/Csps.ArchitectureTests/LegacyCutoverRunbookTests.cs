@@ -1045,6 +1045,11 @@ public sealed partial class LegacyCutoverRunbookTests
 
     private static string PlantedDay(string step7, string step8) => $"{DayHeading}\n\n## Step 7. A\n\n{step7}\n## Step 8. B\n\n{step8}\n{ScreenHeading}\n";
 
+    // The check builds the note lines from the account names of the moment it runs.
+    [Fact]
+    public void NoNameIsChangedBetweenTheImportAndTheCheck() =>
+        Step(MarkdownDoc.Read(RunbookPath), 11).ShouldContain("Nobody changes a name on the Users page or in a profile before the check has passed.");
+
     private static string Section(string runbook, string heading) => string.Join('\n', MarkdownDoc.SectionAfter(runbook, heading));
 
     private static void ShouldHoldInOrder(string text, params string[] parts)
