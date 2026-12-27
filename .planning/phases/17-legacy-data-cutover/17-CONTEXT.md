@@ -1,6 +1,6 @@
 # Phase 17: Legacy Data Cutover - Context
 
-*Created: 2026-12-23T18:02:03-06:00 · Updated: 2026-12-26T19:12:26-06:00*
+*Created: 2026-12-23T18:02:03-06:00 · Updated: 2026-12-26T19:21:05-06:00*
 
 **Gathered:** 2026-12-23
 **Status:** Ready for planning
@@ -74,6 +74,7 @@ The site switch itself already happened in Phase 3. The mapping and the import r
 - **D-28:** The owner said go to the ZAP scan (2026-12-25), to the dry run and to the live deploy of commit 26d850cad5062b73d28f857bdffe4ba3394f8212 (both 2026-12-26). Claude started each run on that word. (owner, 2026-12-26)
 - **D-29:** No written copy of the site content is made before the undo practice: the owner knows it by heart. Only a rebuild from an empty database would need it. The proven backup stays the way back. The rule to copy new quote requests before an undo (D-10) stays. (owner, 2026-12-26)
 - **D-30:** The site's own HTTPS certificate ends 2027-01-06. The panel shows auto-renew on and no error, so it is left to renew by itself. It is looked at again on 2027-01-02. (owner, 2026-12-26)
+- **D-31:** In the undo practice of 2026-12-26 the drill said Mismatch for the quote requests, against the 0 the owner had given. The owner accepts it and the practice goes on with this backup. The file check, orders, users and the last migration all passed, and the backup was made while the site was paused, so it holds every quote request there was. This is for the practice only: on the day the drill must pass in full. (owner, 2026-12-26)
 
 ### Claude's Discretion
 - The layout of the runbook, the watch checklist and the way the 10 sample orders are picked.

@@ -1,6 +1,6 @@
 # Phase 17 cutover log
 
-*Created: 2026-12-24T07:57:35-06:00 · Updated: 2026-12-26T19:17:42-06:00*
+*Created: 2026-12-24T07:57:35-06:00 · Updated: 2026-12-26T19:21:05-06:00*
 
 Dates, exit codes, run numbers and counts only. No names, amounts, emails, order numbers or connection details. The full report of each run stays private in the owner's local folder.
 
@@ -48,5 +48,7 @@ Host support answered the ticket of runbook step 4 on 2026-12-24. The answer rea
 | Restore route offered | 2026-12-26 | Route A, over the live database. The owner saw a Restore icon beside the live database, next to Backup, and pressed nothing. Host support said such a restore replaces what is there | Yes, from the owner's screenshot |
 | Ready for the practice | 2026-12-26 | Host support answered (see Before the practice), the panel offers Route A, and no written copy of the site content is needed (17 D-29). The live site holds no orders and no quote requests yet, the owner said. The owner chose to start the practice | Yes, from the owner's words |
 | Practice page up | 2026-12-26 | Run 52036871109, green, on the owner's word. The home page and the staff sign-in page both answered 503 with "back in a minute". Counts read before it: 0 orders, 1 user, 0 quote requests | Yes |
+| Practice backup proven | 2026-12-26 | Pause run 52036871109. The owner ran the drill on the downloaded file: DBCC CHECKDB passed, orders, users and the last migration match, 56 tables, 402 rows. Quote requests: Mismatch, so the drill said "Needs attention". The owner accepted that for this practice (17 D-31) | Yes, from the owner's paste |
+| Deletion of the live database | 2026-12-26 | Pause run 52036871109. not needed, Route A | Yes |
 
 The CI package of this commit is kept until 2027-01-07 (local time). The owner saved its database script on 2026-12-26. The audit exceptions in docs/audit-exceptions.json run out on 2027-01-27: after that date CI fails until the owner renews them.
