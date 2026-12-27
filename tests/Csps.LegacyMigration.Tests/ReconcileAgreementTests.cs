@@ -1,6 +1,7 @@
 using System.Globalization;
 using Csps.Domain.Expenses;
 using Csps.Domain.Identity;
+using Csps.Domain.Money;
 using Csps.Domain.Orders;
 using Csps.Legacy.Shared.Mapping;
 using Csps.Legacy.Shared.People;
@@ -23,6 +24,9 @@ public sealed class ReconcileAgreementTests
 
     // The staff account "ada.user" is matched to. "bea.user" has none, so that person is the holder.
     private static readonly Guid Ada = new("aaaaaaaa-0000-0000-0000-000000000001");
+
+    // The second matched person of a transfer.
+    private static readonly Guid Cam = new("aaaaaaaa-0000-0000-0000-000000000003");
 
     public static TheoryData<string, int?[], int[], string?[]> Cases => new()
     {
@@ -198,6 +202,67 @@ public sealed class ReconcileAgreementTests
 
         written.Orders.ShouldHaveSingleItem().StatusChangedAtUtc
             .ShouldBe(Utc(latest == "every part before the order" ? OrderDate : counts ? late : early), latest);
+    }
+
+    // The last case is 11:30 in the evening UTC, which is the next day in Manila.
+    [Theory]
+    [InlineData("cam.user", null, false, 4)]
+    [InlineData(null, null, false, 4)]
+    [InlineData("   ", "ada.user", true, 4)]
+    [InlineData("bea.user", "bea.user", true, 4)]
+    [InlineData("ada.user", "cam.user", false, 4)]
+    [InlineData("nobody", null, true, 4)]
+    [InlineData("  ADA.USER ", "Cam Gamma", true, 23)]
+    public void TheImportAndTheReconcilerAgreeOnEveryFieldOfATransfer(string? enteredBy, string? updatedBy, bool timed, int hour)
+    {
+        var at = new DateTime(2025, 5, 31, hour, 30, 0, 123, DateTimeKind.Unspecified);
+        DateTime? changed = timed ? at.AddDays(3) : null;
+        FullAspNetUsersRow[] users =
+        [
+            new() { Id = "U1", UserName = "ada.user", Email = "ada@example.invalid", FirstName = "Ada", LastName = "Alpha" },
+            new() { Id = "U2", UserName = "bea.user", FirstName = "Bea", LastName = "Beta" },
+            new() { Id = "U3", UserName = "cam.user", Email = "cam@example.invalid", FirstName = "Cam", LastName = "Gamma" },
+        ];
+        StaffAccount[] staff = [new(Ada, "ada@example.invalid", "Ada", "Alpha", true, false), new(Cam, "cam@example.invalid", "Cam", "Gamma", true, false)];
+        FullMoneyTransfersRow[] rows =
+        [
+            new() { MoneyTransfersId = 1, TransferFrom = "ada.user", TransferTo = "cam.user", TransferDate = at, TransferAmount = 125.5m, TransferBy = enteredBy, UpdatedBy = updatedBy, UpdatedDate = changed },
+        ];
+
+        var plan = ImportPlan.Build(
+            new LegacyImportSet([], [], [], [], [], rows, [], users, [], [], new Dictionary<int, string?>(), [1], []),
+            LegacyPeople.Build(users, [], [], [.. staff.Select(static account => new LiveStaff(account.Id, account.Email, account.FirstName, account.LastName, "Admin", true, false))]),
+            new Dictionary<Guid, string>(),
+            Guid.NewGuid(),
+            Now,
+            Today);
+        plan.Rejected.ShouldBeEmpty();
+        var import = plan.Transfers.ShouldHaveSingleItem().Import.ShouldNotBeNull();
+        var row = MoneyTransfer.Import(import.FromUserId, import.ToUserId, import.Amount, import.TransferDate, null, import.Attribution, Now).Value;
+        var stored = new CspsTransfer(row.FromUserId, row.ToUserId, row.Amount, row.TransferDate, row.Note, row.IsHandover, row.DeletedAtUtc is not null, row.CreatedById, row.CreatedAtUtc, row.UpdatedById, row.UpdatedAtUtc);
+
+        // The check compares every field of the stored row, so no line means the same answer in each.
+        var check = TransferComparison.Compare(
+            new LegacySide([], [], [], [], [], [1], rows, 0, users.Length, 0) { Users = users },
+            new CspsSide([], [], 1) { Transfers = [stored], Staff = staff });
+        check.Lines.ShouldBeEmpty();
+        check.Gaps.ShouldBeEmpty();
+        check.Compared.ShouldBe(1);
+
+        Guid Person(string? text) => text?.Trim().ToUpperInvariant() switch { "ADA.USER" => Ada, "CAM.USER" or "CAM GAMMA" => Cam, _ => LegacyHolder.Id };
+        var named = !string.IsNullOrWhiteSpace(updatedBy);
+        stored.ShouldBe(new CspsTransfer(
+            Ada,
+            Cam,
+            125.5m,
+            hour == 23 ? new DateOnly(2025, 6, 1) : new DateOnly(2025, 5, 31),
+            null,
+            false,
+            false,
+            Person(enteredBy),
+            Utc(at),
+            named || timed ? Person(updatedBy) : null,
+            changed is { } time ? Utc(time) : named ? Utc(at) : null));
     }
 
     // Builds what the import writes for these rows, then asks the reconciler to compare the same rows with it.

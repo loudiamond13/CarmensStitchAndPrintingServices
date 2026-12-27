@@ -1,3 +1,5 @@
+using Csps.Legacy.Shared.Mapping;
+using Csps.Legacy.Shared.People;
 using Csps.Legacy.Shared.Source;
 using Csps.LegacyMigration.Reconciliation;
 
@@ -339,6 +341,32 @@ public sealed class ReconcileTextTests
         var names = new NoteNames(PeopleUsers(), PeopleStaff());
 
         names.For(text).ShouldBe(expected);
+    }
+
+    [Fact]
+    public void TwoPeopleWhoseNamesDifferOnlyInLetterCaseOrSpacesEachReadAsTheirOwnAccountInTheNotesOfBothSides()
+    {
+        FullAspNetUsersRow[] users =
+        [
+            new() { Id = "U1", UserName = "ana.one", Email = "ana-1@example.invalid", FirstName = "Ana", LastName = "Reyes" },
+            new() { Id = "U2", UserName = "ana.two", Email = "ana-2@example.invalid", FirstName = "ANA ", LastName = "reyes" },
+        ];
+        StaffAccount[] staff =
+        [
+            new(Guid.NewGuid(), "ana-1@example.invalid", "Ana", "Reyes", true, false),
+            new(Guid.NewGuid(), "ana-2@example.invalid", "ANA", " reyes", true, false),
+        ];
+        var live = staff.Select(static account => new LiveStaff(account.Id, account.Email, account.FirstName, account.LastName, "Admin", true, false)).ToList();
+        var people = LegacyPeople.Build(users, [], [], live);
+        var importNames = StaffDisplayNames.Build(live);
+        var names = new NoteNames(users, staff);
+
+        // The old display name fits both, so it stands for neither. The inner spaces of an account name stay as they are.
+        foreach (var (text, expected) in new[] { ("ana.one", "Ana Reyes"), ("ana.two", "ANA  reyes"), ("Ana Reyes", "Legacy import"), ("ana  REYES", "Legacy import") })
+        {
+            names.For(text).ShouldBe(expected);
+            importNames.GetValueOrDefault(people.Resolve(text).UserId, "Legacy import").ShouldBe(expected);
+        }
     }
 
     [Fact]
