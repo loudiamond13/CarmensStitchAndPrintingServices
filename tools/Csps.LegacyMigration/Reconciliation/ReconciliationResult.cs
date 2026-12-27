@@ -208,7 +208,7 @@ internal sealed record ReconciliationResult(
     public string PeopleAndTimesLine =>
         Text($"People and times: {PeopleAndTimesCompared} records compared, {Unexplained.Count(static line => line.Area == ReconcileArea.PeopleAndTimes)} differences.");
 
-    /// <summary>Gets the line that says the money on hand check ran: how many people it compared, and how many of them differ.</summary>
+    /// <summary>Gets the line that says the money on hand check ran: how many people it compared, and how many differences it found.</summary>
     public string MoneyOnHandLine =>
         Text($"Money on hand: {PersonMoney.Count} people compared, {Unexplained.Count(static line => line.Area == ReconcileArea.MoneyOnHand)} differences.");
 

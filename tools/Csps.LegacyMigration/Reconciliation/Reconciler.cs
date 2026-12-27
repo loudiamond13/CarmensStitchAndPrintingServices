@@ -278,6 +278,7 @@ internal static class Reconciler
         RoundingOf(ReconcileEntity.Discounts, legacy.Discounts.Select(static discount => (discount.OrderDiscountId, discount.Amount))),
         RoundingOf(ReconcileEntity.OrderExpenses, legacy.Expenses.Where(static expense => !expense.IsCompanyExpenses).Select(static expense => (expense.ExpenseId, expense.Amount))),
         RoundingOf(ReconcileEntity.CompanyExpenses, legacy.Expenses.Where(static expense => expense.IsCompanyExpenses).Select(static expense => (expense.ExpenseId, expense.Amount))),
+        RoundingOf(ReconcileEntity.Transfers, legacy.Transfers.Select(static transfer => (transfer.MoneyTransfersId, transfer.TransferAmount))),
     ];
 
     private static RoundingLine RoundingOf(string entity, IEnumerable<(int Id, decimal Value)> values)
