@@ -27,8 +27,9 @@ internal static class MigrationHost
     /// <param name="time">The clock.</param>
     /// <param name="runId">The id of this run.</param>
     /// <param name="dryRun">True for a dry run: the inactive stamp scope and a target connection that refuses every write.</param>
+    /// <param name="addServices">Adds services only one verb needs; null for none.</param>
     /// <returns>The built provider.</returns>
-    public static ServiceProvider Build(string targetConnection, TimeProvider time, string runId, bool dryRun)
+    public static ServiceProvider Build(string targetConnection, TimeProvider time, string runId, bool dryRun, Action<IServiceCollection>? addServices = null)
     {
         ArgumentNullException.ThrowIfNull(time);
 
@@ -56,6 +57,7 @@ internal static class MigrationHost
         services.AddScoped<IBusinessCalendar>(_ => new ToolCalendar(time));
         services.AddScoped<ImportOrderHandler>();
         services.AddScoped<ImportCompanyExpensesHandler>();
+        addServices?.Invoke(services);
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
     }
 }

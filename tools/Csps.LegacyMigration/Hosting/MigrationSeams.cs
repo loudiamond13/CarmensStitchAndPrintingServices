@@ -79,6 +79,7 @@ internal sealed record MigrationSeams(string SourceConnection, string LocalTarge
             PromptForConnection = static () => HiddenPrompt.ReadFromConsole(CancellationToken.None),
             ReadConfirmation = static () => HiddenPrompt.ReadTypedLine(CancellationToken.None),
             PrivateReportFolder = Path.Combine(root, RunFiles.LocalFolder, RunFiles.DryRunFolder),
+            RehearsalAdminsPath = Path.Combine(root, RunFiles.LocalFolder, RunFiles.DryRunFolder, "rehearsal-admins.txt"),
             SummaryPath = Path.Combine(phase, "17-REHEARSAL-RECONCILIATION.md"),
             LiveSummaryPath = Path.Combine(phase, "17-RECONCILIATION-SUMMARY.md"),
         };
