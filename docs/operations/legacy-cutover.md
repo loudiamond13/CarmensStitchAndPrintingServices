@@ -1,6 +1,6 @@
 # Runbook: bring the legacy data into the live site
 
-*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-26T19:08:14-06:00*
+*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-26T19:10:42-06:00*
 
 This is the Phase 17 plan for putting the shop's old orders, payments and expenses into the live site. You do every step on the host, on GitHub and on your PC. Claude checks each result before the next step starts.
 
@@ -155,14 +155,14 @@ Steps 1 to 5 are done days before the import. They import nothing. No import hap
    - If not, how is a backup restored into a new database, on a plan with one database?
    - What happens to the extra database user after that?
    - Can a deleted database be brought back, and for how long?
-2. Write down or screenshot what lives only in the database, and keep it in `_local`: Business Info, opening hours, closures, product line prices, testimonials, the Gallery entries and page pictures (keep the picture files), the quote alerts address and the quote requests.
+2. Nothing to write down here. You know the site content by heart and chose to keep no written copy (17 D-29). Only a rebuild from an empty database would need it: Business Info, opening hours, closures, product line prices, testimonials, the Gallery, the quote alerts address and the quote requests.
 3. Read the three counts from the staff pages and write them down. Do this while the site is open, because the holding page hides these pages.
    - Orders: on the Orders page, the first number in the line under the page title (it counts every order, also the finished ones the list hides), plus the Deleted Orders list (Manager only), added together.
    - Users: the Users page with Status set to All statuses.
    - Quote requests: the Quote Requests page with each Status filter in turn (Open, Converted, Closed and Spam), added together.
 4. In the panel, read the names of the buttons beside the database. Look only and press nothing. On 2026-12-26 you saw **Backup** and **Restore** as icons beside the live database. The name shows when the mouse is over the icon. Nobody has pressed Restore yet.
 
-**Paste back:** support's answers in your own words (no ticket number or account name), "written down: yes", the three counts and the button names.
+**Paste back:** support's answers in your own words (no ticket number or account name), the three counts and the button names.
 
 **Claude checks:** the answers and the button names against the two routes of "The undo" below, and writes down which route the panel offers. If the host does it with other clicks, or support has to do it, Claude first writes those steps under the route with the same result: over the live database, or into a new one.
 
@@ -289,7 +289,7 @@ The plan allows one database. If an item here needs a database deleted first, th
    dotnet run --project tools/Csps.BootstrapManager -- --email <your sign-in email> --first-name "<first name>" --last-name "<last name>" --confirm-database <database name> --public-base-url <the https address of the site>
    ```
 
-10. Only for an empty database: Type in again what step 4 wrote down (Business Info, opening hours, closures, product line prices, testimonials, the Gallery, the quote alerts address). Answer the customers in your copied quote requests from your copies.
+10. Only for an empty database: Type in again the site content from memory (17 D-29: Business Info, opening hours, closures, product line prices, testimonials, the Gallery, the quote alerts address). Answer customers from the quote requests you copied before the undo, if you have them. The quote alert emails hold only the first 300 characters of a message.
 
 A rebuild from empty brings the site back, but it is never the way back for the import. The import waits until a restore has worked once on the live site (17 D-17).
 
