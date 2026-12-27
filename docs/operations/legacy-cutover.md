@@ -1,6 +1,6 @@
 # Runbook: bring the legacy data into the live site
 
-*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-27T00:34:32-06:00*
+*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-27T01:03:52-06:00*
 
 This is the Phase 17 plan for putting the shop's old orders, payments and expenses into the live site. You do every step on the host, on GitHub and on your PC. Claude checks each result before the next step starts.
 
@@ -494,7 +494,7 @@ A pass shows three count lines, with exit code 0:
 
 ## Step 11. The reconcile (17 D-19)
 
-Do it straight after the import, while the holding page is still up and before anyone records a money transfer on the site. A transfer that staff record looks like a mistake to the check. The page stays up until you have signed in step 12, so nobody can record one. The check reads both databases and compares them. It changes no data.
+Do it straight after the import, while the holding page is still up and before anyone records a money transfer on the site. A transfer that staff record looks like a mistake to the check. The page stays up until you have signed in step 12, so nobody can record one. Nobody changes a name on the Users page or in a profile before the check has passed. A changed name would show as a difference in the notes. The check reads both databases and compares them. It changes no data.
 
 **Who:** You.
 
