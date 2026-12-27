@@ -1,6 +1,6 @@
 # Roadmap: CSPS — Carmen's Stitch & Printing Services
 
-*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-26T20:03:05-06:00*
+*Created: 2026-10-07T00:08:54-05:00 · Updated: 2026-12-26T20:40:14-06:00*
 
 ## Overview
 
@@ -1794,7 +1794,7 @@ Plans:
 
 **Research flag:** Closed: the tool connects to the live database from the owner's PC, proven by `16-LIVE-DRY-RUN.md`.
 
-**Plans:** 15/24 plans executed
+**Plans:** 15/36 plans executed
 
 Plans:
 **Wave 1**
@@ -1837,31 +1837,57 @@ Plans:
 - [x] 17-21-PLAN.md (wave 12): the undo is practised once on the live site; the import waits until it works (D-11, D-17, D-18)
 
 **Wave 13** *(blocked on Wave 12 completion)*
-- [ ] 17-13-PLAN.md (wave 13): the day starts: the signed tool and the live version are checked, page up, fresh backup (D-01, D-02, D-03, D-07)
+- [ ] 17-25-PLAN.md (wave 13): the old money transfers go from the old data to two people's money on hand (D-36)
 
 **Wave 14** *(blocked on Wave 13 completion)*
-- [ ] 17-22-PLAN.md (wave 14): import, reconcile, the owner's sign-off (D-12, D-16, D-19)
+- [ ] 17-26-PLAN.md (wave 14): a stopped import never doubles or loses a transfer (D-36)
+- [ ] 17-27-PLAN.md (wave 14): four old people match by email, one stays without an account (D-33, D-35)
+- [ ] 17-28-PLAN.md (wave 14): the check compares every transfer, field by field (D-36)
+- [ ] 17-29-PLAN.md (wave 14): one command adds the three Admins to the rehearsal database only (D-35)
 
 **Wave 15** *(blocked on Wave 14 completion)*
-- [ ] 17-14-PLAN.md (wave 15): the site opens, 10 sample orders, the point of no return (D-06, D-10)
+- [ ] 17-30-PLAN.md (wave 15): each person's money on hand is compared and shown (D-33, D-36)
+- [ ] 17-31-PLAN.md (wave 15): the rehearsal script and guide know the three Admins and the transfers (D-35, D-36)
 
 **Wave 16** *(blocked on Wave 15 completion)*
-- [ ] 17-23-PLAN.md (wave 16): the undo on the day, only if it is needed (D-10, D-12, D-18)
+- [ ] 17-32-PLAN.md (wave 16): the whole run is proven with four matched people and transfers
+- [ ] 17-33-PLAN.md (wave 16): the runbook makes the accounts first, expects the transfers and holds the three lessons (D-33, D-35, D-36)
 
 **Wave 17** *(blocked on Wave 16 completion)*
-- [ ] 17-15-PLAN.md (wave 17): backup and drill after the import, staff accounts, the old backup kept 1 year (D-04, D-13)
+- [ ] 17-34-PLAN.md (wave 17): code review, every finding settled, all tests green on one named commit
 
 **Wave 18** *(blocked on Wave 17 completion)*
-- [ ] 17-16-PLAN.md (wave 18): Gallery photo, phone photo checks and VoiceOver flows 3 to 8 (carried over)
+- [ ] 17-35-PLAN.md (wave 18): the owner rehearses, sees each person's money on hand and signs (D-34)
 
 **Wave 19** *(blocked on Wave 18 completion)*
-- [ ] 17-17-PLAN.md (wave 19): the records of the cutover merge, with any failed check shown as open (D-20)
+- [ ] 17-36-PLAN.md (wave 19): pull request and merge on the owner's word; no new deploy
 
 **Wave 20** *(blocked on Wave 19 completion)*
-- [ ] 17-18-PLAN.md (wave 20): the two-week watch closes on time (D-08, D-09, D-20)
+- [ ] 17-13-PLAN.md (wave 20): the day starts: the signed tool and the live version are checked, the three accounts, page up, fresh backup (D-01, D-02, D-03, D-07, D-33, D-35)
 
 **Wave 21** *(blocked on Wave 20 completion)*
-- [ ] 17-24-PLAN.md (wave 21): the owner signs the security checklist, and the signature merges (D-20)
+- [ ] 17-22-PLAN.md (wave 21): import, reconcile, the owner's sign-off (D-12, D-16, D-19)
+
+**Wave 22** *(blocked on Wave 21 completion)*
+- [ ] 17-14-PLAN.md (wave 22): the site opens, 10 sample orders, the point of no return (D-06, D-10)
+
+**Wave 23** *(blocked on Wave 22 completion)*
+- [ ] 17-23-PLAN.md (wave 23): the undo on the day, only if it is needed (D-10, D-12, D-18)
+
+**Wave 24** *(blocked on Wave 23 completion)*
+- [ ] 17-15-PLAN.md (wave 24): backup and drill after the import, the staff start to work, the old backup kept 1 year (D-04, D-13)
+
+**Wave 25** *(blocked on Wave 24 completion)*
+- [ ] 17-16-PLAN.md (wave 25): Gallery photo, phone photo checks and VoiceOver flows 3 to 8 (carried over)
+
+**Wave 26** *(blocked on Wave 25 completion)*
+- [ ] 17-17-PLAN.md (wave 26): the records of the cutover merge, with any failed check shown as open (D-20)
+
+**Wave 27** *(blocked on Wave 26 completion)*
+- [ ] 17-18-PLAN.md (wave 27): the two-week watch closes on time (D-08, D-09, D-20)
+
+**Wave 28** *(blocked on Wave 27 completion)*
+- [ ] 17-24-PLAN.md (wave 28): the owner signs the security checklist, and the signature merges (D-20)
 
 ## Decision Calendar
 
@@ -1936,7 +1962,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 17. Decimal insertion
 | 14. Hardening & Release Readiness | 43/43 | Complete    | 2026-12-09 |
 | 15. Legacy Discovery & Mapping | 19/19 | Complete    | 2026-12-11 |
 | 16. Legacy Data Import | 38/38 | Complete    | 2026-12-23 |
-| 17. Legacy Data Cutover | 15/24 | In Progress | - |
+| 17. Legacy Data Cutover | 15/36 | In Progress | - |
 
 ## Backlog
 
