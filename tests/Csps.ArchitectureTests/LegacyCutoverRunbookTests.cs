@@ -43,6 +43,9 @@ public sealed partial class LegacyCutoverRunbookTests
     private const string RehearsalSummaryPath = PhaseFolder + "17-REHEARSAL-RECONCILIATION.md";
     private const string TransfersPartlyThere = "Some of the old money transfers are in this database, but not all of them as they were imported. No transfer was added. Ask for help before running it again.";
 
+    // The tool of plan 17-34 says this when imported records belong to another account than the one the run found.
+    private const string AnotherAccount = "Some records already imported belong to an account that is not the one this run found. Nothing was written. Ask for help before running it again.";
+
     private static readonly string[] WatchDays = ["Day 1", "Day 2", "Day 3", "Day 5", "Day 8", "Day 11", "Day 14"];
 
     // What the tool says about the typed text before it opens any connection (17 D-21).
@@ -58,19 +61,28 @@ public sealed partial class LegacyCutoverRunbookTests
         "Refusing: the typed name is not the database name.",
     ];
 
-    // Each tool line as the runbook quotes it, with the pieces the tool's source holds. A line with a number is checked as its fixed pieces.
-    private static readonly (string Quote, string[] Source)[] ToolQuotes =
+    // Refusals that a new dry run settles: nothing was written.
+    private static readonly string[] NewDryRunSentences =
     [
-        .. SlipSentences.Select(static sentence => (sentence, new[] { sentence })),
+        "The receipt of an earlier dry run could not be removed. Close what holds it and run the dry run again.",
+        "The legacy restore is not read-only. Run Restore-LegacyReceipt.ps1 -MakeReadOnly first.",
+        "The matched staff accounts are not the ones the dry run saw. Run the dry run again and check the people.",
+    ];
+
+    // Each tool line as the runbook quotes it, with the code lines of the tool behind it. Each code line is given as its fixed pieces, in order.
+    private static readonly (string Quote, string[][] Source)[] ToolQuotes =
+    [
+        .. SlipSentences.Select(Fixed),
+        .. NewDryRunSentences.Select(Fixed),
         Fixed("Usage: dotnet run --project tools/Csps.LegacyMigration -- <"),
         Fixed("Connection string (hidden):"),
         Fixed("Type the database name to continue:"),
-        ("Orders: 91 would be imported, 0 skipped.", ["\"Orders\"", "would be imported", " skipped."]),
-        ("Company expenses: 189 would be imported, 0 skipped.", ["\"Company expenses\"", "would be imported", " skipped."]),
-        ("Money transfers: 6 would be imported, 0 skipped.", ["\"Money transfers\"", "would be imported", " skipped."]),
-        ("Orders: 91 imported, 0 skipped.", ["\"Orders\"", "\"imported\"", " skipped."]),
-        ("Company expenses: 189 imported, 0 skipped.", ["\"Company expenses\"", "\"imported\"", " skipped."]),
-        ("Money transfers: 6 imported, 0 skipped.", ["\"Money transfers\"", "\"imported\"", " skipped."]),
+        Counted("Orders: 91 would be imported, 0 skipped.", "Orders"),
+        Counted("Company expenses: 189 would be imported, 0 skipped.", "Company expenses"),
+        Counted("Money transfers: 6 would be imported, 0 skipped.", "Money transfers"),
+        Counted("Orders: 91 imported, 0 skipped.", "Orders"),
+        Counted("Company expenses: 189 imported, 0 skipped.", "Company expenses"),
+        Counted("Money transfers: 6 imported, 0 skipped.", "Money transfers"),
         Fixed("The people pairs are not the ones the owner confirmed (17 D-35). Nothing was written."),
         Fixed("Ask the owner to confirm the new pairs, then run again."),
         Fixed(TransfersPartlyThere),
@@ -83,8 +95,8 @@ public sealed partial class LegacyCutoverRunbookTests
         Fixed("The run failed with an unexpected error."),
         Fixed("The run was cancelled. Nothing partial was written"),
         Fixed("checking the backup and the restore"),
-        ("in the step \"starting\"", ["The run was in the step", "\"starting\""]),
-        ("Saved so far: 0 orders, 0 company expenses, 0 money transfers.", ["Saved so far: ", " orders, ", " company expenses, ", " money transfers."]),
+        ("in the step \"starting\"", [["The run was in the step \\\"", "NameOf(progress.Step)", "\\\"."], ["RunStep.Starting => ", "\"starting\""]]),
+        ("Saved so far: 0 orders, 0 company expenses, 0 money transfers.", [["Saved so far: ", " orders, ", " company expenses, ", " money transfers."]]),
         Fixed("The run stopped on"),
         Fixed("Run it again after fixing the cause: what is already saved is skipped."),
         Fixed("The import stopped before its summary entry was saved."),
@@ -93,15 +105,15 @@ public sealed partial class LegacyCutoverRunbookTests
         Fixed("Rejected rows:"),
         Fixed("Nothing was written."),
         Fixed("Refusing:"),
-        ("Reconciliation: passed. Every difference is explained.", ["Reconciliation: passed. Every difference is explained."]),
+        Fixed("Reconciliation: passed. Every difference is explained."),
         Fixed("Every difference is explained."),
         Fixed("unexplained differences"),
         Fixed("Cutover is blocked."),
-        ("Order rows: 91 orders compared, 0 differ.", ["Order rows: ", " orders compared, ", " differ."]),
-        ("People and times: 952 records compared, 0 differences.", ["People and times: ", " records compared, ", " differences."]),
-        ("Money on hand: 4 people compared, 0 differences.", ["Money on hand: ", " people compared, ", " differences."]),
-        ("Written: the private report.", ["Written: the ", "\"private report\""]),
-        ("Written: the committed summary.", ["Written: the ", "\"committed summary\""]),
+        ("Order rows: 91 orders compared, 0 differ.", [["Order rows: ", " orders compared, ", " differ."]]),
+        ("People and times: 952 records compared, 0 differences.", [["People and times: ", " records compared, ", " differences."]]),
+        ("Money on hand: 4 people compared, 0 differences.", [["Money on hand: ", " people compared, ", " differences."]]),
+        ("Written: the private report.", [["\"Written: the {name}.\""], ["ReportLineAsync(\"private report\""]]),
+        ("Written: the committed summary.", [["\"Written: the {name}.\""], ["ReportLineAsync(\"committed summary\""]]),
         Fixed("Not written:"),
         Fixed("The reconcile failed with an unexpected error."),
     ];
@@ -180,6 +192,7 @@ public sealed partial class LegacyCutoverRunbookTests
         var guide = string.Join(' ', MarkdownDoc.Lines(MarkdownDoc.Read(CompanyExpensesPath)));
 
         guide.ShouldNotContain("import must mark", Case.Insensitive);
+        guide.ShouldContain("Staff whose password a Manager reset stay listed, because the first sign-in mark is never cleared.");
     }
 
     [Fact]
@@ -511,7 +524,7 @@ public sealed partial class LegacyCutoverRunbookTests
         var step = Step(runbook, 7);
         ShouldHoldInOrder(
             step,
-            "17 D-35", "No tool makes them", "Admins file", "Email an invitation", "17 D-37", "earlier try", "**Activate", "make no new one", "3 Admins and 1 Manager",
+            "17 D-35", "No tool makes them", "Admins file", "Email an invitation", "17 D-37", "earlier try", "**Activate", "Make no new one", "3 Admins and 1 Manager",
             "enter nothing", "Wait 10 minutes after the last email", "the invitations included", "17 D-26", "three counts", "Users must be 4", "-f action=offline");
         step.ShouldContain("Legacy staff 3");
     }
@@ -521,8 +534,74 @@ public sealed partial class LegacyCutoverRunbookTests
     {
         var runbook = MarkdownDoc.Read(RunbookPath);
 
-        ShouldHoldInOrder(Between(runbook, AfterUndoHeading, "## "), "three Admin accounts", "active", "as soon as the site is open", "**Deactivate", "until the next try", "17 D-39");
+        ShouldHoldInOrder(
+            Between(runbook, AfterUndoHeading, "## "),
+            "three Admin accounts", "there again and active", "as soon as the site is open", "If it says Active", "starts with **Deactivate**", "**Deactivate User**", "If it says Inactive already", "until the next try", "17 D-39");
         ShouldHoldInOrder(Between(runbook, CannotHeading, AfterUndoHeading), "**Before the import has started.**", "Claude asks you", "three Admin accounts inactive", "**After the import has started.**");
+    }
+
+    // After an earlier try the accounts can be Inactive or still Active, and the button of a row holds the person's name.
+    [Fact]
+    public void EachAccountOfAnEarlierTryIsLookedAt()
+    {
+        var runbook = MarkdownDoc.Read(RunbookPath);
+
+        ShouldHoldInOrder(Step(runbook, 7), "earlier try", "Look at each row", "If it says Inactive", "starts with **Activate**", "If it says Active already", "leave it as it is", "Make no new one", "Set Status to All statuses");
+        Step(runbook, 6).ShouldContain("Inactive or still Active");
+        var users = File.ReadAllText(RepoRoot.PathOf("web/src/modules/admin/usersCopy.ts"));
+        users.ShouldContain("activate: (first: string): string => `Activate ${first}`");
+        users.ShouldContain("deactivate: (first: string): string => `Deactivate ${first}`");
+        users.ShouldContain("active: 'Active', inactive: 'Inactive'");
+    }
+
+    [Fact]
+    public void AWarningAtTheNamePromptStopsTheImport()
+    {
+        var step = Step(MarkdownDoc.Read(RunbookPath), 10);
+
+        ShouldHoldInOrder(
+            step,
+            "Type the database name to continue:", "`Warning:`", "do not type the name", "Ctrl+C", "`TrustServerCertificate=True`", "password manager", "run the command again",
+            "Nothing was written", "does not use up the resume", "$LASTEXITCODE");
+        ShouldHoldInOrder(step, "**Paste back:**", "Never the target lines or the name you typed.", "**Claude checks:**");
+
+        // The tool shows the certificate warning before it asks for the name.
+        ShouldHoldInOrder(File.ReadAllText(RepoRoot.PathOf($"{ToolFolder}/Program.cs")), "target.Warning is", "target.NeedsTypedName", "TypeNameAsync()");
+    }
+
+    [Fact]
+    public void ARefusalThatANewDryRunSettlesHasOneRow()
+    {
+        var rows = StopRows(MarkdownDoc.Read(RunbookPath));
+        var row = rows.Where(static row => NewDryRunSentences.All(row.First.Contains)).ShouldHaveSingleItem();
+
+        row.Exit.ShouldBe("2");
+        ShouldHoldInOrder(row.Action, "Nothing was written", "dry-run.txt", "step 9 again from item 1", "does not use up the resume", "17 D-21");
+        SaysUndo(row.Text).ShouldBeFalse();
+        row.Text.ShouldNotContain("another day", Case.Insensitive);
+        rows.Count(static other => NewDryRunSentences.Any(other.First.Contains)).ShouldBe(1);
+    }
+
+    [Fact]
+    public void AClosedWindowOfTheDryRunIsRunAgain()
+    {
+        var row = StopRows(MarkdownDoc.Read(RunbookPath)).Where(static row => row.First.StartsWith("The dry run: the window closed", StringComparison.Ordinal)).ShouldHaveSingleItem();
+
+        row.Exit.ShouldBe("none");
+        ShouldHoldInOrder(row.Action, "It only reads", "Run it again");
+    }
+
+    [Fact]
+    public void RecordsOfAnotherAccountStopTheRun()
+    {
+        var runbook = MarkdownDoc.Read(RunbookPath);
+        var row = StopRows(runbook).Where(static row => row.First.Contains(AnotherAccount, StringComparison.Ordinal)).ShouldHaveSingleItem();
+
+        row.First.ShouldStartWith("The dry run or the import");
+        row.Exit.ShouldBe("2");
+        ShouldHoldInOrder(row.Action, "The page stays up", "no new backup", "Claude", "Never fix it on the spot");
+        SaysUndo(row.Text).ShouldBeFalse();
+        ShouldHoldInOrder(Between(runbook, ScreenHeading, "| What you see"), "**The one resume**", "Never delete an account or make one again between a stop and its resume");
     }
 
     [Fact]
@@ -547,7 +626,11 @@ public sealed partial class LegacyCutoverRunbookTests
     {
         var step = Step(MarkdownDoc.Read(RunbookPath), 9);
 
-        ShouldHoldInOrder(step, "every time", "Restore-LegacyReceipt.ps1 -MakeReadOnly", "without `TrustServerCertificate=True`", "-- dry-run --live");
+        ShouldHoldInOrder(
+            step,
+            "every time", "Restore-LegacyReceipt.ps1 -MakeReadOnly", "`CSPS_Legacy_Restore is now read-only.`", "If it says anything else, do not run the dry run. Tell Claude the sentence.",
+            "without `TrustServerCertificate=True`", "-- dry-run --live");
+        File.ReadAllText(RepoRoot.PathOf("tools/scripts/Restore-LegacyReceipt.ps1")).ShouldContain("Write-Output 'CSPS_Legacy_Restore is now read-only.'");
     }
 
     [Fact]
@@ -591,7 +674,7 @@ public sealed partial class LegacyCutoverRunbookTests
     {
         var runbook = MarkdownDoc.Read(RunbookPath);
 
-        ShouldHoldInOrder(Step(runbook, 14), "17 D-06", "Sample orders", "Look only", "Save", "dashboard", "money on hand");
+        ShouldHoldInOrder(Step(runbook, 14), "17 D-06", "Sample orders", "Look only: never press Save or Delete, and change nothing.", "dashboard", "money on hand");
         ShouldHoldInOrder(Step(runbook, 15), "17 D-10", "yes", "point of no return", "The undo");
     }
 
@@ -709,23 +792,33 @@ public sealed partial class LegacyCutoverRunbookTests
     {
         var runbook = MarkdownDoc.Read(RunbookPath);
         var day = Between(runbook, DayHeading, "## What never goes into chat or git");
-        var source = ToolSource();
+        var source = LegacyDocsTests.ToolSource();
 
-        foreach (var (quote, pieces) in ToolQuotes)
+        foreach (var (quote, codeLines) in ToolQuotes)
         {
             day.ShouldContain(quote, Case.Sensitive, $"The runbook must quote '{quote}'.");
-            foreach (var piece in pieces)
+            foreach (var pieces in codeLines)
             {
-                source.ShouldContain(piece, Case.Sensitive, $"The tool does not say '{piece}'.");
+                LegacyDocsTests.CodeHoldsPartsInOrder(source, pieces).ShouldBeTrue($"The tool does not say, on one line and in this order: {string.Join(" | ", pieces)}");
             }
         }
 
         // In the stop table a code span is a line of the tool or a Deploy action, so a new or changed quote must be listed above.
-        var quoted = ToolQuotes.Select(static entry => entry.Quote).Append("online").ToHashSet(StringComparer.Ordinal);
+        var quoted = ToolQuotes.Select(static entry => entry.Quote).Append("online").Append(AnotherAccount).ToHashSet(StringComparer.Ordinal);
         StopRows(runbook)
             .SelectMany(static row => MarkdownDoc.BackTicked().Matches(row.Text).Select(static match => match.Groups["name"].Value))
             .Where(span => !quoted.Contains(span))
             .ShouldBeEmpty("Every quoted tool line in the stop table is checked against the tool.");
+    }
+
+    // The three count lines come from one format, so a new word in it fails here.
+    [Fact]
+    public void TheCountLinesHaveTheFormOfTheTool()
+    {
+        var log = File.ReadAllText(RepoRoot.PathOf($"{ToolFolder}/RunLog.cs"));
+
+        log.ShouldContain("$\"{what}: {counts.Imported} {verb}, {counts.Skipped} skipped.\"");
+        log.ShouldContain("var verb = dryRun ? \"would be imported\" : \"imported\";");
     }
 
     [Fact]
@@ -741,6 +834,10 @@ public sealed partial class LegacyCutoverRunbookTests
             ("The dry run or the import", "Some of the old money transfers are in this database"),
             ("The dry run", "Fix the problem named by the step"),
             ("The dry run", "fails the same way again"),
+            ("The dry run", "the window closed"),
+            ("The import", "the window closed"),
+            ("The dry run or the import", "could not be removed"),
+            ("The dry run or the import", "belong to an account that is not the one this run found"),
             ("Any other refusal", "before the import has started"),
             ("Any other refusal of the resume", "after the import has started"),
             ("The import", "The run failed with an unexpected error."),
@@ -850,8 +947,14 @@ public sealed partial class LegacyCutoverRunbookTests
     {
         var step = Step(MarkdownDoc.Read(RunbookPath), 12);
 
-        ShouldHoldInOrder(step, "Money on hand", "four people", "the rehearsal's report", "the same", "Live report signed off");
+        ShouldHoldInOrder(
+            step,
+            "Money on hand", "four people", "Open the rehearsal report you signed", "whose name you wrote down at the sign-off", "UTC", "the next day", "the same",
+            "\"Legacy staff\"", "Paste the number, never the name", "Live report signed off");
         step.ShouldNotContain("the matched person");
+        step.ShouldNotContain("the older `reconciliation");
+        MarkdownDoc.SectionAfter(MarkdownDoc.Read(RehearsalGuidePath), "## The pass bar").ShouldContain(static line => line.Contains("Write down the full file name of the report you sign.", StringComparison.Ordinal));
+        File.ReadAllText(RepoRoot.PathOf($"{ToolFolder}/Reports/PrivateReport.cs")).ShouldContain("reconciliation-{now.UtcDateTime:");
     }
 
     [Fact]
@@ -898,7 +1001,7 @@ public sealed partial class LegacyCutoverRunbookTests
         ShouldHoldInOrder(
             Between(runbook, ScreenHeading, "| What you see"),
             "did not ask for the connection string", "`--live`", "practice database on this PC", "does not count as started", "does not use up the resume");
-        ShouldHoldInOrder(Step(runbook, 11), "did not ask for the connection string", "Database: live");
+        ShouldHoldInOrder(Step(runbook, 11), "did not ask for the connection string", "wrote over", "17-REHEARSAL-RECONCILIATION.md", "back from git", "Database: live");
         ShouldHoldInOrder(Step(runbook, 12), "Claude checks", "Database: live");
     }
 
@@ -1152,12 +1255,11 @@ public sealed partial class LegacyCutoverRunbookTests
 
     private static bool SaysUndo(string text) => UndoWord().IsMatch(text);
 
-    private static (string Quote, string[] Source) Fixed(string sentence) => (sentence, [sentence]);
+    private static (string Quote, string[][] Source) Fixed(string sentence) => (sentence, [[sentence]]);
 
-    private static string ToolSource() =>
-        string.Join('\n', Directory.EnumerateFiles(RepoRoot.PathOf(ToolFolder), "*.cs", SearchOption.AllDirectories)
-            .Where(static file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .Select(File.ReadAllText));
+    // A count line: the tool names the kind of record once, and one format words the rest.
+    private static (string Quote, string[][] Source) Counted(string line, string what) =>
+        (line, [[$"Counts(\"{what}\", counts)"], ["{what}: ", "{verb}, ", " skipped."], ["\"would be imported\"", "\"imported\""]]);
 
     private static List<int> StepNumbers(string runbook) =>
         StepHeading().Matches(runbook).Select(static match => int.Parse(match.Groups["number"].Value, System.Globalization.CultureInfo.InvariantCulture)).ToList();

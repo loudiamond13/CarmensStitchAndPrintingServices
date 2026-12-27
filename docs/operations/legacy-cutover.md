@@ -1,6 +1,6 @@
 # Runbook: bring the legacy data into the live site
 
-*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-27T01:03:52-06:00*
+*Created: 2026-12-24T01:10:00-06:00 · Updated: 2026-12-27T01:24:45-06:00*
 
 This is the Phase 17 plan for putting the shop's old orders, payments and expenses into the live site. You do every step on the host, on GitHub and on your PC. Claude checks each result before the next step starts.
 
@@ -329,7 +329,7 @@ Do this step again before every try, also after an undo.
 
 10. On GitHub, open the Actions page and check that no Deploy run is in progress.
 11. Have the Admins file of the rehearsal at hand: `_local/legacy-migration/rehearsal-admins.txt`. Step 7 needs its emails and names. Never paste it.
-12. On the Users page, set Status to All statuses and look which accounts exist. Change nothing yet. The first time you see only yourself. After an earlier try you see four people, and three of them are Inactive.
+12. On the Users page, set Status to All statuses and look which accounts exist. Change nothing yet. The first time you see only yourself. After an earlier try you see four people: you, and the three Admins, who are Inactive or still Active.
 
 **Paste back:** the end date of the site's certificate, the status line, "no deploy running", "plugged in, sleep off", "Admins file at hand", and how many users you see and how many are Inactive.
 
@@ -347,8 +347,8 @@ The accounts come first for two reasons. The import finds the old staff by their
 
 1. Open the Users page and the Admins file side by side.
    - **If the three accounts are not there yet:** press **Add User**, once each for Legacy staff 1, Legacy staff 2 and Legacy staff 4. Use the same email and the same names as in the Admins file. Leave the role on Admin and the access on "Email an invitation" (17 D-37), then press **Create User**. Make no account for Legacy staff 3.
-   - **If they are there from an earlier try:** press the **Activate** button in each of the three rows, and make no new one.
-   - **If only some of them are there:** activate those and make only the missing ones.
+   - **If they are there from an earlier try:** they may be Inactive or still Active. Look at each row. If it says Inactive, press the small button whose name starts with **Activate**. The name shows when the mouse is over it. If it says Active already, leave it as it is. Make no new one.
+   - **If only some of them are there:** look at those rows in the same way, and make only the missing ones.
 2. Set Status to All statuses. You must see 4 users, all Active, and in the Role column 3 Admins and 1 Manager. The tool refuses any other role. "Invite pending" or "Invite expired" beside a name is fine. Compare the three emails with the Admins file, letter by letter.
 3. Tell the three to wait. They keep the email with the link and enter nothing on the site until you say so in step 17. The link works once and for 7 days. While the holding page is up it does not open.
 4. Wait 10 minutes after the last email the site sent, the invitations included (17 D-26). A queued email inside the backup would be sent again after a restore. The holding page stops the site from sending, so wait before you put it up.
@@ -420,11 +420,13 @@ It reads and writes nothing.
 
 **What to do:**
 
-1. Make the old data on this PC read-only. Do this every time, right before the dry run, also when step 6 said yes. It says `CSPS_Legacy_Restore is now read-only.`
+1. Make the old data on this PC read-only. Do this every time, right before the dry run, also when step 6 said yes.
 
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-LegacyReceipt.ps1 -MakeReadOnly
    ```
+
+   It must say `CSPS_Legacy_Restore is now read-only.` If it says anything else, do not run the dry run. Tell Claude the sentence.
 
 2. Have the app login's connection string ready, without `TrustServerCertificate=True`. If yours holds that part, take it out where you keep the string, in your password manager, before you copy it.
 3. In the project folder, run:
@@ -477,7 +479,9 @@ Start within 60 minutes of the dry run.
    ```
 
 4. Paste or type the connection string at the hidden prompt, as in step 9.
-5. At `Type the database name to continue:`, type the database name exactly as the line above shows it, then press Enter.
+5. At `Type the database name to continue:`, look at the lines above it first.
+   - If a line that starts `Warning:` shows, do not type the name. Press Ctrl+C. Take `TrustServerCertificate=True` out of the string in your password manager, tell Claude, then run the command again. Nothing was written, and this does not use up the resume.
+   - If no such line shows, type the database name exactly as the line `Target database:` shows it, then press Enter.
 6. Show the exit code with `$LASTEXITCODE`.
 
 A pass shows three count lines, with exit code 0:
@@ -486,7 +490,7 @@ A pass shows three count lines, with exit code 0:
 - `Company expenses: 189 imported, 0 skipped.`
 - `Money transfers: 6 imported, 0 skipped.`
 
-**Paste back:** the three count lines and the exit code.
+**Paste back:** the three count lines and the exit code. Never the target lines or the name you typed.
 
 **Claude checks:** the numbers and the exit code, and writes them into the row `Live import`. When the first import ends with exit code 2 or 64, or was cancelled at a prompt, Claude writes "refused, nothing written" into that row, and "started" again before you run the command again. The line `This database already holds the full legacy import.` is the exception: it counts as started. In a resume the row is never set back.
 
@@ -506,7 +510,7 @@ Do it straight after the import, while the holding page is still up and before a
    dotnet run --project tools/Csps.LegacyMigration -- reconcile --live
    ```
 
-2. Paste or type the same connection string at the hidden prompt. If the tool did not ask for the connection string, `--live` was missing: that result is not about the live site. Tell Claude, and run the command again as written above.
+2. Paste or type the same connection string at the hidden prompt. If the tool did not ask for the connection string, `--live` was missing: that result is not about the live site. That run also wrote over the signed rehearsal summary, `17-REHEARSAL-RECONCILIATION.md`. Tell Claude, who puts the signed file back from git. Then run the command again as written above.
 3. Show the exit code with `$LASTEXITCODE`.
 
 A pass shows `Reconciliation: passed. Every difference is explained.` with exit code 0, and ends with `Written: the private report.` and `Written: the committed summary.` Expect 91 orders, 202 items, 152 payments (3 more became notes), 52 discounts, 266 order expenses, 189 company expenses and 6 money transfers. Then expect these lines:
@@ -531,7 +535,7 @@ If the reconcile stops, is refused or cannot write a report, the page stays up a
 
 1. Open the newest `reconciliation-....md` in `_local\legacy-migration`. It is private: it holds names and amounts.
 2. Check that it says "Result: pass", every sum reads "match", no order row reads DIFFERS, 952 records were compared with 0 differences, and nothing is rejected.
-3. Look at "Money on hand". It has one row for each of the four people: you and the three Admins. Open the rehearsal's report beside it, the one you signed: it is the older `reconciliation-....md` in the same folder, and the name holds its date. Compare each of the four rows. What the person received and paid, the transfers in and out, and the change must be the same as in the rehearsal. If one is not, do not sign. Say only which person, like "Legacy staff 2", and which column.
+3. Look at "Money on hand". It has one row for each of the four people: you and the three Admins. Open the rehearsal report you signed. It is the file whose name you wrote down at the sign-off, in the same folder. The time in a file name is UTC, so an evening run can show the next day. Compare each of the four rows. What the person received and paid, the transfers in and out, and the change must be the same as in the rehearsal. If one is not, do not sign. Say only which person, like "Legacy staff 2", and which column. The table in the report that has the column "Legacy staff" says which number each person has. Paste the number, never the name.
 4. Reply in your own words "Live report signed off", with the date. The page stays up until then (17 D-02).
 5. Do not run `reconcile --live` again until Claude says the signed summary file is committed: a new run writes over it.
 
@@ -571,7 +575,7 @@ The site is open now, so a visitor can send a quote request. Until your yes in s
 **What to do:**
 
 1. Open the report of step 12 and go to its last section, "Sample orders". It lists 10 sample orders with the total, paid and balance to expect.
-2. Look only: never press Save, and change nothing. On the Orders page, set Status to All statuses, then search for the order number: the page hides finished orders older than 30 days until you do. Open each of the 10 sample orders in the staff pages. Compare total, paid and balance, and look at the discount, the note about a deleted payment and the expenses.
+2. Look only: never press Save or Delete, and change nothing. On the Orders page, set Status to All statuses, then search for the order number: the page hides finished orders older than 30 days until you do. Open each of the 10 sample orders in the staff pages. Compare total, paid and balance, and look at the discount, the note about a deleted payment and the expenses.
 3. Open the dashboard and your money on hand. Both have changed, because the old payments, expenses and transfers now count. The report shows the change in money on hand, under "Money on hand".
 4. Open **My Money** and then the tab **Transfers**. It shows the six old transfers between the people. Five of them say "Legacy import" under "Recorded by", because the old system did not keep who entered them. That is right. The tab "All Staff" shows the money on hand of each person.
 5. If you used the resume, look at nothing more, but know this. The audit log says "Legacy data imported" and shows no counts. If the first run stopped while it saved the transfers, it left no entry, and the entry of the second run holds `orders=0` and `company-expenses=0`, because it counts only what that run saved. That is right: the reconcile of step 11 decides, not this entry.
@@ -602,19 +606,22 @@ The site is open now, so a visitor can send a quote request. Until your yes in s
 
 Find the line on your screen and do what its row says. The command you typed decides which rows are yours: dry run, import or reconcile. The exit code alone does not decide: a refused reconcile also ends with 2, but it compared nothing. `$LASTEXITCODE` shows the exit code.
 
-**First check that the run was on the live site.** If the tool did not ask for the connection string, `--live` was missing. Then the run was on the practice database on this PC, and its lines say nothing about the live site, whatever they are. Tell Claude, and type the command again with `--live`. Such a run does not count as started and does not use up the resume (17 D-21).
+**First check that the run was on the live site.** If the tool did not ask for the connection string, `--live` was missing. Then the run was on the practice database on this PC, and its lines say nothing about the live site, whatever they are. Tell Claude, and type the command again with `--live`. If it was the reconcile, Claude first puts the signed rehearsal summary back from git, because that run wrote over it. Such a run does not count as started and does not use up the resume (17 D-21).
 
-**The one resume** is a fresh dry run (step 9) and then the import again (step 10), from the same checkout, with nothing changed in between (17 D-12). You get it once. Before it, Claude confirms the two things of step 10, item 1. A second stop of the import, or a real difference, means "The undo" with the backup of step 8. Nothing is fixed on the spot.
+**The one resume** is a fresh dry run (step 9) and then the import again (step 10), from the same checkout, with nothing changed in between (17 D-12). You get it once. Before it, Claude confirms the two things of step 10, item 1. A second stop of the import, or a real difference, means "The undo" with the backup of step 8. Nothing is fixed on the spot. Never delete an account or make one again between a stop and its resume: the records already imported belong to the old account.
 
 | What you see | Exit code | What to do |
 |---|---|---|
 | The import ends with `Orders: 91 imported, 0 skipped.`, `Company expenses: 189 imported, 0 skipped.` and `Money transfers: 6 imported, 0 skipped.` In a resume, more show as skipped | 0 | Go on to step 11. If the two numbers on a line do not add up to 91 orders, 189 company expenses and 6 transfers, tell Claude. The reconcile still decides. |
 | A typing slip or a mistyped command, in the dry run or the import, also in the resume: `No connection string was entered.`, `Refusing: the connection string could not be read.`, `Refusing: the connection string must name the database.`, `Refusing: AttachDBFilename is not allowed.`, `Refusing: Failover Partner is not allowed.`, `Refusing: the live connection must be encrypted (Encrypt=True or Strict).`, `Refusing: this database is not the rehearsal database.`, `Refusing: the typed name is not the database name.`, or the line that starts `Usage: dotnet run --project tools/Csps.LegacyMigration -- <` | 2, or exit code 64 for the usage line | Nothing was written. Type it again, in your own terminal window. This does not use up the resume (17 D-21). |
 | The import: `Run a dry run first: no recent passing dry run matches this backup and target.` | 2 | The dry run is older than 60 minutes or no longer fits. Run the dry run again, then the import. This does not use up the resume. If the sentence comes back right after a new dry run, treat it as any other refusal. |
+| The dry run or the import: `The receipt of an earlier dry run could not be removed. Close what holds it and run the dry run again.`, `The legacy restore is not read-only. Run Restore-LegacyReceipt.ps1 -MakeReadOnly first.` or `The matched staff accounts are not the ones the dry run saw. Run the dry run again and check the people.` | 2 | Nothing was written. If the file dry-run.txt is open in a program, close it. Do step 9 again from item 1, then go on. This does not use up the resume (17 D-21). |
+| The dry run: the window closed, or no last line shows | none | It only reads. Run it again. This does not use up the resume. |
 | The dry run ends with exit code 1, whatever it says, for example `Fix the problem named by the step and run the dry run again.` | 1 | Nothing was written: this is not a stop (17 D-12) and does not use up the resume (17 D-21). Put right what the step names (the network, LocalDB or a typed detail; never code, data or a setting) and run the dry run again. |
 | The dry run fails the same way again, after you did what the row above says | 1 | Claude looks at it with you. Before the import has started: open the site again and take another day. After the import has started: the page stays up, no new backup is made, and "The undo" follows only if the resume cannot run at all. |
 | The dry run or the import: `The people pairs are not the ones the owner confirmed (17 D-35). Nothing was written.`, then lines about "Legacy staff" and `Ask the owner to confirm the new pairs, then run again.` | 2 | An account is missing, or it has another email or role than the one of step 7. Paste the lines to Claude: they hold no names. Before the import has started: open the site again with action `online`, put the account right as step 7 says, and start again at step 6 with a new backup. After the import has started: Claude looks at it with you first. The page stays up, and no new backup is made. |
 | The dry run or the import: `Some of the old money transfers are in this database, but not all of them as they were imported. No transfer was added. Ask for help before running it again.` | 2, or 1 | No transfer was added (17 D-38). Paste the sentence and the exit code to Claude, and do nothing else. Never add or remove a transfer by hand. The page stays up until Claude has looked at it with you. With exit code 1 the import has started, and the orders and expenses of that run stay saved. |
+| The dry run or the import: `Some records already imported belong to an account that is not the one this run found. Nothing was written. Ask for help before running it again.` | 2 | This can come only after the import has started, because records are in already. The page stays up, and no new backup is made. Paste the sentence to Claude and do nothing else. Never fix it on the spot. |
 | Any other refusal, or rejected rows (`Rejected rows:` and `Nothing was written.`), before the import has started | 2 | Paste the sentence or the rejected lines to Claude. Open the site again with action `online` and take another day. |
 | Any other refusal of the resume, or rejected rows in it, after the import has started | 2 | The page stays up, and no new backup is made. Claude reads the sentence with you first. If nothing has to change, the resume goes on with a new dry run. If code, data or a setting would have to change, the resume cannot run: do "The undo" with the backup of step 8. |
 | The import: `The run failed with an unexpected error.` | 1 | First look at the step it names. With `checking the backup and the restore` and `Saved so far: 0 orders, 0 company expenses, 0 money transfers.`, check the typed details: a wrong server name, user name or password is not refused, and a lost connection looks the same. A slip found there is typed again (17 D-21). Every other time it is a stop: use the one resume. If you have used it already, do "The undo". |
@@ -642,7 +649,7 @@ Find the line on your screen and do what its row says. The command you typed dec
 
 Use this when the restore is done and the counts are right. The route that passed the practice is the one that is used. Claude moves that try's lines out of the table "The cutover" to a section "Undone attempt" and keeps them there. The next try is another day and starts again at step 6.
 
-The backup of step 8 holds the three Admin accounts, so after the undo they are there again and active. Do this as soon as the site is open and you are signed in: on the Users page, press the **Deactivate** button in each of the three rows, then **Deactivate User**. They stay inactive until the next try (17 D-39), so nobody enters anything on the site in between. Tell the three. Step 7 makes them active again.
+The backup of step 8 holds the three Admin accounts, so after the undo they are there again and active. Do this as soon as the site is open and you are signed in: on the Users page, look at each of the three rows. If it says Active, press the small button whose name starts with **Deactivate**, then **Deactivate User**. If it says Inactive already, leave it as it is. They stay inactive until the next try (17 D-39), so nobody enters anything on the site in between. Tell the three. Step 7 makes them active again.
 
 ## After the day
 

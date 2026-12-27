@@ -1,6 +1,6 @@
 # Runbook: the look-only live dry run
 
-*Created: 2026-12-22T18:08:58-06:00 · Updated: 2026-12-27T00:37:18-06:00*
+*Created: 2026-12-22T18:08:58-06:00 · Updated: 2026-12-27T01:24:45-06:00*
 
 This is one dry run against the live database, from your PC (16 D-22). It writes nothing to the live database. No import is run.
 
@@ -29,7 +29,9 @@ In your own PowerShell window, in the project folder. First make the old data on
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/scripts/Restore-LegacyReceipt.ps1 -MakeReadOnly
 ```
 
-It says `CSPS_Legacy_Restore is now read-only.` Then run:
+It must say `CSPS_Legacy_Restore is now read-only.` If it says anything else, do not run the dry run. Tell Claude the sentence.
+
+Then run:
 
 ```powershell
 dotnet run --project tools/Csps.LegacyMigration -- dry-run --live
@@ -94,6 +96,7 @@ With these, the exit code is 2 and nothing is written.
 | The target database is missing migrations: {n} to apply. Apply the reviewed script first. | See "Before you start", item 1. |
 | The target database has migrations this tool does not know: {n}. Use the tool build that matches the database. | The live database is newer than this code. Ask Claude which code to run. |
 | Some of the old money transfers are in this database, but not all of them as they were imported. No transfer was added. Ask for help before running it again. | Paste the sentence to Claude and do nothing else. Never add or remove a transfer by hand (17 D-38). |
+| Some records already imported belong to an account that is not the one this run found. Nothing was written. Ask for help before running it again. | Paste the sentence to Claude and do nothing else. Never delete an account or make one again to fix it. |
 | The receipt of an earlier dry run could not be removed. Close what holds it and run the dry run again. | Close the program that has `dry-run.txt` open, then run it again. |
 
 Other messages:
@@ -132,11 +135,10 @@ If it still cannot connect, treat remote SQL as blocked. Stop and tell Claude wh
 
 ## What to paste back
 
-The tool prints the real server and database names, so mask them yourself before you paste. Paste only these:
+The tool prints the real server and database names. Never paste the two target lines. Look at them and say only if they are right. Paste only these:
 
 - the exit code,
-- `Target server: sql####.site4now.net`,
-- `Target database: db_…_cspsdb`,
+- the target lines name the live site: yes or no,
 - which one you used: `Encrypt=True`, `Strict` or `TrustServerCertificate=True`,
 - the three `would be imported` lines (there is no separate pass line),
 - any line that starts with `Warning:`, and the messages of a run that stopped,
