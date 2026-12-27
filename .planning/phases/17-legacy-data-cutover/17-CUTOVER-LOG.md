@@ -1,6 +1,6 @@
 # Phase 17 cutover log
 
-*Created: 2026-12-24T07:57:35-06:00 · Updated: 2026-12-24T23:27:57-06:00*
+*Created: 2026-12-24T07:57:35-06:00 · Updated: 2026-12-26T18:58:58-06:00*
 
 Dates, exit codes, run numbers and counts only. No names, amounts, emails, order numbers or connection details. The full report of each run stays private in the owner's local folder.
 
@@ -39,3 +39,9 @@ Host support answered the ticket of runbook step 4 on 2026-12-24. The answer rea
 | Step | Date | Evidence | Checked by Claude |
 |---|---|---|---|
 | Merged | 2026-12-24 | PR 52, merge commit `26d850cad5062b73d28f857bdffe4ba3394f8212`, on the owner's word (17 D-27) | Yes |
+| Fingerprint set | 2026-12-26 | The owner saved the secret WEBDEPLOY_CERT_SHA256. The certificate ends 2027-05-15 | Yes, the secret's name is listed |
+| ZAP scan | 2026-12-25 | Run 51749723491, green, on commit `26d850cad5062b73d28f857bdffe4ba3394f8212` | Yes |
+| Dry run | 2026-12-26 | Run 52033699533, green, on commit `26d850cad5062b73d28f857bdffe4ba3394f8212`. The certificate passed the normal checks and matched the saved fingerprint | Yes |
+| Deployed | 2026-12-26 | Run 52034260703, green, on commit `26d850cad5062b73d28f857bdffe4ba3394f8212`, release `deploy-20261227005316-26d850c`, 12 of 12 smoke checks, on the owner's word (17 D-28). The owner signed in | Yes |
+
+The CI package of this commit is kept until 2027-01-07 (local time). The owner saved its database script on 2026-12-26. The audit exceptions in docs/audit-exceptions.json run out on 2027-01-27: after that date CI fails until the owner renews them.
